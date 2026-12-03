@@ -15,7 +15,8 @@ type DecodeContext struct {
 	// Length is the byte length from the variable-length prefix. A pointer to
 	// zero represents an empty field. A nil pointer means no prefix was read.
 	Length *int
-	depth  int
+	// depth tracks container nesting internally so callers cannot bypass maxNestingDepth.
+	depth int
 }
 
 // SerializedType converts between a JSON value and its binary representation.
