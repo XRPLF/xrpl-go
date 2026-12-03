@@ -144,7 +144,7 @@ func TestPathSet_FromJson(t *testing.T) {
 	for _, tc := range testcases {
 		t.Run(tc.name, func(t *testing.T) {
 			pathset := PathSet{}
-			act, err := pathset.FromJSON(tc.input)
+			act, err := pathset.FromJSON(tc.input, EncodeContext{})
 			if tc.err != nil {
 				require.ErrorIs(t, err, tc.err)
 				if tc.innerCheck != nil {
@@ -242,7 +242,7 @@ func TestPathSet_FromJsonToJsonRoundTrip(t *testing.T) {
 		},
 	}
 
-	encoded, err := pathset.FromJSON(input)
+	encoded, err := pathset.FromJSON(input, EncodeContext{})
 	require.NoError(t, err)
 
 	decoded, err := pathset.ToJSON(serdes.NewBinaryParser(encoded, definitions.Get()), DecodeContext{})

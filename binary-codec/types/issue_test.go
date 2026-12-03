@@ -83,7 +83,7 @@ func TestIssue_FromJson(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			issue := &Issue{}
-			actual, err := issue.FromJSON(tc.input)
+			actual, err := issue.FromJSON(tc.input, EncodeContext{})
 			require.Equal(t, tc.expected, actual)
 			require.Equal(t, tc.expectedErr, err)
 		})

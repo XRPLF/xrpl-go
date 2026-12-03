@@ -17,7 +17,7 @@ var ErrNoLengthPrefix = errors.New("no length prefix size given")
 type Blob struct{}
 
 // FromJSON method for Blob converts a hexadecimal string from JSON to a byte array.
-func (b *Blob) FromJSON(json any) ([]byte, error) {
+func (b *Blob) FromJSON(json any, _ EncodeContext) ([]byte, error) {
 	str, ok := json.(string)
 	if !ok {
 		return nil, fmt.Errorf("%w: got %T", ErrBlobNotString, json)

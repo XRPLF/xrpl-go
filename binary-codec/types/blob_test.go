@@ -50,7 +50,7 @@ func TestBlob_FromJson(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			blob := &Blob{}
-			actual, err := blob.FromJSON(tc.input)
+			actual, err := blob.FromJSON(tc.input, EncodeContext{})
 			if !errors.Is(err, tc.expectedErr) {
 				t.Errorf("Expected error %v, got %v", tc.expectedErr, err)
 			}

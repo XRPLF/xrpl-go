@@ -23,7 +23,7 @@ type PermissionValue struct{}
 // FromJSON converts a JSON value into a serialized byte slice representing a 32-bit unsigned integer permission value.
 // If the input value is a string, it's assumed to be a permission name, and the method will
 // attempt to convert it into a corresponding permission value. If the conversion fails, an error is returned.
-func (p *PermissionValue) FromJSON(value any) ([]byte, error) {
+func (p *PermissionValue) FromJSON(value any, _ EncodeContext) ([]byte, error) {
 	if s, ok := value.(string); ok {
 		pv, err := definitions.Get().GetDelegatablePermissionValueByName(s)
 		if err != nil {

@@ -128,7 +128,7 @@ func TestUint32_FromJson(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			uint32Type := &UInt32{}
-			actual, err := uint32Type.FromJSON(tc.input)
+			actual, err := uint32Type.FromJSON(tc.input, EncodeContext{})
 
 			if tc.expectedErr != nil {
 				require.EqualError(t, err, tc.expectedErr.Error())

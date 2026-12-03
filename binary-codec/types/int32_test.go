@@ -231,7 +231,7 @@ func TestInt32_FromJSON(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			int32Type := &Int32{}
-			actual, err := int32Type.FromJSON(tc.input)
+			actual, err := int32Type.FromJSON(tc.input, EncodeContext{})
 
 			if tc.expectedErr != nil {
 				require.EqualError(t, err, tc.expectedErr.Error())
@@ -410,7 +410,7 @@ func TestInt32_RoundTrip(t *testing.T) {
 			int32Type := &Int32{}
 
 			// Convert to bytes
-			bytes, err := int32Type.FromJSON(original)
+			bytes, err := int32Type.FromJSON(original, EncodeContext{})
 			require.NoError(t, err)
 			require.NotNil(t, bytes)
 			require.Len(t, bytes, 4)

@@ -20,7 +20,7 @@ type XChainBridge struct{}
 
 // FromJSON converts a json XChainBridge object to its byte slice representation.
 // It returns an error if the json is not valid or if the classic addresses are not valid.
-func (x *XChainBridge) FromJSON(json any) ([]byte, error) {
+func (x *XChainBridge) FromJSON(json any, _ EncodeContext) ([]byte, error) {
 	v, ok := json.(map[string]any)
 	if !ok {
 		return nil, errNotValidJSON

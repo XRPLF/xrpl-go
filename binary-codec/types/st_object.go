@@ -32,8 +32,8 @@ func NewSTObject(bs interfaces.BinarySerializer) *STObject {
 // It works by converting the JSON object into a map of field instances (which include the field definition
 // and value), and then serializing each field instance.
 // This method returns an error if the JSON input is not a valid object.
-func (t *STObject) FromJSON(json any) ([]byte, error) {
-	return t.fromJSON(json, nil, 0)
+func (t *STObject) FromJSON(json any, ctx EncodeContext) ([]byte, error) {
+	return t.fromJSON(json, nil, ctx)
 }
 
 // FromJSONWithRawFieldValueOverrides converts a JSON object into a serialized byte slice and
@@ -42,10 +42,10 @@ func (t *STObject) FromJSONWithRawFieldValueOverrides(
 	json any,
 	overrides RawFieldValueOverrides,
 ) ([]byte, error) {
-	return t.fromJSON(json, overrides, 0)
+	return t.fromJSON(json, overrides, EncodeContext{})
 }
 
-func (t *STObject) fromJSON(json any, overrides RawFieldValueOverrides, depth int) ([]byte, error) {
+func (t *STObject) fromJSON(json any, overrides RawFieldValueOverrides, ctx EncodeContext) ([]byte, error) {
 	object, ok := json.(map[string]any)
 	if !ok {
 		return nil, errNotValidJSON
@@ -61,13 +61,13 @@ func (t *STObject) fromJSON(json any, overrides RawFieldValueOverrides, depth in
 		if !v.IsSerialized {
 			continue
 		}
-		if depth+1 > maxNestingDepth {
+		if ctx.depth >= maxNestingDepth {
 			return nil, ErrMaxNestingDepth
 		}
 
 		b, overridden := overrides[v.FieldName]
 		if !overridden {
-			b, err = encodeFieldValue(v, fimap[v], depth+1)
+			b, err = encodeFieldValue(v, fimap[v], ctx.depth+1)
 			if err != nil {
 				return nil, err
 			}
@@ -80,11 +80,6 @@ func (t *STObject) fromJSON(json any, overrides RawFieldValueOverrides, depth in
 	return t.binarySerializer.GetSink(), nil
 }
 
-// fieldAwareEncoder is implemented by types whose JSON encoding depends on the field name.
-type fieldAwareEncoder interface {
-	fromJSONForField(value any, fieldName string) ([]byte, error)
-}
-
 // encodeFieldValue applies field-specific JSON rules and returns value bytes.
 // It does not apply raw overrides or write field headers or length prefixes.
 func encodeFieldValue(fi definitions.FieldInstance, value any, depth int) ([]byte, error) {
@@ -92,17 +87,7 @@ func encodeFieldValue(fi definitions.FieldInstance, value any, depth int) ([]byt
 	if st == nil {
 		return nil, fmt.Errorf("%w: type %q, field %q", errUnknownFieldType, fi.Type, fi.FieldName)
 	}
-	switch nested := st.(type) {
-	case *STObject:
-		return nested.fromJSON(value, nil, depth)
-	case *STArray:
-		return arrayFromJSON(value, depth)
-	}
-
-	if encoder, ok := st.(fieldAwareEncoder); ok {
-		return encoder.fromJSONForField(value, fi.FieldName)
-	}
-	return st.FromJSON(value)
+	return st.FromJSON(value, EncodeContext{FieldName: fi.FieldName, depth: depth})
 }
 
 // ToJSON reads fields until an end marker or the end of the input.

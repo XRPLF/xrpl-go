@@ -23,7 +23,7 @@ var (
 type Currency struct{}
 
 // FromJSON parses a JSON value into its binary currency representation.
-func (c *Currency) FromJSON(json any) ([]byte, error) {
+func (c *Currency) FromJSON(json any, _ EncodeContext) ([]byte, error) {
 	if str, ok := json.(string); ok {
 		return c.fromString(str)
 	}

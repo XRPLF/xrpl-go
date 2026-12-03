@@ -108,7 +108,7 @@ func TestUint64_FromJson(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			class := &UInt64{}
-			actual, err := class.FromJSON(tc.input)
+			actual, err := class.FromJSON(tc.input, EncodeContext{})
 			if tc.expectedErr != nil {
 				require.EqualError(t, err, tc.expectedErr.Error())
 			} else {
@@ -136,7 +136,7 @@ func TestUInt64_DecimalJSON(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			actual, err := (&UInt64{}).fromJSON(tt.input, uint64JSONBaseDecimal)
+			actual, err := (&UInt64{}).FromJSON(tt.input, EncodeContext{FieldName: "MPTAmount"})
 			if tt.shouldErr {
 				require.ErrorIs(t, err, ErrInvalidUInt64String)
 				return
@@ -258,7 +258,7 @@ func TestUint64_RoundTrip(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			class := &UInt64{}
-			encoded, err := class.FromJSON(tc.input)
+			encoded, err := class.FromJSON(tc.input, EncodeContext{})
 			require.NoError(t, err)
 
 			decoded, err := class.ToJSON(serdes.NewBinaryParser(encoded, defs), DecodeContext{})

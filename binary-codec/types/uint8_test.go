@@ -57,7 +57,7 @@ func TestUint8_FromJson(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			class := &UInt8{}
-			actual, err := class.FromJSON(tc.input)
+			actual, err := class.FromJSON(tc.input, EncodeContext{})
 			if !reflect.DeepEqual(err, tc.expectedErr) {
 				t.Errorf("Expected error %v, got %v", tc.expectedErr, err)
 			}

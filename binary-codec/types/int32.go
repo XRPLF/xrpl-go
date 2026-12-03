@@ -24,7 +24,7 @@ func (i *Int32) checkRange(value int64) error {
 // The input value can be int, int32, int64, or float64 (if it represents a whole number).
 // Negative values are encoded using two's complement representation.
 // If the serialization fails or the value is out of range, an error is returned.
-func (i *Int32) FromJSON(value any) ([]byte, error) {
+func (i *Int32) FromJSON(value any, _ EncodeContext) ([]byte, error) {
 	var val int32
 
 	switch v := value.(type) {

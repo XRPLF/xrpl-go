@@ -20,7 +20,7 @@ type AccountID struct{}
 // the length indicator for these fields is always the byte 0x14.
 // AccountIDs that appear as children of special fields (Amount issuer and PathSet account) are not length-prefixed.
 // So in Amount and PathSet fields, don't use the length indicator 0x14.
-func (a *AccountID) FromJSON(value any) ([]byte, error) {
+func (a *AccountID) FromJSON(value any, _ EncodeContext) ([]byte, error) {
 	strValue, ok := value.(string)
 	if !ok {
 		return nil, fmt.Errorf("%w: got %T", ErrAccountIDNotString, value)

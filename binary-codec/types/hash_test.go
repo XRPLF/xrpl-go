@@ -72,7 +72,7 @@ func TestHash_FromJson(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			hash := newHash(tc.length)
-			actual, err := hash.FromJSON(tc.json)
+			actual, err := hash.FromJSON(tc.json, EncodeContext{})
 			require.Equal(t, tc.expected, actual)
 			if tc.expectedErr != nil {
 				require.Equal(t, tc.expectedErr.Error(), err.Error())

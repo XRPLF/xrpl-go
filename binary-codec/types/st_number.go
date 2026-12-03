@@ -35,7 +35,7 @@ var (
 var numberRegex = regexp.MustCompile(`^([-+]?)([0-9]+)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?$`)
 
 // FromJSON converts a JSON value (string) into a serialized 12-byte slice.
-func (n *Number) FromJSON(value any) ([]byte, error) {
+func (n *Number) FromJSON(value any, _ EncodeContext) ([]byte, error) {
 	s, ok := value.(string)
 	if !ok {
 		return nil, ErrInvalidNumber

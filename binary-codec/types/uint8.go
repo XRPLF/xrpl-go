@@ -24,7 +24,7 @@ func (u *UInt8) checkRange(value int64) error {
 // FromJSON converts a JSON value into a serialized byte slice representing an 8-bit unsigned integer.
 // If the input value is a string, it's assumed to be a transaction result name, and the method will
 // attempt to convert it into a transaction result type code. If the conversion fails, an error is returned.
-func (u *UInt8) FromJSON(value any) ([]byte, error) {
+func (u *UInt8) FromJSON(value any, _ EncodeContext) ([]byte, error) {
 	if s, ok := value.(string); ok {
 		tc, err := definitions.Get().GetTransactionResultTypeCodeByTransactionResultName(s)
 		if err != nil {

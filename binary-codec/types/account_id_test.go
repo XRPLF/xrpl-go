@@ -74,7 +74,7 @@ func TestAccountID_FromJson(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			accountID := &AccountID{}
-			actual, err := accountID.FromJSON(tc.input)
+			actual, err := accountID.FromJSON(tc.input, EncodeContext{})
 			require.Equal(t, tc.expected, actual)
 			require.ErrorIs(t, err, tc.expectedErr)
 		})

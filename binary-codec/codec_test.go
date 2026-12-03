@@ -1460,7 +1460,7 @@ func TestOrdinaryNativeAmountStillRejectsSignedInputs(t *testing.T) {
 	for _, field := range []string{"Amount", "Fee"} {
 		t.Run(field, func(t *testing.T) {
 			for _, input := range []string{"-10", "-00010", "-0", "-000", "+10", "+0", "+000"} {
-				_, expectedErr := (&types.Amount{}).FromJSON(input)
+				_, expectedErr := (&types.Amount{}).FromJSON(input, types.EncodeContext{})
 				require.Error(t, expectedErr)
 				_, err := Encode(map[string]any{field: input})
 				require.Equal(t, expectedErr, err)

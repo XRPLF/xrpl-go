@@ -69,7 +69,7 @@ func TestStObject_FromJson(t *testing.T) {
 			serializer := serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get()))
 			stObject := NewSTObject(serializer)
 
-			got, err := stObject.FromJSON(tc.input)
+			got, err := stObject.FromJSON(tc.input, EncodeContext{})
 			if tc.expectedErr != nil {
 				require.EqualError(t, err, tc.expectedErr.Error())
 			} else {
@@ -142,7 +142,7 @@ func TestStObject_FromJSONWithRawFieldValueOverrides(t *testing.T) {
 		serializer := serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get()))
 		stObject := NewSTObject(serializer)
 
-		got, err := stObject.FromJSON(input)
+		got, err := stObject.FromJSON(input, EncodeContext{})
 		require.NoError(t, err)
 		require.Equal(t, []byte{
 			0x12, 0x00, 0x66,
@@ -166,6 +166,31 @@ func TestStObject_FromJSONWithRawFieldValueOverrides(t *testing.T) {
 			0x12, 0x00, 0x66,
 			0x24, 0x00, 0x00, 0x00, 0x00,
 			0x81, 0x00,
+		}, got)
+	})
+
+	t.Run("raw override does not apply to nested objects", func(t *testing.T) {
+		serializer := serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get()))
+		stObject := NewSTObject(serializer)
+
+		nestedInput := map[string]any{
+			"Account": "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+			"TransactionMetaData": map[string]any{
+				"Account": "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+			},
+		}
+		got, err := stObject.FromJSONWithRawFieldValueOverrides(
+			nestedInput,
+			RawFieldValueOverrides{"Account": []byte{}},
+		)
+		require.NoError(t, err)
+		require.Equal(t, []byte{
+			0x81, 0x00,
+			0xe2,
+			0x81, 0x14,
+			0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+			0xe1,
 		}, got)
 	})
 }

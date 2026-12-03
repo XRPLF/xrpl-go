@@ -1237,7 +1237,7 @@ func TestAmount_FromJson(t *testing.T) {
 	for _, tc := range testcases {
 		t.Run(tc.name, func(t *testing.T) {
 			amount := &Amount{}
-			actual, err := amount.FromJSON(tc.input)
+			actual, err := amount.FromJSON(tc.input, EncodeContext{})
 			require.Equal(t, tc.expected, actual)
 			if tc.expPass {
 				require.NoError(t, err)
@@ -1269,14 +1269,14 @@ func TestAmount_FromJson_JSONNumberValuePrecision(t *testing.T) {
 				"value":    tc.value,
 				"currency": "USD",
 				"issuer":   "rweYz56rfmQ98cAdRaeTxQS9wVMGnrdsFp",
-			})
+			}, EncodeContext{})
 			require.NoError(t, err)
 
 			actual, err := (&Amount{}).FromJSON(map[string]any{
 				"value":    json.Number(tc.value),
 				"currency": "USD",
 				"issuer":   "rweYz56rfmQ98cAdRaeTxQS9wVMGnrdsFp",
-			})
+			}, EncodeContext{})
 			require.NoError(t, err)
 			require.Equal(t, expected, actual)
 		})
@@ -1309,7 +1309,7 @@ func TestAmount_FromJson_RejectsFloat64Value(t *testing.T) {
 			require.NoError(t, err)
 			require.IsType(t, float64(0), input["value"])
 
-			_, err = (&Amount{}).FromJSON(input)
+			_, err = (&Amount{}).FromJSON(input, EncodeContext{})
 			require.ErrorIs(t, err, errFloat64AmountValue)
 		})
 	}
@@ -1600,7 +1600,7 @@ func TestAmount_FromJson_Errors(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := (&Amount{}).FromJSON(tc.input)
+			_, err := (&Amount{}).FromJSON(tc.input, EncodeContext{})
 			require.Error(t, err)
 			require.Regexp(t, tc.expErr, err.Error())
 		})
@@ -1636,5 +1636,63 @@ func TestSerializeXRPAmountOutOfRange(t *testing.T) {
 				require.Nil(t, encoded)
 			})
 		}
+	}
+}
+
+func TestAmount_FromJSON_FeeAmountDelta(t *testing.T) {
+	tests := []struct {
+		name      string
+		input     any
+		ctx       EncodeContext
+		expected  []byte
+		expectErr error
+	}{
+		{
+			name:     "FeeAmountDelta accepts negative native drops",
+			input:    "-10",
+			ctx:      EncodeContext{FieldName: "FeeAmountDelta"},
+			expected: []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0a},
+		},
+		{
+			name:     "FeeAmountDelta accepts positive native drops",
+			input:    "10",
+			ctx:      EncodeContext{FieldName: "FeeAmountDelta"},
+			expected: []byte{0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0a},
+		},
+		{
+			name:     "FeeAmountDelta normalizes negative zero",
+			input:    "-0",
+			ctx:      EncodeContext{FieldName: "FeeAmountDelta"},
+			expected: []byte{0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+		},
+		{
+			name: "FeeAmountDelta rejects IOU map",
+			input: map[string]any{
+				"value":    "10",
+				"currency": "USD",
+				"issuer":   "rweYz56rfmQ98cAdRaeTxQS9wVMGnrdsFp",
+			},
+			ctx:       EncodeContext{FieldName: "FeeAmountDelta"},
+			expectErr: errInvalidAmountType,
+		},
+		{
+			name:      "default context rejects negative native drops",
+			input:     "-10",
+			ctx:       EncodeContext{},
+			expectErr: &InvalidAmountError{Amount: "-10"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			actual, err := (&Amount{}).FromJSON(tc.input, tc.ctx)
+			if tc.expectErr != nil {
+				require.Equal(t, tc.expectErr, err)
+				require.Nil(t, actual)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.expected, actual)
+		})
 	}
 }

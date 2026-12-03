@@ -80,7 +80,7 @@ func TestSTArrayFromJson(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			st := STArray{}
-			got, err := st.FromJSON(tc.input)
+			got, err := st.FromJSON(tc.input, EncodeContext{})
 
 			if tc.expectedErr != nil {
 				require.EqualError(t, err, tc.expectedErr.Error())

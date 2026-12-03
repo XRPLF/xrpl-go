@@ -14,7 +14,7 @@ type UInt32 struct{}
 
 // FromJSON converts a JSON value into a serialized byte slice representing a 32-bit unsigned integer.
 // The input value is assumed to be an integer. If the serialization fails, an error is returned.
-func (u *UInt32) FromJSON(value any) ([]byte, error) {
+func (u *UInt32) FromJSON(value any, _ EncodeContext) ([]byte, error) {
 	val, ok := typecheck.ToUint32(value)
 	if !ok {
 		return nil, ErrUInt32OutOfRange

@@ -7,6 +7,16 @@ import (
 	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
 )
 
+// EncodeContext describes the field being written. Its zero value encodes a root
+// object or a standalone field without field-specific rules.
+type EncodeContext struct {
+	// FieldName selects field-specific JSON encoding rules, such as decimal UInt64
+	// MPT amounts or signed FeeAmountDelta native XRP amounts.
+	FieldName string
+	// depth tracks container nesting internally so callers cannot bypass maxNestingDepth.
+	depth int
+}
+
 // DecodeContext describes the field being read. Its zero value decodes a root
 // object or a standalone fixed-width value.
 type DecodeContext struct {
@@ -21,7 +31,7 @@ type DecodeContext struct {
 
 // SerializedType converts between a JSON value and its binary representation.
 type SerializedType interface {
-	FromJSON(json any) ([]byte, error)
+	FromJSON(json any, ctx EncodeContext) ([]byte, error)
 	ToJSON(parser interfaces.BinaryParser, ctx DecodeContext) (any, error)
 }
 

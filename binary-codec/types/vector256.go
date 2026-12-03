@@ -37,7 +37,7 @@ type Vector256 struct{}
 // FromJSON converts a JSON value into a serialized byte slice representing a Vector256.
 // The input value is assumed to be an array of strings representing Hash256 values.
 // If the serialization fails, an error is returned.
-func (v *Vector256) FromJSON(json any) ([]byte, error) {
+func (v *Vector256) FromJSON(json any, _ EncodeContext) ([]byte, error) {
 	var strSlice []string
 
 	switch val := json.(type) {
@@ -70,7 +70,7 @@ func (v *Vector256) FromJSON(json any) ([]byte, error) {
 func vector256FromValue(value []string) ([]byte, error) {
 	b := make([]byte, 0)
 	for _, s := range value {
-		hash256, err := NewHash256().FromJSON(s)
+		hash256, err := NewHash256().FromJSON(s, EncodeContext{})
 		if err != nil {
 			return nil, err
 		}

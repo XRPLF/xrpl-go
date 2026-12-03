@@ -25,7 +25,7 @@ func (u *UInt16) checkRange(value int64) error {
 // FromJSON converts a JSON value into a serialized byte slice representing a 16-bit unsigned integer.
 // If the input value has a string underlying type, it is treated as a transaction type or ledger entry type name.
 // The method returns an error when the name does not have a corresponding type code.
-func (u *UInt16) FromJSON(value any) ([]byte, error) {
+func (u *UInt16) FromJSON(value any, _ EncodeContext) ([]byte, error) {
 	if stringValue, ok := typecheck.ToString(value); ok {
 		tc, err := definitions.Get().GetTransactionTypeCodeByTransactionTypeName(stringValue)
 		if err != nil {

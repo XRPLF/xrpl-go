@@ -134,7 +134,7 @@ func TestCurrency_FromJSON(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			currency := &Currency{}
-			actual, err := currency.FromJSON(tc.input)
+			actual, err := currency.FromJSON(tc.input, EncodeContext{})
 
 			if tc.err != nil {
 				require.Error(t, err)

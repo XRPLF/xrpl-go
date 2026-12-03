@@ -36,7 +36,7 @@ func TestVector256_FromJson(t *testing.T) {
 
 	for _, tc := range testcases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := (&Vector256{}).FromJSON(tc.input)
+			got, err := (&Vector256{}).FromJSON(tc.input, EncodeContext{})
 			if tc.err != nil {
 				require.Error(t, err)
 				require.Equal(t, tc.err, err)

@@ -62,7 +62,7 @@ func (h hash) getLength() int {
 
 // FromJSON method for hash converts a hexadecimal string from JSON to a byte array.
 // It returns an error if the conversion fails or the length of the decoded byte array is not as expected.
-func (h hash) FromJSON(json any) ([]byte, error) {
+func (h hash) FromJSON(json any, _ EncodeContext) ([]byte, error) {
 	v, ok := json.(string)
 	if !ok {
 		return nil, &ErrInvalidHashType{}

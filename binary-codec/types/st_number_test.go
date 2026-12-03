@@ -130,7 +130,7 @@ func TestNumber_FromJSON_ToJSON_Roundtrip(t *testing.T) {
 			n := &Number{}
 
 			// FromJSON
-			encoded, err := n.FromJSON(tc.input)
+			encoded, err := n.FromJSON(tc.input, EncodeContext{})
 			require.NoError(t, err)
 			require.Len(t, encoded, 12, "encoded bytes should be 12 bytes")
 
@@ -184,7 +184,7 @@ func TestNumber_FromJSON_Errors(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			n := &Number{}
-			result, err := n.FromJSON(tc.input)
+			result, err := n.FromJSON(tc.input, EncodeContext{})
 			require.ErrorIs(t, err, tc.expectedErr)
 			require.Nil(t, result)
 		})
@@ -195,7 +195,7 @@ func TestNumber_HexRoundtrip(t *testing.T) {
 	defs := definitions.Get()
 	n := &Number{}
 
-	encoded, err := n.FromJSON("42.7")
+	encoded, err := n.FromJSON("42.7", EncodeContext{})
 	require.NoError(t, err)
 
 	// Convert to hex and back
@@ -260,7 +260,7 @@ func TestNumber_RoundTrip_Values(t *testing.T) {
 		t.Run(fmt.Sprintf("RoundTrip_%s", v), func(t *testing.T) {
 			n := &Number{}
 
-			encoded, err := n.FromJSON(v)
+			encoded, err := n.FromJSON(v, EncodeContext{})
 			require.NoError(t, err)
 			require.Len(t, encoded, 12)
 

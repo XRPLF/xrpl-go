@@ -34,7 +34,7 @@ var ErrInvalidPathSet = errors.New("invalid path set")
 
 // FromJSON attempts to serialize a path set from a JSON representation of a slice of paths to a byte array.
 // It returns the byte array representation of the path set, or an error if the provided json does not represent a valid path set.
-func (p PathSet) FromJSON(json any) ([]byte, error) {
+func (p PathSet) FromJSON(json any, _ EncodeContext) ([]byte, error) {
 	rawPaths, ok := json.([]any)
 	if !ok {
 		return nil, fmt.Errorf("%w: input is not a []any", ErrInvalidPathSet)

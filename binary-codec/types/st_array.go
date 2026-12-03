@@ -25,11 +25,7 @@ var ErrNotSTObjectInSTArray = errors.New("not STObject in STArray. Array fields 
 // FromJSON converts a JSON value, which must be a slice of JSON objects, to the
 // serialized form of the STArray, including the array end marker.
 // It returns an error if the JSON value is not a slice.
-func (t *STArray) FromJSON(json any) ([]byte, error) {
-	return arrayFromJSON(json, 0)
-}
-
-func arrayFromJSON(json any, depth int) ([]byte, error) {
+func (t *STArray) FromJSON(json any, ctx EncodeContext) ([]byte, error) {
 	switch v := json.(type) {
 	case []any:
 		json = v
@@ -45,7 +41,7 @@ func arrayFromJSON(json any, depth int) ([]byte, error) {
 	var sink []byte
 	for _, v := range json.([]any) {
 		st := NewSTObject(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get())))
-		b, err := st.fromJSON(v, nil, depth)
+		b, err := st.FromJSON(v, EncodeContext{depth: ctx.depth})
 		if err != nil {
 			return nil, err
 		}

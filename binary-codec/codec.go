@@ -93,7 +93,7 @@ func EncodeForMultisigning(json map[string]any, xrpAccountID string) (string, er
 func encodeForMultisigning(json map[string]any, xrpAccountID, prefix string) (string, error) {
 	st := &types.AccountID{}
 
-	suffix, err := st.FromJSON(xrpAccountID)
+	suffix, err := st.FromJSON(xrpAccountID, types.EncodeContext{})
 	if err != nil {
 		return "", err
 	}
@@ -163,13 +163,13 @@ func EncodeForSigningClaim(json map[string]any) (string, error) {
 		return "", ErrSigningClaimFieldNotFound
 	}
 
-	channel, err := types.NewHash256().FromJSON(json["Channel"])
+	channel, err := types.NewHash256().FromJSON(json["Channel"], types.EncodeContext{})
 	if err != nil {
 		return "", err
 	}
 
 	t := &types.Amount{}
-	amount, err := t.FromJSON(json["Amount"])
+	amount, err := t.FromJSON(json["Amount"], types.EncodeContext{})
 	if err != nil {
 		return "", err
 	}
@@ -218,32 +218,32 @@ func EncodeForSigningBatch(json map[string]any) (string, error) {
 	var result strings.Builder
 	result.WriteString(batchPrefix)
 
-	accountBytes, err := (&types.AccountID{}).FromJSON(json["account"])
+	accountBytes, err := (&types.AccountID{}).FromJSON(json["account"], types.EncodeContext{})
 	if err != nil {
 		return "", fmt.Errorf("encode BatchV1_1 account: %w", err)
 	}
 	result.WriteString(hex.EncodeToString(accountBytes))
 
-	sequenceBytes, err := (&types.UInt32{}).FromJSON(json["sequence"])
+	sequenceBytes, err := (&types.UInt32{}).FromJSON(json["sequence"], types.EncodeContext{})
 	if err != nil {
 		return "", fmt.Errorf("encode BatchV1_1 sequence: %w", err)
 	}
 	result.WriteString(hex.EncodeToString(sequenceBytes))
 
-	flagsBytes, err := (&types.UInt32{}).FromJSON(json["flags"])
+	flagsBytes, err := (&types.UInt32{}).FromJSON(json["flags"], types.EncodeContext{})
 	if err != nil {
 		return "", fmt.Errorf("encode BatchV1_1 flags: %w", err)
 	}
 	result.WriteString(hex.EncodeToString(flagsBytes))
 
-	txIDsLengthBytes, err := (&types.UInt32{}).FromJSON(uint32(txIDsLength))
+	txIDsLengthBytes, err := (&types.UInt32{}).FromJSON(uint32(txIDsLength), types.EncodeContext{})
 	if err != nil {
 		return "", fmt.Errorf("encode BatchV1_1 txIDs length: %w", err)
 	}
 	result.WriteString(hex.EncodeToString(txIDsLengthBytes))
 
 	for i, txID := range txIDs {
-		txIDBytes, err := types.NewHash256().FromJSON(txID)
+		txIDBytes, err := types.NewHash256().FromJSON(txID, types.EncodeContext{})
 		if err != nil {
 			return "", fmt.Errorf("encode BatchV1_1 txIDs[%d]: %w", i, err)
 		}
@@ -251,7 +251,7 @@ func EncodeForSigningBatch(json map[string]any) (string, error) {
 	}
 
 	if hasBatchAccount {
-		batchAccountBytes, err := (&types.AccountID{}).FromJSON(batchAccount)
+		batchAccountBytes, err := (&types.AccountID{}).FromJSON(batchAccount, types.EncodeContext{})
 		if err != nil {
 			return "", fmt.Errorf("encode BatchV1_1 batchAccount: %w", err)
 		}
@@ -259,7 +259,7 @@ func EncodeForSigningBatch(json map[string]any) (string, error) {
 	}
 
 	if hasSignerAccount {
-		signerAccountBytes, err := (&types.AccountID{}).FromJSON(signerAccount)
+		signerAccountBytes, err := (&types.AccountID{}).FromJSON(signerAccount, types.EncodeContext{})
 		if err != nil {
 			return "", fmt.Errorf("encode BatchV1_1 signerAccount: %w", err)
 		}

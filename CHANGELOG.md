@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### binary-codec
 
+- `types.SerializedType.FromJSON` now takes a `types.EncodeContext`. Pass `types.EncodeContext{}` for a root object or a standalone field, or set `FieldName` for field-specific encoding rules such as decimal `UInt64` MPT amounts or signed `FeeAmountDelta` native XRP amounts. Implementations of `SerializedType` must update their method signature.
 - `types.SerializedType.ToJSON` now takes a `types.DecodeContext`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
 
 #### dependencies

@@ -40,7 +40,7 @@ type Issue struct{}
 // FromJSON parses a classic address string and returns the corresponding AccountID byte slice.
 // It uses the addresscodec package to decode the classic address.
 // If the input is not a valid classic address, it returns an error.
-func (i *Issue) FromJSON(json any) ([]byte, error) {
+func (i *Issue) FromJSON(json any, _ EncodeContext) ([]byte, error) {
 	if !i.isIssueObject(json) {
 		return nil, ErrInvalidIssueObject
 	}
@@ -88,7 +88,7 @@ func (i *Issue) FromJSON(json any) ([]byte, error) {
 
 	currencyCodec := &Currency{}
 
-	currencyBytes, err := currencyCodec.FromJSON(currency)
+	currencyBytes, err := currencyCodec.FromJSON(currency, EncodeContext{})
 	if err != nil {
 		return nil, err
 	}

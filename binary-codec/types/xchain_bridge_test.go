@@ -140,7 +140,7 @@ func TestXChainBridge_FromJson(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			xcb := &XChainBridge{}
-			got, err := xcb.FromJSON(tc.json)
+			got, err := xcb.FromJSON(tc.json, EncodeContext{})
 			if !errors.Is(err, tc.err) {
 				t.Errorf("FromJson() error = %v, want %v", err.Error(), tc.err.Error())
 			}

@@ -125,10 +125,17 @@ func (e *InvalidCodeError) Error() string {
 // Amount is a struct that represents an XRPL Amount.
 type Amount struct{}
 
-var _ fieldAwareEncoder = (*Amount)(nil)
+// FromJSON serializes an XRPL Amount (native XRP, issued currency, or MPT) from JSON to bytes.
+// When ctx.FieldName is "FeeAmountDelta", only native XRP drop strings (optionally negative) are accepted.
+func (a *Amount) FromJSON(value any, ctx EncodeContext) ([]byte, error) {
+	if ctx.FieldName == "FeeAmountDelta" {
+		native, ok := value.(string)
+		if !ok {
+			return nil, errInvalidAmountType
+		}
+		return serializeXRPAmount(native, true)
+	}
 
-// FromJSON serializes an issued currency amount to its bytes representation from JSON.
-func (a *Amount) FromJSON(value any) ([]byte, error) {
 	switch v := value.(type) {
 	case string:
 		return serializeXRPAmount(v, false)
@@ -173,19 +180,6 @@ func (a *Amount) FromJSON(value any) ([]byte, error) {
 
 	default:
 		return nil, errInvalidAmountType
-	}
-}
-
-func (a *Amount) fromJSONForField(value any, fieldName string) ([]byte, error) {
-	switch fieldName {
-	case "FeeAmountDelta":
-		native, ok := value.(string)
-		if !ok {
-			return nil, errInvalidAmountType
-		}
-		return serializeXRPAmount(native, true)
-	default:
-		return a.FromJSON(value)
 	}
 }
 
