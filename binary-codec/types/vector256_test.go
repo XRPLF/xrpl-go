@@ -81,6 +81,14 @@ func TestVector256_ToJson(t *testing.T) {
 			output: []string{"73734B611DDA23D3F5F62E20A173B78AB8406AC5015094DA53F53D39B9EDB06C"},
 			err:    nil,
 		},
+		{
+			name: "pass - empty vector256",
+			malleate: func(t *testing.T) (interfaces.BinaryParser, []int) {
+				return serdes.NewBinaryParser([]byte{}, defs), []int{0}
+			},
+			output: []string{},
+			err:    nil,
+		},
 	}
 
 	for _, tc := range testcases {

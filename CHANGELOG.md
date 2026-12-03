@@ -94,6 +94,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - `DefinitionFormatField.Validate` errors now start with `server_definitions: invalid format field: `.
 
+#### xrpl/rpc, xrpl/websocket
+
+- `ErrMissingTxSignatureOrSigningPubKey`, `ErrNilTransaction`, `ErrMissingLastLedgerSequenceInTransaction`, `ErrMissingWallet`, `ErrMissingAccountInTransaction`, `ErrInvalidFulfillmentLength`, `ErrFeeFieldMissing`, `ErrCannotFundWalletWithoutClassicAddress`, `ErrFundWalletBalanceNotUpdated`, `ErrCouldNotFetchLoanBroker`, and `ErrCounterpartyRequired` now share values across both clients, so `errors.Is` matches an error raised by either client. `websocket.ErrCannotFundWalletWithoutClassicAddress` now returns `cannot fund wallet without a classic address` instead of `cannot fund a wallet without a classic address`, matching `rpc`.
+
 ### Fixed
 
 #### address-codec
@@ -104,9 +108,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Encode and Decode return an error for fields nested deeper than xrpld's limit of 10.
 - Blob fields return an error for non-string JSON values.
+- Empty Vector256 fields decode to JSON arrays and can be encoded again after a JSON round trip.
 
 #### dependencies
 
+- Updated `github.com/gorilla/websocket` to the fixed revision for [GO-2026-6278](https://pkg.go.dev/vuln/GO-2026-6278).
 - Upgraded `golang.org/x/crypto` from v0.54.0 to v0.56.0 to include upstream security fixes (GO-2026-6303, GO-2026-6354, GO-2026-6355).
 
 #### xrpl/rpc
