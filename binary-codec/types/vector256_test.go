@@ -58,7 +58,7 @@ func TestVector256_ToJson(t *testing.T) {
 		err      error
 	}{
 		{
-			name: "missing length prefix",
+			name: "fail - missing length prefix",
 			malleate: func(t *testing.T) (interfaces.BinaryParser, DecodeContext) {
 				return testutil.NewMockBinaryParser(gomock.NewController(t)), DecodeContext{}
 			},
@@ -83,8 +83,8 @@ func TestVector256_ToJson(t *testing.T) {
 		},
 		{
 			name: "pass - empty vector256",
-			malleate: func(t *testing.T) (interfaces.BinaryParser, []int) {
-				return serdes.NewBinaryParser([]byte{}, defs), []int{0}
+			malleate: func(t *testing.T) (interfaces.BinaryParser, DecodeContext) {
+				return serdes.NewBinaryParser([]byte{}, defs), DecodeContext{Length: new(0)}
 			},
 			output: []string{},
 			err:    nil,
@@ -111,8 +111,7 @@ func TestVector256_EmptyField(t *testing.T) {
 	parser := serdes.NewBinaryParser([]byte{0x11}, definitions.Get())
 	got, err := (&Vector256{}).ToJSON(parser, DecodeContext{Length: new(0)})
 	require.NoError(t, err)
-	require.IsType(t, []string{}, got)
-	require.Empty(t, got)
+	require.Equal(t, []string{}, got)
 	next, err := parser.ReadByte()
 	require.NoError(t, err)
 	require.Equal(t, byte(0x11), next)

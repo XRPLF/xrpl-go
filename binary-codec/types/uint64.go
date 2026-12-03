@@ -79,7 +79,7 @@ func (u *UInt64) fromJSON(value any, base int) ([]byte, error) {
 }
 
 // ToJSON reads an 8-byte UInt64 and returns its JSON string representation.
-// MPT amount fields use decimal. An unnamed UInt64 uses hexadecimal.
+// MPT amount fields use decimal. Other fields use hexadecimal.
 func (u *UInt64) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, error) {
 	b, err := p.ReadBytes(8)
 	if err != nil {

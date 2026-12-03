@@ -197,9 +197,8 @@ func TestXChainBridge_ToJson(t *testing.T) {
 		{
 			name:  "No length prefix",
 			input: []byte{83, 223, 129, 195, 127, 70, 21, 146, 66, 247, 202, 145, 99, 224, 159, 4, 64, 41, 204, 18, 83, 223, 129, 195, 127, 70, 21, 146, 66, 247, 202, 145, 99, 224, 159, 4, 64, 41, 204, 18, 83, 223, 129, 195, 127, 70, 21, 146, 66, 247, 202, 145, 99, 224, 159, 4, 64, 41, 204, 18, 83, 223, 129, 195, 127, 70, 21, 146, 66, 247, 202, 145, 99, 224, 159, 4, 64, 41, 204, 18},
-
-			want: nil,
-			err:  ErrNoLengthPrefix,
+			want:  nil,
+			err:   ErrNoLengthPrefix,
 			setup: func(t *testing.T) (*XChainBridge, interfaces.BinaryParser) {
 				return &XChainBridge{}, nil
 			},

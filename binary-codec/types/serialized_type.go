@@ -18,9 +18,6 @@ type DecodeContext struct {
 	depth  int
 }
 
-// Depth is the nesting level of this field, starting at zero for the root.
-func (c DecodeContext) Depth() int { return c.depth }
-
 // SerializedType converts between a JSON value and its binary representation.
 type SerializedType interface {
 	FromJSON(json any) ([]byte, error)
