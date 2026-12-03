@@ -29,6 +29,13 @@ func TestPublicClientErrorIdentity(t *testing.T) {
 	require.ErrorIs(t, rpc.ErrFundWalletBalanceNotUpdated, websocket.ErrFundWalletBalanceNotUpdated)
 	require.ErrorIs(t, rpc.ErrCouldNotFetchLoanBroker, websocket.ErrCouldNotFetchLoanBroker)
 	require.ErrorIs(t, rpc.ErrCounterpartyRequired, websocket.ErrCounterpartyRequired)
+	require.ErrorIs(t, rpc.ErrRawTransactionsFieldMissing, websocket.ErrRawTransactionsFieldMissing)
+	require.ErrorIs(t, rpc.ErrRawTransactionFieldMissing, websocket.ErrRawTransactionFieldMissing)
+	require.ErrorIs(t, rpc.ErrCouldNotGetBaseFeeXrp, websocket.ErrCouldNotGetBaseFeeXrp)
+	require.ErrorIs(t, rpc.ErrCouldNotFetchOwnerReserve, websocket.ErrCouldNotFetchOwnerReserve)
+	require.ErrorIs(t, rpc.ErrLoanBrokerIDRequired, websocket.ErrLoanBrokerIDRequired)
+	require.ErrorIs(t, rpc.ErrCouldNotFetchLoanBrokerOwner, websocket.ErrCouldNotFetchLoanBrokerOwner)
+	require.EqualError(t, websocket.ErrCannotFundWalletWithoutClassicAddress, "cannot fund wallet without a classic address")
 }
 
 func TestAccountDeleteErrorCompatibility(t *testing.T) {

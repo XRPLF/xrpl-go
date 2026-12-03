@@ -102,8 +102,6 @@ var (
 	ErrMissingAccountInTransaction = errors.New("missing Account in transaction")
 	// ErrInvalidFulfillmentLength is returned when the fulfillment length is invalid.
 	ErrInvalidFulfillmentLength = errors.New("invalid fulfillment length")
-	// ErrCouldNotFetchLoanBroker is returned when the LoanBroker cannot be fetched.
-	ErrCouldNotFetchLoanBroker = errors.New("could not fetch LoanBroker")
 	// ErrInvalidSignedTransaction indicates that transaction signing fields do not
 	// form a complete single-sign, multisign, or permitted inner-Batch structure.
 	ErrInvalidSignedTransaction = errors.New("transaction has an invalid signed form")
@@ -173,6 +171,8 @@ var (
 	// ErrLoanBrokerIDRequired is returned when LoanBrokerID is required but not
 	// provided.
 	ErrLoanBrokerIDRequired = errors.New("LoanBrokerID is required for LoanSet transaction")
+	// ErrCouldNotFetchLoanBroker is returned when the LoanBroker cannot be fetched.
+	ErrCouldNotFetchLoanBroker = errors.New("could not fetch LoanBroker")
 	// ErrCouldNotFetchLoanBrokerOwner is returned when the Owner field cannot be
 	// extracted from LoanBroker.
 	ErrCouldNotFetchLoanBrokerOwner = errors.New("could not fetch LoanBroker Owner")
