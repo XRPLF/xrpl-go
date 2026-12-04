@@ -2,8 +2,8 @@
 package types
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // BookOffer represents an orderbook offer ledger entry, including metadata such as flags, owner, and amounts to get and pay.

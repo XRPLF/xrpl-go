@@ -2,10 +2,10 @@
 package v1
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	ledgertypesv1 "github.com/Peersyst/xrpl-go/xrpl/queries/ledger/v1/types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/version"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	ledgertypesv1 "github.com/Patel-Raj11/xrpl-go/xrpl/queries/ledger/v1/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/version"
 )
 
 // ############################################################################

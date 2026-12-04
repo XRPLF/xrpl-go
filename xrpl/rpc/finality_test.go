@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Peersyst/xrpl-go/xrpl/rpc/testutil"
-	rpctypes "github.com/Peersyst/xrpl-go/xrpl/rpc/types"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/rpc/testutil"
+	rpctypes "github.com/Patel-Raj11/xrpl-go/xrpl/rpc/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/wallet"
 	"github.com/stretchr/testify/require"
 )
 

@@ -1,15 +1,15 @@
 package integration
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/common"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/account"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/amm"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/server"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/transactions"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/account"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/amm"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/ledger"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/server"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/transactions"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/wallet"
 )
 
 // FaucetProvider provides faucet funding for wallets in integration tests.

@@ -5,8 +5,8 @@ package builder
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/confidential/elgamal"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/confidential/elgamal"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
 

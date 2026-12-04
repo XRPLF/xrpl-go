@@ -4,9 +4,9 @@
 package types
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	transactions "github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	transactions "github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // OrderBook specifies the currencies and optional filters for subscribing to an order book stream.

@@ -1,6 +1,6 @@
 package ledger
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 
 const (
 	// LsfAccepted if enabled, the subject of the credential has accepted the credential.

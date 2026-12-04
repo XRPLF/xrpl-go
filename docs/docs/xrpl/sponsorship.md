@@ -19,7 +19,7 @@ Do not modify or autofill the transaction after signing. For pre-funded sponsors
 
 Sponsor helpers accept flattened transaction maps or encoded blobs. They return new maps without changing the inputs. Errors return no partial result.
 
-Use `SignAsSponsor` for maps or `SignAsSponsorBlob` for encoded input. Use `CombineSponsorSigners` or `CombineSponsorSignersBlob` for independent multisigner fragments. `AddPreFundedSponsor` prepares the unsigned pre-funded flow. See the [wallet API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/wallet) for signatures and option types.
+Use `SignAsSponsor` for maps or `SignAsSponsorBlob` for encoded input. Use `CombineSponsorSigners` or `CombineSponsorSignersBlob` for independent multisigner fragments. `AddPreFundedSponsor` prepares the unsigned pre-funded flow. See the [wallet API reference](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/xrpl/wallet) for signatures and option types.
 
 Signing returns the transaction, final blob, and final hash. Combining returns the transaction and final blob. Use `hash.SignTxBlob(blob)` to calculate the combined hash.
 
@@ -78,6 +78,6 @@ A nil error means the preflight completed; read `SponsorshipValidation.Valid` an
 
 The check does not confirm that the sponsor account exists, which rippled requires even for a co-signed transaction, or that a co-signing sponsor's balance minus its reserve covers the fee when no entry pays it. It does not check that the fee includes the extra base fee rippled charges for each `SponsorSignature.Signers` entry, nor, for a co-signed inner Batch transaction, that the sponsor also signs the outer `Batch` through `BatchSigners`, which the inner transaction alone cannot show. It does not check `RemainingOwnerCount` either, because the client cannot know how many reserved objects the transaction creates; the entry is returned in `SponsorshipValidation.Sponsorship` for callers that do. rippled remains authoritative.
 
-Use `ValidateSponsorshipContext` when the lookup needs caller cancellation. See the [RPC preflight API](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/rpc#Client.ValidateSponsorship) or [WebSocket preflight API](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/websocket#Client.ValidateSponsorship) for the result type.
+Use `ValidateSponsorshipContext` when the lookup needs caller cancellation. See the [RPC preflight API](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/xrpl/rpc#Client.ValidateSponsorship) or [WebSocket preflight API](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/xrpl/websocket#Client.ValidateSponsorship) for the result type.
 
 See [submission and finality](/docs/xrpl/submission) for interpreting the validated result.

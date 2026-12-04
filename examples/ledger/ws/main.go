@@ -3,10 +3,10 @@ package main
 import (
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/xrpl/faucet"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	ledgerqueries "github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/faucet"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	ledgerqueries "github.com/Patel-Raj11/xrpl-go/xrpl/queries/ledger"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/websocket"
 )
 
 func main() {

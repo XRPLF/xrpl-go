@@ -7,13 +7,13 @@ import (
 	"net/http"
 	"testing"
 
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc/testutil"
-	rpctypes "github.com/Peersyst/xrpl-go/xrpl/rpc/types"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	transactiontypes "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
+	binarycodec "github.com/Patel-Raj11/xrpl-go/binary-codec"
+	clientinternal "github.com/Patel-Raj11/xrpl-go/xrpl/internal/client"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/rpc/testutil"
+	rpctypes "github.com/Patel-Raj11/xrpl-go/xrpl/rpc/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
+	transactiontypes "github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/wallet"
 	"github.com/stretchr/testify/require"
 )
 

@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	bctypes "github.com/Peersyst/xrpl-go/binary-codec/types"
-	ledger "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	addresscodec "github.com/Patel-Raj11/xrpl-go/address-codec"
+	bctypes "github.com/Patel-Raj11/xrpl-go/binary-codec/types"
+	ledger "github.com/Patel-Raj11/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
 

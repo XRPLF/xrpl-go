@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/types"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/types"
 	"github.com/stretchr/testify/require"
 )
 

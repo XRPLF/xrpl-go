@@ -8,12 +8,12 @@ import (
 	"math"
 	"strings"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/definitions"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/definitions"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/serdes"
-	"github.com/Peersyst/xrpl-go/binary-codec/types"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/serdes"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/types"
+	"github.com/Patel-Raj11/xrpl-go/pkg/hexutil"
+	"github.com/Patel-Raj11/xrpl-go/pkg/typecheck"
 )
 
 const (

@@ -1,6 +1,6 @@
 package ledger
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 
 // PermissionedDomain represents a ledger entry that describes a single permissioned domain instance.
 // You can create a permissioned domain by sending a PermissionedDomainSet transaction.

@@ -3,9 +3,9 @@ package builder
 import (
 	"fmt"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	addresscodec "github.com/Patel-Raj11/xrpl-go/address-codec"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // decodeBuilderAddress decodes an address field and rejects what a builder can never

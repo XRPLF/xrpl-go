@@ -1,4 +1,4 @@
-module github.com/Peersyst/xrpl-go
+module github.com/Patel-Raj11/xrpl-go
 
 go 1.26.11
 

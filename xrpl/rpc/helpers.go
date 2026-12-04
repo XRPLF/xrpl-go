@@ -11,19 +11,19 @@ import (
 	"net/http"
 	"strings"
 
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
-	account "github.com/Peersyst/xrpl-go/xrpl/queries/account"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
-	requests "github.com/Peersyst/xrpl-go/xrpl/queries/transactions"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
+	binarycodec "github.com/Patel-Raj11/xrpl-go/binary-codec"
+	account "github.com/Patel-Raj11/xrpl-go/xrpl/queries/account"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/ledger"
+	requests "github.com/Patel-Raj11/xrpl-go/xrpl/queries/transactions"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/wallet"
 
 	jsoniter "github.com/json-iterator/go"
 
-	commonconstants "github.com/Peersyst/xrpl-go/xrpl/common"
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
+	commonconstants "github.com/Patel-Raj11/xrpl-go/xrpl/common"
+	clientinternal "github.com/Patel-Raj11/xrpl-go/xrpl/internal/client"
 )
 
 const (

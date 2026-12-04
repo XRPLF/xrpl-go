@@ -2,9 +2,9 @@
 package server
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/server/types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/version"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/server/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/version"
 )
 
 // ############################################################################

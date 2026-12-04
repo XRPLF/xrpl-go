@@ -42,8 +42,8 @@ Every `Generate*Proof` helper verifies the proof it just produced before returni
 
 ## API references
 
-- [ElGamal](https://pkg.go.dev/github.com/Peersyst/xrpl-go/confidential/elgamal)
-- [Commitments](https://pkg.go.dev/github.com/Peersyst/xrpl-go/confidential/commitment)
-- [Proofs](https://pkg.go.dev/github.com/Peersyst/xrpl-go/confidential/proof)
+- [ElGamal](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/confidential/elgamal)
+- [Commitments](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/confidential/commitment)
+- [Proofs](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/confidential/proof)
 
 Protect encryption private keys and use fresh randomness for each independent operation. Shared randomness within one proof is an input relationship, not permission to reuse it across unrelated transactions.

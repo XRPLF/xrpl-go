@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/confidential/elgamal"
-	"github.com/Peersyst/xrpl-go/confidential/proof"
-	xrplhash "github.com/Peersyst/xrpl-go/xrpl/hash"
-	ledgerentries "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/confidential/elgamal"
+	"github.com/Patel-Raj11/xrpl-go/confidential/proof"
+	xrplhash "github.com/Patel-Raj11/xrpl-go/xrpl/hash"
+	ledgerentries "github.com/Patel-Raj11/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
 	"github.com/stretchr/testify/require"
 )
 

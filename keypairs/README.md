@@ -2,7 +2,7 @@
 
 Generate seeds, derive keypairs and addresses, and sign or verify messages for XRP Ledger accounts. The package supports Ed25519 and secp256k1.
 
-[Installation](../README.md#quick-start) · [Guide](https://xrplf.github.io/xrpl-go/docs/keypairs) · [API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/keypairs) · [Wallet guide](../xrpl/README.md#wallets-and-multisigning)
+[Installation](../README.md#quick-start) · [Guide](https://xrplf.github.io/xrpl-go/docs/keypairs) · [API reference](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/keypairs) · [Wallet guide](../xrpl/README.md#wallets-and-multisigning)
 
 Use [`xrpl/wallet`](../xrpl/wallet) for normal wallet management and transaction signing. Use `keypairs` when you need the lower-level operations directly.
 
@@ -19,9 +19,9 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/Peersyst/xrpl-go/keypairs"
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
-	"github.com/Peersyst/xrpl-go/pkg/random"
+	"github.com/Patel-Raj11/xrpl-go/keypairs"
+	"github.com/Patel-Raj11/xrpl-go/pkg/crypto"
+	"github.com/Patel-Raj11/xrpl-go/pkg/random"
 )
 
 func main() {

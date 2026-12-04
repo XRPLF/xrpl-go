@@ -5,11 +5,11 @@ package confidential
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/confidential/builder"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil/integration"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
+	"github.com/Patel-Raj11/xrpl-go/confidential/builder"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/rpc"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/testutil/integration"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/websocket"
 	"github.com/stretchr/testify/require"
 )
 

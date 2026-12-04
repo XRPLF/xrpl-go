@@ -2,7 +2,7 @@
 // revive:disable:var-naming
 package types
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 
 // QueueTransaction represents a transaction in the account queue, including fee and sequence details.
 type QueueTransaction struct {

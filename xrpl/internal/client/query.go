@@ -3,7 +3,7 @@ package client
 import (
 	"context"
 
-	"github.com/Peersyst/xrpl-go/pkg/decodehook"
+	"github.com/Patel-Raj11/xrpl-go/pkg/decodehook"
 	"github.com/go-viper/mapstructure/v2"
 )
 

@@ -1,6 +1,6 @@
 package types
 
-import "github.com/Peersyst/xrpl-go/pkg/typecheck"
+import "github.com/Patel-Raj11/xrpl-go/pkg/typecheck"
 
 const (
 	// MinCredentialTypeLength is the minimum length of a credential type in hex characters (1 byte = 2 hex characters).

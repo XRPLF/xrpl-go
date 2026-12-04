@@ -1,7 +1,7 @@
 package ledger
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // DepositPreauthObj tracks a preauthorization entry from one account to another.

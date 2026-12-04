@@ -3,11 +3,11 @@ package main
 import (
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
-	"github.com/Peersyst/xrpl-go/xrpl/faucet"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/account"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
+	"github.com/Patel-Raj11/xrpl-go/pkg/crypto"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/faucet"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/account"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/wallet"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/websocket"
 )
 
 func main() {

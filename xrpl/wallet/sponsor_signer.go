@@ -3,14 +3,14 @@ package wallet
 import (
 	"fmt"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
-	"github.com/Peersyst/xrpl-go/xrpl"
-	"github.com/Peersyst/xrpl-go/xrpl/hash"
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	addresscodec "github.com/Patel-Raj11/xrpl-go/address-codec"
+	binarycodec "github.com/Patel-Raj11/xrpl-go/binary-codec"
+	"github.com/Patel-Raj11/xrpl-go/pkg/typecheck"
+	"github.com/Patel-Raj11/xrpl-go/xrpl"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/hash"
+	clientinternal "github.com/Patel-Raj11/xrpl-go/xrpl/internal/client"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // SignAsSponsorOptions selects single signing or sponsor multisigning.

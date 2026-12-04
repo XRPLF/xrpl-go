@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/Peersyst/xrpl-go/xrpl/currency"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/currency"
 )
 
 func main() {
@@ -62,4 +62,4 @@ Choose rounding deliberately. `Ceil` rounds upward, while `RoundHalfUp` rounds t
 
 `ConvertStringToHex` and `ConvertHexToString` handle non-standard currency-code strings. They do not convert balances or exchange rates. See [XRPL currency formats](https://xrpl.org/docs/references/protocol/data-types/currency-formats) for XRP, issued-currency, and MPT representations.
 
-For transaction amount structs, use [transaction/types](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/transaction/types). For the complete arithmetic API, use [currency](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/currency).
+For transaction amount structs, use [transaction/types](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types). For the complete arithmetic API, use [currency](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/xrpl/currency).

@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Peersyst/xrpl-go/xrpl/common"
-	"github.com/Peersyst/xrpl-go/xrpl/faucet"
-	clientconfigtestutil "github.com/Peersyst/xrpl-go/xrpl/internal/clientconfig/testutil"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/faucet"
+	clientconfigtestutil "github.com/Patel-Raj11/xrpl-go/xrpl/internal/clientconfig/testutil"
 	"github.com/stretchr/testify/require"
 )
 

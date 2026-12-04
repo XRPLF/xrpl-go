@@ -6,9 +6,9 @@ package types
 import (
 	"slices"
 
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
-	"github.com/Peersyst/xrpl-go/xrpl/hash"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/pkg/typecheck"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/hash"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
 )
 
 // BatchSignable contains the fields used by a BatchV1_1 signature.

@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	ledgerentry "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	ledgerentry "github.com/Patel-Raj11/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // ErrInvalidEntrySelector is returned when a string-or-object selector does not

@@ -1,6 +1,6 @@
 package ledger
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 
 const (
 	// LsfOneOwnerCount if this flag is enabled, this SignerList counts as one item for purposes of the owner reserve

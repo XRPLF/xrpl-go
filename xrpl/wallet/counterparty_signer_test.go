@@ -6,11 +6,11 @@ import (
 	"maps"
 	"testing"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
-	"github.com/Peersyst/xrpl-go/keypairs"
-	"github.com/Peersyst/xrpl-go/xrpl/hash"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	addresscodec "github.com/Patel-Raj11/xrpl-go/address-codec"
+	binarycodec "github.com/Patel-Raj11/xrpl-go/binary-codec"
+	"github.com/Patel-Raj11/xrpl-go/keypairs"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/hash"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

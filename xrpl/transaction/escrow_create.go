@@ -3,9 +3,9 @@ package transaction
 import (
 	"encoding/json"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	addresscodec "github.com/Patel-Raj11/xrpl-go/address-codec"
+	"github.com/Patel-Raj11/xrpl-go/pkg/typecheck"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // EscrowCreate sequesters XRP until the escrow process either finishes or is canceled.

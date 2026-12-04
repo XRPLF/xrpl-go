@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Peersyst/xrpl-go/xrpl/common"
-	"github.com/Peersyst/xrpl-go/xrpl/internal/clientconfig"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/internal/clientconfig"
 )
 
 const defaultMaxResponseSize int64 = 64 * 1024 * 1024

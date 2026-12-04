@@ -24,7 +24,7 @@ For v0 releases, the minor component identifies breaking release lines. Use the 
 When confidential needs a newer core API, publish core first. Then, from `confidential/`, update the dependency:
 
 ```bash
-GOWORK=off go get github.com/Peersyst/xrpl-go@vX.Y.Z
+GOWORK=off go get github.com/Patel-Raj11/xrpl-go@vX.Y.Z
 GOWORK=off go mod tidy
 ```
 

@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"slices"
 
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
+	"github.com/Patel-Raj11/xrpl-go/pkg/hexutil"
+	"github.com/Patel-Raj11/xrpl-go/pkg/typecheck"
 )
 
 // MaxMPTokenMetadataByteLength is the maximum byte length for MPToken metadata (1024 bytes).

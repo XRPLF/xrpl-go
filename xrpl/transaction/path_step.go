@@ -1,7 +1,7 @@
 package transaction
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // PathStep represents a single step in a payment path, including optional account, currency, and issuer.

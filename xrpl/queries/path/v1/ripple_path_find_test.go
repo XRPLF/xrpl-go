@@ -3,10 +3,10 @@ package v1
 import (
 	"testing"
 
-	pathtypes "github.com/Peersyst/xrpl-go/xrpl/queries/path/types"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	pathtypes "github.com/Patel-Raj11/xrpl-go/xrpl/queries/path/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/testutil"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 func TestRipplePathFindRequest(t *testing.T) {

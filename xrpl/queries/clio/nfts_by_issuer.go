@@ -1,10 +1,10 @@
 package clio
 
 import (
-	cliotypes "github.com/Peersyst/xrpl-go/xrpl/queries/clio/types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/version"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	cliotypes "github.com/Patel-Raj11/xrpl-go/xrpl/queries/clio/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/version"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // ############################################################################

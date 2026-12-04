@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/definitions"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/definitions"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/types/interfaces"
+	"github.com/Patel-Raj11/xrpl-go/pkg/typecheck"
 )
 
 var (

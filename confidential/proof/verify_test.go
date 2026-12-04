@@ -5,9 +5,9 @@ package proof_test
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/confidential/elgamal"
-	"github.com/Peersyst/xrpl-go/confidential/proof"
-	"github.com/Peersyst/xrpl-go/pkg/mptsizes"
+	"github.com/Patel-Raj11/xrpl-go/confidential/elgamal"
+	"github.com/Patel-Raj11/xrpl-go/confidential/proof"
+	"github.com/Patel-Raj11/xrpl-go/pkg/mptsizes"
 	"github.com/stretchr/testify/require"
 )
 

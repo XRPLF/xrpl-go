@@ -1,6 +1,6 @@
 package ledger
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 
 // Ticket represents a ledger entry type that tracks an account sequence number reserved for future use.
 // You can create new tickets with a TicketCreate transaction.

@@ -6,8 +6,8 @@ import (
 	"encoding/binary"
 	"math"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/definitions"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/definitions"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/types/interfaces"
 )
 
 // UInt8 represents an 8-bit unsigned integer.

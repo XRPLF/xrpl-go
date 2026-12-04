@@ -87,4 +87,4 @@ See the [XRPL simulate method](https://xrpl.org/docs/references/http-websocket-a
 
 - [Sponsorship](/docs/xrpl/sponsorship) for preflight and sponsor signing.
 - [JSON-RPC](/docs/xrpl/rpc) and [WebSocket](/docs/xrpl/websocket) for configuration.
-- [Go RPC API](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/rpc) and [Go WebSocket API](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/websocket) for complete signatures. Use `xrpl/rpc/types` for RPC submission options and `xrpl/websocket/types` for WebSocket options.
+- [Go RPC API](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/xrpl/rpc) and [Go WebSocket API](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/xrpl/websocket) for complete signatures. Use `xrpl/rpc/types` for RPC submission options and `xrpl/websocket/types` for WebSocket options.

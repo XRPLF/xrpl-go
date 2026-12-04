@@ -8,9 +8,9 @@ import (
 	"sync"
 	"testing"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	addresscodec "github.com/Patel-Raj11/xrpl-go/address-codec"
+	clientinternal "github.com/Patel-Raj11/xrpl-go/xrpl/internal/client"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
 )

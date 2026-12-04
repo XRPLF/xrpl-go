@@ -3,7 +3,7 @@ package transaction
 import (
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 const (

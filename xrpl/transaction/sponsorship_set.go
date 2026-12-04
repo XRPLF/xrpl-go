@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/Peersyst/xrpl-go/xrpl/currency"
-	"github.com/Peersyst/xrpl-go/xrpl/flag"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/currency"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/flag"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 const (

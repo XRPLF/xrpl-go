@@ -3,7 +3,7 @@ package builder
 import (
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
 )
 
 // BuildMergeInboxParams holds minimal inputs for BuildMergeInbox.

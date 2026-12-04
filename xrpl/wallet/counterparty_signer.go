@@ -3,10 +3,10 @@ package wallet
 import (
 	"maps"
 
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
-	"github.com/Peersyst/xrpl-go/xrpl"
-	"github.com/Peersyst/xrpl-go/xrpl/hash"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	binarycodec "github.com/Patel-Raj11/xrpl-go/binary-codec"
+	"github.com/Patel-Raj11/xrpl-go/xrpl"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/hash"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
 )
 
 // SignLoanSetByCounterpartyOptions configures how the counterparty signs a LoanSet transaction.

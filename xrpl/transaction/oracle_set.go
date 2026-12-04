@@ -1,7 +1,7 @@
 package transaction
 
 import (
-	ledger "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
+	ledger "github.com/Patel-Raj11/xrpl-go/xrpl/ledger-entry-types"
 )
 
 const (

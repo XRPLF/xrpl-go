@@ -1,8 +1,8 @@
 package transaction
 
 import (
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/pkg/typecheck"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // CheckCash transaction attempts to redeem a Check object in the ledger to receive up to the amount authorized by the corresponding CheckCreate transaction.

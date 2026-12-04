@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
+	addresscodec "github.com/Patel-Raj11/xrpl-go/address-codec"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/types/interfaces"
 )
 
 // AccountID struct represents an account ID.

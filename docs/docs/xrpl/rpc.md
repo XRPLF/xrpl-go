@@ -2,7 +2,7 @@
 
 Use the JSON-RPC client for HTTP queries and transaction submission. Choose [WebSocket](/docs/xrpl/websocket) if you also need live subscriptions.
 
-[Go API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/rpc) · [Server API reference](https://xrpl.org/docs/references/http-websocket-apis/public-api-methods)
+[Go API reference](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/xrpl/rpc) · [Server API reference](https://xrpl.org/docs/references/http-websocket-apis/public-api-methods)
 
 ## Read an account
 
@@ -16,9 +16,9 @@ import (
 	"log"
 	"time"
 
-	"github.com/Peersyst/xrpl-go/xrpl/queries/account"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/account"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/rpc"
 )
 
 func main() {

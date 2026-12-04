@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
-	bctypes "github.com/Peersyst/xrpl-go/binary-codec/types"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	addresscodec "github.com/Patel-Raj11/xrpl-go/address-codec"
+	binarycodec "github.com/Patel-Raj11/xrpl-go/binary-codec"
+	bctypes "github.com/Patel-Raj11/xrpl-go/binary-codec/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
 

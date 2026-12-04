@@ -3,7 +3,7 @@
 //revive:disable:var-naming
 package interfaces
 
-import "github.com/Peersyst/xrpl-go/binary-codec/definitions"
+import "github.com/Patel-Raj11/xrpl-go/binary-codec/definitions"
 
 // Definitions provides methods to look up and create XRPL field definitions by name or header.
 type Definitions interface {

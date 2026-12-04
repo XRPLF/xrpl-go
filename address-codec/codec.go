@@ -5,8 +5,8 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 
-	"github.com/Peersyst/xrpl-go/address-codec/interfaces"
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
+	"github.com/Patel-Raj11/xrpl-go/address-codec/interfaces"
+	"github.com/Patel-Raj11/xrpl-go/pkg/crypto"
 )
 
 const (

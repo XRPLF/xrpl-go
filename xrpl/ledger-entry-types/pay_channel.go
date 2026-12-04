@@ -1,6 +1,6 @@
 package ledger
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 
 // PayChannel represents a ledger entry for a payment channel (added by the PayChan amendment).
 type PayChannel struct {

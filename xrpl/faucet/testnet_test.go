@@ -3,8 +3,8 @@ package faucet
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
+	"github.com/Patel-Raj11/xrpl-go/pkg/crypto"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/wallet"
 )
 
 // Note: This test interacts with the actual Testnet faucet.

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
-	codectypes "github.com/Peersyst/xrpl-go/binary-codec/types"
-	ledger "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
+	binarycodec "github.com/Patel-Raj11/xrpl-go/binary-codec"
+	codectypes "github.com/Patel-Raj11/xrpl-go/binary-codec/types"
+	ledger "github.com/Patel-Raj11/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

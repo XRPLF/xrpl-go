@@ -1,7 +1,7 @@
 //revive:disable:var-naming
 package types
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 
 // FeeLevels represents the network fee levels returned by the server.
 type FeeLevels struct {

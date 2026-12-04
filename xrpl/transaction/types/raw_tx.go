@@ -2,8 +2,8 @@
 package types
 
 import (
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
-	"github.com/Peersyst/xrpl-go/xrpl/flag"
+	"github.com/Patel-Raj11/xrpl-go/pkg/typecheck"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/flag"
 )
 
 // RawTransaction represents the wrapper structure for a transaction within a Batch.

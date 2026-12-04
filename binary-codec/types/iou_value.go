@@ -3,7 +3,7 @@ package types
 import (
 	"strings"
 
-	bigdecimal "github.com/Peersyst/xrpl-go/pkg/big-decimal"
+	bigdecimal "github.com/Patel-Raj11/xrpl-go/pkg/big-decimal"
 )
 
 // XRPL token (IOU) amounts are decimal strings encoded as a sign plus

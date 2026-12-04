@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/types/interfaces"
 )
 
 // Number represents the XRPL Number type (also known as STNumber in JS).

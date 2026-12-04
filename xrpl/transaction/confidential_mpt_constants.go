@@ -1,8 +1,8 @@
 package transaction
 
 import (
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
-	"github.com/Peersyst/xrpl-go/pkg/mptsizes"
+	"github.com/Patel-Raj11/xrpl-go/pkg/crypto"
+	"github.com/Patel-Raj11/xrpl-go/pkg/mptsizes"
 )
 
 // Every length here is hex-encoded, so twice the byte size mpt-crypto emits. Deriving them

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/server"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/version"
+	clientinternal "github.com/Patel-Raj11/xrpl-go/xrpl/internal/client"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/server"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/version"
 	"github.com/stretchr/testify/require"
 )
 

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	streamtypes "github.com/Peersyst/xrpl-go/xrpl/queries/subscription/types"
+	streamtypes "github.com/Patel-Raj11/xrpl-go/xrpl/queries/subscription/types"
 	"github.com/stretchr/testify/require"
 )
 

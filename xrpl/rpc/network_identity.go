@@ -4,8 +4,8 @@ import (
 	"context"
 	"sync"
 
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/server"
+	clientinternal "github.com/Patel-Raj11/xrpl-go/xrpl/internal/client"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/server"
 )
 
 type networkIdentityState struct {

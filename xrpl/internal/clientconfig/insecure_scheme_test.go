@@ -3,8 +3,8 @@ package clientconfig_test
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/internal/clientconfig"
-	clientconfigtestutil "github.com/Peersyst/xrpl-go/xrpl/internal/clientconfig/testutil"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/internal/clientconfig"
+	clientconfigtestutil "github.com/Patel-Raj11/xrpl-go/xrpl/internal/clientconfig/testutil"
 	"github.com/stretchr/testify/require"
 )
 

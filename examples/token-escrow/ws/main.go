@@ -4,20 +4,20 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
-	"github.com/Peersyst/xrpl-go/xrpl/currency"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
+	"github.com/Patel-Raj11/xrpl-go/pkg/crypto"
+	"github.com/Patel-Raj11/xrpl-go/pkg/typecheck"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/currency"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/websocket"
 
-	"github.com/Peersyst/xrpl-go/xrpl/faucet"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
-	txrequests "github.com/Peersyst/xrpl-go/xrpl/queries/transactions"
-	rippleTime "github.com/Peersyst/xrpl-go/xrpl/time"
-	transactions "github.com/Peersyst/xrpl-go/xrpl/transaction"
-	txnTypes "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
-	wstypes "github.com/Peersyst/xrpl-go/xrpl/websocket/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/faucet"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/ledger"
+	txrequests "github.com/Patel-Raj11/xrpl-go/xrpl/queries/transactions"
+	rippleTime "github.com/Patel-Raj11/xrpl-go/xrpl/time"
+	transactions "github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
+	txnTypes "github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/wallet"
+	wstypes "github.com/Patel-Raj11/xrpl-go/xrpl/websocket/types"
 )
 
 func main() {

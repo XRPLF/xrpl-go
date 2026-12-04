@@ -112,8 +112,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 func main() {
@@ -152,7 +152,7 @@ This constructs a transaction but does not sign or submit it. Continue with the 
 
 Decoding accepts both long-form and compact-form JSON keys. Encoding uses compact keys with stable ordering. `ValidateMPTokenMetadata` checks hex/JSON syntax, the 1024-byte limit, required fields, allowed keys and values, and field-count limits. It returns `MPTokenMetadataValidationErrors` containing the validation failures.
 
-See the [Go metadata types](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/transaction/types#ParsedMPTokenMetadata) for fields and the [XLS-89 schema](https://xls.xrpl.org/xls/XLS-0089-multi-purpose-token-metadata-schema.html) for requirements and enum values. In particular, `AssetClass: "rwa"` requires an asset subclass.
+See the [Go metadata types](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types#ParsedMPTokenMetadata) for fields and the [XLS-89 schema](https://xls.xrpl.org/xls/XLS-0089-multi-purpose-token-metadata-schema.html) for requirements and enum values. In particular, `AssetClass: "rwa"` requires an asset subclass.
 
 ## Protocol reference
 

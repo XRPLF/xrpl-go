@@ -7,7 +7,7 @@ package testutil
 import (
 	reflect "reflect"
 
-	definitions "github.com/Peersyst/xrpl-go/binary-codec/definitions"
+	definitions "github.com/Patel-Raj11/xrpl-go/binary-codec/definitions"
 	gomock "github.com/golang/mock/gomock"
 )
 

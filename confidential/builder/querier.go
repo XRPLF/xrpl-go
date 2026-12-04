@@ -6,13 +6,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
-	xrplhash "github.com/Peersyst/xrpl-go/xrpl/hash"
-	ledgerentries "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/account"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/pkg/hexutil"
+	xrplhash "github.com/Patel-Raj11/xrpl-go/xrpl/hash"
+	ledgerentries "github.com/Patel-Raj11/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/account"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/ledger"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 const ledgerEntryNotFound = "entryNotFound"

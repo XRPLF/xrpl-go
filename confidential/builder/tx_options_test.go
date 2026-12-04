@@ -4,10 +4,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/confidential/elgamal"
-	"github.com/Peersyst/xrpl-go/confidential/proof"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/confidential/elgamal"
+	"github.com/Patel-Raj11/xrpl-go/confidential/proof"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
 	"github.com/stretchr/testify/require"
 )
 

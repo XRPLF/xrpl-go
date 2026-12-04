@@ -1,6 +1,6 @@
 package transaction
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 
 // TxMetadataBuilder contains all `meta` transaction response fields and
 // enables specific transaction metadata building.

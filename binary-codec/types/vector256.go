@@ -4,8 +4,8 @@ package types
 import (
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/types/interfaces"
+	"github.com/Patel-Raj11/xrpl-go/pkg/hexutil"
 )
 
 // HashLengthBytes is the byte length of a hash in Vector256.

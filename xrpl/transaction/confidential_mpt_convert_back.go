@@ -1,6 +1,6 @@
 package transaction
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 
 // ConfidentialMPTConvertBack converts confidential (encrypted) MPT balance back into
 // public MPT balance. This requires a zero-knowledge proof (ZKProof) to verify that

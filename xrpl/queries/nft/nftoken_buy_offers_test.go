@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
+	clientinternal "github.com/Patel-Raj11/xrpl-go/xrpl/internal/client"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
 
-	nfttypes "github.com/Peersyst/xrpl-go/xrpl/queries/nft/types"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	nfttypes "github.com/Patel-Raj11/xrpl-go/xrpl/queries/nft/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/testutil"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
 

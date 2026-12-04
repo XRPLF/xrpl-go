@@ -1,21 +1,21 @@
 package rpc
 
 import (
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	account "github.com/Peersyst/xrpl-go/xrpl/queries/account"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/amm"
-	channel "github.com/Peersyst/xrpl-go/xrpl/queries/channel"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/clio"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	ledger "github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
-	nft "github.com/Peersyst/xrpl-go/xrpl/queries/nft"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/oracle"
-	path "github.com/Peersyst/xrpl-go/xrpl/queries/path"
-	server "github.com/Peersyst/xrpl-go/xrpl/queries/server"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/transactions"
-	utility "github.com/Peersyst/xrpl-go/xrpl/queries/utility"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/vault"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	clientinternal "github.com/Patel-Raj11/xrpl-go/xrpl/internal/client"
+	account "github.com/Patel-Raj11/xrpl-go/xrpl/queries/account"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/amm"
+	channel "github.com/Patel-Raj11/xrpl-go/xrpl/queries/channel"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/clio"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	ledger "github.com/Patel-Raj11/xrpl-go/xrpl/queries/ledger"
+	nft "github.com/Patel-Raj11/xrpl-go/xrpl/queries/nft"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/oracle"
+	path "github.com/Patel-Raj11/xrpl-go/xrpl/queries/path"
+	server "github.com/Patel-Raj11/xrpl-go/xrpl/queries/server"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/transactions"
+	utility "github.com/Patel-Raj11/xrpl-go/xrpl/queries/utility"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/vault"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // GetAccountInfo retrieves information about an account on the XRP Ledger.

@@ -3,8 +3,8 @@ package xrpl
 import (
 	"testing"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
+	addresscodec "github.com/Patel-Raj11/xrpl-go/address-codec"
+	binarycodec "github.com/Patel-Raj11/xrpl-go/binary-codec"
 	"github.com/stretchr/testify/require"
 )
 

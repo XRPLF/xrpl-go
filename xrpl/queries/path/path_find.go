@@ -1,11 +1,11 @@
 package path
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	pathtypes "github.com/Peersyst/xrpl-go/xrpl/queries/path/types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/version"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	pathtypes "github.com/Patel-Raj11/xrpl-go/xrpl/queries/path/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/version"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // SubCommand represents the type of path_find subcommand (create, close, status).

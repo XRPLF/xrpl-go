@@ -1,6 +1,6 @@
 package ledger
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 
 // FeeSettings entry contains the current base transaction cost and reserve amounts as determined by fee voting.
 // Each ledger version contains at most one FeeSettings entry.

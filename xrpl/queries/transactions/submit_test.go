@@ -3,7 +3,7 @@ package transactions
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/testutil"
 )
 
 func TestSubmitRequest(t *testing.T) {

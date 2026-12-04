@@ -1,7 +1,7 @@
 package transaction
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // NFTokenCancelOfferMetadata represents the resulting metadata of a succeeded NFTokenCancelOffer transaction.

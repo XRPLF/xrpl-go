@@ -3,8 +3,8 @@ package wallet
 import (
 	"encoding/hex"
 
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
-	"github.com/Peersyst/xrpl-go/keypairs"
+	binarycodec "github.com/Patel-Raj11/xrpl-go/binary-codec"
+	"github.com/Patel-Raj11/xrpl-go/keypairs"
 )
 
 // AuthorizeChannel returns a signature authorizing the redemption of a specific

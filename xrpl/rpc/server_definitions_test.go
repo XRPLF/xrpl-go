@@ -3,7 +3,7 @@ package rpc
 import (
 	"testing"
 
-	serverquery "github.com/Peersyst/xrpl-go/xrpl/queries/server"
+	serverquery "github.com/Patel-Raj11/xrpl-go/xrpl/queries/server"
 	"github.com/stretchr/testify/require"
 )
 

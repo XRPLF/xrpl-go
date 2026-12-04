@@ -3,12 +3,12 @@ package v1
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	accounttypes "github.com/Peersyst/xrpl-go/xrpl/queries/account/types"
-	typesv1 "github.com/Peersyst/xrpl-go/xrpl/queries/account/v1/types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/ledger-entry-types"
+	accounttypes "github.com/Patel-Raj11/xrpl-go/xrpl/queries/account/types"
+	typesv1 "github.com/Patel-Raj11/xrpl-go/xrpl/queries/account/v1/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/testutil"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 func TestAccountInfoRequest(t *testing.T) {

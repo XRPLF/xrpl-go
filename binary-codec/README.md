@@ -2,7 +2,7 @@
 
 Encode and decode XRP Ledger objects in the canonical binary format. Use this package for transaction serialization, signing payloads, and binary ledger data.
 
-[Installation](../README.md#quick-start) · [API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/binary-codec) · [Serialization format](https://xrpl.org/serialization.html)
+[Installation](../README.md#quick-start) · [API reference](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/binary-codec) · [Serialization format](https://xrpl.org/serialization.html)
 
 For normal transaction signing and submission, start with [`xrpl/wallet` and the clients](../xrpl/README.md#build-and-send-transactions). They call the codec for you.
 
@@ -19,7 +19,7 @@ import (
 	"fmt"
 	"log"
 
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
+	binarycodec "github.com/Patel-Raj11/xrpl-go/binary-codec"
 )
 
 func main() {
@@ -48,7 +48,7 @@ Sequence: 1
 
 ## Next steps
 
-See the [binary codec guide](https://xrplf.github.io/xrpl-go/docs/binary-codec) for encoder selection, signing payloads versus submission blobs, and binary responses. Use the [API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/binary-codec) for complete signatures.
+See the [binary codec guide](https://xrplf.github.io/xrpl-go/docs/binary-codec) for encoder selection, signing payloads versus submission blobs, and binary responses. Use the [API reference](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/binary-codec) for complete signatures.
 
 ## How the codec is organized
 

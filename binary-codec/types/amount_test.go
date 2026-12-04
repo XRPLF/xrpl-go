@@ -8,12 +8,12 @@ import (
 	"strconv"
 	"testing"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/binary-codec/definitions"
-	"github.com/Peersyst/xrpl-go/binary-codec/serdes"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/testutil"
-	bigdecimal "github.com/Peersyst/xrpl-go/pkg/big-decimal"
+	addresscodec "github.com/Patel-Raj11/xrpl-go/address-codec"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/definitions"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/serdes"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/types/interfaces"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/types/testutil"
+	bigdecimal "github.com/Patel-Raj11/xrpl-go/pkg/big-decimal"
 	"github.com/golang/mock/gomock"
 	"github.com/stretchr/testify/require"
 )

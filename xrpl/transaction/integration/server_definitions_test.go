@@ -3,10 +3,10 @@ package integration
 import (
 	"testing"
 
-	serverquery "github.com/Peersyst/xrpl-go/xrpl/queries/server"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
-	testintegration "github.com/Peersyst/xrpl-go/xrpl/testutil/integration"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
+	serverquery "github.com/Patel-Raj11/xrpl-go/xrpl/queries/server"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/rpc"
+	testintegration "github.com/Patel-Raj11/xrpl-go/xrpl/testutil/integration"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/websocket"
 	"github.com/stretchr/testify/require"
 )
 

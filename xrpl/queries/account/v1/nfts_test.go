@@ -3,9 +3,9 @@ package v1
 import (
 	"testing"
 
-	accounttypes "github.com/Peersyst/xrpl-go/xrpl/queries/account/types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
+	accounttypes "github.com/Patel-Raj11/xrpl-go/xrpl/queries/account/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/testutil"
 )
 
 func TestAccountNFTsRequest(t *testing.T) {

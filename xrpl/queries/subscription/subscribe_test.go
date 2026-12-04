@@ -3,9 +3,9 @@ package subscribe
 import (
 	"testing"
 
-	streamtypes "github.com/Peersyst/xrpl-go/xrpl/queries/subscription/types"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	streamtypes "github.com/Patel-Raj11/xrpl-go/xrpl/queries/subscription/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/testutil"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 func TestSubscribeRequest(t *testing.T) {

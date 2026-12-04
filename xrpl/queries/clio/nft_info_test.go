@@ -3,8 +3,8 @@ package clio
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/testutil"
 )
 
 func TestNFTInfoRequest(t *testing.T) {

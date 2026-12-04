@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/ledger"
 	"github.com/stretchr/testify/require"
 )
 

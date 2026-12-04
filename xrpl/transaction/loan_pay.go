@@ -1,8 +1,8 @@
 package transaction
 
 import (
-	flag "github.com/Peersyst/xrpl-go/xrpl/flag"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	flag "github.com/Patel-Raj11/xrpl-go/xrpl/flag"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 const (

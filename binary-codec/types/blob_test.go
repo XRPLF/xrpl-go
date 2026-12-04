@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/types/testutil"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/types/testutil"
 	"github.com/golang/mock/gomock"
 )
 

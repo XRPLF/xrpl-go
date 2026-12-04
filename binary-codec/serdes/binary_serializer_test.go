@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/definitions"
-	"github.com/Peersyst/xrpl-go/binary-codec/serdes/interfaces"
-	"github.com/Peersyst/xrpl-go/binary-codec/serdes/testutil"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/definitions"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/serdes/interfaces"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/serdes/testutil"
 	"github.com/golang/mock/gomock"
 	"github.com/stretchr/testify/require"
 )

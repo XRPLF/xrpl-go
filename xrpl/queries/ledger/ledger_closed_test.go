@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	ledgerquery "github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
+	clientinternal "github.com/Patel-Raj11/xrpl-go/xrpl/internal/client"
+	ledgerquery "github.com/Patel-Raj11/xrpl-go/xrpl/queries/ledger"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/testutil"
 	"github.com/stretchr/testify/require"
 )
 

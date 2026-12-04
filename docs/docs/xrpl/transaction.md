@@ -6,7 +6,7 @@ Use `xrpl/transaction` to construct typed transactions. Use a client to prepare 
 construct -> validate -> flatten -> autofill -> sign -> submit -> check result
 ```
 
-[Go transaction types](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/transaction) · [XRPL transaction reference](https://xrpl.org/docs/references/protocol/transactions)
+[Go transaction types](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/xrpl/transaction) · [XRPL transaction reference](https://xrpl.org/docs/references/protocol/transactions)
 
 ## Send test XRP
 
@@ -23,12 +23,12 @@ import (
 	"log"
 	"time"
 
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
-	"github.com/Peersyst/xrpl-go/xrpl/faucet"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
+	"github.com/Patel-Raj11/xrpl-go/pkg/crypto"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/faucet"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/rpc"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/wallet"
 )
 
 func main() {
@@ -116,7 +116,7 @@ Both clients also offer `SubmitTxAndWaitContext` with a wallet and explicit `Aut
 
 ## Choose a transaction type
 
-Use the [Go API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/transaction) to find the struct. Use the [XRPL transaction reference](https://xrpl.org/docs/references/protocol/transactions/types) for the meaning of fields, flags, and transaction results.
+Use the [Go API reference](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/xrpl/transaction) to find the struct. Use the [XRPL transaction reference](https://xrpl.org/docs/references/protocol/transactions/types) for the meaning of fields, flags, and transaction results.
 
 A transaction type being present in the SDK does not mean its amendment is enabled on your target network.
 

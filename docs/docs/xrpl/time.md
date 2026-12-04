@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"time"
 
-	xrpltime "github.com/Peersyst/xrpl-go/xrpl/time"
+	xrpltime "github.com/Patel-Raj11/xrpl-go/xrpl/time"
 )
 
 func main() {
@@ -43,4 +43,4 @@ Expected output:
 
 Despite their similar names, `RippleTimeToUnixTime` and `UnixTimeToRippleTime` are not unit-matched inverses. Use `RippleTimeToUnixSeconds` with `time.Unix`, or use `time.UnixMilli` for the milliseconds result. Subsecond precision is not retained in Ripple seconds.
 
-See [XRPL time representation](https://xrpl.org/docs/references/protocol/data-types/basic-data-types#specifying-time) for the protocol epoch and the [Go API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/time) for all helpers.
+See [XRPL time representation](https://xrpl.org/docs/references/protocol/data-types/basic-data-types#specifying-time) for the protocol epoch and the [Go API reference](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/xrpl/time) for all helpers.

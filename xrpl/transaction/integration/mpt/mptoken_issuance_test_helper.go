@@ -1,6 +1,6 @@
 package mpt
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 
 func testIntegrationMptTokenCreationMetadata() (string, error) {
 	assetSubclass := "treasury"

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/testutil"
 )
 
 func TestAuthorizeCredential_Flatten(t *testing.T) {

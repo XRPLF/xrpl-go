@@ -2,7 +2,7 @@
 
 Use the WebSocket client for live ledger updates as well as queries and transaction submission. Unlike [JSON-RPC](/docs/xrpl/rpc), it maintains a connection that you must open and close.
 
-[Go API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/websocket) · [XRPL subscribe API](https://xrpl.org/docs/references/http-websocket-apis/public-api-methods/subscription-methods/subscribe)
+[Go API reference](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/xrpl/websocket) · [XRPL subscribe API](https://xrpl.org/docs/references/http-websocket-apis/public-api-methods/subscription-methods/subscribe)
 
 ## Subscribe to ledger updates
 
@@ -16,9 +16,9 @@ import (
 	"log"
 	"time"
 
-	subscribe "github.com/Peersyst/xrpl-go/xrpl/queries/subscription"
-	streamtypes "github.com/Peersyst/xrpl-go/xrpl/queries/subscription/types"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
+	subscribe "github.com/Patel-Raj11/xrpl-go/xrpl/queries/subscription"
+	streamtypes "github.com/Patel-Raj11/xrpl-go/xrpl/queries/subscription/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/websocket"
 )
 
 func main() {
@@ -93,7 +93,7 @@ Order-book subscriptions arrive as transaction messages, so handle them with `On
 
 A handler is serialized with itself, even across disconnect/reconnect lifecycles. Different handlers can run concurrently, so protect application state shared between them. Delivery is unbuffered within each stream and applies backpressure.
 
-Typed `bookChanges` updates preserve `validated`, `domain`, `mpt_issuance_id_a`, and `mpt_issuance_id_b`. See the [subscription types](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/subscription/types) for notification fields.
+Typed `bookChanges` updates preserve `validated`, `domain`, `mpt_issuance_id_a`, and `mpt_issuance_id_b`. See the [subscription types](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/xrpl/queries/subscription/types) for notification fields.
 
 ## Configuration
 

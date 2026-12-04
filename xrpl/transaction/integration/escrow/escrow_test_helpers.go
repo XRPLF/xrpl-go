@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	queriesCommon "github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil/integration"
+	queriesCommon "github.com/Patel-Raj11/xrpl-go/xrpl/queries/common"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/ledger"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/testutil/integration"
 	"github.com/stretchr/testify/require"
 )
 

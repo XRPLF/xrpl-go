@@ -6,7 +6,7 @@ import (
 	"log"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/internal/clientconfig"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/internal/clientconfig"
 )
 
 // CaptureLogOutput swaps the clientconfig logger for the duration of fn and

@@ -3,7 +3,7 @@ package currency
 import (
 	"math/big"
 
-	"github.com/Peersyst/xrpl-go/xrpl/internal/decimal"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/internal/decimal"
 )
 
 const (

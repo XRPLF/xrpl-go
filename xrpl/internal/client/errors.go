@@ -3,7 +3,7 @@ package client
 import (
 	"errors"
 
-	binarycodectypes "github.com/Peersyst/xrpl-go/binary-codec/types"
+	binarycodectypes "github.com/Patel-Raj11/xrpl-go/binary-codec/types"
 )
 
 var (

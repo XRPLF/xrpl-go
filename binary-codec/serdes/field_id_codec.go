@@ -4,7 +4,7 @@ import (
 	"encoding/hex"
 	"errors"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/serdes/interfaces"
+	"github.com/Patel-Raj11/xrpl-go/binary-codec/serdes/interfaces"
 )
 
 // Static errors

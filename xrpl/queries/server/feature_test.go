@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/server"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/server/types"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
+	clientinternal "github.com/Patel-Raj11/xrpl-go/xrpl/internal/client"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/server"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/server/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/testutil"
 	"github.com/stretchr/testify/require"
 )
 

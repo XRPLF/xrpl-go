@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/confidential/commitment"
-	"github.com/Peersyst/xrpl-go/confidential/elgamal"
-	"github.com/Peersyst/xrpl-go/confidential/proof"
+	"github.com/Patel-Raj11/xrpl-go/confidential/commitment"
+	"github.com/Patel-Raj11/xrpl-go/confidential/elgamal"
+	"github.com/Patel-Raj11/xrpl-go/confidential/proof"
 	"github.com/stretchr/testify/require"
 )
 

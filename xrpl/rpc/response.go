@@ -1,8 +1,8 @@
 package rpc
 
 import (
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	clientinternal "github.com/Patel-Raj11/xrpl-go/xrpl/internal/client"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
 )
 
 // Response represents a JSON-RPC response from an XRPL server.

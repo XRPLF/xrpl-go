@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	clientinternal "github.com/Patel-Raj11/xrpl-go/xrpl/internal/client"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
 )
 
 // SponsorshipValidation reports the outcome of an online sponsorship preflight.

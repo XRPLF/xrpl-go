@@ -1,6 +1,6 @@
 package ledger
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 
 // XChainCreateAccountProofSig holds the parameters of a proof signature used for cross-chain account creation attestations.
 type XChainCreateAccountProofSig struct {

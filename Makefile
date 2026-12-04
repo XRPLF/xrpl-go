@@ -205,8 +205,8 @@ benchmark:
 workspace:
 	@if [ ! -f go.work ]; then GOWORK=off go work init . ./confidential; fi
 	@GOWORK="$(CURDIR)/go.work" go work use . ./confidential
-	@core_version=$$(awk '$$1 == "github.com/Peersyst/xrpl-go" { print $$2; exit }' confidential/go.mod); \
-		GOWORK="$(CURDIR)/go.work" go work edit -replace="github.com/Peersyst/xrpl-go@$$core_version=."
+	@core_version=$$(awk '$$1 == "github.com/Patel-Raj11/xrpl-go" { print $$2; exit }' confidential/go.mod); \
+		GOWORK="$(CURDIR)/go.work" go work edit -replace="github.com/Patel-Raj11/xrpl-go@$$core_version=."
 
 test-confidential:
 	@echo "Running confidential MPT tests (CGo required)..."

@@ -3,7 +3,7 @@ package binarycodec
 import (
 	"testing"
 
-	bigdecimal "github.com/Peersyst/xrpl-go/pkg/big-decimal"
+	bigdecimal "github.com/Patel-Raj11/xrpl-go/pkg/big-decimal"
 	"github.com/stretchr/testify/require"
 )
 

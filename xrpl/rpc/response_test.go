@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/queries/account"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/queries/account"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

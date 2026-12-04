@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	bctypes "github.com/Peersyst/xrpl-go/binary-codec/types"
+	bctypes "github.com/Patel-Raj11/xrpl-go/binary-codec/types"
 )
 
 var (

@@ -3,10 +3,10 @@ package proof
 import (
 	"fmt"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/confidential/mptcrypto"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
-	"github.com/Peersyst/xrpl-go/pkg/mptsizes"
+	addresscodec "github.com/Patel-Raj11/xrpl-go/address-codec"
+	"github.com/Patel-Raj11/xrpl-go/confidential/mptcrypto"
+	"github.com/Patel-Raj11/xrpl-go/pkg/hexutil"
+	"github.com/Patel-Raj11/xrpl-go/pkg/mptsizes"
 )
 
 // decodeAddress decodes a classic address or X-address to a 20-byte account ID.

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
+	clientinternal "github.com/Patel-Raj11/xrpl-go/xrpl/internal/client"
 )
 
 const (

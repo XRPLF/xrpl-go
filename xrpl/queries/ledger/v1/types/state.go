@@ -1,7 +1,7 @@
 //revive:disable:var-naming
 package types
 
-import "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
+import "github.com/Patel-Raj11/xrpl-go/xrpl/ledger-entry-types"
 
 // State represents a state object returned by the ledger v1 query.
 type State struct {

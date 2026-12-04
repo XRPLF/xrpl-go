@@ -1,6 +1,6 @@
 # Changelog
 
-This file records changes to the optional `github.com/Peersyst/xrpl-go/confidential` module.
+This file records changes to the optional `github.com/Patel-Raj11/xrpl-go/confidential` module.
 Core transaction models, codecs, clients, and wallet signing are covered in the [core changelog](../CHANGELOG.md).
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
@@ -9,6 +9,10 @@ and this module follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ## [Unreleased]
 
 ### BREAKING CHANGES
+
+#### module path
+
+- The module path changed from `github.com/Peersyst/xrpl-go/confidential` to `github.com/Patel-Raj11/xrpl-go/confidential`, and the module now requires core `github.com/Patel-Raj11/xrpl-go v0.4.0`. Update the `require` line in `go.mod` and every import path, then run `go mod tidy`.
 
 #### dependencies
 

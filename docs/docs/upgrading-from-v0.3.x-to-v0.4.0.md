@@ -2,6 +2,22 @@
 
 This guide covers the source and behavior changes that are most likely to affect applications that upgrade from `v0.3.x` to `v0.4.0`. See the [changelog](https://github.com/XRPLF/xrpl-go/blob/main/CHANGELOG.md) for the complete list.
 
+## Update the module path
+
+The module path changed from `github.com/Peersyst/xrpl-go` to `github.com/Patel-Raj11/xrpl-go`, and the confidential module moved to `github.com/Patel-Raj11/xrpl-go/confidential`. Go treats the new path as a different module, so `go get -u` does not move you to it. Versions up to `v0.3.1` remain available at the old path.
+
+From your module's root directory, replace the old path in `go.mod` and in your Go files, then update the dependency:
+
+```bash
+grep -rl --include='*.go' --include='go.mod' 'github.com/Peersyst/xrpl-go' . |
+  xargs sed -i.bak 's#github.com/Peersyst/xrpl-go#github.com/Patel-Raj11/xrpl-go#g'
+find . -name '*.bak' -delete
+go get github.com/Patel-Raj11/xrpl-go@v0.4.0
+go mod tidy
+```
+
+If your application also uses a library that still imports `github.com/Peersyst/xrpl-go`, Go builds both modules. Their types are distinct, so you cannot pass a value from one module to a function of the other. Upgrade that library, or keep your own code on the old path until it moves.
+
 ## Review runtime behavior
 
 ### Wallet mnemonics
@@ -21,7 +37,7 @@ if err != nil {
 fmt.Println("Cleaned-mnemonic address:", cleanedWallet.ClassicAddress)
 ```
 
-Import `fmt`, `strings`, and `github.com/Peersyst/xrpl-go/xrpl/wallet` for this example. If the addresses differ, the cleaned-mnemonic wallet does not control the funded address by default. Keep the exact original string, including all whitespace. Never share the mnemonic or private keys.
+Import `fmt`, `strings`, and `github.com/Patel-Raj11/xrpl-go/xrpl/wallet` for this example. If the addresses differ, the cleaned-mnemonic wallet does not control the funded address by default. Keep the exact original string, including all whitespace. Never share the mnemonic or private keys.
 
 If funds are on the old address, use `wallet.FromMnemonicLegacy` with the exact original string. It derives the wallet with the `FromMnemonic` behavior of `v0.1.13` through `v0.3.1`, so you can sign the migration transactions in the same program:
 
@@ -52,5 +68,7 @@ mkdir mnemonic-recovery && cd mnemonic-recovery
 go mod init mnemonic-recovery
 go get github.com/Peersyst/xrpl-go/xrpl/wallet@v0.1.12
 ```
+
+`v0.1.12` is published only at the previous module path, so this program imports `github.com/Peersyst/xrpl-go/xrpl/wallet`.
 
 In that program, call `wallet.FromMnemonic(string(original))` with the same exact original string, confirm the address, and sign the same migration transactions.

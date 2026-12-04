@@ -4,7 +4,7 @@ package testutil
 import (
 	"testing"
 
-	definitions "github.com/Peersyst/xrpl-go/binary-codec/definitions"
+	definitions "github.com/Patel-Raj11/xrpl-go/binary-codec/definitions"
 )
 
 // GetFieldInstance retrieves a FieldInstance by field name, failing the test if not found.

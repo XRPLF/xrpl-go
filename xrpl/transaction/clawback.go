@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	addresscodec "github.com/Patel-Raj11/xrpl-go/address-codec"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // Clawback reclaims tokens issued by the account. Requires the Clawback amendment.

@@ -3,9 +3,9 @@ package transaction
 import (
 	"bytes"
 
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
-	"github.com/Peersyst/xrpl-go/xrpl/flag"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/pkg/crypto"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/flag"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 )
 
 // validateConfidentialMPTBase validates the fields every confidential MPT transaction

@@ -174,7 +174,7 @@ Values that fall outside the `uint32` range now return the new `transaction.ErrI
 `ErrTransactionTypeMissing` no longer lives in the `rpc` or `websocket` packages. Use the canonical sentinel from the `transaction` package:
 
 ```go
-import "github.com/Peersyst/xrpl-go/xrpl/transaction"
+import "github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
 
 if errors.Is(err, transaction.ErrTransactionTypeMissing) {
     // ...

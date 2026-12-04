@@ -69,7 +69,7 @@ For complete application setup, use the [RPC example](https://github.com/XRPLF/x
 | Read a spendable balance | `GetSpendingBalance` |
 | Combine ordered operations | [Confidential batches](/docs/confidential/batch) |
 
-The operation examples below are fragments. Supply the named addresses, keys, issuance ID, and client. Check each returned error before using the result. Use the [Go builder reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/confidential/builder) for full parameter types.
+The operation examples below are fragments. Supply the named addresses, keys, issuance ID, and client. Check each returned error before using the result. Use the [Go builder reference](https://pkg.go.dev/github.com/Patel-Raj11/xrpl-go/confidential/builder) for full parameter types.
 
 ## Builder families
 

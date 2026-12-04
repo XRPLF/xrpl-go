@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	ledger "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
+	clientinternal "github.com/Patel-Raj11/xrpl-go/xrpl/internal/client"
+	ledger "github.com/Patel-Raj11/xrpl-go/xrpl/ledger-entry-types"
 
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/testutil"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

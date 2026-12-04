@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	xrplhash "github.com/Peersyst/xrpl-go/xrpl/hash"
-	ledgerentries "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	xrplhash "github.com/Patel-Raj11/xrpl-go/xrpl/hash"
+	ledgerentries "github.com/Patel-Raj11/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/Patel-Raj11/xrpl-go/xrpl/transaction"
 	"github.com/stretchr/testify/require"
 )
 

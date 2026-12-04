@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/keypairs/interfaces"
-	"github.com/Peersyst/xrpl-go/keypairs/testutil"
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
+	addresscodec "github.com/Patel-Raj11/xrpl-go/address-codec"
+	"github.com/Patel-Raj11/xrpl-go/keypairs/interfaces"
+	"github.com/Patel-Raj11/xrpl-go/keypairs/testutil"
+	"github.com/Patel-Raj11/xrpl-go/pkg/crypto"
 	"github.com/golang/mock/gomock"
 	"github.com/stretchr/testify/require"
 )

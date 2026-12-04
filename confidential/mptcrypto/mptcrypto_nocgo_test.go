@@ -5,7 +5,7 @@ package mptcrypto_test
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/confidential/mptcrypto"
+	"github.com/Patel-Raj11/xrpl-go/confidential/mptcrypto"
 	"github.com/stretchr/testify/require"
 )
 

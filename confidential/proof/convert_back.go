@@ -4,9 +4,9 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/confidential/mptcrypto"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
-	"github.com/Peersyst/xrpl-go/pkg/mptsizes"
+	"github.com/Patel-Raj11/xrpl-go/confidential/mptcrypto"
+	"github.com/Patel-Raj11/xrpl-go/pkg/hexutil"
+	"github.com/Patel-Raj11/xrpl-go/pkg/mptsizes"
 )
 
 // GenerateConvertBackProof generates a compact sigma + range proof for a ConfidentialMPTConvertBack transaction.
