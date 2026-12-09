@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### module path
 
-- The module path changed from `github.com/Peersyst/xrpl-go` to `github.com/XRPLF/xrpl-go`. Update the `require` line in `go.mod` and every import path, then run `go mod tidy`. Versions up to `v0.3.1` remain available at the old path, and new versions are published only at the new path. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#update-the-module-path).
+- The module path changed from `github.com/Peersyst/xrpl-go` to `github.com/XRPLF/xrpl-go`. Replace every import path, run `go get github.com/XRPLF/xrpl-go@v0.4.0`, and then run `go mod tidy`. Versions up to `v0.3.1` remain available at the old path, and new versions are published only at the new path. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#update-the-module-path).
 
 #### binary-codec
 

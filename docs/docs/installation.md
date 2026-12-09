@@ -15,7 +15,7 @@ go mod init example.com/my-xrpl-app
 go get github.com/XRPLF/xrpl-go@latest
 ```
 
-For an existing application, skip `go mod init`. The module path is `github.com/XRPLF/xrpl-go`, even though the repository is hosted under XRPLF.
+For an existing application, skip `go mod init`.
 
 Import the packages your application uses, then run:
 

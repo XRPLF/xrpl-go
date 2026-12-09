@@ -6,13 +6,16 @@ This guide covers the source and behavior changes that are most likely to affect
 
 The module path changed from `github.com/Peersyst/xrpl-go` to `github.com/XRPLF/xrpl-go`, and the confidential module moved to `github.com/XRPLF/xrpl-go/confidential`. Go treats the new path as a different module, so `go get -u` does not move you to it. Versions up to `v0.3.1` remain available at the old path.
 
-From your module's root directory, replace the old path in `go.mod` and in your Go files, then update the dependency:
+From your module's root directory, replace the old import path in your Go files, then fetch the new module and let `go mod tidy` remove the old requirement from `go.mod`:
 
 ```bash
-grep -rl --include='*.go' --include='go.mod' 'github.com/Peersyst/xrpl-go' . |
-  xargs sed -i.bak 's#github.com/Peersyst/xrpl-go#github.com/XRPLF/xrpl-go#g'
-find . -name '*.bak' -delete
+grep -rl --exclude-dir=.git --exclude-dir=vendor --include='*.go' 'github.com/Peersyst/xrpl-go' . |
+  while IFS= read -r f; do
+    sed -i.bak 's#github.com/Peersyst/xrpl-go#github.com/XRPLF/xrpl-go#g' "$f" && rm -f -- "$f.bak"
+  done
 go get github.com/XRPLF/xrpl-go@v0.4.0
+# If you also use confidential helpers:
+# go get github.com/XRPLF/xrpl-go/confidential@v0.2.0
 go mod tidy
 ```
 
