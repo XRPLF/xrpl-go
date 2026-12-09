@@ -13,8 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/internal/clientconfig"
-	account "github.com/Peersyst/xrpl-go/xrpl/queries/account"
+	"github.com/XRPLF/xrpl-go/xrpl/internal/clientconfig"
+	account "github.com/XRPLF/xrpl-go/xrpl/queries/account"
 	"github.com/stretchr/testify/require"
 )
 

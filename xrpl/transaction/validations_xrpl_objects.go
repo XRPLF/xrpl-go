@@ -6,13 +6,13 @@ import (
 	"strconv"
 	"strings"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	bctypes "github.com/Peersyst/xrpl-go/binary-codec/types"
-	maputils "github.com/Peersyst/xrpl-go/pkg/map_utils"
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
-	"github.com/Peersyst/xrpl-go/xrpl/currency"
-	"github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
+	maputils "github.com/XRPLF/xrpl-go/pkg/map_utils"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/xrpl/currency"
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 const (

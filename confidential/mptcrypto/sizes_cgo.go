@@ -7,7 +7,7 @@ package mptcrypto
 */
 import "C"
 
-import "github.com/Peersyst/xrpl-go/pkg/mptsizes"
+import "github.com/XRPLF/xrpl-go/pkg/mptsizes"
 
 // The wrappers in this package hand pointers to Go arrays sized from pkg/mptsizes to C
 // functions that take fixed-length array parameters. Those parameters decay to bare

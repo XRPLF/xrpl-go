@@ -3,7 +3,7 @@ package types
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
+	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 )
 
 func TestBatchSigner_Flatten(t *testing.T) {

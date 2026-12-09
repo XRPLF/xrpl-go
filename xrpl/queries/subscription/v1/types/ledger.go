@@ -1,7 +1,7 @@
 //revive:disable:var-naming
 package types
 
-import "github.com/Peersyst/xrpl-go/xrpl/queries/common"
+import "github.com/XRPLF/xrpl-go/xrpl/queries/common"
 
 // LedgerStream type only sends ledgerClosed messages when the consensus process declares
 // a new validated ledger. The message identifies the ledger and provides some information

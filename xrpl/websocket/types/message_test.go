@@ -3,7 +3,7 @@ package types
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/queries/subscription/types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
 	"github.com/stretchr/testify/require"
 )
 

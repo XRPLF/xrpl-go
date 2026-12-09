@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### BREAKING CHANGES
 
+#### module path
+
+- The module path changed from `github.com/Peersyst/xrpl-go` to `github.com/XRPLF/xrpl-go`. Replace every import path, run `go get github.com/XRPLF/xrpl-go@v0.4.0`, and then run `go mod tidy`. Versions up to `v0.3.1` remain available at the old path, and new versions are published only at the new path. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#update-the-module-path).
+
+#### binary-codec
+
+- `types.SerializedType.ToJSON` now takes a `types.DecodeContext`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
+
 #### dependencies
 
 - Raised the minimum Go version from 1.25.13 to 1.26.11 to fix standard-library vulnerabilities in `net/http`, `net/textproto`, and `crypto/tls` (GO-2026-6603, GO-2026-6605, GO-2026-6607, GO-2026-6608, GO-2026-6610, GO-2026-6611, GO-2026-6612, GO-2026-6613, GO-2026-6617, GO-2026-6859). Go 1.25 no longer receives security fixes, and `golang.org/x/crypto` v0.56.0 requires Go 1.26. Modules that build with Go 1.25 must upgrade Go before they use this release.
@@ -94,6 +102,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - `DefinitionFormatField.Validate` errors now start with `server_definitions: invalid format field: `.
 
+#### xrpl/rpc, xrpl/websocket
+
+- `ErrMissingTxSignatureOrSigningPubKey`, `ErrNilTransaction`, `ErrMissingLastLedgerSequenceInTransaction`, `ErrMissingWallet`, `ErrMissingAccountInTransaction`, `ErrInvalidFulfillmentLength`, `ErrFeeFieldMissing`, `ErrCannotFundWalletWithoutClassicAddress`, `ErrFundWalletBalanceNotUpdated`, `ErrCouldNotFetchLoanBroker`, and `ErrCounterpartyRequired` now share values across both clients, so `errors.Is` matches an error raised by either client. `websocket.ErrCannotFundWalletWithoutClassicAddress` now returns `cannot fund wallet without a classic address` instead of `cannot fund a wallet without a classic address`, matching `rpc`.
+
 ### Fixed
 
 #### address-codec
@@ -104,9 +116,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Encode and Decode return an error for fields nested deeper than xrpld's limit of 10.
 - Blob fields return an error for non-string JSON values.
+- Empty Vector256 fields decode to JSON arrays and can be encoded again after a JSON round trip.
 
 #### dependencies
 
+- Updated `github.com/gorilla/websocket` to the fixed revision for [GO-2026-6278](https://pkg.go.dev/vuln/GO-2026-6278).
 - Upgraded `golang.org/x/crypto` from v0.54.0 to v0.56.0 to include upstream security fixes (GO-2026-6303, GO-2026-6354, GO-2026-6355).
 
 #### xrpl/rpc

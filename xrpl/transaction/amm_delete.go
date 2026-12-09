@@ -1,7 +1,7 @@
 package transaction
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 )
 
 // AMMDelete deletes an empty Automated Market Maker (AMM) instance that could not be fully deleted automatically.

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
+	"github.com/XRPLF/xrpl-go/pkg/crypto"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 	"github.com/stretchr/testify/require"
 )
 

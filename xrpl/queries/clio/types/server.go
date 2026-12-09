@@ -3,7 +3,7 @@
 //revive:disable:var-naming
 package types
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
 // Counters holds metrics for RPC calls and active subscriptions in the CLIO server.
 // It includes counts of forwarded RPCs and the number of active subscription types.

@@ -1,6 +1,6 @@
 package ledger
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
 const (
 	// LsfSponsorshipRequireSignForFee requires the sponsor's signature to use the fee budget.

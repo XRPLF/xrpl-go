@@ -3,7 +3,7 @@ package v1
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
+	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 )
 
 // Ledger closed request does not have any fields to test

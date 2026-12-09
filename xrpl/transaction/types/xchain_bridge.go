@@ -2,7 +2,7 @@
 package types
 
 import (
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 )
 
 // XChainBridge represents the bridge configuration for cross-chain transfers, including door accounts and assets.

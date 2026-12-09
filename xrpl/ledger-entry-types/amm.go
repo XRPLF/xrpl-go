@@ -1,7 +1,7 @@
 package ledger
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // An AMM ledger entry describes a single Automated Market Maker (AMM) instance.

@@ -3,10 +3,10 @@ package websocket
 import (
 	"testing"
 
-	ledgerentry "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/account"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/clio"
-	ledgerquery "github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
+	ledgerentry "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/clio"
+	ledgerquery "github.com/XRPLF/xrpl-go/xrpl/queries/ledger"
 	"github.com/stretchr/testify/require"
 )
 

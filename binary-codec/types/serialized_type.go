@@ -2,19 +2,27 @@
 package types
 
 import (
-	"github.com/Peersyst/xrpl-go/binary-codec/definitions"
-	"github.com/Peersyst/xrpl-go/binary-codec/serdes"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
+	"github.com/XRPLF/xrpl-go/binary-codec/serdes"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
 )
 
-// SerializedType is an interface representing any type that can be serialized
-// and deserialized to and from JSON.
-// The FromJson method takes a JSON value and converts it to a byte slice.
-// The ToJson method takes a BinaryParser and optional parameters, and converts
-// the serialized byte data back to a JSON value.
+// DecodeContext describes the field being read. Its zero value decodes a root
+// object or a standalone fixed-width value.
+type DecodeContext struct {
+	// FieldName selects field-specific JSON representations, such as UInt64 amounts.
+	FieldName string
+	// Length is the byte length from the variable-length prefix. A pointer to
+	// zero represents an empty field. A nil pointer means no prefix was read.
+	Length *int
+	// depth tracks container nesting internally so callers cannot bypass maxNestingDepth.
+	depth int
+}
+
+// SerializedType converts between a JSON value and its binary representation.
 type SerializedType interface {
 	FromJSON(json any) ([]byte, error)
-	ToJSON(parser interfaces.BinaryParser, opts ...int) (any, error)
+	ToJSON(parser interfaces.BinaryParser, ctx DecodeContext) (any, error)
 }
 
 // GetSerializedType is a function that returns the correct SerializedType instance

@@ -4,8 +4,8 @@ import (
 	"log"
 	"time"
 
-	"github.com/Peersyst/xrpl-go/xrpl/common"
-	"github.com/Peersyst/xrpl-go/xrpl/internal/clientconfig"
+	"github.com/XRPLF/xrpl-go/xrpl/common"
+	"github.com/XRPLF/xrpl-go/xrpl/internal/clientconfig"
 )
 
 const (

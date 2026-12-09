@@ -2,7 +2,7 @@
 
 Use `keypairs` for low-level seed generation, key derivation, and message signatures. For account workflows and transaction signing, start with [Wallets and signing](/docs/xrpl/wallet).
 
-[Install the SDK](/docs/installation) · [Go API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/keypairs) · [XRPL cryptographic keys](https://xrpl.org/docs/concepts/accounts/cryptographic-keys)
+[Install the SDK](/docs/installation) · [Go API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/keypairs) · [XRPL cryptographic keys](https://xrpl.org/docs/concepts/accounts/cryptographic-keys)
 
 ## Generate keys and verify a message
 
@@ -15,9 +15,9 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/Peersyst/xrpl-go/keypairs"
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
-	"github.com/Peersyst/xrpl-go/pkg/random"
+	"github.com/XRPLF/xrpl-go/keypairs"
+	"github.com/XRPLF/xrpl-go/pkg/crypto"
+	"github.com/XRPLF/xrpl-go/pkg/random"
 )
 
 func main() {
@@ -82,4 +82,4 @@ Do not use fixed sample entropy or passphrases for new funded wallets. The [v0.2
 - secp256k1 verification rejects high-S signatures that are not fully canonical for XRPL.
 - Check both the error and the boolean returned by `Validate`. A false result is not successful verification.
 
-Message verification does not prove that the key is authorized for an account on the current ledger. Use [Address codec](/docs/address-codec) for address conversions and the [Go API](https://pkg.go.dev/github.com/Peersyst/xrpl-go/keypairs) for all derivation and signing functions.
+Message verification does not prove that the key is authorized for an account on the current ledger. Use [Address codec](/docs/address-codec) for address conversions and the [Go API](https://pkg.go.dev/github.com/XRPLF/xrpl-go/keypairs) for all derivation and signing functions.

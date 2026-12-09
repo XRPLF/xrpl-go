@@ -2,7 +2,7 @@
 package types
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // NFTokenOffer represents an offer for a non-fungible token, including amount,

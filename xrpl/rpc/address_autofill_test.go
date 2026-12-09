@@ -3,7 +3,7 @@ package rpc
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/stretchr/testify/require"
 )
 

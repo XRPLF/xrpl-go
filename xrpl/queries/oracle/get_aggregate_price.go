@@ -2,9 +2,9 @@
 package oracle
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/oracle/types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/version"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/oracle/types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 )
 
 // ############################################################################

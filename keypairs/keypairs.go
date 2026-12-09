@@ -4,9 +4,9 @@ import (
 	"errors"
 	"fmt"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/keypairs/interfaces"
-	xrplcrypto "github.com/Peersyst/xrpl-go/pkg/crypto"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/keypairs/interfaces"
+	xrplcrypto "github.com/XRPLF/xrpl-go/pkg/crypto"
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 )
 

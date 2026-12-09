@@ -4,8 +4,8 @@ package types
 import (
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 )
 
 // HashLengthBytes is the byte length of a hash in Vector256.
@@ -81,18 +81,21 @@ func vector256FromValue(value []string) ([]byte, error) {
 	return b, nil
 }
 
-// ToJSON takes a BinaryParser and optional parameters, and converts the serialized byte data
+// ToJSON reads from a BinaryParser and converts the serialized byte data
 // back into an array of JSON string values representing Hash256 values.
 // If the parsing fails, an error is returned.
-func (v *Vector256) ToJSON(p interfaces.BinaryParser, opts ...int) (any, error) {
-	b, err := p.ReadBytes(opts[0])
+func (v *Vector256) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, error) {
+	if ctx.Length == nil {
+		return nil, ErrNoLengthPrefix
+	}
+	b, err := p.ReadBytes(*ctx.Length)
 	if err != nil {
 		return nil, err
 	}
 	if len(b)%HashLengthBytes != 0 {
 		return nil, &ErrInvalidVector256Length{Got: len(b)}
 	}
-	var value []string
+	value := make([]string, 0, len(b)/HashLengthBytes)
 
 	for i := 0; i < len(b); i += HashLengthBytes {
 		value = append(value, hexutil.EncodeToUpperHex(b[i:i+HashLengthBytes]))

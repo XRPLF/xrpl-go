@@ -1,6 +1,6 @@
 # Changelog
 
-This file records changes to the optional `github.com/Peersyst/xrpl-go/confidential` module.
+This file records changes to the optional `github.com/XRPLF/xrpl-go/confidential` module, which used the `github.com/Peersyst/xrpl-go/confidential` path before `v0.2.0`.
 Core transaction models, codecs, clients, and wallet signing are covered in the [core changelog](../CHANGELOG.md).
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
@@ -10,6 +10,10 @@ and this module follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### BREAKING CHANGES
 
+#### module path
+
+- The module path changed from `github.com/Peersyst/xrpl-go/confidential` to `github.com/XRPLF/xrpl-go/confidential`, and the module now requires core `github.com/XRPLF/xrpl-go v0.4.0`. Replace every import path, run `go get github.com/XRPLF/xrpl-go/confidential@v0.2.0`, and then run `go mod tidy`. See the [core migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#update-the-module-path).
+
 #### dependencies
 
 - Raised the minimum Go version from 1.25.13 to 1.26.11 to fix standard-library vulnerabilities in `net/http`, `net/textproto`, and `crypto/tls` (GO-2026-6603, GO-2026-6605, GO-2026-6607, GO-2026-6608, GO-2026-6610, GO-2026-6611, GO-2026-6612, GO-2026-6613, GO-2026-6617, GO-2026-6859). Go 1.25 no longer receives security fixes, and `golang.org/x/crypto` v0.56.0 requires Go 1.26. Modules that build with Go 1.25 must upgrade Go before they use this release.
@@ -18,6 +22,7 @@ and this module follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 #### dependencies
 
+- Updated `github.com/gorilla/websocket` to the fixed revision for [GO-2026-6278](https://pkg.go.dev/vuln/GO-2026-6278).
 - Upgraded `golang.org/x/crypto` from v0.54.0 to v0.56.0 to include upstream security fixes (GO-2026-6303, GO-2026-6354, GO-2026-6355).
 
 ## [v0.1.0]

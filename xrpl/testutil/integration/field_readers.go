@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	ledger "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
+	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/stretchr/testify/require"
 )
 

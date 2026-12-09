@@ -6,7 +6,7 @@ package mptcrypto
 import (
 	"math"
 
-	"github.com/Peersyst/xrpl-go/pkg/mptsizes"
+	"github.com/XRPLF/xrpl-go/pkg/mptsizes"
 )
 
 // MaxParticipants is the ceiling the C API imposes on a Confidential Send.
