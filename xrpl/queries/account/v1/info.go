@@ -1,11 +1,11 @@
 package v1
 
 import (
-	accounttypes "github.com/Peersyst/xrpl-go/xrpl/queries/account/types"
-	typesv1 "github.com/Peersyst/xrpl-go/xrpl/queries/account/v1/types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/version"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	accounttypes "github.com/XRPLF/xrpl-go/xrpl/queries/account/types"
+	typesv1 "github.com/XRPLF/xrpl-go/xrpl/queries/account/v1/types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // ############################################################################

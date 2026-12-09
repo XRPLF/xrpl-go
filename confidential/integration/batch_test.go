@@ -5,15 +5,15 @@ package confidential
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/confidential/builder"
-	"github.com/Peersyst/xrpl-go/confidential/elgamal"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/transactions"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil/integration"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
+	"github.com/XRPLF/xrpl-go/confidential/builder"
+	"github.com/XRPLF/xrpl-go/confidential/elgamal"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
+	"github.com/XRPLF/xrpl-go/xrpl/rpc"
+	"github.com/XRPLF/xrpl-go/xrpl/testutil/integration"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/wallet"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket"
 	"github.com/stretchr/testify/require"
 )
 

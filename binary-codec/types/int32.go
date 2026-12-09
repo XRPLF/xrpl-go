@@ -6,7 +6,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
 )
 
 // Int32 represents a 32-bit signed integer.
@@ -82,11 +82,11 @@ func (i *Int32) FromJSON(value any) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// ToJSON takes a BinaryParser and optional parameters, and converts the serialized byte data
+// ToJSON reads from a BinaryParser and converts the serialized byte data
 // back into a JSON integer value. This method assumes the parser contains data representing
 // a 32-bit signed integer in two's complement format.
 // If the parsing fails, an error is returned.
-func (i *Int32) ToJSON(p interfaces.BinaryParser, _ ...int) (any, error) {
+func (i *Int32) ToJSON(p interfaces.BinaryParser, _ DecodeContext) (any, error) {
 	b, err := p.ReadBytes(4)
 	if err != nil {
 		return nil, err

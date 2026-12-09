@@ -161,7 +161,7 @@ const config: Config = {
 					items: [
 						{
 							label: "Go API",
-							href: "https://pkg.go.dev/github.com/Peersyst/xrpl-go",
+							href: "https://pkg.go.dev/github.com/XRPLF/xrpl-go",
 						},
 						{
 							label: "Core changelog",

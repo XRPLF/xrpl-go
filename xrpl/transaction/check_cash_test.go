@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
 )
 

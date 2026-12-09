@@ -5,7 +5,7 @@ package types
 import (
 	"encoding/json"
 
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // Info represents the server info response, including load, ledger, and network metrics.

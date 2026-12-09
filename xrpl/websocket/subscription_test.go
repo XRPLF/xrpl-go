@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	subscribe "github.com/Peersyst/xrpl-go/xrpl/queries/subscription"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket/testutil"
+	subscribe "github.com/XRPLF/xrpl-go/xrpl/queries/subscription"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket/testutil"
 	"github.com/gorilla/websocket"
 )
 

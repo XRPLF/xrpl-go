@@ -4,11 +4,11 @@ import (
 	"errors"
 	"testing"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/binary-codec/definitions"
-	"github.com/Peersyst/xrpl-go/binary-codec/serdes"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/testutil"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
+	"github.com/XRPLF/xrpl-go/binary-codec/serdes"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/testutil"
 	"github.com/golang/mock/gomock"
 	"github.com/stretchr/testify/require"
 )
@@ -209,7 +209,7 @@ func TestPathSet_ToJson(t *testing.T) {
 	for _, tc := range testcases {
 		t.Run(tc.name, func(t *testing.T) {
 			pathset := PathSet{}
-			act, err := pathset.ToJSON(tc.malleate(t))
+			act, err := pathset.ToJSON(tc.malleate(t), DecodeContext{})
 			if tc.err != nil {
 				require.Error(t, err)
 				require.Equal(t, tc.err, err)
@@ -245,7 +245,7 @@ func TestPathSet_FromJsonToJsonRoundTrip(t *testing.T) {
 	encoded, err := pathset.FromJSON(input)
 	require.NoError(t, err)
 
-	decoded, err := pathset.ToJSON(serdes.NewBinaryParser(encoded, definitions.Get()))
+	decoded, err := pathset.ToJSON(serdes.NewBinaryParser(encoded, definitions.Get()), DecodeContext{})
 	require.NoError(t, err)
 
 	expected := []any{

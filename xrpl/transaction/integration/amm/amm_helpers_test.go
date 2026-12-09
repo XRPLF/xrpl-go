@@ -3,15 +3,15 @@ package amm
 import (
 	"testing"
 
-	ledger "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/account"
-	accounttypes "github.com/Peersyst/xrpl-go/xrpl/queries/account/types"
-	ammqueries "github.com/Peersyst/xrpl-go/xrpl/queries/amm"
-	querycommon "github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil/integration"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
+	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	accounttypes "github.com/XRPLF/xrpl-go/xrpl/queries/account/types"
+	ammqueries "github.com/XRPLF/xrpl-go/xrpl/queries/amm"
+	querycommon "github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/testutil/integration"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 	"github.com/stretchr/testify/require"
 )
 

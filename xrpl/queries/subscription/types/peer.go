@@ -3,7 +3,7 @@
 //revive:disable:var-naming
 package types
 
-import "github.com/Peersyst/xrpl-go/xrpl/queries/common"
+import "github.com/XRPLF/xrpl-go/xrpl/queries/common"
 
 // PeerStatusEvents represents event types for peer status changes in the subscription stream.
 type PeerStatusEvents string

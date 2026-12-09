@@ -1,21 +1,21 @@
 package websocket
 
 import (
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/account"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/amm"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/channel"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/clio"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/nft"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/oracle"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/path"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/server"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/transactions"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/utility"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/vault"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/amm"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/channel"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/clio"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/ledger"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/nft"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/oracle"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/path"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/server"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/utility"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/vault"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // Account queries

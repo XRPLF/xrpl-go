@@ -1,7 +1,7 @@
 package integration
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/faucet"
+	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 )
 
 // EnvKey is the key for the integration environment.

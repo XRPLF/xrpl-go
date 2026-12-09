@@ -3,7 +3,7 @@ package transaction
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
+	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/stretchr/testify/assert"
 )
 

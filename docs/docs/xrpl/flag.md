@@ -12,8 +12,8 @@ package main
 import (
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/xrpl/flag"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/flag"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
 
 func main() {
@@ -33,4 +33,4 @@ It prints `Sell: true` and `Fill or kill: false`.
 
 The function cannot tell whether a numeric bit belongs to a transaction or a ledger entry. Different contexts can reuse the same numbers. Always pair the value with the constants for that exact transaction or ledger-entry type.
 
-See the [Go flag API](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/flag) for the helper and the [XRPL transaction reference](https://xrpl.org/docs/references/protocol/transactions/types) for each transaction's flag meanings.
+See the [Go flag API](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/flag) for the helper and the [XRPL transaction reference](https://xrpl.org/docs/references/protocol/transactions/types) for each transaction's flag meanings.

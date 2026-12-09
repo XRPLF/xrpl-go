@@ -1,7 +1,7 @@
 package transaction
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // AMMCreate creates a new Automated Market Maker (AMM) instance for trading a pair of assets (fungible tokens or XRP).

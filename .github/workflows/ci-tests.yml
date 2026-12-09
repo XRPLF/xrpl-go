@@ -38,7 +38,7 @@ jobs:
         with:
           config: ./.testcoverage.yml
           profile: coverage.out
-          local-prefix: github.com/Peersyst/xrpl-go
+          local-prefix: github.com/XRPLF/xrpl-go
           threshold-file: 0
           threshold-package: 0
           threshold-total: 0

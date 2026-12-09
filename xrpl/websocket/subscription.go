@@ -1,6 +1,6 @@
 package websocket
 
-import subscribe "github.com/Peersyst/xrpl-go/xrpl/queries/subscription"
+import subscribe "github.com/XRPLF/xrpl-go/xrpl/queries/subscription"
 
 // Subscribe subscribes to the streams and accounts specified in the request.
 // It returns a response from the server.

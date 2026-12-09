@@ -3,8 +3,8 @@ package integration
 import (
 	"testing"
 
-	querycommon "github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
+	querycommon "github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/rpc"
 	"github.com/stretchr/testify/require"
 )
 

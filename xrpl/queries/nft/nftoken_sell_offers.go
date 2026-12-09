@@ -2,10 +2,10 @@
 package nft
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	nfttypes "github.com/Peersyst/xrpl-go/xrpl/queries/nft/types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/version"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	nfttypes "github.com/XRPLF/xrpl-go/xrpl/queries/nft/types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // ############################################################################

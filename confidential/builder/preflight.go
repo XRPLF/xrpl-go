@@ -4,10 +4,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/xrpl/flag"
-	xrplhash "github.com/Peersyst/xrpl-go/xrpl/hash"
-	ledgerentries "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
+	"github.com/XRPLF/xrpl-go/xrpl/flag"
+	xrplhash "github.com/XRPLF/xrpl-go/xrpl/hash"
+	ledgerentries "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/ledger"
 )
 
 // issuanceState holds the MPTokenIssuance fields the builders preflight against.
