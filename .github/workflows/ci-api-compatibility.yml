@@ -42,10 +42,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          MODULE_PATH=github.com/XRPLF/xrpl-go
           TAG_PATTERN='^v[0-9]+\.[0-9]+\.[0-9]+$'
           if [[ "$MODULE_DIRECTORY" == confidential ]]; then
-            MODULE_PATH+=/confidential
             TAG_PATTERN='^confidential/v[0-9]+\.[0-9]+\.[0-9]+$'
           fi
 
@@ -88,7 +86,10 @@ jobs:
             fi
             (
               cd "$worktree/$MODULE_DIRECTORY"
-              GOWORK="$workfile" apidiff -m -w "$destination" "$MODULE_PATH"
+              # Read the module path from each snapshot, because a release or
+              # base commit can predate a module path change.
+              module_path=$(awk '$1 == "module" { print $2; exit }' go.mod)
+              GOWORK="$workfile" apidiff -m -w "$destination" "$module_path"
             )
           }
 

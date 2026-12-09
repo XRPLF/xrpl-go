@@ -2,17 +2,17 @@
 
 Install this optional module when you need confidential builders or cryptographic helpers. Normal wallet signing and confidential transaction models remain in [core](/docs/installation).
 
-The versioned commands below use core `v0.3.1` and confidential `v0.1.0`. To work on an unreleased checkout, use the [development workspace](#development-workspace).
+The versioned commands below use core `v0.4.0` and confidential `v0.2.0`. Earlier releases use the previous `github.com/Peersyst/xrpl-go` module path. To work on an unreleased checkout, use the [development workspace](#development-workspace).
 
 ## Add confidential helpers
 
 ```bash
-go get github.com/XRPLF/xrpl-go/confidential@v0.1.0
+go get github.com/XRPLF/xrpl-go/confidential@v0.2.0
 ```
 
 Go also selects the required core module. You do not need a separate core installation command.
 
-Package import paths have not changed:
+Import the packages you need:
 
 ```go
 import (
@@ -55,13 +55,13 @@ With cgo disabled, or on an unsupported target, the packages still build. Native
 
 ## Versions and updates
 
-The first confidential release requires core `v0.3.1` or later. Go selects one version of each module for the application:
+Confidential `v0.2.0` requires core `github.com/XRPLF/xrpl-go v0.4.0` or later. Go selects one version of each module for the application:
 
-| Existing core requirement | After adding confidential `v0.1.0` |
+| Existing core requirement | After adding confidential `v0.2.0` |
 | --- | --- |
-| None | Adds core `v0.3.1` |
-| `v0.3.0` | Upgrades core to `v0.3.1` |
-| A newer compatible core version | Keeps the newer version |
+| None | Adds core `github.com/XRPLF/xrpl-go v0.4.0` |
+| `github.com/Peersyst/xrpl-go`, any version | Does not upgrade it. Go adds `github.com/XRPLF/xrpl-go v0.4.0` as a separate module, and its types do not mix with the old module's. [Update the module path](../upgrading-from-v0.3.x-to-v0.4.0.md#update-the-module-path) first |
+| `github.com/XRPLF/xrpl-go v0.4.0` or newer | Keeps your version |
 
 A minimum dependency is not an exact version lock or a guarantee that every future version is compatible. Check the [core changelog](/changelog/v0.3.x/changelog) and [confidential changelog](/changelog/confidential/v0.1.x/changelog) before upgrading.
 
@@ -78,21 +78,21 @@ The Go command uses a version without the directory prefix. The Git tag includes
 
 | Module | `go get` version | Git tag |
 | --- | --- | --- |
-| Core | `@v0.3.1` | `v0.3.1` |
-| Confidential | `@v0.1.0` | `confidential/v0.1.0` |
+| Core | `@v0.4.0` | `v0.4.0` |
+| Confidential | `@v0.2.0` | `confidential/v0.2.0` |
 
 ### Migration from the combined module
 
 Starting with core `v0.3.1`, the helpers are a separate module, initially versioned `v0.1.0`. Their versions and releases are independent. Core's Go module archive no longer includes native headers and libraries. A repository clone or GitHub source archive still contains both modules. Older downloads and caches are not changed by the split.
 
-Update applications that used confidential packages from `v0.3.1-mpt.0` to core `v0.3.1` and add the confidential module:
+Update applications that used confidential packages from `v0.3.1-mpt.0` to core `v0.3.1` and add the confidential module. These releases use the previous `github.com/Peersyst/xrpl-go` module path:
 
 ```bash
-go get github.com/XRPLF/xrpl-go@v0.3.1 github.com/XRPLF/xrpl-go/confidential@v0.1.0
+go get github.com/Peersyst/xrpl-go@v0.3.1 github.com/Peersyst/xrpl-go/confidential@v0.1.0
 go mod tidy
 ```
 
-Keep the same imports. Adding the new confidential module also selects its minimum core dependency, so a separate core installation is not normally needed. The command above makes both sides of the migration explicit.
+Keep the same imports. To move to the current module path afterwards, see [Update the module path](../upgrading-from-v0.3.x-to-v0.4.0.md#update-the-module-path). Adding the new confidential module also selects its minimum core dependency, so a separate core installation is not normally needed. The command above makes both sides of the migration explicit.
 
 Do not use a local `replace` directive to force an older combined core release. Both modules would then contain the same helper package paths, which can cause ambiguous-import errors.
 
