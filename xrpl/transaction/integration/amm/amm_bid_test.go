@@ -4,12 +4,12 @@ import (
 	"strconv"
 	"testing"
 
-	ledger "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil/integration"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
+	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/rpc"
+	"github.com/XRPLF/xrpl-go/xrpl/testutil/integration"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket"
 	"github.com/stretchr/testify/require"
 )
 

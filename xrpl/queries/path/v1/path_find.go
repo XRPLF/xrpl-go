@@ -1,11 +1,11 @@
 package v1
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	pathtypes "github.com/Peersyst/xrpl-go/xrpl/queries/path/types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/version"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // SubCommand represents the path_find subcommand type for session management.

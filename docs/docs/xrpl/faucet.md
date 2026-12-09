@@ -13,10 +13,10 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
-	"github.com/Peersyst/xrpl-go/xrpl/faucet"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
+	"github.com/XRPLF/xrpl-go/pkg/crypto"
+	"github.com/XRPLF/xrpl-go/xrpl/faucet"
+	"github.com/XRPLF/xrpl-go/xrpl/rpc"
+	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 )
 
 func main() {
@@ -47,4 +47,4 @@ Faucets are external services and can be unavailable or rate-limited. Handle err
 
 Implement `common.FaucetProvider` for a custom test network. You can also call a provider's `FundWallet(address)` directly. The client helper additionally handles account availability checks.
 
-See the [Go faucet API](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/faucet), [XRPL test networks](https://xrpl.org/resources/dev-tools/xrp-faucets), and [Transactions](/docs/xrpl/transaction) for the next step.
+See the [Go faucet API](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/faucet), [XRPL test networks](https://xrpl.org/resources/dev-tools/xrp-faucets), and [Transactions](/docs/xrpl/transaction) for the next step.

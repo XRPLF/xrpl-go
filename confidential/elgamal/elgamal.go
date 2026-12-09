@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"math"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/confidential/mptcrypto"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
-	"github.com/Peersyst/xrpl-go/pkg/mptsizes"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/confidential/mptcrypto"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
+	"github.com/XRPLF/xrpl-go/pkg/mptsizes"
 )
 
 // Keypair holds a hex-encoded ElGamal keypair.

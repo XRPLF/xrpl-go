@@ -3,10 +3,10 @@ package integration
 import (
 	"testing"
 
-	ledgerquery "github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
-	testintegration "github.com/Peersyst/xrpl-go/xrpl/testutil/integration"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
+	ledgerquery "github.com/XRPLF/xrpl-go/xrpl/queries/ledger"
+	"github.com/XRPLF/xrpl-go/xrpl/rpc"
+	testintegration "github.com/XRPLF/xrpl-go/xrpl/testutil/integration"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket"
 	"github.com/stretchr/testify/require"
 )
 

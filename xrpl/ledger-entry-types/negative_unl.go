@@ -1,6 +1,6 @@
 package ledger
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
 // NegativeUNL represents a ledger entry containing the current status of the Negative UNL,
 // a list of trusted validators currently believed to be offline.

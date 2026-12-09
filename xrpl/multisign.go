@@ -8,9 +8,9 @@ import (
 	"maps"
 	"slices"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
-	"github.com/Peersyst/xrpl-go/keypairs"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/keypairs"
 )
 
 // Multisign is a utility for signing a transaction offline.

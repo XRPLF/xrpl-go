@@ -4,8 +4,8 @@ package serdes
 import (
 	"errors"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/definitions"
-	"github.com/Peersyst/xrpl-go/binary-codec/serdes/interfaces"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
+	"github.com/XRPLF/xrpl-go/binary-codec/serdes/interfaces"
 )
 
 var (

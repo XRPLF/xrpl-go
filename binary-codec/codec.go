@@ -8,12 +8,12 @@ import (
 	"math"
 	"strings"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/definitions"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/serdes"
-	"github.com/Peersyst/xrpl-go/binary-codec/types"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/binary-codec/serdes"
+	"github.com/XRPLF/xrpl-go/binary-codec/types"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 )
 
 const (
@@ -277,7 +277,7 @@ func Decode(hexEncoded string) (map[string]any, error) {
 	}
 	p := serdes.NewBinaryParser(b, definitions.Get())
 	st := types.NewSTObject(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get())))
-	m, err := st.ToJSON(p)
+	m, err := st.ToJSON(p, types.DecodeContext{})
 	if err != nil {
 		return nil, err
 	}

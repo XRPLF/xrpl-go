@@ -7,7 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/confidential/mptcrypto"
+	"github.com/XRPLF/xrpl-go/confidential/mptcrypto"
 )
 
 // ConvertContextHash computes the context hash for a ConfidentialMPTConvert transaction.

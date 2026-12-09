@@ -2,7 +2,7 @@
 
 Use `addresscodec` to encode, decode, and validate XRP Ledger addresses, seeds, and public keys. These operations run offline. For wallet creation and signing, use the [wallet package](/docs/xrpl/wallet) instead.
 
-[Install the SDK](/docs/installation) · [Go API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/address-codec)
+[Install the SDK](/docs/installation) · [Go API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/address-codec)
 
 ## Classic addresses and X-addresses
 
@@ -21,7 +21,7 @@ import (
 	"fmt"
 	"log"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 )
 
 func main() {

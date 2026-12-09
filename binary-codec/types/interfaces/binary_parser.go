@@ -3,7 +3,7 @@
 //revive:disable:var-naming
 package interfaces
 
-import "github.com/Peersyst/xrpl-go/binary-codec/definitions"
+import "github.com/XRPLF/xrpl-go/binary-codec/definitions"
 
 // BinaryParser is an interface that defines the methods for a binary parser.
 type BinaryParser interface {

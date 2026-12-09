@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/internal/decimal"
-	"github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/internal/decimal"
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/stretchr/testify/require"
 )
 

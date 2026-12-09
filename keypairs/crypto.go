@@ -4,8 +4,8 @@ package keypairs
 import (
 	"encoding/hex"
 
-	"github.com/Peersyst/xrpl-go/keypairs/interfaces"
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
+	"github.com/XRPLF/xrpl-go/keypairs/interfaces"
+	"github.com/XRPLF/xrpl-go/pkg/crypto"
 )
 
 type keyType uint8

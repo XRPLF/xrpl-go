@@ -7,8 +7,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/confidential/mptcrypto"
-	"github.com/Peersyst/xrpl-go/pkg/mptsizes"
+	"github.com/XRPLF/xrpl-go/confidential/mptcrypto"
+	"github.com/XRPLF/xrpl-go/pkg/mptsizes"
 	"github.com/stretchr/testify/require"
 )
 

@@ -3,8 +3,8 @@ package client
 import (
 	"context"
 
-	"github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/transactions"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/ledger"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
 )
 
 // TxFinalityHooks adapts a client's transaction and validated-ledger queries to

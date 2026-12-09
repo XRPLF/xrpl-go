@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	nfttypes "github.com/Peersyst/xrpl-go/xrpl/queries/nft/types"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	nfttypes "github.com/XRPLF/xrpl-go/xrpl/queries/nft/types"
+	"github.com/XRPLF/xrpl-go/xrpl/testutil"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
 

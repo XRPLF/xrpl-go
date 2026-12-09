@@ -3,7 +3,7 @@ package transaction
 import (
 	"encoding/json"
 
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 )
 
 var _ Tx = (*FlatTransaction)(nil)

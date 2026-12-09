@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Peersyst/xrpl-go/xrpl/websocket/testutil"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket/testutil"
 	gorillaws "github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
 )

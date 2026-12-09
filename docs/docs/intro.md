@@ -9,7 +9,7 @@ Requires **Go 1.26.11 or later**. The core SDK is pure Go and does not require a
 From your application's Go module, install the SDK:
 
 ```bash
-go get github.com/Peersyst/xrpl-go@latest
+go get github.com/XRPLF/xrpl-go@latest
 ```
 
 For a new application, run `go mod init example.com/my-xrpl-app` first. See [Installation](/docs/installation) for more setup details.
@@ -23,8 +23,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/Peersyst/xrpl-go/xrpl/queries/server"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/server"
+	"github.com/XRPLF/xrpl-go/xrpl/rpc"
 )
 
 func main() {
@@ -57,7 +57,7 @@ With network access, it prints the server's software version. You have now made 
 - **Query ledger data** with the [JSON-RPC client](/docs/xrpl/rpc), or subscribe to live updates with [WebSocket](/docs/xrpl/websocket).
 - **Create a wallet and sign locally** with the [wallet guide](/docs/xrpl/wallet).
 - **Build and send transactions** with [typed transaction models](/docs/xrpl/transaction) and the complete [Testnet payment example](https://github.com/XRPLF/xrpl-go/tree/main/examples/send-xrp/rpc).
-- **Explore more use cases** in the [examples directory](https://github.com/XRPLF/xrpl-go/tree/main/examples), or look up types and methods in the [Go API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go).
+- **Explore more use cases** in the [examples directory](https://github.com/XRPLF/xrpl-go/tree/main/examples), or look up types and methods in the [Go API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go).
 
 ## Optional confidential helpers
 

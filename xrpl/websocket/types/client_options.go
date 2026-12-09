@@ -2,7 +2,7 @@
 package types
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
+	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 )
 
 // SubmitOptions configures transaction submission over WebSocket.
