@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/account"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // CheckAccountDeleteBlockers checks validated ledger objects and sponsorship before account deletion.

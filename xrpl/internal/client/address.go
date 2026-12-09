@@ -3,8 +3,8 @@ package client
 import (
 	"fmt"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 )
 
 type addressChange struct {

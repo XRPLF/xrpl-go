@@ -4,8 +4,8 @@ package types
 import (
 	"errors"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
 )
 
 // Errors

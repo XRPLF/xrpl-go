@@ -2,11 +2,11 @@
 package v1
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	streamtypes "github.com/Peersyst/xrpl-go/xrpl/queries/subscription/v1/types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/version"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/v1/types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // ############################################################################

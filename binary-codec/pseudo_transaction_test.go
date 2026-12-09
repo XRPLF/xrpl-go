@@ -4,7 +4,7 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/types"
+	"github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/stretchr/testify/require"
 )
 

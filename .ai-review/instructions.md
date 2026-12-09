@@ -108,8 +108,6 @@ changelog policy. Apply the checks below to the relevant changed code.
 - Assess exported API changes against the release baseline used by
   `.github/workflows/ci-api-compatibility.yml`. A new export is not automatically
   a breaking change. Check behavioral and JSON compatibility even when types compile.
-  Keep the module import path from `go.mod`; the GitHub organization name is not
-  a reason to rewrite imports.
 - Flag incorrect assertions and missing regression tests for a specific changed
   behavior after checking existing coverage. Prioritize exact encoding vectors,
   malformed inputs, zero/omitted fields, and signing input immutability. Use focused

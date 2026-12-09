@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	xrplhash "github.com/Peersyst/xrpl-go/xrpl/hash"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
+	xrplhash "github.com/XRPLF/xrpl-go/xrpl/hash"
+	"github.com/XRPLF/xrpl-go/xrpl/rpc"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket"
 	"github.com/stretchr/testify/require"
 )
 

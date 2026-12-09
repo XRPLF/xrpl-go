@@ -4,7 +4,7 @@
 package types
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // ChannelResult represents a payment channel between two accounts on the XRPL.

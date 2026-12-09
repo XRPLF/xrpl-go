@@ -2,7 +2,7 @@
 
 Use `xrpl/wallet` to create or recover signing keys and sign transactions locally. Creating a wallet creates keys and an address. It does **not** create or fund an account on the ledger.
 
-[Go API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/wallet) · [XRPL cryptographic keys](https://xrpl.org/docs/concepts/accounts/cryptographic-keys)
+[Go API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/wallet) · [XRPL cryptographic keys](https://xrpl.org/docs/concepts/accounts/cryptographic-keys)
 
 ## Create or recover a wallet
 
@@ -14,7 +14,7 @@ Use `xrpl/wallet` to create or recover signing keys and sign transactions locall
 | Mnemonic | `wallet.FromMnemonic(mnemonic)` |
 | Regular key for another account | `wallet.FromSeed(seed, masterAddress)` |
 
-Import `crypto` from `github.com/Peersyst/xrpl-go/pkg/crypto`. The SDK supports Ed25519 and secp256k1 seeds. `FromMnemonic` accepts a BIP39 mnemonic, always derives a secp256k1 key at `m/44'/144'/0'/0/0`, returns a `*Wallet` rather than a value, and leaves `Seed` empty. It applies Unicode NFKD normalization first and then requires single ASCII spaces between words, with no leading or trailing whitespace. Use the constructor that matches your credential format rather than treating a seed, mnemonic, and private key as interchangeable strings.
+Import `crypto` from `github.com/XRPLF/xrpl-go/pkg/crypto`. The SDK supports Ed25519 and secp256k1 seeds. `FromMnemonic` accepts a BIP39 mnemonic, always derives a secp256k1 key at `m/44'/144'/0'/0/0`, returns a `*Wallet` rather than a value, and leaves `Seed` empty. It applies Unicode NFKD normalization first and then requires single ASCII spaces between words, with no leading or trailing whitespace. Use the constructor that matches your credential format rather than treating a seed, mnemonic, and private key as interchangeable strings.
 
 For regular-key signing, the account must authorize that key on the ledger. Setting `masterAddress` does not grant permission. See [regular key pairs](https://xrpl.org/docs/concepts/accounts/cryptographic-keys#regular-key-pair).
 
@@ -37,10 +37,10 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
+	"github.com/XRPLF/xrpl-go/pkg/crypto"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 )
 
 func main() {
@@ -81,7 +81,7 @@ Configure the account's signer list and quorum on the ledger first. Autofill the
 ## Sponsor and Batch signatures
 
 - [Sponsorship](/docs/xrpl/sponsorship) documents co-signed and pre-funded flows. Sponsor fields must be prepared before account signing.
-- `wallet.SignMultiBatch` signs Batch authorization, not each inner transaction as an ordinary signed transaction. With one inner-account signer, submit the map that `SignMultiBatch` filled in. To merge several signers, use `wallet.CombineBatchSigners`. It takes `[]transaction.Batch`, not the flat maps that `SignMultiBatch` fills in, so convert each signed map to a `transaction.Batch` first. It returns an encoded blob with the combined `BatchSigners`, which the submitting account then signs. See the [Go API](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/wallet#SignMultiBatch), [Batch protocol](https://xrpl.org/docs/references/protocol/transactions/types/batch), and [confidential batch guide](/docs/confidential/batch).
+- `wallet.SignMultiBatch` signs Batch authorization, not each inner transaction as an ordinary signed transaction. With one inner-account signer, submit the map that `SignMultiBatch` filled in. To merge several signers, use `wallet.CombineBatchSigners`. It takes `[]transaction.Batch`, not the flat maps that `SignMultiBatch` fills in, so convert each signed map to a `transaction.Batch` first. It returns an encoded blob with the combined `BatchSigners`, which the submitting account then signs. See the [Go API](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/wallet#SignMultiBatch), [Batch protocol](https://xrpl.org/docs/references/protocol/transactions/types/batch), and [confidential batch guide](/docs/confidential/batch).
 
 ## Authorize a payment-channel claim
 
@@ -96,8 +96,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
+	"github.com/XRPLF/xrpl-go/pkg/crypto"
+	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 )
 
 func main() {

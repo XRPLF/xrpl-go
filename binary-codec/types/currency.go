@@ -7,7 +7,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
 )
 
 var (

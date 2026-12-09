@@ -3,7 +3,7 @@
 package types
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/queries/subscription/types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
 )
 
 // Message is a struct that represents a message from the websocket.

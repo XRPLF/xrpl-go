@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/internal/decimal"
+	"github.com/XRPLF/xrpl-go/xrpl/internal/decimal"
 	"github.com/stretchr/testify/require"
 )
 

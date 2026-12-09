@@ -2,11 +2,11 @@
 
 A Go SDK for building applications on the [XRP Ledger](https://xrpl.org/). Query the ledger, manage wallets, and sign and submit transactions with typed Go models.
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/Peersyst/xrpl-go.svg)](https://pkg.go.dev/github.com/Peersyst/xrpl-go)
-[![Go Report Card](https://goreportcard.com/badge/github.com/Peersyst/xrpl-go)](https://goreportcard.com/report/github.com/Peersyst/xrpl-go)
+[![Go Reference](https://pkg.go.dev/badge/github.com/XRPLF/xrpl-go.svg)](https://pkg.go.dev/github.com/XRPLF/xrpl-go)
+[![Go Report Card](https://goreportcard.com/badge/github.com/XRPLF/xrpl-go)](https://goreportcard.com/report/github.com/XRPLF/xrpl-go)
 [![Core release](https://img.shields.io/github/v/release/XRPLF/xrpl-go)](https://github.com/XRPLF/xrpl-go/releases/latest)
 
-[Documentation](https://xrplf.github.io/xrpl-go/docs/installation) · [API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go) · [Examples](examples) · [Contributing](CONTRIBUTING.md)
+[Documentation](https://xrplf.github.io/xrpl-go/docs/installation) · [API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go) · [Examples](examples) · [Contributing](CONTRIBUTING.md)
 
 ## Quick start
 
@@ -15,7 +15,7 @@ Requires **Go 1.26.11 or later**. The core SDK is pure Go and does not require a
 From your application's Go module, install the SDK:
 
 ```bash
-go get github.com/Peersyst/xrpl-go@latest
+go get github.com/XRPLF/xrpl-go@latest
 ```
 
 For a new application, run `go mod init example.com/my-xrpl-app` first.
@@ -29,8 +29,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/Peersyst/xrpl-go/xrpl/queries/server"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/server"
+	"github.com/XRPLF/xrpl-go/xrpl/rpc"
 )
 
 func main() {
@@ -80,7 +80,7 @@ See the [payment example](examples/send-xrp/rpc) for the complete flow and the [
 
 ## Optional confidential helpers
 
-Most applications only need the core SDK. For confidential MPT encryption, balance decryption, commitments, proofs, and transaction builders, use the separate [`github.com/Peersyst/xrpl-go/confidential`](confidential/README.md) module.
+Most applications only need the core SDK. For confidential MPT encryption, balance decryption, commitments, proofs, and transaction builders, use the separate [`github.com/XRPLF/xrpl-go/confidential`](confidential/README.md) module.
 
 Core already includes the transaction models and ledger fields. It can encode, sign, and submit confidential transactions when your application supplies the ciphertexts and proofs. The optional module generates these fields and decrypts balances.
 
@@ -91,7 +91,7 @@ See the [confidential README](confidential/README.md) for release availability, 
 ## Documentation and support
 
 - [Guides](https://xrplf.github.io/xrpl-go/docs/installation) for setup, clients, wallets, and transactions.
-- [Go API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go) for package types and methods.
+- [Go API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go) for package types and methods.
 - [Core changelog](CHANGELOG.md) and [confidential changelog](confidential/CHANGELOG.md) for release changes.
 - [XRPL documentation](https://xrpl.org/docs) for ledger concepts and protocol rules.
 

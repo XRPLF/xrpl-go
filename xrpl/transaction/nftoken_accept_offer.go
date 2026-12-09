@@ -1,7 +1,7 @@
 package transaction
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // NFTokenAcceptOfferMetadata represents the resulting metadata of a succeeded NFTokenAcceptOffer transaction.

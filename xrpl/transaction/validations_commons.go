@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"encoding/hex"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	bctypes "github.com/Peersyst/xrpl-go/binary-codec/types"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // decodeAddressAccountID returns the AccountID represented by a classic or
