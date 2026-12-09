@@ -2,7 +2,7 @@
 
 Use `binarycodec` to convert XRP Ledger objects between field maps and the canonical binary format. The package also prepares signing payloads and decodes binary ledger data.
 
-[Install the SDK](/docs/installation) · [Go API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/binary-codec)
+[Install the SDK](/docs/installation) · [Go API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/binary-codec)
 
 For normal transaction signing, use the [wallet package](/docs/xrpl/wallet). It prepares the signing payload and encodes the signed transaction for you.
 
@@ -19,7 +19,7 @@ import (
 	"fmt"
 	"log"
 
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
+	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 )
 
 func main() {
@@ -60,7 +60,7 @@ Sequence: 1
 | Convert offer-quality values | `EncodeQuality`, `DecodeQuality` |
 | Decode a binary ledger header | `DecodeLedgerData` |
 
-See the [API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/binary-codec) for all encoders, including sponsor, counterparty, and batch signing.
+See the [API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/binary-codec) for all encoders, including sponsor, counterparty, and batch signing.
 
 ## Signing payloads and submission blobs
 

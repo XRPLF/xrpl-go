@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Peersyst/xrpl-go/confidential/elgamal"
-	"github.com/Peersyst/xrpl-go/pkg/mptsizes"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/confidential/elgamal"
+	"github.com/XRPLF/xrpl-go/pkg/mptsizes"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // tokenKey identifies one MPToken, which XLS-33 keys by holder and issuance.

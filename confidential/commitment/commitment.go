@@ -6,9 +6,9 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/confidential/mptcrypto"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
-	"github.com/Peersyst/xrpl-go/pkg/mptsizes"
+	"github.com/XRPLF/xrpl-go/confidential/mptcrypto"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
+	"github.com/XRPLF/xrpl-go/pkg/mptsizes"
 )
 
 // Create computes a Pedersen commitment for the given amount and blinding factor.

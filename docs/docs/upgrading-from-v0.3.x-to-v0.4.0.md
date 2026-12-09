@@ -21,7 +21,7 @@ if err != nil {
 fmt.Println("Cleaned-mnemonic address:", cleanedWallet.ClassicAddress)
 ```
 
-Import `fmt`, `strings`, and `github.com/Peersyst/xrpl-go/xrpl/wallet` for this example. If the addresses differ, the cleaned-mnemonic wallet does not control the funded address by default. Keep the exact original string, including all whitespace. Never share the mnemonic or private keys.
+Import `fmt`, `strings`, and `github.com/XRPLF/xrpl-go/xrpl/wallet` for this example. If the addresses differ, the cleaned-mnemonic wallet does not control the funded address by default. Keep the exact original string, including all whitespace. Never share the mnemonic or private keys.
 
 If funds are on the old address, use `wallet.FromMnemonicLegacy` with the exact original string. It derives the wallet with the `FromMnemonic` behavior of `v0.1.13` through `v0.3.1`, so you can sign the migration transactions in the same program:
 
@@ -50,7 +50,7 @@ For a small share of mnemonics, `v0.1.0` through `v0.1.12` derive a different ad
 ```sh
 mkdir mnemonic-recovery && cd mnemonic-recovery
 go mod init mnemonic-recovery
-go get github.com/Peersyst/xrpl-go/xrpl/wallet@v0.1.12
+go get github.com/XRPLF/xrpl-go/xrpl/wallet@v0.1.12
 ```
 
 In that program, call `wallet.FromMnemonic(string(original))` with the same exact original string, confirm the address, and sign the same migration transactions.

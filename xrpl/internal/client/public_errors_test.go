@@ -3,8 +3,8 @@ package client_test
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
+	"github.com/XRPLF/xrpl-go/xrpl/rpc"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket"
 	"github.com/stretchr/testify/require"
 )
 

@@ -34,7 +34,7 @@ linters:
             - "**/keypairs/**"
             - "!$test"
           deny:
-            - pkg: github.com/Peersyst/xrpl-go/xrpl
+            - pkg: github.com/XRPLF/xrpl-go/xrpl
               desc: low-level packages must not import xrpl/
         # pkg/ holds shared utilities with no XRPL-specific dependencies.
         pkg:
@@ -43,13 +43,13 @@ linters:
             - "**/pkg/**"
             - "!$test"
           deny:
-            - pkg: github.com/Peersyst/xrpl-go/xrpl
+            - pkg: github.com/XRPLF/xrpl-go/xrpl
               desc: pkg/ must not import xrpl/
-            - pkg: github.com/Peersyst/xrpl-go/address-codec
+            - pkg: github.com/XRPLF/xrpl-go/address-codec
               desc: pkg/ must not import address-codec/
-            - pkg: github.com/Peersyst/xrpl-go/binary-codec
+            - pkg: github.com/XRPLF/xrpl-go/binary-codec
               desc: pkg/ must not import binary-codec/
-            - pkg: github.com/Peersyst/xrpl-go/keypairs
+            - pkg: github.com/XRPLF/xrpl-go/keypairs
               desc: pkg/ must not import keypairs/
         # confidential is an optional module that depends on core, never the reverse.
         # This rule also covers tests: a root test importing confidential pulls it into the root module.
@@ -59,7 +59,7 @@ linters:
             - $all
             - "!**/confidential/**"
           deny:
-            - pkg: github.com/Peersyst/xrpl-go/confidential
+            - pkg: github.com/XRPLF/xrpl-go/confidential
               desc: the core module must not import the optional confidential module
   exclusions:
     rules:

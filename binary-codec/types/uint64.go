@@ -6,9 +6,9 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 )
 
 const (

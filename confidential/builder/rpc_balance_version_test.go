@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/confidential/elgamal"
-	"github.com/Peersyst/xrpl-go/confidential/proof"
-	xrplhash "github.com/Peersyst/xrpl-go/xrpl/hash"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
+	"github.com/XRPLF/xrpl-go/confidential/elgamal"
+	"github.com/XRPLF/xrpl-go/confidential/proof"
+	xrplhash "github.com/XRPLF/xrpl-go/xrpl/hash"
+	"github.com/XRPLF/xrpl-go/xrpl/rpc"
 	"github.com/stretchr/testify/require"
 )
 

@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          MODULE_PATH=github.com/Peersyst/xrpl-go
+          MODULE_PATH=github.com/XRPLF/xrpl-go
           TAG_PATTERN='^v[0-9]+\.[0-9]+\.[0-9]+$'
           if [[ "$MODULE_DIRECTORY" == confidential ]]; then
             MODULE_PATH+=/confidential

@@ -6,16 +6,16 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
-	"github.com/Peersyst/xrpl-go/xrpl/currency"
-	"github.com/Peersyst/xrpl-go/xrpl/faucet"
-	"github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	txrequests "github.com/Peersyst/xrpl-go/xrpl/queries/transactions"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
-	wstypes "github.com/Peersyst/xrpl-go/xrpl/websocket/types"
+	"github.com/XRPLF/xrpl-go/pkg/crypto"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/xrpl/currency"
+	"github.com/XRPLF/xrpl-go/xrpl/faucet"
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	txrequests "github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/wallet"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket"
+	wstypes "github.com/XRPLF/xrpl-go/xrpl/websocket/types"
 )
 
 func printJSON(data any) {

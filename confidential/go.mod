@@ -1,9 +1,9 @@
-module github.com/Peersyst/xrpl-go/confidential
+module github.com/XRPLF/xrpl-go/confidential
 
 go 1.26.11
 
 require (
-	github.com/Peersyst/xrpl-go v0.3.1
+	github.com/XRPLF/xrpl-go v0.4.0
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1
 	github.com/stretchr/testify v1.10.0
 )

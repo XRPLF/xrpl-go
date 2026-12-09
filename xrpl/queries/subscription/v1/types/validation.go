@@ -2,7 +2,7 @@
 package types
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 )
 
 // The ValidationStream sends messages whenever it receives validation messages,

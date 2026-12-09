@@ -1,8 +1,8 @@
 # Confidential MPT helpers
 
-Build confidential MPT transactions, generate encrypted fields and proofs, and decrypt balances. These helpers are part of the optional `github.com/Peersyst/xrpl-go/confidential` module for XLS-96.
+Build confidential MPT transactions, generate encrypted fields and proofs, and decrypt balances. These helpers are part of the optional `github.com/XRPLF/xrpl-go/confidential` module for XLS-96.
 
-[Installation](#installation) · [Offline example](#run-an-offline-example) · [API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/confidential) · [Changelog](CHANGELOG.md)
+[Installation](#installation) · [Offline example](#run-an-offline-example) · [API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/confidential) · [Changelog](CHANGELOG.md)
 
 ## Do you need this module?
 
@@ -22,10 +22,10 @@ Both modules require **Go 1.26.11 or later**. Native cryptographic operations al
 The first independent helper release is `v0.1.0` and requires core `v0.3.1` or later.
 
 ```bash
-go get github.com/Peersyst/xrpl-go/confidential@v0.1.0
+go get github.com/XRPLF/xrpl-go/confidential@v0.1.0
 ```
 
-Go selects the required core dependency automatically. Import packages such as `github.com/Peersyst/xrpl-go/confidential/builder`, then run `go mod tidy`.
+Go selects the required core dependency automatically. Import packages such as `github.com/XRPLF/xrpl-go/confidential/builder`, then run `go mod tidy`.
 
 Build your application with:
 
@@ -70,7 +70,7 @@ Builders return core transaction types. Flatten the result, autofill the remaini
 If you used confidential packages from `v0.3.1-mpt.0`, update core and add the new module. Keep the existing imports:
 
 ```bash
-go get github.com/Peersyst/xrpl-go@v0.3.1 github.com/Peersyst/xrpl-go/confidential@v0.1.0
+go get github.com/XRPLF/xrpl-go@v0.3.1 github.com/XRPLF/xrpl-go/confidential@v0.1.0
 go mod tidy
 ```
 

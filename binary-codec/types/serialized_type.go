@@ -2,9 +2,9 @@
 package types
 
 import (
-	"github.com/Peersyst/xrpl-go/binary-codec/definitions"
-	"github.com/Peersyst/xrpl-go/binary-codec/serdes"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
+	"github.com/XRPLF/xrpl-go/binary-codec/serdes"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
 )
 
 // DecodeContext describes the field being read. Its zero value decodes a root

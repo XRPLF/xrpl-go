@@ -1,7 +1,7 @@
 package transaction
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 )
 
 // AMMVote represents a vote on the trading fee for an Automated Market Maker instance. Up to 8 accounts can vote in proportion to their LP token holdings.

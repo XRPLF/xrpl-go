@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/bsv-blockchain/go-sdk/compat/bip39"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

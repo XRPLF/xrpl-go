@@ -2,7 +2,7 @@
 
 Low-level Go bindings for the [XRPLF/mpt-crypto](https://github.com/XRPLF/mpt-crypto) C library. This package provides encryption, commitments, context hashes, and proofs for XLS-96 confidential MPT transactions.
 
-[Installation](../README.md#installation) · [Native API guide](https://xrplf.github.io/xrpl-go/docs/confidential/mptcrypto) · [Go API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/confidential/mptcrypto)
+[Installation](../README.md#installation) · [Native API guide](https://xrplf.github.io/xrpl-go/docs/confidential/mptcrypto) · [Go API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/confidential/mptcrypto)
 
 ## Choose the right level
 
@@ -32,7 +32,7 @@ The [detailed guide](https://xrplf.github.io/xrpl-go/docs/confidential/mptcrypto
 - [Errors](https://xrplf.github.io/xrpl-go/docs/confidential/mptcrypto#error-behavior) and how to match them.
 - [Contributor notes](../CONTRIBUTING.md#native-package-layout) on package layout and [the cgo boundary](../CONTRIBUTING.md#maintaining-the-cgo-boundary).
 
-Use the [Go API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/confidential/mptcrypto) for complete function signatures.
+Use the [Go API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/confidential/mptcrypto) for complete function signatures.
 
 ## Test the package
 

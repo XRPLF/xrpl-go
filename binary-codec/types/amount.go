@@ -12,10 +12,10 @@ import (
 	"strconv"
 	"strings"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
-	bigdecimal "github.com/Peersyst/xrpl-go/pkg/big-decimal"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
+	bigdecimal "github.com/XRPLF/xrpl-go/pkg/big-decimal"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 )
 
 const (

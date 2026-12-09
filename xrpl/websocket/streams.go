@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	streamtypes "github.com/Peersyst/xrpl-go/xrpl/queries/subscription/types"
+	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
 )
 
 type lifecycleStream[T any] struct {

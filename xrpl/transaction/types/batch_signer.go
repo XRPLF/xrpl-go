@@ -3,7 +3,7 @@
 package types
 
 import (
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 )
 
 // BatchSigner represents a single batch signer entry.

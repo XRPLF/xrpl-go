@@ -5,9 +5,9 @@ package proof_test
 import (
 	"testing"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/confidential/proof"
-	"github.com/Peersyst/xrpl-go/pkg/mptsizes"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/confidential/proof"
+	"github.com/XRPLF/xrpl-go/pkg/mptsizes"
 	"github.com/stretchr/testify/require"
 )
 

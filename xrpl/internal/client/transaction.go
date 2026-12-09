@@ -5,10 +5,10 @@ import (
 	"maps"
 	"reflect"
 
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
-	"github.com/Peersyst/xrpl-go/xrpl/flag"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/xrpl/flag"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // SignedTransactionForm identifies the structurally valid signing form of a

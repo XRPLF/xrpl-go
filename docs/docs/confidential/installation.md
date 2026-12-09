@@ -7,7 +7,7 @@ The versioned commands below use core `v0.3.1` and confidential `v0.1.0`. To wor
 ## Add confidential helpers
 
 ```bash
-go get github.com/Peersyst/xrpl-go/confidential@v0.1.0
+go get github.com/XRPLF/xrpl-go/confidential@v0.1.0
 ```
 
 Go also selects the required core module. You do not need a separate core installation command.
@@ -16,8 +16,8 @@ Package import paths have not changed:
 
 ```go
 import (
-	"github.com/Peersyst/xrpl-go/confidential/builder"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/confidential/builder"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
 ```
 
@@ -68,8 +68,8 @@ A minimum dependency is not an exact version lock or a guarantee that every futu
 Update the modules separately:
 
 ```bash
-go get github.com/Peersyst/xrpl-go@latest
-go get github.com/Peersyst/xrpl-go/confidential@latest
+go get github.com/XRPLF/xrpl-go@latest
+go get github.com/XRPLF/xrpl-go/confidential@latest
 ```
 
 A confidential update upgrades core only when its dependency requirements need that upgrade. A core update does not automatically update confidential.
@@ -88,7 +88,7 @@ Starting with core `v0.3.1`, the helpers are a separate module, initially versio
 Update applications that used confidential packages from `v0.3.1-mpt.0` to core `v0.3.1` and add the confidential module:
 
 ```bash
-go get github.com/Peersyst/xrpl-go@v0.3.1 github.com/Peersyst/xrpl-go/confidential@v0.1.0
+go get github.com/XRPLF/xrpl-go@v0.3.1 github.com/XRPLF/xrpl-go/confidential@v0.1.0
 go mod tidy
 ```
 
