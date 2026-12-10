@@ -56,10 +56,11 @@ func TestOffer(t *testing.T) {
 func TestOfferUnmarshalErrors(t *testing.T) {
 	tests := []struct {
 		name, fixture string
+		wantPrefix    string
 	}{
-		{"invalid TakerPays", `{"Sequence":99,"TakerPays":"bad","TakerGets":"20"}`},
-		{"invalid TakerGets after valid TakerPays", `{"Sequence":99,"TakerPays":"20","TakerGets":"bad"}`},
-		{"ordinary field error after valid Account", `{"Account":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","Sequence":"bad","TakerPays":"20","TakerGets":"30"}`},
+		{"invalid TakerPays", `{"Sequence":99,"TakerPays":"bad","TakerGets":"20"}`, "Offer.TakerPays: "},
+		{"invalid TakerGets after valid TakerPays", `{"Sequence":99,"TakerPays":"20","TakerGets":"bad"}`, "Offer.TakerGets: "},
+		{"ordinary field error after valid Account", `{"Account":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","Sequence":"bad","TakerPays":"20","TakerGets":"30"}`, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -73,12 +74,49 @@ func TestOfferUnmarshalErrors(t *testing.T) {
 			}
 			before, err := json.Marshal(offer)
 			require.NoError(t, err)
-			require.Error(t, json.Unmarshal([]byte(tt.fixture), &offer))
+			err = json.Unmarshal([]byte(tt.fixture), &offer)
+			require.Error(t, err)
+			if tt.wantPrefix != "" {
+				require.ErrorContains(t, err, tt.wantPrefix)
+			}
 			after, err := json.Marshal(offer)
 			require.NoError(t, err)
 			require.Equal(t, string(before), string(after))
 		})
 	}
+}
+
+func TestOfferUnmarshalNull(t *testing.T) {
+	t.Run("top-level null leaves receiver unchanged", func(t *testing.T) {
+		domainID := "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
+		offer := Offer{
+			Account:   "rBqb89MRQJnMPq8wTwEbtz4kvxrEDfcYvt",
+			Sequence:  2,
+			TakerPays: types.XRPCurrencyAmount(10),
+			TakerGets: types.XRPCurrencyAmount(15),
+			DomainID:  &domainID,
+		}
+		want := offer
+		require.NoError(t, offer.UnmarshalJSON([]byte(" null ")))
+		require.Equal(t, want, offer)
+	})
+
+	t.Run("rejects non-JSON Unicode whitespace around null", func(t *testing.T) {
+		var offer Offer
+		require.Error(t, offer.UnmarshalJSON([]byte("\u00a0null")))
+	})
+
+	t.Run("field null clears TakerPays and TakerGets", func(t *testing.T) {
+		offer := Offer{
+			Account:   "rBqb89MRQJnMPq8wTwEbtz4kvxrEDfcYvt",
+			TakerPays: types.XRPCurrencyAmount(10),
+			TakerGets: types.XRPCurrencyAmount(15),
+		}
+		require.NoError(t, json.Unmarshal([]byte(`{"Account":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","TakerPays":null,"TakerGets":null}`), &offer))
+		require.Equal(t, types.Address("rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"), offer.Account)
+		require.Nil(t, offer.TakerPays)
+		require.Nil(t, offer.TakerGets)
+	})
 }
 
 func TestOffer_SetLsfPassive(t *testing.T) {

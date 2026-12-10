@@ -5,6 +5,7 @@
 Run the core checks with `GOWORK=off`. A `go.work` file from `make workspace` can change the dependency versions that the root module uses. Root `./...` commands skip `confidential/`.
 
 ```bash
+GOWORK=off make generate
 GOWORK=off make lint
 GOWORK=off make lint-fix
 GOWORK=off make test-ci

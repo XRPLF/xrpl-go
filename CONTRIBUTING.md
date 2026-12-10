@@ -55,6 +55,18 @@ GOWORK=off make lint
 GOWORK=off make test-ci
 ```
 
+### Code generation
+
+Structs with `types.CurrencyAmount` interface fields in `xrpl/transaction` and `xrpl/ledger-entry-types` get their `UnmarshalJSON` methods generated into `zz_currency_amount_unmarshal_gen.go` by [`xrpl/internal/cmd/currencyamountgen`](xrpl/internal/cmd/currencyamountgen/main.go). Because `types.CurrencyAmount` is an interface, `encoding/json` cannot decode into it directly.
+
+After adding or changing a `types.CurrencyAmount` field on a transaction or ledger entry struct, regenerate the decoders:
+
+```bash
+GOWORK=off make generate
+```
+
+Structs with a handwritten `UnmarshalJSON` (such as `Offer`, which also normalizes `DomainID`) are skipped automatically. Deferred XChain models (`XChain*` and `Bridge`) are excluded via `-skip` / `-skip-prefix` flags on the package `//go:generate` directives. Core CI runs `make generate` and verifies the working tree is clean.
+
 ### Work on confidential helpers
 
 Use a local workspace to test the checked-out core and confidential modules together:

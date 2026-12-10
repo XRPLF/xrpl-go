@@ -33,6 +33,16 @@ jobs:
         if: inputs.module == 'confidential'
         run: make workspace
 
+      - name: Verify generated code is up to date
+        if: inputs.module == 'core'
+        run: |
+          make generate
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            git diff
+            exit 1
+          fi
+
       - name: Run linter
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:

@@ -1,5 +1,7 @@
 package ledger
 
+//go:generate go run ../internal/cmd/currencyamountgen -skip=Bridge -skip-prefix=XChain -out=zz_currency_amount_unmarshal_gen.go
+
 // EntryType represents the type of a ledger entry as a string identifier.
 type EntryType string
 
