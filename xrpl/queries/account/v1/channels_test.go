@@ -3,9 +3,9 @@ package v1
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/queries/account/types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	"github.com/Peersyst/xrpl-go/xrpl/testutil"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/account/types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/stretchr/testify/assert"
 )
 

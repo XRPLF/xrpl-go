@@ -15,17 +15,17 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
-	commonconstants "github.com/Peersyst/xrpl-go/xrpl/common"
-	"github.com/Peersyst/xrpl-go/xrpl/hash"
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/account"
-	requests "github.com/Peersyst/xrpl-go/xrpl/queries/transactions"
-	rpctypes "github.com/Peersyst/xrpl-go/xrpl/rpc/types"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	commonconstants "github.com/XRPLF/xrpl-go/xrpl/common"
+	"github.com/XRPLF/xrpl-go/xrpl/hash"
+	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	requests "github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
+	rpctypes "github.com/XRPLF/xrpl-go/xrpl/rpc/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
+	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 )
 
 var (

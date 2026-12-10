@@ -1,7 +1,7 @@
 package websocket
 
 import (
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
+	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 )
 
 // ResponseWarning represents a warning returned in a WebSocket response.

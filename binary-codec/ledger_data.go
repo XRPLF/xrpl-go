@@ -5,9 +5,9 @@ import (
 	"encoding/hex"
 	"strconv"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/definitions"
-	"github.com/Peersyst/xrpl-go/binary-codec/serdes"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
+	"github.com/XRPLF/xrpl-go/binary-codec/serdes"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 )
 
 // LedgerData represents the data of a ledger.

@@ -1,9 +1,9 @@
 package transaction
 
 import (
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
-	ledger "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	rippletime "github.com/Peersyst/xrpl-go/xrpl/time"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	rippletime "github.com/XRPLF/xrpl-go/xrpl/time"
 )
 
 const (

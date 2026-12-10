@@ -3,7 +3,7 @@
 //revive:disable:var-naming
 package types
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
 // ClosedLedger contains metadata for a closed ledger, such as age, fees, hash, and sequence.
 type ClosedLedger struct {

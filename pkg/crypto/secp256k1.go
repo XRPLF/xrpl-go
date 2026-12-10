@@ -7,7 +7,7 @@ import (
 	"encoding/hex"
 	"math"
 
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 	"github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"
 )

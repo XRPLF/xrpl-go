@@ -4,7 +4,7 @@
 package types
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
 
 // Alternative represents one of the possible payment paths, including computed path steps and source/destination amounts.

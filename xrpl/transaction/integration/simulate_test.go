@@ -3,11 +3,11 @@ package integration
 import (
 	"testing"
 
-	transactionsquery "github.com/Peersyst/xrpl-go/xrpl/queries/transactions"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
-	testintegration "github.com/Peersyst/xrpl-go/xrpl/testutil/integration"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
+	transactionsquery "github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
+	"github.com/XRPLF/xrpl-go/xrpl/rpc"
+	testintegration "github.com/XRPLF/xrpl-go/xrpl/testutil/integration"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket"
 	"github.com/stretchr/testify/require"
 )
 

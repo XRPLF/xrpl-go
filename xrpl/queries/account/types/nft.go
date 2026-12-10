@@ -2,7 +2,7 @@
 package types
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // NFTokenFlag bits control NFT behavior.

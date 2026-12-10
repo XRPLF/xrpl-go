@@ -3,7 +3,7 @@ package client
 import (
 	"testing"
 
-	transactiontypes "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	transactiontypes "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
 

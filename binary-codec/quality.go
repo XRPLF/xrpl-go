@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	bigdecimal "github.com/Peersyst/xrpl-go/pkg/big-decimal"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
+	bigdecimal "github.com/XRPLF/xrpl-go/pkg/big-decimal"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 )
 
 const (

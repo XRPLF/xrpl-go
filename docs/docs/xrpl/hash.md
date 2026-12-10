@@ -29,7 +29,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/Peersyst/xrpl-go/xrpl/hash"
+	"github.com/XRPLF/xrpl-go/xrpl/hash"
 )
 
 func main() {
@@ -50,4 +50,4 @@ Pass `index` as `ledgerquery.EntryRequest.Index` to `GetLedgerEntry`. See [Ledge
 
 `MPTID` produces a 48-character issuance ID, not a ledger-entry index. Use `MPTokenIssuance(issuanceID)` for the issuance entry index or `MPToken(issuanceID, holder)` for the holder entry index. That holder entry carries the confidential balance fields that the [confidential builders](/docs/confidential/builders) read. Other helpers include `Vault`, `LoanBroker`, `Loan`, and `PaymentChannel`.
 
-Use the [Go API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/hash) for the helper arguments and the [XRPL ledger-entry reference](https://xrpl.org/docs/references/protocol/ledger-data/ledger-entry-types) for protocol definitions.
+Use the [Go API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/hash) for the helper arguments and the [XRPL ledger-entry reference](https://xrpl.org/docs/references/protocol/ledger-data/ledger-entry-types) for protocol definitions.

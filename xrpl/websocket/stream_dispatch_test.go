@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	streamtypes "github.com/Peersyst/xrpl-go/xrpl/queries/subscription/types"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket/testutil"
+	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket/testutil"
 	gorillaws "github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
 )

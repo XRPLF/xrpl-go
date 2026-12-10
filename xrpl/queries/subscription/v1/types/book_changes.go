@@ -3,7 +3,7 @@
 //revive:disable:var-naming
 package types
 
-import "github.com/Peersyst/xrpl-go/xrpl/queries/common"
+import "github.com/XRPLF/xrpl-go/xrpl/queries/common"
 
 // BookUpdate represents the changes to a single order book in a single ledger version.
 type BookUpdate struct {

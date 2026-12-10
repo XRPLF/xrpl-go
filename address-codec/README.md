@@ -2,7 +2,7 @@
 
 Encode, decode, and validate XRP Ledger addresses, seeds, and public keys. Use this package when you need to convert between classic addresses and X-addresses or work with their raw bytes.
 
-[Installation](../README.md#quick-start) · [API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/address-codec) · [Wallet guide](../xrpl/README.md#wallets-and-multisigning)
+[Installation](../README.md#quick-start) · [API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/address-codec) · [Wallet guide](../xrpl/README.md#wallets-and-multisigning)
 
 ## Convert an address
 
@@ -17,7 +17,7 @@ import (
 	"fmt"
 	"log"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 )
 
 func main() {

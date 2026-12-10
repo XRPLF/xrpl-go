@@ -3,8 +3,8 @@ package types
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	transactiontypes "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	transactiontypes "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
 
