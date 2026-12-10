@@ -23,28 +23,31 @@ func TestClient_HandleMessageDispatchesExportedStreams(t *testing.T) {
 	}{
 		{
 			name:    "ledger closed",
-			message: `{"type":"ledgerClosed","ledger_index":11}`,
+			message: `{"type":"ledgerClosed","ledger_index":11,"network_id":0}`,
 			register: func(c *Client, received chan<- bool) {
 				c.OnLedgerClosed(func(event *streamtypes.LedgerStream) {
-					received <- event.Type == streamtypes.LedgerStreamType && event.LedgerIndex == 11
+					received <- event.Type == streamtypes.LedgerStreamType && event.LedgerIndex == 11 &&
+						event.NetworkID != nil && *event.NetworkID == 0
 				})
 			},
 		},
 		{
 			name:    "validation received",
-			message: `{"type":"validationReceived","ledger_index":12}`,
+			message: `{"type":"validationReceived","ledger_index":12,"data":"C0FFEE","network_id":2}`,
 			register: func(c *Client, received chan<- bool) {
 				c.OnValidationReceived(func(event *streamtypes.ValidationStream) {
-					received <- event.Type == streamtypes.ValidationStreamType && event.LedgerIndex == 12
+					received <- event.Type == streamtypes.ValidationStreamType && event.LedgerIndex == 12 &&
+						event.Data == "C0FFEE" && event.NetworkID != nil && *event.NetworkID == 2
 				})
 			},
 		},
 		{
 			name:    "transaction",
-			message: `{"type":"transaction","engine_result":"tesSUCCESS","tx_json":{"TransactionType":"OfferCreate"}}`,
+			message: `{"type":"transaction","status":"closed","engine_result":"tesSUCCESS","tx_json":{"TransactionType":"OfferCreate"},"warnings":[{"id":1001,"message":"warn"}]}`,
 			register: func(c *Client, received chan<- bool) {
 				c.OnTransactions(func(event *streamtypes.TransactionStream) {
-					received <- event.Type == streamtypes.TransactionStreamType && event.EngineResult == "tesSUCCESS"
+					received <- event.Type == streamtypes.TransactionStreamType && event.EngineResult == "tesSUCCESS" &&
+						event.Status == "closed" && len(event.Warnings) == 1 && event.Warnings[0].ID == 1001
 				})
 			},
 		},
@@ -87,6 +90,58 @@ func TestClient_HandleMessageDispatchesExportedStreams(t *testing.T) {
 			register: func(c *Client, received chan<- bool) {
 				c.OnConsensusPhase(func(event *streamtypes.ConsensusStream) {
 					received <- event.Type == streamtypes.ConsensusStreamType && event.Consensus == "accepted"
+				})
+			},
+		},
+		{
+			name:    "manifest received",
+			message: `{"type":"manifestReceived","master_key":"nHUFE9prPXPrHcG3SkwP1UzAQbSphqyQkQK9ATXLZsfkezhhda3p","signing_key":"n9Mxf6qD4J55XeLSCEpqaePW4GjoCR5U1ZeGZGJUCNe3bQa4yQbG","seq":3,"signature":"AA","master_signature":"BB","domain":"example.com"}`,
+			register: func(c *Client, received chan<- bool) {
+				c.OnManifestReceived(func(event *streamtypes.ManifestStream) {
+					received <- event.Type == streamtypes.ManifestStreamType && event.Seq == 3 &&
+						event.MasterKey == "nHUFE9prPXPrHcG3SkwP1UzAQbSphqyQkQK9ATXLZsfkezhhda3p" &&
+						event.Domain == "example.com"
+				})
+			},
+		},
+		{
+			name:    "path_find with numeric echoed id",
+			message: `{"type":"path_find","id":5,"source_account":"r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59","destination_account":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","destination_amount":"1000000","full_reply":true,"status":"success","alternatives":[]}`,
+			register: func(c *Client, received chan<- bool) {
+				c.OnPathFind(func(event *streamtypes.PathFindStream) {
+					received <- event.Type == streamtypes.PathFindStreamType && event.FullReply &&
+						event.ID == float64(5) && event.Status == "success"
+				})
+			},
+		},
+		{
+			name:    "path_find with string echoed id",
+			message: `{"type":"path_find","id":"pf-1","source_account":"r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59","destination_account":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","destination_amount":"1000000","full_reply":false,"closed":true,"alternatives":[]}`,
+			register: func(c *Client, received chan<- bool) {
+				c.OnPathFind(func(event *streamtypes.PathFindStream) {
+					received <- event.Type == streamtypes.PathFindStreamType && event.Closed &&
+						event.ID == "pf-1"
+				})
+			},
+		},
+		{
+			name:    "path_find error update",
+			message: `{"type":"path_find","id":6,"status":"error","error":"srcActNotFound","error_code":29,"error_message":"Source account not found."}`,
+			register: func(c *Client, received chan<- bool) {
+				c.OnPathFind(func(event *streamtypes.PathFindStream) {
+					received <- event.Type == streamtypes.PathFindStreamType &&
+						event.Status == "error" && event.Error == "srcActNotFound" &&
+						event.ErrorCode == 29 && event.ErrorMessage == "Source account not found."
+				})
+			},
+		},
+		{
+			name:    "server status",
+			message: `{"type":"serverStatus","server_status":"full","base_fee":10,"load_base":256,"load_factor":512,"load_factor_server":256}`,
+			register: func(c *Client, received chan<- bool) {
+				c.OnServerStatus(func(event *streamtypes.ServerStatusStream) {
+					received <- event.Type == streamtypes.ServerStatusStreamType && event.ServerStatus == "full" &&
+						event.BaseFee == 10 && event.LoadBase == 256 && event.LoadFactor == 512 && event.LoadFactorServer == 256
 				})
 			},
 		},

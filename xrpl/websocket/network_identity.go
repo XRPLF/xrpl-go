@@ -9,6 +9,7 @@ import (
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/server"
+	wstypes "github.com/XRPLF/xrpl-go/xrpl/websocket/types"
 )
 
 type networkIdentityState struct {
@@ -101,13 +102,31 @@ func (c *Client) discoverNetworkIdentity(
 			return clientinternal.NetworkIdentity{}, bufferedMessages, err
 		}
 
+		var envelope wstypes.Message
+		if err := json.Unmarshal(responseBytes, &envelope); err != nil {
+			return clientinternal.NetworkIdentity{}, bufferedMessages, err
+		}
+		if envelope.IsError() {
+			var response ClientResponse
+			if err := json.Unmarshal(responseBytes, &response); err != nil {
+				return clientinternal.NetworkIdentity{}, bufferedMessages, err
+			}
+			// On a freshly dialed socket server_info is the only outstanding request,
+			// so fail fast on matching or uncorrelated server error frames.
+			if corrID, ok := response.correlatedRequestID(); !ok || corrID == id {
+				return clientinternal.NetworkIdentity{}, bufferedMessages, response.CheckError()
+			}
+			bufferedMessages = append(bufferedMessages, append([]byte(nil), responseBytes...))
+			continue
+		}
+		if !envelope.IsRequest() || envelope.ID != id {
+			bufferedMessages = append(bufferedMessages, append([]byte(nil), responseBytes...))
+			continue
+		}
+
 		var response ClientResponse
 		if err := json.Unmarshal(responseBytes, &response); err != nil {
 			return clientinternal.NetworkIdentity{}, bufferedMessages, err
-		}
-		if response.ID != id {
-			bufferedMessages = append(bufferedMessages, append([]byte(nil), responseBytes...))
-			continue
 		}
 		if err := response.CheckError(); err != nil {
 			return clientinternal.NetworkIdentity{}, bufferedMessages, err

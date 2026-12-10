@@ -243,6 +243,36 @@ func (c *Client) OnConsensusPhase(handler func(consensusPhase *streamtypes.Conse
 	registerLifecycleHandler(c, &c.consensusStream, handler)
 }
 
+func (c *Client) reportManifestReceived(ctx context.Context, manifest *streamtypes.ManifestStream) {
+	c.manifestStream.Report(ctx, manifest)
+}
+
+// OnManifestReceived handles "manifestReceived" events. It follows the handler
+// contract documented on [Client].
+func (c *Client) OnManifestReceived(handler func(manifest *streamtypes.ManifestStream)) {
+	registerLifecycleHandler(c, &c.manifestStream, handler)
+}
+
+func (c *Client) reportPathFind(ctx context.Context, pathFind *streamtypes.PathFindStream) {
+	c.pathFindStream.Report(ctx, pathFind)
+}
+
+// OnPathFind handles "path_find" events. It follows the handler contract
+// documented on [Client].
+func (c *Client) OnPathFind(handler func(pathFind *streamtypes.PathFindStream)) {
+	registerLifecycleHandler(c, &c.pathFindStream, handler)
+}
+
+func (c *Client) reportServerStatus(ctx context.Context, serverStatus *streamtypes.ServerStatusStream) {
+	c.serverStatusStream.Report(ctx, serverStatus)
+}
+
+// OnServerStatus handles "serverStatus" events from the "server" subscription
+// stream. It follows the handler contract documented on [Client].
+func (c *Client) OnServerStatus(handler func(serverStatus *streamtypes.ServerStatusStream)) {
+	registerLifecycleHandler(c, &c.serverStatusStream, handler)
+}
+
 func (c *Client) startRegisteredHandlers(ctx context.Context) {
 	c.errorStream.Start(ctx)
 	c.ledgerClosedStream.Start(ctx)
@@ -252,6 +282,9 @@ func (c *Client) startRegisteredHandlers(ctx context.Context) {
 	c.orderBookStream.Start(ctx)
 	c.bookChangesStream.Start(ctx)
 	c.consensusStream.Start(ctx)
+	c.manifestStream.Start(ctx)
+	c.pathFindStream.Start(ctx)
+	c.serverStatusStream.Start(ctx)
 }
 
 func (c *Client) resetHandlerRunners() []<-chan struct{} {
@@ -264,6 +297,9 @@ func (c *Client) resetHandlerRunners() []<-chan struct{} {
 		c.orderBookStream.Reset(),
 		c.bookChangesStream.Reset(),
 		c.consensusStream.Reset(),
+		c.manifestStream.Reset(),
+		c.pathFindStream.Reset(),
+		c.serverStatusStream.Reset(),
 	}
 }
 

@@ -204,6 +204,39 @@ func TestClient_StreamHandlersReceiveReportedStreams(t *testing.T) {
 				c.reportConsensusPhase(c.lifecycleContext(), &streamtypes.ConsensusStream{})
 			},
 		},
+		{
+			name: "manifestReceived",
+			register: func(c *Client, received chan struct{}) {
+				c.OnManifestReceived(func(*streamtypes.ManifestStream) {
+					received <- struct{}{}
+				})
+			},
+			report: func(c *Client) {
+				c.reportManifestReceived(c.lifecycleContext(), &streamtypes.ManifestStream{})
+			},
+		},
+		{
+			name: "path_find",
+			register: func(c *Client, received chan struct{}) {
+				c.OnPathFind(func(*streamtypes.PathFindStream) {
+					received <- struct{}{}
+				})
+			},
+			report: func(c *Client) {
+				c.reportPathFind(c.lifecycleContext(), &streamtypes.PathFindStream{})
+			},
+		},
+		{
+			name: "serverStatus",
+			register: func(c *Client, received chan struct{}) {
+				c.OnServerStatus(func(*streamtypes.ServerStatusStream) {
+					received <- struct{}{}
+				})
+			},
+			report: func(c *Client) {
+				c.reportServerStatus(c.lifecycleContext(), &streamtypes.ServerStatusStream{})
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -309,6 +342,39 @@ func TestClient_StreamHandlersReplacePreviousHandler(t *testing.T) {
 			},
 			report: func(c *Client) {
 				c.reportConsensusPhase(c.lifecycleContext(), &streamtypes.ConsensusStream{})
+			},
+		},
+		{
+			name: "manifestReceived",
+			register: func(c *Client, handler func()) {
+				c.OnManifestReceived(func(*streamtypes.ManifestStream) {
+					handler()
+				})
+			},
+			report: func(c *Client) {
+				c.reportManifestReceived(c.lifecycleContext(), &streamtypes.ManifestStream{})
+			},
+		},
+		{
+			name: "path_find",
+			register: func(c *Client, handler func()) {
+				c.OnPathFind(func(*streamtypes.PathFindStream) {
+					handler()
+				})
+			},
+			report: func(c *Client) {
+				c.reportPathFind(c.lifecycleContext(), &streamtypes.PathFindStream{})
+			},
+		},
+		{
+			name: "serverStatus",
+			register: func(c *Client, handler func()) {
+				c.OnServerStatus(func(*streamtypes.ServerStatusStream) {
+					handler()
+				})
+			},
+			report: func(c *Client) {
+				c.reportServerStatus(c.lifecycleContext(), &streamtypes.ServerStatusStream{})
 			},
 		},
 	}
@@ -431,6 +497,24 @@ func TestClient_ReportStreamSkipsWhenChannelUnset(t *testing.T) {
 			name: "consensusPhase",
 			report: func(c *Client) {
 				c.reportConsensusPhase(c.lifecycleContext(), &streamtypes.ConsensusStream{})
+			},
+		},
+		{
+			name: "manifestReceived",
+			report: func(c *Client) {
+				c.reportManifestReceived(c.lifecycleContext(), &streamtypes.ManifestStream{})
+			},
+		},
+		{
+			name: "path_find",
+			report: func(c *Client) {
+				c.reportPathFind(c.lifecycleContext(), &streamtypes.PathFindStream{})
+			},
+		},
+		{
+			name: "serverStatus",
+			report: func(c *Client) {
+				c.reportServerStatus(c.lifecycleContext(), &streamtypes.ServerStatusStream{})
 			},
 		},
 	}
@@ -953,6 +1037,33 @@ func TestClient_ReportStreamAfterDisconnectDoesNotBlock(t *testing.T) {
 			},
 			report: func(c *Client) {
 				c.reportConsensusPhase(c.lifecycleContext(), &streamtypes.ConsensusStream{})
+			},
+		},
+		{
+			name: "manifestReceived",
+			register: func(c *Client) {
+				c.OnManifestReceived(func(*streamtypes.ManifestStream) {})
+			},
+			report: func(c *Client) {
+				c.reportManifestReceived(c.lifecycleContext(), &streamtypes.ManifestStream{})
+			},
+		},
+		{
+			name: "path_find",
+			register: func(c *Client) {
+				c.OnPathFind(func(*streamtypes.PathFindStream) {})
+			},
+			report: func(c *Client) {
+				c.reportPathFind(c.lifecycleContext(), &streamtypes.PathFindStream{})
+			},
+		},
+		{
+			name: "serverStatus",
+			register: func(c *Client) {
+				c.OnServerStatus(func(*streamtypes.ServerStatusStream) {})
+			},
+			report: func(c *Client) {
+				c.reportServerStatus(c.lifecycleContext(), &streamtypes.ServerStatusStream{})
 			},
 		},
 	}

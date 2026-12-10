@@ -4,9 +4,19 @@
 package types
 
 import (
+	"bytes"
+	"encoding/json"
+
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	transactions "github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
+
+// ResponseWarning represents a warning returned in a stream notification.
+type ResponseWarning struct {
+	ID      int    `json:"id"`
+	Message string `json:"message"`
+	Details any    `json:"details,omitempty"`
+}
 
 // TransactionStream represents a transaction notification in a subscription stream.
 type TransactionStream struct {
@@ -15,6 +25,8 @@ type TransactionStream struct {
 	// `transaction` indicates this is the notification of a transaction, which could
 	// come from several possible streams.
 	Type Type `json:"type"`
+	// The status of the transaction notification (for example, "closed" or "proposed").
+	Status string `json:"status,omitempty"`
 	// String Transaction result code
 	EngineResult string `json:"engine_result"`
 	// Numeric transaction response code, if applicable.
@@ -23,6 +35,8 @@ type TransactionStream struct {
 	EngineResultMessage string `json:"engine_result_message"`
 	// The unique has identifier of the transaction.
 	Hash common.LedgerHash `json:"hash"`
+	// (May be omitted) The Concise Transaction Identifier (CTID) of the transaction.
+	CTID string `json:"ctid,omitempty"`
 	// (Unvalidated transactions only) The ledger index of the current in-progress ledger
 	// version for which this transaction is currently proposed.
 	LedgerCurrentIndex common.LedgerIndex `json:"ledger_current_index,omitempty"`
@@ -40,4 +54,34 @@ type TransactionStream struct {
 	// If true, this transaction is included in a validated ledger and its outcome is final.
 	// Responses from the transaction stream should always be validated.
 	Validated bool `json:"validated"`
+	// (May be omitted) Warnings reported by the server alongside the notification.
+	Warnings []ResponseWarning `json:"warnings,omitempty"`
+}
+
+// UnmarshalJSON decodes a TransactionStream from either API v2 ("tx_json") or
+// API v1 ("transaction", including nested "transaction.hash") wire payloads
+// without mutating the receiver on error.
+func (t *TransactionStream) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type Alias TransactionStream
+	aux := struct {
+		LegacyTransaction transactions.FlatTransaction `json:"transaction"`
+		Alias
+	}{}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	res := TransactionStream(aux.Alias)
+	if res.Transaction == nil && aux.LegacyTransaction != nil {
+		res.Transaction = aux.LegacyTransaction
+	}
+	if res.Hash == "" && res.Transaction != nil {
+		if hash, ok := res.Transaction["hash"].(string); ok && hash != "" {
+			res.Hash = common.LedgerHash(hash)
+		}
+	}
+	*t = res
+	return nil
 }

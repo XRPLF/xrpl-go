@@ -24,6 +24,8 @@ type LedgerStream struct {
 	LedgerIndex common.LedgerIndex `json:"ledger_index"`
 	// The time this ledger was closed, in seconds since the Ripple Epoch.
 	LedgerTime uint64 `json:"ledger_time"`
+	// (May be omitted) The network ID from which the ledger stream is received.
+	NetworkID *uint32 `json:"network_id,omitempty"`
 	// The minimum reserve, in drops of XRP, that is required for an account. If this ledger
 	// version includes a SetFee pseudo-transaction the new base reserve applies starting with
 	// the following ledger version.

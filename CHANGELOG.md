@@ -64,6 +64,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Added `ErrInvalidDefinitionFormatField`, returned by `DefinitionFormatField.Validate` for an empty name or an out-of-range optionality.
 
+#### xrpl/queries/subscription
+
+- Added `ManifestStream` (`manifestReceived`), `PathFindStream` (`path_find`), and `ServerStatusStream` (`serverStatus`) stream models and type constants in `xrpl/queries/subscription/types`.
+- Added `NetworkID` to `LedgerStream`, `Data`, `CloseTime`, and `NetworkID` to `ValidationStream`, and `Status`, `CTID`, `Warnings` (`ResponseWarning`), and API v1 `"transaction"` (including nested `"transaction.hash"`) decoding to `TransactionStream` and `OrderBookStream`.
+
 #### xrpl/rpc, xrpl/websocket
 
 - Added `RequestContext`, a `Request` variant with caller cancellation and deadlines.
@@ -72,6 +77,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Added `ErrNonCanonicalMnemonic`, returned by `FromMnemonic` when the words are not separated by single ASCII spaces after NFKD normalization. It wraps `bip39.ErrInvalidMnemonic`.
 - Added the deprecated `FromMnemonicLegacy`, which derives a wallet with the `FromMnemonic` behavior of v0.1.13 through v0.3.1, so applications can move funds from the previous address. It is kept in all v0.4.x releases and can be removed in v0.5.0 or any later release.
+
+#### xrpl/websocket
+
+- Added `Client.OnManifestReceived`, `Client.OnPathFind`, and `Client.OnServerStatus` stream handlers for `manifestReceived`, `path_find`, and `serverStatus` notifications.
+- Added `ErrorCode` and `ErrorMessage` to `ErrorWebsocketClientXrplResponse` and `ClientResponse` (plus `Request` and `RawValue` on `ClientResponse`), and `Message.Error` / `Message.IsError` in `xrpl/websocket/types` (`Message.IsRequest` now excludes `path_find` and error frames, and `Message.IsStream` excludes `type: "error"`). `ErrorWebsocketClientXrplResponse.Error()` continues to return `Type` verbatim and falls back to `ErrorMessage` only when `Type` is empty.
 
 ### Changed
 
@@ -122,6 +132,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc
 
 - Context-aware methods return `ctx.Err()` when the caller cancels while the response body is read.
+- Fixed HTTP 200 responses with a top-level `error` field (such as `slowDown` or `tooBusy`) to return `*ClientError` instead of an empty response, rejecting non-string top-level `error` values with `ErrResponseErrorFieldIsNotAString` (while still allowing JSON-RPC 1.0 `{"result":...,"error":null}` responses).
 
 #### xrpl/transaction
 
@@ -135,6 +146,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Canceling a context-aware request no longer closes the shared connection while its write is in progress. The write stays bounded by `WithTimeout`, and a late reply is ignored.
 - Context-aware methods return `ctx.Err()` on cancellation, as documented, instead of a custom cancellation cause.
 - Canceling a context-aware request now stops its wait for a connection that is in progress. The connection attempt continues.
+- Fixed `type: "error"` frames (such as `jsonInvalid`) with JSON string or object `value` payloads to fail the matching pending request immediately (including during `Connect`, as well as uncorrelated handshake errors) instead of timing out or reporting `ErrUnknownStreamType`, and to deliver unmatched error frames to `OnError`.
+- Fixed typeless server error frames (such as `{"error":"slowDown"}`) to deliver errors to `OnError` (and fail `Connect` immediately), and widened `ClientResponse.CheckError` to catch `status: "error"`, `type: "error"`, and `error_message`-only responses without losing the message.
 
 ## [v0.3.1]
 

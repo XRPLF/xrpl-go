@@ -13,7 +13,10 @@ const (
 	PeerStatusStreamType  Type = "peerStatusChange"
 	// OrderBookStreamType aliases TransactionStreamType because rippled sends
 	// order-book subscription updates as transaction messages.
-	OrderBookStreamType   Type = TransactionStreamType
-	BookChangesStreamType Type = "bookChanges"
-	ConsensusStreamType   Type = "consensusPhase"
+	OrderBookStreamType    Type = TransactionStreamType
+	BookChangesStreamType  Type = "bookChanges"
+	ConsensusStreamType    Type = "consensusPhase"
+	ManifestStreamType     Type = "manifestReceived"
+	PathFindStreamType     Type = "path_find"
+	ServerStatusStreamType Type = "serverStatus"
 )

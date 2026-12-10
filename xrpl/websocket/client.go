@@ -106,6 +106,9 @@ type Client struct {
 	orderBookStream    lifecycleStream[*streamtypes.OrderBookStream]
 	bookChangesStream  lifecycleStream[*streamtypes.BookChangesStream]
 	consensusStream    lifecycleStream[*streamtypes.ConsensusStream]
+	manifestStream     lifecycleStream[*streamtypes.ManifestStream]
+	pathFindStream     lifecycleStream[*streamtypes.PathFindStream]
+	serverStatusStream lifecycleStream[*streamtypes.ServerStatusStream]
 
 	// streamHandlerStateMu protects ctx, cancel, detachedHandlerRunners, and
 	// coordinated start/reset operations on the registered lifecycleStream runners.
@@ -994,9 +997,12 @@ func (c *Client) handleMessage(ctx context.Context, message []byte) {
 	if !c.unmarshalMessage(ctx, message, &stream) {
 		return
 	}
-	if stream.IsRequest() {
+	switch {
+	case stream.IsError():
+		c.handleErrorMessage(ctx, message)
+	case stream.IsRequest():
 		c.handleRequest(ctx, message)
-	} else if stream.IsStream() {
+	case stream.IsStream():
 		c.handleStream(ctx, stream.Type, message)
 	}
 }
@@ -1012,6 +1018,23 @@ func (c *Client) handleRequest(ctx context.Context, message []byte) {
 	}
 
 	response.complete(pendingResponseResult{response: &res})
+}
+
+func (c *Client) handleErrorMessage(ctx context.Context, message []byte) {
+	var res ClientResponse
+	if !c.unmarshalMessage(ctx, message, &res) {
+		return
+	}
+	if id, ok := res.correlatedRequestID(); ok {
+		if response, pending := c.lookupPendingResponse(id); pending {
+			res.ID = id
+			response.complete(pendingResponseResult{response: &res})
+			return
+		}
+	}
+	if err := res.CheckError(); err != nil {
+		c.reportError(ctx, err)
+	}
 }
 
 func (c *Client) unmarshalMessage(ctx context.Context, message []byte, v any) bool {
@@ -1054,6 +1077,21 @@ func (c *Client) handleStream(ctx context.Context, t streamtypes.Type, message [
 		var consensus streamtypes.ConsensusStream
 		if c.unmarshalMessage(ctx, message, &consensus) {
 			c.reportConsensusPhase(ctx, &consensus)
+		}
+	case streamtypes.ManifestStreamType:
+		var manifest streamtypes.ManifestStream
+		if c.unmarshalMessage(ctx, message, &manifest) {
+			c.reportManifestReceived(ctx, &manifest)
+		}
+	case streamtypes.PathFindStreamType:
+		var pathFind streamtypes.PathFindStream
+		if c.unmarshalMessage(ctx, message, &pathFind) {
+			c.reportPathFind(ctx, &pathFind)
+		}
+	case streamtypes.ServerStatusStreamType:
+		var serverStatus streamtypes.ServerStatusStream
+		if c.unmarshalMessage(ctx, message, &serverStatus) {
+			c.reportServerStatus(ctx, &serverStatus)
 		}
 	default:
 		c.reportError(ctx, ErrUnknownStreamType{
