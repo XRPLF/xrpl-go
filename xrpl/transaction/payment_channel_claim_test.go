@@ -316,6 +316,19 @@ func TestPaymentChannelClaim_Validate(t *testing.T) {
 			expectedErr: ErrInvalidHexPublicKey,
 		},
 		{
+			name: "pass - PublicKey without Signature",
+			claim: PaymentChannelClaim{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PaymentChannelClaimTx,
+				},
+				Channel:   "ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC1",
+				PublicKey: "ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC1",
+			},
+			wantValid: true,
+			wantErr:   false,
+		},
+		{
 			name: "fail - invalid CredentialIDs",
 			claim: PaymentChannelClaim{
 				BaseTx: BaseTx{

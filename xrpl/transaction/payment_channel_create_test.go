@@ -280,11 +280,12 @@ func TestPaymentChannelCreate_Validate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			valid, err := tt.tx.Validate()
+			require.Equal(t, tt.wantValid, valid)
+			require.Equal(t, tt.wantErr, err != nil)
 			if tt.expectedErr != nil {
-				require.Equal(t, tt.expectedErr, err)
+				require.ErrorIs(t, err, tt.expectedErr)
 			} else {
 				require.NoError(t, err)
-				require.Equal(t, tt.wantValid, valid)
 			}
 		})
 	}

@@ -263,8 +263,8 @@ var (
 	// ErrInvalidExpiration indicates the expiration time must be either later than the current time plus the SettleDelay of the channel, or the existing Expiration of the channel.
 	ErrInvalidExpiration = errors.New("expiration time must be either later than the current time plus the SettleDelay of the channel, or the existing Expiration of the channel")
 
-	// ErrInvalidChannel is returned when the Channel is not a non-zero 64-character hexadecimal string.
-	ErrInvalidChannel = errors.New("invalid Channel, must be a valid 64-character hexadecimal string")
+	// ErrInvalidChannel is returned when Channel is empty, all zeros, or not a 64-character hexadecimal string.
+	ErrInvalidChannel = errors.New("invalid Channel, must be a non-zero 64-character hexadecimal string")
 	// ErrPaymentChannelClaimInvalidBalance is returned when Balance exceeds the native XRP limit.
 	ErrPaymentChannelClaimInvalidBalance = errors.New("payment channel claim: Balance exceeds the native XRP limit")
 	// ErrPaymentChannelClaimInvalidAmount is returned when Amount exceeds the native XRP limit.

@@ -91,7 +91,7 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 				Amount:  types.XRPCurrencyAmount(200000),
 			},
 			expirationSetter: func(tx *PaymentChannelFund) {
-				tx.Expiration = uint32(time.Now().Unix()) + 5000
+				tx.Expiration = uint32(rippletime.UnixTimeToRippleTime(time.Now().Unix()) + 5000)
 			},
 			wantValid:   true,
 			wantErr:     false,
@@ -246,11 +246,10 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			valid, err := tt.tx.Validate()
 			if tt.expirationSetter != nil {
 				tt.expirationSetter(tt.tx)
 			}
-
+			valid, err := tt.tx.Validate()
 			assert.Equal(t, tt.wantValid, valid)
 			if (err != nil) && !errors.Is(err, tt.expectedErr) {
 				t.Errorf("Validate() got error message = %v, want error message %v", err, tt.expectedErr)
