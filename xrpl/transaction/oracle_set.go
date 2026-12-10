@@ -1,7 +1,6 @@
 package transaction
 
 import (
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	rippletime "github.com/XRPLF/xrpl-go/xrpl/time"
 )
@@ -150,9 +149,4 @@ func (tx *OracleSet) Validate() (bool, error) {
 	}
 
 	return true, nil
-}
-
-// isHexBlobUpTo reports whether s is non-empty whole-byte hex of 1 to maxBytes bytes.
-func isHexBlobUpTo(s string, maxBytes int) bool {
-	return len(s) <= 2*maxBytes && typecheck.IsHexBlob(s)
 }
