@@ -334,6 +334,19 @@ func TestPaymentChannelClaim_Validate(t *testing.T) {
 			expectedErr: ErrPaymentChannelClaimBalanceExceedsAmount,
 		},
 		{
+			name: "pass - Balance at the native XRP limit",
+			claim: PaymentChannelClaim{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PaymentChannelClaimTx,
+				},
+				Channel: "ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC1",
+				Balance: types.XRPCurrencyAmount(100_000_000_000_000_000),
+			},
+			wantValid: true,
+			wantErr:   false,
+		},
+		{
 			name: "fail - Balance above the native XRP limit",
 			claim: PaymentChannelClaim{
 				BaseTx: BaseTx{
@@ -346,6 +359,19 @@ func TestPaymentChannelClaim_Validate(t *testing.T) {
 			wantValid:   false,
 			wantErr:     true,
 			expectedErr: ErrPaymentChannelClaimInvalidBalance,
+		},
+		{
+			name: "pass - Amount at the native XRP limit",
+			claim: PaymentChannelClaim{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PaymentChannelClaimTx,
+				},
+				Channel: "ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC1",
+				Amount:  types.XRPCurrencyAmount(100_000_000_000_000_000),
+			},
+			wantValid: true,
+			wantErr:   false,
 		},
 		{
 			name: "fail - Amount above the native XRP limit",
