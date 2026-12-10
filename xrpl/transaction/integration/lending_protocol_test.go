@@ -525,7 +525,7 @@ func testIntegrationLendingProtocolMultiSigning(t *testing.T, client integration
 	// Get the LoanSequence before the loan is created (used to compute the Loan hash)
 	loanBrokerLoanSequence := integration.TxFieldUint32(t, loanBrokerObj, "LoanSequence")
 
-	// ========== Create a Loan (negative test: expect temBAD_SIGNER without counterparty sig) ==========
+	// ========== Create a Loan ==========
 	waitForVaultInvestment(t, client, subscription)
 	counterparty := borrower.GetAddress()
 	paymentTotal := types.PaymentTotal(1)
@@ -543,16 +543,17 @@ func testIntegrationLendingProtocolMultiSigning(t *testing.T, client integration
 		PaymentTotal:       &paymentTotal,
 	}
 
-	flatLoanSetTx := loanSetTx.Flatten()
-	_, err = runner.TestTransaction(&flatLoanSetTx, loanBroker, "temBAD_SIGNER", nil)
-	require.NoError(t, err)
-
 	// Broker signs the LoanSet
+	flatLoanSetTx := loanSetTx.Flatten()
 	err = client.Autofill(&flatLoanSetTx)
 	require.NoError(t, err)
 
 	brokerBlob, _, err := loanBroker.Sign(flatLoanSetTx)
 	require.NoError(t, err)
+
+	// Negative test: standalone LoanSet without CounterpartySignature is rejected before submission
+	_, err = client.SubmitTxBlob(brokerBlob, true)
+	require.ErrorIs(t, err, rpc.ErrLoanSetMissingCounterpartySignature)
 
 	// Each signer signs the LoanSet as counterparty multisig
 	multisignOpts := &wallet.SignLoanSetByCounterpartyOptions{
