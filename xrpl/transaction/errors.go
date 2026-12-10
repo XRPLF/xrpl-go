@@ -263,7 +263,7 @@ var (
 	// ErrInvalidExpiration indicates the expiration time must be either later than the current time plus the SettleDelay of the channel, or the existing Expiration of the channel.
 	ErrInvalidExpiration = errors.New("expiration time must be either later than the current time plus the SettleDelay of the channel, or the existing Expiration of the channel")
 
-	// ErrInvalidChannel is returned when the Channel is not a valid 64-character hexadecimal string.
+	// ErrInvalidChannel is returned when the Channel is not a non-zero 64-character hexadecimal string.
 	ErrInvalidChannel = errors.New("invalid Channel, must be a valid 64-character hexadecimal string")
 	// ErrPaymentChannelClaimInvalidBalance is returned when Balance exceeds the native XRP limit.
 	ErrPaymentChannelClaimInvalidBalance = errors.New("payment channel claim: Balance exceeds the native XRP limit")
@@ -273,6 +273,10 @@ var (
 	ErrPaymentChannelClaimBalanceExceedsAmount = errors.New("payment channel claim: Balance exceeds Amount")
 	// ErrPaymentChannelClaimSignatureRequiresBalance is returned when a signed claim omits Balance.
 	ErrPaymentChannelClaimSignatureRequiresBalance = errors.New("payment channel claim: Signature requires Balance")
+	// ErrPaymentChannelClaimSignatureRequiresPublicKey is returned when a signed claim omits PublicKey.
+	ErrPaymentChannelClaimSignatureRequiresPublicKey = errors.New("payment channel claim: Signature requires PublicKey")
+	// ErrPaymentChannelCreateInvalidAmount is returned when Amount is zero or exceeds the native XRP limit.
+	ErrPaymentChannelCreateInvalidAmount = errors.New("payment channel create: Amount must be positive and within the native XRP limit")
 	// ErrPaymentChannelFundInvalidAmount is returned when Amount is zero or exceeds the native XRP limit.
 	ErrPaymentChannelFundInvalidAmount = errors.New("payment channel fund: Amount must be positive and within the native XRP limit")
 	// ErrInvalidSignature is returned when the Signature is not a valid hexadecimal string.

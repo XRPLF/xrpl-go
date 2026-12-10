@@ -2,6 +2,7 @@ package transaction
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
@@ -196,6 +197,85 @@ func TestPaymentChannelClaim_Validate(t *testing.T) {
 			expectedErr: ErrInvalidChannel,
 		},
 		{
+			name: "fail - short Channel",
+			claim: PaymentChannelClaim{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PaymentChannelClaimTx,
+				},
+				Channel: "ABC123",
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidChannel,
+		},
+		{
+			name: "fail - non-hex 64-char Channel",
+			claim: PaymentChannelClaim{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PaymentChannelClaimTx,
+				},
+				Channel: types.Hash256(strings.Repeat("G", 64)),
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidChannel,
+		},
+		{
+			name: "fail - zero Channel",
+			claim: PaymentChannelClaim{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PaymentChannelClaimTx,
+				},
+				Channel: types.Hash256(strings.Repeat("0", 64)),
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidChannel,
+		},
+		{
+			name: "pass - TfClose flag alone",
+			claim: PaymentChannelClaim{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PaymentChannelClaimTx,
+					Flags:           TfClose,
+				},
+				Channel: "ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC1",
+			},
+			wantValid: true,
+			wantErr:   false,
+		},
+		{
+			name: "pass - TfRenew flag alone",
+			claim: PaymentChannelClaim{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PaymentChannelClaimTx,
+					Flags:           TfRenew,
+				},
+				Channel: "ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC1",
+			},
+			wantValid: true,
+			wantErr:   false,
+		},
+		{
+			name: "fail - TfClose and TfRenew combined",
+			claim: PaymentChannelClaim{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PaymentChannelClaimTx,
+					Flags:           TfClose | TfRenew,
+				},
+				Channel: "ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC1",
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidFlags,
+		},
+		{
 			name: "fail - invalid Signature",
 			claim: PaymentChannelClaim{
 				BaseTx: BaseTx{
@@ -252,18 +332,6 @@ func TestPaymentChannelClaim_Validate(t *testing.T) {
 
 		// Balance and Amount
 
-		{
-			name: "pass - Balance and Amount omitted",
-			claim: PaymentChannelClaim{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelClaimTx,
-				},
-				Channel: "ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC1",
-			},
-			wantValid: true,
-			wantErr:   false,
-		},
 		{
 			name: "pass - Balance without Amount",
 			claim: PaymentChannelClaim{
@@ -402,6 +470,21 @@ func TestPaymentChannelClaim_Validate(t *testing.T) {
 			wantValid:   false,
 			wantErr:     true,
 			expectedErr: ErrPaymentChannelClaimSignatureRequiresBalance,
+		},
+		{
+			name: "fail - Signature without PublicKey",
+			claim: PaymentChannelClaim{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PaymentChannelClaimTx,
+				},
+				Channel:   "ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC123ABC1",
+				Balance:   types.XRPCurrencyAmount(10),
+				Signature: "ABCDEF",
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrPaymentChannelClaimSignatureRequiresPublicKey,
 		},
 	}
 

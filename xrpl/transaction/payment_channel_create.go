@@ -80,9 +80,17 @@ func (p *PaymentChannelCreate) Validate() (bool, error) {
 		return false, err
 	}
 
+	if p.Amount.IsZero() || !p.Amount.IsValid() {
+		return false, ErrPaymentChannelCreateInvalidAmount
+	}
+
 	// check valid xrpl address for Destination
 	if !addresscodec.IsValidAddress(p.Destination.String()) {
 		return false, ErrInvalidDestination
+	}
+
+	if sameAccountAddress(p.Account, p.Destination) {
+		return false, ErrDestinationAccountConflict
 	}
 
 	// check PublicKey is valid hexademical string

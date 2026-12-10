@@ -2,6 +2,7 @@ package transaction
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -86,7 +87,7 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 					TransactionType: PaymentChannelFundTx,
 				},
-				Channel: "ABC123",
+				Channel: "C1AE6DDDEEC05CF2978C0BAD6FE302948E9533691DC749DCDD3B9E5992CA6198",
 				Amount:  types.XRPCurrencyAmount(200000),
 			},
 			expirationSetter: func(tx *PaymentChannelFund) {
@@ -102,7 +103,7 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 				BaseTx: BaseTx{
 					TransactionType: PaymentChannelFundTx,
 				},
-				Channel: "ABC123",
+				Channel: "C1AE6DDDEEC05CF2978C0BAD6FE302948E9533691DC749DCDD3B9E5992CA6198",
 				Amount:  types.XRPCurrencyAmount(200000),
 			},
 			expirationSetter: func(tx *PaymentChannelFund) {
@@ -119,13 +120,71 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 					TransactionType: PaymentChannelFundTx,
 				},
-				Channel:    "DEF456",
+				Channel:    "C1AE6DDDEEC05CF2978C0BAD6FE302948E9533691DC749DCDD3B9E5992CA6198",
 				Amount:     types.XRPCurrencyAmount(300000),
 				Expiration: 1, // Invalid expiration time
 			},
 			wantValid:   false,
 			wantErr:     true,
 			expectedErr: ErrInvalidExpiration,
+		},
+
+		// Channel
+
+		{
+			name: "fail - empty Channel",
+			tx: &PaymentChannelFund{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PaymentChannelFundTx,
+				},
+				Amount: types.XRPCurrencyAmount(200000),
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidChannel,
+		},
+		{
+			name: "fail - short Channel",
+			tx: &PaymentChannelFund{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PaymentChannelFundTx,
+				},
+				Channel: "ABC123",
+				Amount:  types.XRPCurrencyAmount(200000),
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidChannel,
+		},
+		{
+			name: "fail - non-hex 64-char Channel",
+			tx: &PaymentChannelFund{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PaymentChannelFundTx,
+				},
+				Channel: types.Hash256(strings.Repeat("G", 64)),
+				Amount:  types.XRPCurrencyAmount(200000),
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidChannel,
+		},
+		{
+			name: "fail - zero Channel",
+			tx: &PaymentChannelFund{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PaymentChannelFundTx,
+				},
+				Channel: types.Hash256(strings.Repeat("0", 64)),
+				Amount:  types.XRPCurrencyAmount(200000),
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidChannel,
 		},
 
 		// Amount
@@ -137,7 +196,7 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 					TransactionType: PaymentChannelFundTx,
 				},
-				Channel: "ABC123",
+				Channel: "C1AE6DDDEEC05CF2978C0BAD6FE302948E9533691DC749DCDD3B9E5992CA6198",
 			},
 			wantValid:   false,
 			wantErr:     true,
@@ -150,7 +209,7 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 					TransactionType: PaymentChannelFundTx,
 				},
-				Channel: "ABC123",
+				Channel: "C1AE6DDDEEC05CF2978C0BAD6FE302948E9533691DC749DCDD3B9E5992CA6198",
 				Amount:  types.XRPCurrencyAmount(1),
 			},
 			wantValid: true,
@@ -163,7 +222,7 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 					TransactionType: PaymentChannelFundTx,
 				},
-				Channel: "ABC123",
+				Channel: "C1AE6DDDEEC05CF2978C0BAD6FE302948E9533691DC749DCDD3B9E5992CA6198",
 				Amount:  types.XRPCurrencyAmount(100_000_000_000_000_000),
 			},
 			wantValid: true,
@@ -176,7 +235,7 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 					TransactionType: PaymentChannelFundTx,
 				},
-				Channel: "ABC123",
+				Channel: "C1AE6DDDEEC05CF2978C0BAD6FE302948E9533691DC749DCDD3B9E5992CA6198",
 				Amount:  types.XRPCurrencyAmount(100_000_000_000_000_001),
 			},
 			wantValid:   false,

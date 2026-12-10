@@ -2,7 +2,7 @@ package transaction
 
 import (
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
-	"github.com/XRPLF/xrpl-go/xrpl/currency"
+	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -146,8 +146,12 @@ func (p *PaymentChannelClaim) Validate() (bool, error) {
 		return false, err
 	}
 
-	if p.Channel == "" {
+	if !isNonZeroHex256(p.Channel.String()) {
 		return false, ErrInvalidChannel
+	}
+
+	if flag.Contains(p.Flags, TfClose|TfRenew) {
+		return false, ErrInvalidFlags
 	}
 
 	if p.Signature != "" && !typecheck.IsHex(p.Signature) {
@@ -158,17 +162,22 @@ func (p *PaymentChannelClaim) Validate() (bool, error) {
 		return false, ErrInvalidHexPublicKey
 	}
 
-	if p.Balance.Uint64() > currency.MaxNativeDrops {
+	if !p.Balance.IsValid() {
 		return false, ErrPaymentChannelClaimInvalidBalance
 	}
-	if p.Amount.Uint64() > currency.MaxNativeDrops {
+	if !p.Amount.IsValid() {
 		return false, ErrPaymentChannelClaimInvalidAmount
 	}
 	if p.Amount != 0 && p.Balance > p.Amount {
 		return false, ErrPaymentChannelClaimBalanceExceedsAmount
 	}
-	if p.Signature != "" && p.Balance == 0 {
-		return false, ErrPaymentChannelClaimSignatureRequiresBalance
+	if p.Signature != "" {
+		if p.Balance == 0 {
+			return false, ErrPaymentChannelClaimSignatureRequiresBalance
+		}
+		if p.PublicKey == "" {
+			return false, ErrPaymentChannelClaimSignatureRequiresPublicKey
+		}
 	}
 
 	if p.CredentialIDs != nil && !p.CredentialIDs.IsValid() {
