@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -163,6 +164,52 @@ func TestLoanBrokerCoverWithdraw_Validate(t *testing.T) {
 			},
 			expected: nil,
 		},
+		{
+			name: "fail - zero LoanBrokerID",
+			tx: &LoanBrokerCoverWithdraw{
+				BaseTx:       BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerCoverWithdrawTx},
+				LoanBrokerID: strings.Repeat("0", 64),
+				Amount:       types.XRPCurrencyAmount(10000),
+			},
+			expected: ErrLoanBrokerCoverWithdrawLoanBrokerIDInvalid,
+		},
+		{
+			name: "fail - Amount zero XRP",
+			tx: &LoanBrokerCoverWithdraw{
+				BaseTx:       BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerCoverWithdrawTx},
+				LoanBrokerID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				Amount:       types.XRPCurrencyAmount(0),
+			},
+			expected: ErrLoanBrokerCoverWithdrawAmountZero,
+		},
+		{
+			name: "fail - Amount zero IOU",
+			tx: &LoanBrokerCoverWithdraw{
+				BaseTx:       BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerCoverWithdrawTx},
+				LoanBrokerID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				Amount:       types.IssuedCurrencyAmount{Currency: "USD", Issuer: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", Value: "0"},
+			},
+			expected: ErrLoanBrokerCoverWithdrawAmountZero,
+		},
+		{
+			name: "fail - Amount zero MPT",
+			tx: &LoanBrokerCoverWithdraw{
+				BaseTx:       BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerCoverWithdrawTx},
+				LoanBrokerID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				Amount:       types.MPTCurrencyAmount{MPTIssuanceID: "000004C463C52827307480341125DA0577DEFC38405B0E3E", Value: "0"},
+			},
+			expected: ErrLoanBrokerCoverWithdrawAmountZero,
+		},
+		{
+			name: "fail - Destination ACCOUNT_ZERO",
+			tx: &LoanBrokerCoverWithdraw{
+				BaseTx:       BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerCoverWithdrawTx},
+				LoanBrokerID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				Amount:       types.XRPCurrencyAmount(10000),
+				Destination:  new(types.Address("rrrrrrrrrrrrrrrrrrrrrhoLvTp")),
+			},
+			expected: ErrDestinationZero,
+		},
 	}
 
 	for _, testcase := range testcases {
@@ -170,7 +217,7 @@ func TestLoanBrokerCoverWithdraw_Validate(t *testing.T) {
 			ok, err := testcase.tx.Validate()
 			assert.Equal(t, ok, testcase.expected == nil)
 			if testcase.expected != nil {
-				assert.Contains(t, err.Error(), testcase.expected.Error())
+				assert.ErrorIs(t, err, testcase.expected)
 			} else {
 				require.NoError(t, err)
 			}

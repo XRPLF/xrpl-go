@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -239,6 +240,24 @@ func TestLoanPay_Validate(t *testing.T) {
 				Amount: types.XRPCurrencyAmount(10000),
 			},
 			expected: ErrLoanPayMutuallyExclusiveFlags,
+		},
+		{
+			name: "fail - zero LoanID",
+			tx: &LoanPay{
+				BaseTx: BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanPayTx},
+				LoanID: strings.Repeat("0", 64),
+				Amount: types.XRPCurrencyAmount(10000),
+			},
+			expected: ErrLoanPayLoanIDInvalid,
+		},
+		{
+			name: "fail - zero Amount",
+			tx: &LoanPay{
+				BaseTx: BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanPayTx},
+				LoanID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				Amount: types.XRPCurrencyAmount(0),
+			},
+			expected: ErrLoanPayAmountZero,
 		},
 	}
 

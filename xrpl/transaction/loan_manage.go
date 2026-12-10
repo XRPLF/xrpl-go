@@ -1,5 +1,9 @@
 package transaction
 
+import (
+	"math/bits"
+)
+
 // LoanManageFlags represents flags for LoanManage transactions.
 const (
 	// TfLoanDefault indicates that the Loan should be defaulted.
@@ -73,12 +77,12 @@ func (tx *LoanManage) Validate() (bool, error) {
 		return false, ErrLoanManageLoanIDRequired
 	}
 
-	if !IsLedgerEntryID(tx.LoanID) {
+	if !isNonZeroHex256(tx.LoanID) {
 		return false, ErrLoanManageLoanIDInvalid
 	}
 
-	// Check that TfLoanImpair and TfLoanUnimpair are not both set
-	if (tx.Flags&TfLoanImpair) != 0 && (tx.Flags&TfLoanUnimpair) != 0 {
+	// Only one of TfLoanDefault, TfLoanImpair, or TfLoanUnimpair can be set.
+	if bits.OnesCount32(tx.Flags&(TfLoanDefault|TfLoanImpair|TfLoanUnimpair)) > 1 {
 		return false, ErrLoanManageFlagsConflict
 	}
 

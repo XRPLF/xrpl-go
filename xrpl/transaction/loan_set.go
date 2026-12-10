@@ -1,8 +1,11 @@
 package transaction
 
 import (
+	"fmt"
+
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -21,6 +24,10 @@ const (
 	LoanSetMaxOverPaymentInterestRate = 100_000
 	// LoanSetMinPaymentInterval is the minimum value for PaymentInterval in seconds.
 	LoanSetMinPaymentInterval = 60
+	// LoanSetDefaultPaymentInterval is the default PaymentInterval in seconds when omitted.
+	LoanSetDefaultPaymentInterval = 60
+	// LoanSetMinGracePeriod is the minimum value for GracePeriod in seconds.
+	LoanSetMinGracePeriod = 60
 )
 
 // LoanSetFlags represents flags for LoanSet transactions.
@@ -141,55 +148,55 @@ func (tx *LoanSet) Flatten() FlatTransaction {
 		flattened["Counterparty"] = tx.Counterparty.String()
 	}
 
-	if tx.Data != nil && *tx.Data != "" {
+	if tx.Data != nil {
 		flattened["Data"] = string(*tx.Data)
 	}
 
-	if tx.LoanOriginationFee != nil && *tx.LoanOriginationFee != "" {
+	if tx.LoanOriginationFee != nil {
 		flattened["LoanOriginationFee"] = tx.LoanOriginationFee.String()
 	}
 
-	if tx.LoanServiceFee != nil && *tx.LoanServiceFee != "" {
+	if tx.LoanServiceFee != nil {
 		flattened["LoanServiceFee"] = tx.LoanServiceFee.String()
 	}
 
-	if tx.LatePaymentFee != nil && *tx.LatePaymentFee != "" {
+	if tx.LatePaymentFee != nil {
 		flattened["LatePaymentFee"] = tx.LatePaymentFee.String()
 	}
 
-	if tx.ClosePaymentFee != nil && *tx.ClosePaymentFee != "" {
+	if tx.ClosePaymentFee != nil {
 		flattened["ClosePaymentFee"] = tx.ClosePaymentFee.String()
 	}
 
-	if tx.OverpaymentFee != nil && *tx.OverpaymentFee != 0 {
+	if tx.OverpaymentFee != nil {
 		flattened["OverpaymentFee"] = *tx.OverpaymentFee
 	}
 
-	if tx.InterestRate != nil && *tx.InterestRate != 0 {
+	if tx.InterestRate != nil {
 		flattened["InterestRate"] = uint32(*tx.InterestRate)
 	}
 
-	if tx.LateInterestRate != nil && *tx.LateInterestRate != 0 {
+	if tx.LateInterestRate != nil {
 		flattened["LateInterestRate"] = uint32(*tx.LateInterestRate)
 	}
 
-	if tx.CloseInterestRate != nil && *tx.CloseInterestRate != 0 {
+	if tx.CloseInterestRate != nil {
 		flattened["CloseInterestRate"] = uint32(*tx.CloseInterestRate)
 	}
 
-	if tx.OverpaymentInterestRate != nil && *tx.OverpaymentInterestRate != 0 {
+	if tx.OverpaymentInterestRate != nil {
 		flattened["OverpaymentInterestRate"] = uint32(*tx.OverpaymentInterestRate)
 	}
 
-	if tx.PaymentTotal != nil && *tx.PaymentTotal != 0 {
+	if tx.PaymentTotal != nil {
 		flattened["PaymentTotal"] = uint32(*tx.PaymentTotal)
 	}
 
-	if tx.PaymentInterval != nil && *tx.PaymentInterval != 0 {
+	if tx.PaymentInterval != nil {
 		flattened["PaymentInterval"] = uint32(*tx.PaymentInterval)
 	}
 
-	if tx.GracePeriod != nil && *tx.GracePeriod != 0 {
+	if tx.GracePeriod != nil {
 		flattened["GracePeriod"] = uint32(*tx.GracePeriod)
 	}
 
@@ -206,7 +213,7 @@ func (tx *LoanSet) Validate() (bool, error) {
 		return false, ErrLoanSetLoanBrokerIDRequired
 	}
 
-	if !IsLedgerEntryID(tx.LoanBrokerID) {
+	if !isNonZeroHex256(tx.LoanBrokerID) {
 		return false, ErrLoanSetLoanBrokerIDInvalid
 	}
 
@@ -214,12 +221,23 @@ func (tx *LoanSet) Validate() (bool, error) {
 		return false, ErrLoanSetPrincipalRequestedRequired
 	}
 
-	if !typecheck.IsXRPLNumber(tx.PrincipalRequested.String()) {
+	principalRequested, ok := parseXRPLDecimal(tx.PrincipalRequested.String())
+	if !ok {
 		return false, ErrLoanSetPrincipalRequestedInvalid
+	}
+	if principalRequested.sign <= 0 {
+		return false, ErrLoanSetPrincipalRequestedNotPositive
+	}
+
+	if tx.CounterpartySignature != nil {
+		inner := flag.Contains(tx.Flags, types.TfInnerBatchTxn)
+		if err := validateCounterpartySignature(tx.CounterpartySignature, inner); err != nil {
+			return false, err
+		}
 	}
 
 	if tx.Data != nil && *tx.Data != "" {
-		if !ValidateHexMetadata(tx.Data.Value(), LoanSetMaxDataLength) {
+		if !typecheck.IsHexBlob(tx.Data.Value()) || len(tx.Data.Value()) > LoanSetMaxDataLength {
 			return false, ErrLoanSetDataInvalid
 		}
 	}
@@ -250,30 +268,88 @@ func (tx *LoanSet) Validate() (bool, error) {
 		return false, ErrLoanSetOverpaymentInterestRateInvalid
 	}
 
-	if tx.PaymentInterval != nil && *tx.PaymentInterval != 0 && *tx.PaymentInterval < LoanSetMinPaymentInterval {
+	if tx.PaymentTotal != nil && *tx.PaymentTotal == 0 {
+		return false, ErrLoanSetPaymentTotalInvalid
+	}
+
+	if tx.PaymentInterval != nil && *tx.PaymentInterval < LoanSetMinPaymentInterval {
 		return false, ErrLoanSetPaymentIntervalInvalid
 	}
 
-	if tx.PaymentInterval != nil && tx.GracePeriod != nil && *tx.PaymentInterval != 0 && *tx.GracePeriod != 0 && tx.GracePeriod.Value() > tx.PaymentInterval.Value() {
-		return false, ErrLoanSetGracePeriodInvalid
+	if tx.GracePeriod != nil {
+		maxGracePeriod := uint32(LoanSetDefaultPaymentInterval)
+		if tx.PaymentInterval != nil {
+			maxGracePeriod = tx.PaymentInterval.Value()
+		}
+		if tx.GracePeriod.Value() < LoanSetMinGracePeriod || tx.GracePeriod.Value() > maxGracePeriod {
+			return false, ErrLoanSetGracePeriodInvalid
+		}
 	}
 
-	// Validate optional XRPLNumber fields
-	if tx.LoanOriginationFee != nil && *tx.LoanOriginationFee != "" && !typecheck.IsXRPLNumber(tx.LoanOriginationFee.String()) {
-		return false, ErrLoanSetLoanOriginationFeeInvalid
+	if tx.LoanOriginationFee != nil {
+		originationFee, ok := parseXRPLDecimal(tx.LoanOriginationFee.String())
+		if !ok {
+			return false, ErrLoanSetLoanOriginationFeeInvalid
+		}
+		if originationFee.sign < 0 || originationFee.cmp(principalRequested) > 0 {
+			return false, ErrLoanSetLoanOriginationFeeOutOfRange
+		}
 	}
 
-	if tx.LoanServiceFee != nil && *tx.LoanServiceFee != "" && !typecheck.IsXRPLNumber(tx.LoanServiceFee.String()) {
-		return false, ErrLoanSetLoanServiceFeeInvalid
+	if tx.LoanServiceFee != nil {
+		serviceFee, ok := parseXRPLDecimal(tx.LoanServiceFee.String())
+		if !ok {
+			return false, ErrLoanSetLoanServiceFeeInvalid
+		}
+		if serviceFee.sign < 0 {
+			return false, ErrLoanSetLoanServiceFeeNegative
+		}
 	}
 
-	if tx.LatePaymentFee != nil && *tx.LatePaymentFee != "" && !typecheck.IsXRPLNumber(tx.LatePaymentFee.String()) {
-		return false, ErrLoanSetLatePaymentFeeInvalid
+	if tx.LatePaymentFee != nil {
+		lateFee, ok := parseXRPLDecimal(tx.LatePaymentFee.String())
+		if !ok {
+			return false, ErrLoanSetLatePaymentFeeInvalid
+		}
+		if lateFee.sign < 0 {
+			return false, ErrLoanSetLatePaymentFeeNegative
+		}
 	}
 
-	if tx.ClosePaymentFee != nil && *tx.ClosePaymentFee != "" && !typecheck.IsXRPLNumber(tx.ClosePaymentFee.String()) {
-		return false, ErrLoanSetClosePaymentFeeInvalid
+	if tx.ClosePaymentFee != nil {
+		closeFee, ok := parseXRPLDecimal(tx.ClosePaymentFee.String())
+		if !ok {
+			return false, ErrLoanSetClosePaymentFeeInvalid
+		}
+		if closeFee.sign < 0 {
+			return false, ErrLoanSetClosePaymentFeeNegative
+		}
 	}
 
 	return true, nil
+}
+
+func validateCounterpartySignature(cs *CounterpartySignature, inner bool) error {
+	if inner {
+		if cs.SigningPubKey != "" || cs.TxnSignature != "" || cs.Signers != nil {
+			return ErrLoanSetCounterpartySignatureInvalid
+		}
+		return nil
+	}
+
+	if cs.Signers != nil {
+		if len(cs.Signers) == 0 || cs.SigningPubKey != "" || cs.TxnSignature != "" {
+			return ErrLoanSetCounterpartySignatureInvalid
+		}
+		if err := validateSigners(cs.Signers); err != nil {
+			return fmt.Errorf("%w: %w", ErrLoanSetCounterpartySignatureInvalid, err)
+		}
+		return nil
+	}
+
+	if cs.SigningPubKey == "" || cs.TxnSignature == "" {
+		return ErrLoanSetCounterpartySignatureInvalid
+	}
+
+	return nil
 }

@@ -1,11 +1,14 @@
 package wallet
 
 import (
+	"fmt"
 	"maps"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl"
 	"github.com/XRPLF/xrpl-go/xrpl/hash"
+	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
 
@@ -18,7 +21,7 @@ type SignLoanSetByCounterpartyOptions struct {
 }
 
 // SignLoanSetByCounterparty signs a LoanSet transaction as the counterparty/borrower.
-// The LoanBroker must have already signed the transaction (TxnSignature and SigningPubKey must be set).
+// The first party must have already signed the transaction (single-signed or multisigned).
 // The result is stored in CounterpartySignature on the transaction map.
 // Requires fixCleanup3_4_0 on the target network. For networks without this amendment,
 // use a previous library release that signs with the legacy transaction prefix.
@@ -27,7 +30,12 @@ func SignLoanSetByCounterparty(
 	tx *transaction.FlatTransaction,
 	opts *SignLoanSetByCounterpartyOptions,
 ) (txBlob string, txHash string, err error) {
-	if (*tx)["TransactionType"] != "LoanSet" {
+	if tx == nil || *tx == nil {
+		return "", "", ErrNilTransaction
+	}
+
+	txType, _ := typecheck.ToString((*tx)["TransactionType"])
+	if txType != "LoanSet" {
 		return "", "", ErrTxMustBeLoanSet
 	}
 
@@ -35,10 +43,8 @@ func SignLoanSetByCounterparty(
 		return "", "", ErrCounterpartyAlreadySigned
 	}
 
-	txnSig, _ := (*tx)["TxnSignature"].(string)
-	signingPubKey, _ := (*tx)["SigningPubKey"].(string)
-	if txnSig == "" || signingPubKey == "" {
-		return "", "", ErrBrokerMustSignFirst
+	if err := requireFirstPartySigned(*tx); err != nil {
+		return "", "", err
 	}
 
 	multisign, counterpartyAddr := resolveMultisignOpts(w.ClassicAddress.String(), opts)
@@ -112,16 +118,23 @@ func CombineLoanSetCounterpartySigners(transactions []transaction.FlatTransactio
 	// Validate and extract CounterpartySignature.Signers from each tx.
 	allSigners := make([]any, 0, len(transactions))
 	for _, tx := range transactions {
-		if tx["TransactionType"] != "LoanSet" {
+		if tx == nil {
+			return nil, "", ErrNilTransaction
+		}
+		txType, _ := typecheck.ToString(tx["TransactionType"])
+		if txType != "LoanSet" {
 			return nil, "", ErrTxMustBeLoanSet
 		}
 		cs, ok := tx["CounterpartySignature"].(map[string]any)
 		if !ok {
 			return nil, "", ErrTxMustIncludeCounterpartySigners
 		}
-		signers, ok := cs["Signers"].([]any)
+		signers, ok := clientinternal.SignerEntries(cs["Signers"])
 		if !ok || len(signers) == 0 {
 			return nil, "", ErrTxMustIncludeCounterpartySigners
+		}
+		if err := requireFirstPartySigned(tx); err != nil {
+			return nil, "", err
 		}
 		allSigners = append(allSigners, signers...)
 	}
@@ -232,4 +245,15 @@ func txWithoutCounterpartySigners(tx transaction.FlatTransaction) transaction.Fl
 	txCopy["CounterpartySignature"] = csCopy
 
 	return txCopy
+}
+
+func requireFirstPartySigned(tx transaction.FlatTransaction) error {
+	form, err := clientinternal.InspectSignedTransaction(tx, false)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrBrokerMustSignFirst, err)
+	}
+	if form != clientinternal.SingleSignedTransaction && form != clientinternal.MultiSignedTransaction {
+		return ErrBrokerMustSignFirst
+	}
+	return nil
 }

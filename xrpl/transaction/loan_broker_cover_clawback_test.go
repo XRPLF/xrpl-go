@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -133,7 +134,7 @@ func TestLoanBrokerCoverClawback_Validate(t *testing.T) {
 			expected: nil,
 		},
 		{
-			name: "pass - with Amount only",
+			name: "pass - with Amount only (distinct pseudo-account issuer)",
 			tx: &LoanBrokerCoverClawback{
 				BaseTx: BaseTx{
 					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
@@ -141,9 +142,162 @@ func TestLoanBrokerCoverClawback_Validate(t *testing.T) {
 				},
 				LoanBrokerID: nil,
 				Amount: types.IssuedCurrencyAmount{
-					Issuer:   types.Address("rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds"),
+					Issuer:   types.Address("rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5"),
 					Currency: "FOO",
 					Value:    "0",
+				},
+			},
+			expected: nil,
+		},
+		{
+			name: "pass - MPT Amount with LoanBrokerID",
+			tx: &LoanBrokerCoverClawback{
+				BaseTx: BaseTx{
+					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+					TransactionType: LoanBrokerCoverClawbackTx,
+				},
+				LoanBrokerID: new(types.LoanBrokerID("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430")),
+				Amount: types.MPTCurrencyAmount{
+					MPTIssuanceID: "000004C463C52827307480341125DA0577DEFC38405B0E3E",
+					Value:         "100",
+				},
+			},
+			expected: nil,
+		},
+		{
+			name: "fail - zero LoanBrokerID",
+			tx: &LoanBrokerCoverClawback{
+				BaseTx: BaseTx{
+					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+					TransactionType: LoanBrokerCoverClawbackTx,
+				},
+				LoanBrokerID: new(types.LoanBrokerID(strings.Repeat("0", 64))),
+			},
+			expected: ErrLoanBrokerCoverClawbackLoanBrokerIDInvalid,
+		},
+		{
+			name: "fail - MPT Amount without LoanBrokerID",
+			tx: &LoanBrokerCoverClawback{
+				BaseTx: BaseTx{
+					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+					TransactionType: LoanBrokerCoverClawbackTx,
+				},
+				Amount: types.MPTCurrencyAmount{
+					MPTIssuanceID: "000004C463C52827307480341125DA0577DEFC38405B0E3E",
+					Value:         "100",
+				},
+			},
+			expected: ErrLoanBrokerCoverClawbackMPTRequiresLoanBrokerID,
+		},
+		{
+			name: "fail - issued currency Amount with issuer equal to Account and no LoanBrokerID",
+			tx: &LoanBrokerCoverClawback{
+				BaseTx: BaseTx{
+					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+					TransactionType: LoanBrokerCoverClawbackTx,
+				},
+				Amount: types.IssuedCurrencyAmount{
+					Issuer:   types.Address("rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds"),
+					Currency: "FOO",
+					Value:    "10",
+				},
+			},
+			expected: ErrLoanBrokerCoverClawbackSameAccount,
+		},
+		{
+			name: "fail - issued currency Amount with issuer ACCOUNT_ZERO and no LoanBrokerID",
+			tx: &LoanBrokerCoverClawback{
+				BaseTx: BaseTx{
+					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+					TransactionType: LoanBrokerCoverClawbackTx,
+				},
+				Amount: types.IssuedCurrencyAmount{
+					Issuer:   types.Address("rrrrrrrrrrrrrrrrrrrrrhoLvTp"),
+					Currency: "FOO",
+					Value:    "10",
+				},
+			},
+			expected: ErrLoanBrokerCoverClawbackIssuerZero,
+		},
+		{
+			name: "fail - pointer MPT Amount without LoanBrokerID",
+			tx: &LoanBrokerCoverClawback{
+				BaseTx: BaseTx{
+					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+					TransactionType: LoanBrokerCoverClawbackTx,
+				},
+				Amount: &types.MPTCurrencyAmount{
+					MPTIssuanceID: "000004C463C52827307480341125DA0577DEFC38405B0E3E",
+					Value:         "100",
+				},
+			},
+			expected: ErrLoanBrokerCoverClawbackMPTRequiresLoanBrokerID,
+		},
+		{
+			name: "fail - pointer issued currency Amount with issuer equal to Account and no LoanBrokerID",
+			tx: &LoanBrokerCoverClawback{
+				BaseTx: BaseTx{
+					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+					TransactionType: LoanBrokerCoverClawbackTx,
+				},
+				Amount: &types.IssuedCurrencyAmount{
+					Issuer:   types.Address("rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds"),
+					Currency: "FOO",
+					Value:    "10",
+				},
+			},
+			expected: ErrLoanBrokerCoverClawbackSameAccount,
+		},
+		{
+			name: "fail - pointer issued currency Amount with issuer ACCOUNT_ZERO and no LoanBrokerID",
+			tx: &LoanBrokerCoverClawback{
+				BaseTx: BaseTx{
+					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+					TransactionType: LoanBrokerCoverClawbackTx,
+				},
+				Amount: &types.IssuedCurrencyAmount{
+					Issuer:   types.Address("rrrrrrrrrrrrrrrrrrrrrhoLvTp"),
+					Currency: "FOO",
+					Value:    "10",
+				},
+			},
+			expected: ErrLoanBrokerCoverClawbackIssuerZero,
+		},
+		{
+			name: "fail - typed nil IssuedCurrencyAmount pointer",
+			tx: &LoanBrokerCoverClawback{
+				BaseTx: BaseTx{
+					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+					TransactionType: LoanBrokerCoverClawbackTx,
+				},
+				LoanBrokerID: new(types.LoanBrokerID("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430")),
+				Amount:       (*types.IssuedCurrencyAmount)(nil),
+			},
+			expected: ErrLoanBrokerCoverClawbackAmountInvalidType,
+		},
+		{
+			name: "fail - typed nil MPTCurrencyAmount pointer",
+			tx: &LoanBrokerCoverClawback{
+				BaseTx: BaseTx{
+					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+					TransactionType: LoanBrokerCoverClawbackTx,
+				},
+				LoanBrokerID: new(types.LoanBrokerID("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430")),
+				Amount:       (*types.MPTCurrencyAmount)(nil),
+			},
+			expected: ErrLoanBrokerCoverClawbackAmountInvalidType,
+		},
+		{
+			name: "pass - pointer issued currency Amount with distinct pseudo-account issuer",
+			tx: &LoanBrokerCoverClawback{
+				BaseTx: BaseTx{
+					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+					TransactionType: LoanBrokerCoverClawbackTx,
+				},
+				Amount: &types.IssuedCurrencyAmount{
+					Issuer:   types.Address("rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5"),
+					Currency: "FOO",
+					Value:    "10",
 				},
 			},
 			expected: nil,
@@ -155,7 +309,7 @@ func TestLoanBrokerCoverClawback_Validate(t *testing.T) {
 			ok, err := testcase.tx.Validate()
 			assert.Equal(t, ok, testcase.expected == nil)
 			if testcase.expected != nil {
-				assert.Contains(t, err.Error(), testcase.expected.Error())
+				assert.ErrorIs(t, err, testcase.expected)
 			} else {
 				require.NoError(t, err)
 			}

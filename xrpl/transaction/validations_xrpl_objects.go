@@ -302,7 +302,11 @@ func IsDomainID(id string) bool {
 // IsNonZeroDomainID reports whether id is exactly 64 hexadecimal characters
 // other than zero. It does not check ledger existence or permissions.
 func IsNonZeroDomainID(id string) bool {
-	return IsDomainID(id) && strings.TrimLeft(id, "0") != ""
+	return isNonZeroHex256(id)
+}
+
+func isNonZeroHex256(id string) bool {
+	return IsHex256(id) && strings.TrimLeft(id, "0") != ""
 }
 
 // IsLedgerEntryID checks if the input is a valid ledger entry id.

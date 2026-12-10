@@ -105,6 +105,9 @@ var (
 	// ErrInvalidSignedTransaction indicates that transaction signing fields do not
 	// form a complete single-sign, multisign, or permitted inner-Batch structure.
 	ErrInvalidSignedTransaction = errors.New("transaction has an invalid signed form")
+	// ErrLoanSetMissingCounterpartySignature indicates that a standalone LoanSet
+	// transaction is missing or has a structurally incomplete CounterpartySignature.
+	ErrLoanSetMissingCounterpartySignature = errors.New("LoanSet requires the counterparty's signature (CounterpartySignature); use wallet.SignLoanSetByCounterparty before submitting")
 	// ErrTransactionNotMultisigned indicates that SubmitMultisigned received a transaction in another signing form.
 	ErrTransactionNotMultisigned = errors.New("transaction is not multisigned")
 	// ErrAmountAndDeliverMaxMustBeIdentical indicates that a Payment has conflicting Amount and DeliverMax values.

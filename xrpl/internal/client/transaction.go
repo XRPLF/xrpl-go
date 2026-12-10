@@ -3,9 +3,11 @@ package client
 import (
 	"fmt"
 	"maps"
+	"math"
 	"reflect"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -107,6 +109,73 @@ func InspectSignedBatchInners(tx map[string]any) error {
 	return nil
 }
 
+// InspectLoanSetCounterpartySignature rejects a standalone LoanSet transaction
+// that does not carry a structurally complete CounterpartySignature. Inner Batch
+// LoanSet transactions authorize via BatchSigners and are not subject to this check.
+func InspectLoanSetCounterpartySignature(tx map[string]any) error {
+	if !isLoanSetTransaction(tx) || isInnerBatchTransaction(tx) {
+		return nil
+	}
+
+	raw, present := tx["CounterpartySignature"]
+	if !present || raw == nil {
+		return ErrLoanSetMissingCounterpartySignature
+	}
+
+	cs, ok := raw.(map[string]any)
+	if !ok {
+		return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, invalidSignedForm("CounterpartySignature must be an object"))
+	}
+	if len(cs) == 0 {
+		return ErrLoanSetMissingCounterpartySignature
+	}
+
+	for key := range cs {
+		if key != "SigningPubKey" && key != "TxnSignature" && key != "Signers" {
+			return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, invalidSignedForm(fmt.Sprintf("CounterpartySignature contains unexpected field %q", key)))
+		}
+	}
+
+	pubKeyVal, hasPubKey := cs["SigningPubKey"]
+	sigVal, hasSig := cs["TxnSignature"]
+	signersVal, hasSigners := cs["Signers"]
+
+	if hasSigners {
+		if hasSig {
+			return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, invalidSignedForm("CounterpartySignature cannot mix TxnSignature and Signers"))
+		}
+		if hasPubKey {
+			pubKey, ok := pubKeyVal.(string)
+			if !ok || pubKey != "" {
+				return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, invalidSignedForm("multisigned CounterpartySignature SigningPubKey must be empty when present"))
+			}
+		}
+		if err := validateSigners(signersVal); err != nil {
+			return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, err)
+		}
+		return nil
+	}
+
+	pubKey, pubKeyOK := pubKeyVal.(string)
+	sig, sigOK := sigVal.(string)
+	if !hasPubKey || !pubKeyOK || pubKey == "" || !hasSig || !sigOK || sig == "" {
+		return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, invalidSignedForm("single-signed CounterpartySignature requires nonempty SigningPubKey and TxnSignature strings"))
+	}
+
+	return nil
+}
+
+func isLoanSetTransaction(tx map[string]any) bool {
+	if txType, ok := typecheck.ToString(tx["TransactionType"]); ok {
+		return txType == "LoanSet"
+	}
+	if code, ok := typecheck.ToUint32(tx["TransactionType"]); ok && code <= math.MaxInt32 {
+		name, err := definitions.Get().GetTransactionTypeNameByTransactionTypeCode(int32(code))
+		return err == nil && name == "LoanSet"
+	}
+	return false
+}
+
 // rawTransactionObjects extracts the inner transaction maps from a Batch
 // RawTransactions array, accepting both the flattened ([]map[string]any) and
 // binary-decoded ([]any) representations.
@@ -147,7 +216,7 @@ func isInnerBatchTransaction(tx map[string]any) bool {
 }
 
 func validateSigners(value any) error {
-	signers, ok := signerEntries(value)
+	signers, ok := SignerEntries(value)
 	if !ok || len(signers) == 0 {
 		return invalidSignedForm("Signers must be a nonempty array")
 	}
@@ -172,7 +241,9 @@ func validateSigners(value any) error {
 	return nil
 }
 
-func signerEntries(value any) ([]any, bool) {
+// SignerEntries normalizes a Signers field represented as []any or []map[string]any
+// into a []any slice. It returns false for any other type.
+func SignerEntries(value any) ([]any, bool) {
 	switch signers := value.(type) {
 	case []any:
 		return signers, true

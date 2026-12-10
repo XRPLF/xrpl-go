@@ -55,6 +55,28 @@ func TestLoanBrokerSet_Flatten(t *testing.T) {
 				"CoverRateMinimum":   uint32(5000),
 			},
 		},
+		{
+			name: "pass - preserves explicit zero rates and empty Data",
+			tx: &LoanBrokerSet{
+				BaseTx: BaseTx{
+					Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+				},
+				VaultID:              "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				Data:                 new(types.Data("")),
+				ManagementFeeRate:    new(types.InterestRate(0)),
+				CoverRateMinimum:     new(types.InterestRate(0)),
+				CoverRateLiquidation: new(types.InterestRate(0)),
+			},
+			expected: FlatTransaction{
+				"TransactionType":      LoanBrokerSetTx.String(),
+				"Account":              "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+				"VaultID":              "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				"Data":                 "",
+				"ManagementFeeRate":    uint32(0),
+				"CoverRateMinimum":     uint32(0),
+				"CoverRateLiquidation": uint32(0),
+			},
+		},
 	}
 
 	for _, testcase := range testcases {
@@ -151,6 +173,92 @@ func TestLoanBrokerSet_Validate(t *testing.T) {
 			},
 			expected: nil,
 		},
+		{
+			name: "fail - zero VaultID",
+			tx: &LoanBrokerSet{
+				BaseTx:  BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerSetTx},
+				VaultID: strings.Repeat("0", 64),
+			},
+			expected: ErrLoanBrokerSetVaultIDInvalid,
+		},
+		{
+			name: "fail - zero LoanBrokerID",
+			tx: &LoanBrokerSet{
+				BaseTx:       BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerSetTx},
+				VaultID:      "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				LoanBrokerID: new(types.LoanBrokerID(strings.Repeat("0", 64))),
+			},
+			expected: ErrLoanBrokerSetLoanBrokerIDInvalid,
+		},
+		{
+			name: "fail - LoanBrokerID with ManagementFeeRate",
+			tx: &LoanBrokerSet{
+				BaseTx:            BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerSetTx},
+				VaultID:           "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				LoanBrokerID:      new(types.LoanBrokerID("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430")),
+				ManagementFeeRate: new(types.InterestRate(1000)),
+			},
+			expected: ErrLoanBrokerSetImmutableFieldsOnUpdate,
+		},
+		{
+			name: "fail - LoanBrokerID with CoverRateMinimum",
+			tx: &LoanBrokerSet{
+				BaseTx:           BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerSetTx},
+				VaultID:          "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				LoanBrokerID:     new(types.LoanBrokerID("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430")),
+				CoverRateMinimum: new(types.InterestRate(5000)),
+			},
+			expected: ErrLoanBrokerSetImmutableFieldsOnUpdate,
+		},
+		{
+			name: "fail - LoanBrokerID with CoverRateLiquidation",
+			tx: &LoanBrokerSet{
+				BaseTx:               BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerSetTx},
+				VaultID:              "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				LoanBrokerID:         new(types.LoanBrokerID("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430")),
+				CoverRateLiquidation: new(types.InterestRate(1)),
+			},
+			expected: ErrLoanBrokerSetImmutableFieldsOnUpdate,
+		},
+		{
+			name: "fail - LoanBrokerID with explicit zero ManagementFeeRate",
+			tx: &LoanBrokerSet{
+				BaseTx:            BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerSetTx},
+				VaultID:           "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				LoanBrokerID:      new(types.LoanBrokerID("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430")),
+				ManagementFeeRate: new(types.InterestRate(0)),
+			},
+			expected: ErrLoanBrokerSetImmutableFieldsOnUpdate,
+		},
+		{
+			name: "pass - LoanBrokerID update with mutable fields and empty Data to clear metadata",
+			tx: &LoanBrokerSet{
+				BaseTx:       BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerSetTx},
+				VaultID:      "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				LoanBrokerID: new(types.LoanBrokerID("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430")),
+				Data:         new(types.Data("")),
+				DebtMaximum:  new(types.XRPLNumber("9223372036854775807")),
+			},
+			expected: nil,
+		},
+		{
+			name: "fail - DebtMaximum negative",
+			tx: &LoanBrokerSet{
+				BaseTx:      BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerSetTx},
+				VaultID:     "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				DebtMaximum: new(types.XRPLNumber("-1")),
+			},
+			expected: ErrLoanBrokerSetDebtMaximumNegative,
+		},
+		{
+			name: "fail - DebtMaximum exceeds max MPT amount",
+			tx: &LoanBrokerSet{
+				BaseTx:      BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerSetTx},
+				VaultID:     "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				DebtMaximum: new(types.XRPLNumber("9223372036854775808")),
+			},
+			expected: ErrLoanBrokerSetDebtMaximumTooHigh,
+		},
 	}
 
 	for _, testcase := range testcases {
@@ -158,7 +266,7 @@ func TestLoanBrokerSet_Validate(t *testing.T) {
 			ok, err := testcase.tx.Validate()
 			assert.Equal(t, ok, testcase.expected == nil)
 			if testcase.expected != nil {
-				assert.Contains(t, err.Error(), testcase.expected.Error())
+				assert.ErrorIs(t, err, testcase.expected)
 			} else {
 				require.NoError(t, err)
 			}

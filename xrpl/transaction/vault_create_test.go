@@ -29,12 +29,13 @@ func TestVaultCreate_Flatten(t *testing.T) {
 			},
 		},
 		{
-			name: "pass - empty Data omitted",
+			name: "pass - explicit empty Data preserved",
 			tx: &VaultCreate{
-				Data: func() *types.Data { v := types.Data(""); return &v }(),
+				Data: new(types.Data("")),
 			},
 			expected: FlatTransaction{
 				"TransactionType": VaultCreateTx.String(),
+				"Data":            "",
 			},
 		},
 		{
@@ -219,16 +220,52 @@ func TestVaultCreate_Validate(t *testing.T) {
 			expected: ErrVaultCreateDataInvalid,
 		},
 		{
-			name: "pass - empty Data",
+			name: "fail - empty Data",
 			tx: &VaultCreate{
 				BaseTx: BaseTx{
 					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
 					TransactionType: VaultCreateTx,
 				},
 				Asset: ledger.Asset{Currency: "XRP"},
-				Data:  func() *types.Data { v := types.Data(""); return &v }(),
+				Data:  new(types.Data("")),
+			},
+			expected: ErrVaultCreateDataInvalid,
+		},
+		{
+			name: "pass - WithdrawalPolicy first come first served",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:            ledger.Asset{Currency: "XRP"},
+				WithdrawalPolicy: new(types.VaultStrategyFirstComeFirstServe),
 			},
 			expected: nil,
+		},
+		{
+			name: "fail - WithdrawalPolicy zero",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:            ledger.Asset{Currency: "XRP"},
+				WithdrawalPolicy: new(types.VaultWithdrawalPolicy(0)),
+			},
+			expected: ErrVaultCreateWithdrawalPolicyInvalid,
+		},
+		{
+			name: "fail - WithdrawalPolicy unsupported",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:            ledger.Asset{Currency: "XRP"},
+				WithdrawalPolicy: new(types.VaultWithdrawalPolicy(2)),
+			},
+			expected: ErrVaultCreateWithdrawalPolicyInvalid,
 		},
 		{
 			name: "pass - Data at 256-byte limit",

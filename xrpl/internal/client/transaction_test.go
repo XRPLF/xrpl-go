@@ -127,6 +127,59 @@ func TestInspectSignedBatchInnersCount(t *testing.T) {
 	}
 }
 
+func TestInspectLoanSetCounterpartySignature(t *testing.T) {
+	type namedTransactionType string
+
+	const (
+		account   = "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"
+		publicKey = "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A"
+		signature = "AABBCC"
+	)
+	validSigner := map[string]any{"Signer": map[string]any{
+		"Account": account, "SigningPubKey": publicKey, "TxnSignature": signature,
+	}}
+
+	tests := []struct {
+		name           string
+		tx             map[string]any
+		wantErr        error
+		wantSignedForm bool
+	}{
+		{name: "non-LoanSet is ignored", tx: map[string]any{"TransactionType": "Payment"}},
+		{name: "inner Batch LoanSet without CounterpartySignature is allowed", tx: map[string]any{"TransactionType": "LoanSet", "Flags": uint32(types.TfInnerBatchTxn)}},
+		{name: "valid single-signed CounterpartySignature", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"SigningPubKey": publicKey, "TxnSignature": signature}}},
+		{name: "valid multisigned CounterpartySignature without SigningPubKey", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"Signers": []any{validSigner}}}},
+		{name: "valid multisigned CounterpartySignature with empty SigningPubKey", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"SigningPubKey": "", "Signers": []map[string]any{validSigner}}}},
+		{name: "missing CounterpartySignature", tx: map[string]any{"TransactionType": "LoanSet"}, wantErr: ErrLoanSetMissingCounterpartySignature},
+		{name: "missing CounterpartySignature with named TransactionType", tx: map[string]any{"TransactionType": namedTransactionType("LoanSet")}, wantErr: ErrLoanSetMissingCounterpartySignature},
+		{name: "missing CounterpartySignature with numeric LoanSet code", tx: map[string]any{"TransactionType": uint16(80)}, wantErr: ErrLoanSetMissingCounterpartySignature},
+		{name: "nil CounterpartySignature", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": nil}, wantErr: ErrLoanSetMissingCounterpartySignature},
+		{name: "empty CounterpartySignature map", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{}}, wantErr: ErrLoanSetMissingCounterpartySignature},
+		{name: "non-object CounterpartySignature", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": "invalid"}, wantErr: ErrLoanSetMissingCounterpartySignature, wantSignedForm: true},
+		{name: "unexpected field in CounterpartySignature", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"Extra": "value"}}, wantErr: ErrLoanSetMissingCounterpartySignature, wantSignedForm: true},
+		{name: "partial single-signed CounterpartySignature missing TxnSignature", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"SigningPubKey": publicKey}}, wantErr: ErrLoanSetMissingCounterpartySignature, wantSignedForm: true},
+		{name: "partial single-signed CounterpartySignature empty SigningPubKey", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"SigningPubKey": "", "TxnSignature": signature}}, wantErr: ErrLoanSetMissingCounterpartySignature, wantSignedForm: true},
+		{name: "multisigned CounterpartySignature mixing TxnSignature and Signers", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"TxnSignature": signature, "Signers": []any{validSigner}}}, wantErr: ErrLoanSetMissingCounterpartySignature, wantSignedForm: true},
+		{name: "multisigned CounterpartySignature with nonempty SigningPubKey", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"SigningPubKey": publicKey, "Signers": []any{validSigner}}}, wantErr: ErrLoanSetMissingCounterpartySignature, wantSignedForm: true},
+		{name: "multisigned CounterpartySignature with empty Signers", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"Signers": []any{}}}, wantErr: ErrLoanSetMissingCounterpartySignature, wantSignedForm: true},
+		{name: "multisigned CounterpartySignature with invalid signer", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"Signers": []any{map[string]any{"Signer": map[string]any{"Account": account}}}}}, wantErr: ErrLoanSetMissingCounterpartySignature, wantSignedForm: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := InspectLoanSetCounterpartySignature(tt.tx)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				if tt.wantSignedForm {
+					require.ErrorIs(t, err, ErrInvalidSignedTransaction)
+				}
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestDecodeTransactionBlobRecovery(t *testing.T) {
 	t.Run("error panic preserves identity", func(t *testing.T) {
 		panicErr := errors.New("codec panic")
