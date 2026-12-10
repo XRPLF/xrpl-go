@@ -146,6 +146,29 @@ func TestMPTokenSerialization(t *testing.T) {
 }`,
 		},
 		{
+			name: "pass - valid MPToken with omitted zero MPTAmount",
+			mpToken: &MPToken{
+				Index:             types.Hash256("A738A1E6E8505E1FC77BBB9FEF84FF9A9C609F2739E0F9573CDD6367100A0AA9"),
+				LedgerEntryType:   MPTokenEntry,
+				Flags:             LsfMPTAuthorized,
+				Account:           types.Address("rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD"),
+				MPTokenIssuanceID: types.Hash192("0000012FFD9EE5DA93AC614B4DB94D7E0FCE415CA51BED47"),
+				PreviousTxnID:     types.Hash256("8089451B193AAD110ACED3D62BE79BB523658545E6EE8B7BB0BE573FED9BCBFB"),
+				PreviousTxnLgrSeq: 234644,
+				OwnerNode:         "0",
+			},
+			expected: `{
+	"index": "A738A1E6E8505E1FC77BBB9FEF84FF9A9C609F2739E0F9573CDD6367100A0AA9",
+	"LedgerEntryType": "MPToken",
+	"Flags": 2,
+	"Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+	"MPTokenIssuanceID": "0000012FFD9EE5DA93AC614B4DB94D7E0FCE415CA51BED47",
+	"PreviousTxnID": "8089451B193AAD110ACED3D62BE79BB523658545E6EE8B7BB0BE573FED9BCBFB",
+	"PreviousTxnLgrSeq": 234644,
+	"OwnerNode": "0"
+}`,
+		},
+		{
 			name: "pass - valid MPToken LockedAmount at 0",
 			mpToken: &MPToken{
 				Index:             types.Hash256("A738A1E6E8505E1FC77BBB9FEF84FF9A9C609F2739E0F9573CDD6367100A0AA9"),

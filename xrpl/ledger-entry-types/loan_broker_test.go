@@ -105,3 +105,38 @@ func TestLoanBroker_WithOptionalFields(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestLoanBroker_OmitsDefaultZeroDebtMaximum(t *testing.T) {
+	// A DebtMaximum of 0 (no limit) is omitted on the ledger.
+	var s Object = &LoanBroker{
+		LedgerEntryType:   LoanBrokerEntry,
+		Flags:             0,
+		Sequence:          3606,
+		LoanSequence:      1,
+		OwnerNode:         "0000000000000000",
+		VaultNode:         "0000000000000000",
+		VaultID:           "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+		Account:           "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
+		Owner:             "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+		PreviousTxnID:     "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
+		PreviousTxnLgrSeq: 28991004,
+	}
+
+	j := `{
+	"LedgerEntryType": "LoanBroker",
+	"Flags": 0,
+	"Sequence": 3606,
+	"LoanSequence": 1,
+	"OwnerNode": "0000000000000000",
+	"VaultNode": "0000000000000000",
+	"VaultID": "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+	"Account": "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
+	"Owner": "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+	"PreviousTxnID": "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
+	"PreviousTxnLgrSeq": 28991004
+}`
+
+	if err := testutil.SerializeAndDeserialize(t, s, j); err != nil {
+		t.Error(err)
+	}
+}

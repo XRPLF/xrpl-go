@@ -1,10 +1,12 @@
 package ledger
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAMM_EntryType(t *testing.T) {
@@ -43,5 +45,122 @@ func TestAuthAccount_Flatten(t *testing.T) {
 
 	if err := testutil.CompareFlattenAndExpected(authAccount.Flatten(), []byte(expectedJSON)); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestAMM_Serialization(t *testing.T) {
+	tests := []struct {
+		name     string
+		amm      *AMM
+		expected string
+	}{
+		{
+			name: "pass - non-zero fees and OwnerNode",
+			amm: &AMM{
+				LedgerEntryType: "AMM",
+				Flags:           0,
+				Account:         "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+				Asset:           Asset{Currency: "XRP"},
+				Asset2:          Asset{Currency: "TST", Issuer: "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd"},
+				OwnerNode:       "0",
+				TradingFee:      600,
+				AuctionSlot: AuctionSlot{
+					Account:       "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					DiscountedFee: 60,
+					Expiration:    721870180,
+				},
+				VoteSlots: []VoteSlots{
+					{
+						VoteEntry: VoteEntry{
+							Account:    "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+							TradingFee: 600,
+							VoteWeight: 100000,
+						},
+					},
+				},
+			},
+			expected: `{
+	"LedgerEntryType": "AMM",
+	"Flags": 0,
+	"Account": "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+	"Asset": {"currency": "XRP"},
+	"Asset2": {"currency": "TST", "issuer": "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd"},
+	"AuctionSlot": {
+		"Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+		"DiscountedFee": 60,
+		"Price": null,
+		"Expiration": 721870180
+	},
+	"LPTokenBalance": null,
+	"OwnerNode": "0",
+	"TradingFee": 600,
+	"VoteSlots": [
+		{
+			"VoteEntry": {
+				"Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+				"TradingFee": 600,
+				"VoteWeight": 100000
+			}
+		}
+	]
+}`,
+		},
+		{
+			name: "pass - zero fee fields omitted",
+			amm: &AMM{
+				LedgerEntryType: "AMM",
+				Flags:           0,
+				Account:         "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+				Asset:           Asset{Currency: "XRP"},
+				Asset2:          Asset{Currency: "TST", Issuer: "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd"},
+				OwnerNode:       "0000000000000000",
+				AuctionSlot: AuctionSlot{
+					Account:    "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					Expiration: 721870180,
+				},
+				VoteSlots: []VoteSlots{
+					{
+						VoteEntry: VoteEntry{
+							Account:    "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+							VoteWeight: 100000,
+						},
+					},
+				},
+			},
+			expected: `{
+	"LedgerEntryType": "AMM",
+	"Flags": 0,
+	"Account": "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+	"Asset": {"currency": "XRP"},
+	"Asset2": {"currency": "TST", "issuer": "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd"},
+	"AuctionSlot": {
+		"Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+		"Price": null,
+		"Expiration": 721870180
+	},
+	"LPTokenBalance": null,
+	"OwnerNode": "0000000000000000",
+	"VoteSlots": [
+		{
+			"VoteEntry": {
+				"Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+				"VoteWeight": 100000
+			}
+		}
+	]
+}`,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			encoded, err := json.Marshal(test.amm)
+			require.NoError(t, err)
+			require.JSONEq(t, test.expected, string(encoded))
+
+			var decoded AMM
+			require.NoError(t, json.Unmarshal([]byte(test.expected), &decoded))
+			require.Equal(t, *test.amm, decoded)
+		})
 	}
 }

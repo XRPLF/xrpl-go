@@ -60,9 +60,11 @@ type Loan struct {
 	// The address of the account that is the borrower.
 	Borrower types.Address
 	// The total outstanding value of the Loan, including all fees and interest.
-	TotalValueOutstanding types.XRPLNumber
+	// Omitted on the ledger when 0 (for example, after full repayment).
+	TotalValueOutstanding types.XRPLNumber `json:",omitempty"`
 	// The principal amount requested by the Borrower.
-	PrincipalOutstanding types.XRPLNumber
+	// Omitted on the ledger when 0 (for example, after full repayment).
+	PrincipalOutstanding types.XRPLNumber `json:",omitempty"`
 	// The remaining Management Fee owed to the LoanBroker.
 	ManagementFeeOutstanding *types.XRPLNumber `json:",omitempty"`
 	// The calculated periodic payment amount for each payment interval.
@@ -79,7 +81,7 @@ type Loan struct {
 	// A nominal funds amount paid to the LoanBroker.Owner when a full payment is made.
 	ClosePaymentFee *types.XRPLNumber `json:",omitempty"`
 	// A fee charged on over-payments in 1/10th basis points. Valid values are between 0 and 100000 inclusive. (0 - 100%)
-	OverpaymentFee *types.XRPLNumber `json:",omitempty"`
+	OverpaymentFee *uint32 `json:",omitempty"`
 	// Annualized interest rate of the Loan in 1/10th basis points.
 	InterestRate *types.InterestRate `json:",omitempty"`
 	// A premium is added to the interest rate for late payments in 1/10th basis points.
@@ -95,13 +97,16 @@ type Loan struct {
 	// Number of seconds between Loan payments.
 	PaymentInterval uint32
 	// The number of seconds after the Payment Due Date that the Loan can be Defaulted.
-	GracePeriod uint32
+	// Omitted on the ledger when 0.
+	GracePeriod uint32 `json:",omitempty"`
 	// The timestamp of when the previous payment was due in Ripple Epoch.
 	PreviousPaymentDueDate *types.PreviousPaymentDueDate `json:",omitempty"`
 	// The timestamp of when the next payment is due in Ripple Epoch.
-	NextPaymentDueDate uint32
+	// Omitted on the ledger when 0.
+	NextPaymentDueDate uint32 `json:",omitempty"`
 	// The number of payments remaining on the Loan.
-	PaymentRemaining uint32
+	// Omitted on the ledger when 0.
+	PaymentRemaining uint32 `json:",omitempty"`
 	// The identifying hash of the transaction that most recently modified this entry.
 	PreviousTxnID types.Hash256
 	// The index of the ledger that contains the transaction that most recently modified this entry.

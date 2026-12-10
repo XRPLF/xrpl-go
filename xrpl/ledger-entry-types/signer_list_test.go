@@ -8,36 +8,42 @@ import (
 )
 
 func TestSignerList(t *testing.T) {
-	var s Object = &SignerList{
-		LedgerEntryType:   SignerListEntry,
-		OwnerNode:         "0000000000000000",
-		PreviousTxnID:     "5904C0DC72C58A83AEFED2FFC5386356AA83FCA6A88C89D00646E51E687CDBE4",
-		PreviousTxnLgrSeq: 16061435,
-		SignerEntries: []SignerEntryWrapper{
-			{
-				SignerEntry: SignerEntry{
-					Account:      "rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW",
-					SignerWeight: 2,
+	tests := []struct {
+		name     string
+		entry    *SignerList
+		expected string
+	}{
+		{
+			name: "pass - without optional Owner",
+			entry: &SignerList{
+				LedgerEntryType:   SignerListEntry,
+				OwnerNode:         "0000000000000000",
+				PreviousTxnID:     "5904C0DC72C58A83AEFED2FFC5386356AA83FCA6A88C89D00646E51E687CDBE4",
+				PreviousTxnLgrSeq: 16061435,
+				SignerEntries: []SignerEntryWrapper{
+					{
+						SignerEntry: SignerEntry{
+							Account:      "rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW",
+							SignerWeight: 2,
+						},
+					},
+					{
+						SignerEntry: SignerEntry{
+							Account:      "raKEEVSGnKSD9Zyvxu4z6Pqpm4ABH8FS6n",
+							SignerWeight: 1,
+						},
+					},
+					{
+						SignerEntry: SignerEntry{
+							Account:      "rUpy3eEg8rqjqfUoLeBnZkscbKbFsKXC3v",
+							SignerWeight: 1,
+						},
+					},
 				},
+				SignerListID: 0,
+				SignerQuorum: 3,
 			},
-			{
-				SignerEntry: SignerEntry{
-					Account:      "raKEEVSGnKSD9Zyvxu4z6Pqpm4ABH8FS6n",
-					SignerWeight: 1,
-				},
-			},
-			{
-				SignerEntry: SignerEntry{
-					Account:      "rUpy3eEg8rqjqfUoLeBnZkscbKbFsKXC3v",
-					SignerWeight: 1,
-				},
-			},
-		},
-		SignerListID: 0,
-		SignerQuorum: 3,
-	}
-
-	j := `{
+			expected: `{
 	"LedgerEntryType": "SignerList",
 	"PreviousTxnID": "5904C0DC72C58A83AEFED2FFC5386356AA83FCA6A88C89D00646E51E687CDBE4",
 	"PreviousTxnLgrSeq": 16061435,
@@ -65,10 +71,54 @@ func TestSignerList(t *testing.T) {
 	"SignerListID": 0,
 	"SignerQuorum": 3,
 	"Flags": 0
-}`
+}`,
+		},
+		{
+			name: "pass - with Owner",
+			entry: &SignerList{
+				LedgerEntryType:   SignerListEntry,
+				Owner:             "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+				OwnerNode:         "0000000000000000",
+				PreviousTxnID:     "5904C0DC72C58A83AEFED2FFC5386356AA83FCA6A88C89D00646E51E687CDBE4",
+				PreviousTxnLgrSeq: 16061435,
+				SignerEntries: []SignerEntryWrapper{
+					{
+						SignerEntry: SignerEntry{
+							Account:      "rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW",
+							SignerWeight: 2,
+						},
+					},
+				},
+				SignerListID: 0,
+				SignerQuorum: 2,
+			},
+			expected: `{
+	"LedgerEntryType": "SignerList",
+	"PreviousTxnID": "5904C0DC72C58A83AEFED2FFC5386356AA83FCA6A88C89D00646E51E687CDBE4",
+	"PreviousTxnLgrSeq": 16061435,
+	"Owner": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+	"OwnerNode": "0000000000000000",
+	"SignerEntries": [
+		{
+			"SignerEntry": {
+				"Account": "rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW",
+				"SignerWeight": 2
+			}
+		}
+	],
+	"SignerListID": 0,
+	"SignerQuorum": 2,
+	"Flags": 0
+}`,
+		},
+	}
 
-	if err := testutil.SerializeAndDeserialize(t, s, j); err != nil {
-		t.Error(err)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := testutil.SerializeAndDeserialize(t, test.entry, test.expected); err != nil {
+				t.Error(err)
+			}
+		})
 	}
 }
 

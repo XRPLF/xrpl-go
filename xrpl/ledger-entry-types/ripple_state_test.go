@@ -9,12 +9,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRippleStateSponsors(t *testing.T) {
+func TestRippleStateOptionalFields(t *testing.T) {
 	for _, fixture := range []string{
 		`{}`,
 		`{"LowSponsor":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"}`,
 		`{"HighSponsor":"r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59"}`,
 		`{"LowSponsor":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","HighSponsor":"r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59"}`,
+		`{"LowNode":"0","HighNode":"1f"}`,
 	} {
 		t.Run(fixture, func(t *testing.T) {
 			var state RippleState
@@ -25,7 +26,7 @@ func TestRippleStateSponsors(t *testing.T) {
 			require.NoError(t, json.Unmarshal(encoded, &fields))
 			var expected map[string]json.RawMessage
 			require.NoError(t, json.Unmarshal([]byte(fixture), &expected))
-			for _, field := range []string{"LowSponsor", "HighSponsor"} {
+			for _, field := range []string{"LowSponsor", "HighSponsor", "LowNode", "HighNode"} {
 				require.Equal(t, expected[field], fields[field])
 			}
 		})

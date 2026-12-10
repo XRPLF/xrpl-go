@@ -194,6 +194,9 @@ type Oracle struct {
 	// The XRPL account with update and delete privileges for the oracle.
 	// It's recommended to set up multi-signing on this account.
 	Owner types.Address
+	// A unique identifier of the price oracle for the Account. (Added by the fixIncludeKeyletFields amendment.)
+	// Pointer distinguishes absent (pre-amendment) from explicit ID 0.
+	OracleDocumentID *uint32 `json:",omitempty"`
 	// An arbitrary value that identifies an oracle provider, such as Chainlink, Band, or DIA.
 	// This field is a string, up to 256 ASCII hex encoded characters (0x20-0x7E).
 	Provider string
