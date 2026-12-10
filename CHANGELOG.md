@@ -49,13 +49,17 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Added `types.ErrMaxNestingDepth`, returned when a serialized field exceeds the maximum nesting depth.
 - Added `types.ErrNumberUnderflow`, returned when a `Number` value is too small to represent.
 
+#### pkg/crypto
+
+- Added `IsWeakEd25519PublicKey` to detect XRPL Ed25519 small-order points and non-canonical y-coordinates (`y >= 2^255 - 19`), matching xrpld's `isWeakEd25519Key`.
+
 #### pkg/hexutil
 
 - Added `ErrInvalidHexLength`, returned by `DecodeFixedHex` when the decoded length does not match.
 
 #### pkg/typecheck
 
-- Added `ToUint64` to convert integers, safe whole-number floating-point values, and ASCII-digit `json.Number` values to `uint64`.
+- Added `ToUint64` to convert integers, safe whole-number floating-point values, and ASCII-digit `json.Number` values to `uint64`, and `ParseDecimalUint64` to parse ASCII base-10 digit strings to `uint64`.
 
 #### xrpl/currency
 
@@ -92,6 +96,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
+- `EncodeForSigningClaim` now returns `ErrInvalidSigningClaimAmount` for invalid `Amount` inputs instead of `*types.InvalidAmountError` or `strconv` errors.
 - A `PathSet` step that is not an object now returns an error wrapping `types.ErrInvalidPathSet`. Its text gains the `invalid path set: ` prefix.
 - A non-string `AccountID` value now returns `account ID must be a string: got <type>` instead of `expected a string but got <type>`.
 - An unknown field type now returns `unknown field type: type "<type>", field "<field>"` instead of `unknown type "<type>" for field "<field>"`.
@@ -135,6 +140,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Updated `github.com/gorilla/websocket` to the fixed revision for [GO-2026-6278](https://pkg.go.dev/vuln/GO-2026-6278).
 - Upgraded `golang.org/x/crypto` from v0.54.0 to v0.56.0 to include upstream security fixes (GO-2026-6303, GO-2026-6354, GO-2026-6355).
+
+#### keypairs, pkg/crypto
+
+- Fixed `ED25519CryptoAlgorithm.Validate` and `keypairs.Validate` (and `wallet.VerifyPaymentChannelClaim`) to reject weak Ed25519 public keys (small-order points and non-canonical y-coordinates, returning `keypairs.ErrInvalidPublicKeyFormat` from `keypairs.Validate`), matching xrpld's `isWeakEd25519Key` check.
 
 #### xrpl/rpc
 

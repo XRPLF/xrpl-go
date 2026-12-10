@@ -9,6 +9,7 @@ import (
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/binary-codec/types"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -1232,17 +1233,7 @@ func TestMPTPathHopEncodeDecode(t *testing.T) {
 
 	_, hopIssuerBytes, err := addresscodec.DecodeClassicAddressToAccountID(hopIssuer)
 	require.NoError(t, err)
-	hopIssuerHex := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(
-		func() string {
-			const hexDigits = "0123456789ABCDEF"
-			out := make([]byte, len(hopIssuerBytes)*2)
-			for i, b := range hopIssuerBytes {
-				out[i*2] = hexDigits[b>>4]
-				out[i*2+1] = hexDigits[b&0x0F]
-			}
-			return string(out)
-		}(),
-	), " ", ""))
+	hopIssuerHex := hexutil.EncodeToUpperHex(hopIssuerBytes)
 	matchingMPTID := "00000001" + hopIssuerHex
 
 	baseTx := func(paths []any) map[string]any {

@@ -176,7 +176,7 @@ func ToUint64(v any) (uint64, bool) {
 	case float64:
 		return floatToUint64(n, maxSafeFloat64Int)
 	case json.Number:
-		return jsonNumberToUint64(n)
+		return ParseDecimalUint64(n.String())
 	default:
 		return 0, false
 	}
@@ -199,8 +199,10 @@ func floatToUint64(v, maxSafe float64) (uint64, bool) {
 	return uint64(v), true
 }
 
-func jsonNumberToUint64(n json.Number) (uint64, bool) {
-	s := n.String()
+// ParseDecimalUint64 parses a non-empty string of ASCII base-10 digits ('0'-'9')
+// into a uint64. Signs, whitespace, fractional parts, exponents, and values
+// exceeding math.MaxUint64 return (0, false).
+func ParseDecimalUint64(s string) (uint64, bool) {
 	if s == "" {
 		return 0, false
 	}

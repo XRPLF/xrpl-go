@@ -1073,3 +1073,48 @@ func TestToUint64(t *testing.T) {
 		})
 	}
 }
+
+func TestParseDecimalUint64(t *testing.T) {
+	okTests := []struct {
+		name     string
+		in       string
+		expected uint64
+	}{
+		{"zero", "0", 0},
+		{"small integer", "1000000", 1000000},
+		{"max native drops", "100000000000000000", 100000000000000000},
+		{"max uint64", "18446744073709551615", math.MaxUint64},
+	}
+	for _, tt := range okTests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := ParseDecimalUint64(tt.in)
+			if !ok {
+				t.Fatalf("ParseDecimalUint64(%q) ok = false, want true", tt.in)
+			}
+			if got != tt.expected {
+				t.Errorf("ParseDecimalUint64(%q) = %d, want %d", tt.in, got, tt.expected)
+			}
+		})
+	}
+
+	failTests := []struct {
+		name string
+		in   string
+	}{
+		{"empty", ""},
+		{"negative", "-1"},
+		{"leading plus", "+1"},
+		{"whitespace", " 100"},
+		{"fractional", "1.5"},
+		{"exponent", "1e6"},
+		{"above max uint64", "18446744073709551616"},
+		{"non-digits", "abc"},
+	}
+	for _, tt := range failTests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got, ok := ParseDecimalUint64(tt.in); ok {
+				t.Errorf("ParseDecimalUint64(%q) ok = true (got %d), want false", tt.in, got)
+			}
+		})
+	}
+}

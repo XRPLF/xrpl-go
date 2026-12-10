@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math"
-	"strconv"
 	"strings"
 
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
@@ -162,6 +161,8 @@ func signingFieldsOnly(json map[string]any) map[string]any {
 // Amount must be a non-negative uint64 integer in drops (as an ASCII base-10 string, json.Number,
 // signed or unsigned integer type such as int64 or uint64, or an exact float32/float64 integer within
 // unit precision: <= 2^24-1 for float32 and <= 2^53-1 for float64).
+// Returns ErrSigningClaimFieldNotFound if Channel or Amount is missing, or ErrInvalidSigningClaimAmount
+// if Amount is not a valid drops integer.
 func EncodeForSigningClaim(json map[string]any) (string, error) {
 	if json["Channel"] == nil || json["Amount"] == nil {
 		return "", ErrSigningClaimFieldNotFound
@@ -185,28 +186,16 @@ func EncodeForSigningClaim(json map[string]any) (string, error) {
 
 func parseSigningClaimAmount(value any) (uint64, error) {
 	if s, ok := value.(string); ok {
-		return parseSigningClaimAmountString(s)
+		drops, ok := typecheck.ParseDecimalUint64(s)
+		if !ok {
+			return 0, fmt.Errorf("%w: got %q", ErrInvalidSigningClaimAmount, s)
+		}
+		return drops, nil
 	}
 	if drops, ok := typecheck.ToUint64(value); ok {
 		return drops, nil
 	}
 	return 0, fmt.Errorf("%w: got %v (%T)", ErrInvalidSigningClaimAmount, value, value)
-}
-
-func parseSigningClaimAmountString(s string) (uint64, error) {
-	if s == "" {
-		return 0, fmt.Errorf("%w: got %q", ErrInvalidSigningClaimAmount, s)
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return 0, fmt.Errorf("%w: got %q", ErrInvalidSigningClaimAmount, s)
-		}
-	}
-	drops, err := strconv.ParseUint(s, 10, 64)
-	if err != nil {
-		return 0, fmt.Errorf("%w: %q: %w", ErrInvalidSigningClaimAmount, s, err)
-	}
-	return drops, nil
 }
 
 // EncodeForSigningBatch encodes a BatchV1_1 transaction payload in preparation for signing.

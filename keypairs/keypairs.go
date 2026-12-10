@@ -116,9 +116,12 @@ func Sign(msg, privKey string) (string, error) {
 // Currently, only ED25519 and SECP256K1 are supported.
 // If the message is empty, it returns an error.
 func Validate(msg, pubKey, sig string) (bool, error) {
-	alg, _, err := getCryptoImplementationFromKey(pubKey, publicKeyType)
+	alg, decoded, err := getCryptoImplementationFromKey(pubKey, publicKeyType)
 	if err != nil {
 		return false, err
+	}
+	if _, ok := alg.(xrplcrypto.ED25519CryptoAlgorithm); ok && xrplcrypto.IsWeakEd25519PublicKey(decoded) {
+		return false, ErrInvalidPublicKeyFormat
 	}
 	return alg.Validate(msg, pubKey, sig), nil
 }

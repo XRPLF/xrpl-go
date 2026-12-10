@@ -407,6 +407,22 @@ func TestVerifyPaymentChannelClaim(t *testing.T) {
 			publicKey:   "not-a-public-key",
 			expectedErr: keypairs.ErrInvalidPublicKeyFormat,
 		},
+		{
+			name:        "error - weak ed25519 small-order identity public key with forged signature",
+			channelID:   channelID,
+			amount:      "1000000",
+			signature:   "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+			publicKey:   "ED0100000000000000000000000000000000000000000000000000000000000000",
+			expectedErr: keypairs.ErrInvalidPublicKeyFormat,
+		},
+		{
+			name:        "error - weak ed25519 non-canonical y public key",
+			channelID:   channelID,
+			amount:      "1000000",
+			signature:   edSig,
+			publicKey:   "EDEDFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF7F",
+			expectedErr: keypairs.ErrInvalidPublicKeyFormat,
+		},
 	}
 
 	for _, tt := range tests {
