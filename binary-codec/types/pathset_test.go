@@ -752,7 +752,7 @@ func TestParsePath(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			p := tc.malleate(t)
-			got, err := parsePath(p)
+			got, _, err := parsePathWithSeparator(p)
 			if tc.expectedErr != nil {
 				require.Error(t, err)
 				require.Equal(t, tc.expectedErr, err)

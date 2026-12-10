@@ -132,6 +132,90 @@ func IsUint64(num any) bool {
 	return ok
 }
 
+const (
+	// maxSafeFloat32Int is the largest integer (2^24 - 1) that IEEE-754 float32
+	// represents with unit precision.
+	maxSafeFloat32Int = 1<<24 - 1
+	// maxSafeFloat64Int is the largest integer (2^53 - 1) that IEEE-754 float64
+	// represents with unit precision.
+	maxSafeFloat64Int = 1<<53 - 1
+)
+
+// ToUint64 converts any integer, exact whole-number floating point value within
+// unit-precision integer bounds, or non-negative base-10 ASCII-digit json.Number
+// to a uint64 when the exact value fits [0, math.MaxUint64]. The second return
+// value reports success.
+//
+// Floating-point inputs above 2^24-1 (float32) or 2^53-1 (float64) are rejected
+// because IEEE-754 rounding loses unit precision. Prefer integer types or
+// json.Number for larger exact integers.
+func ToUint64(v any) (uint64, bool) {
+	switch n := v.(type) {
+	case uint64:
+		return n, true
+	case uint:
+		return uint64(n), true
+	case uint8:
+		return uint64(n), true
+	case uint16:
+		return uint64(n), true
+	case uint32:
+		return uint64(n), true
+	case int:
+		return int64ToUint64(int64(n))
+	case int8:
+		return int64ToUint64(int64(n))
+	case int16:
+		return int64ToUint64(int64(n))
+	case int32:
+		return int64ToUint64(int64(n))
+	case int64:
+		return int64ToUint64(n)
+	case float32:
+		return floatToUint64(float64(n), maxSafeFloat32Int)
+	case float64:
+		return floatToUint64(n, maxSafeFloat64Int)
+	case json.Number:
+		return jsonNumberToUint64(n)
+	default:
+		return 0, false
+	}
+}
+
+func int64ToUint64(v int64) (uint64, bool) {
+	if v < 0 {
+		return 0, false
+	}
+	return uint64(v), true
+}
+
+func floatToUint64(v, maxSafe float64) (uint64, bool) {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v != math.Trunc(v) {
+		return 0, false
+	}
+	if v < 0 || v > maxSafe {
+		return 0, false
+	}
+	return uint64(v), true
+}
+
+func jsonNumberToUint64(n json.Number) (uint64, bool) {
+	s := n.String()
+	if s == "" {
+		return 0, false
+	}
+	for i := range len(s) {
+		if s[i] < '0' || s[i] > '9' {
+			return 0, false
+		}
+	}
+	parsed, err := strconv.ParseUint(s, 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	return parsed, true
+}
+
 // IsUint checks if the given interface is a uint.
 func IsUint(num any) bool {
 	_, ok := num.(uint)

@@ -4,7 +4,6 @@ package binarycodec
 import (
 	"encoding/binary"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"math"
 	"strconv"
@@ -29,9 +28,6 @@ const (
 	batchPrefix                = "42434800"
 	unlModifyTransactionType   = "UNLModify"
 	xrplZeroAccount            = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
-	// maxSafeFloat64Int is the largest integer (2^53 - 1) that IEEE-754 float64
-	// represents without losing unit precision.
-	maxSafeFloat64Int = 1<<53 - 1
 )
 
 // Encode converts a JSON transaction object to a hex string in the canonical binary format.
@@ -164,7 +160,8 @@ func signingFieldsOnly(json map[string]any) map[string]any {
 
 // EncodeForSigningClaim encodes a payment channel claim into binary format in preparation for signing.
 // Amount must be a non-negative uint64 integer in drops (as an ASCII base-10 string, json.Number,
-// integer type, or exact float64 integer <= 2^53-1; larger values must use a string, uint64, or json.Number).
+// signed or unsigned integer type such as int64 or uint64, or an exact float32/float64 integer within
+// unit precision: <= 2^24-1 for float32 and <= 2^53-1 for float64).
 func EncodeForSigningClaim(json map[string]any) (string, error) {
 	if json["Channel"] == nil || json["Amount"] == nil {
 		return "", ErrSigningClaimFieldNotFound
@@ -187,54 +184,13 @@ func EncodeForSigningClaim(json map[string]any) (string, error) {
 }
 
 func parseSigningClaimAmount(value any) (uint64, error) {
-	switch v := value.(type) {
-	case string:
-		return parseSigningClaimAmountString(v)
-	case json.Number:
-		return parseSigningClaimAmountString(v.String())
-	case uint64:
-		return v, nil
-	case uint:
-		return uint64(v), nil
-	case uint32:
-		return uint64(v), nil
-	case uint16:
-		return uint64(v), nil
-	case uint8:
-		return uint64(v), nil
-	case int:
-		if v < 0 {
-			return 0, fmt.Errorf("%w: got %d", ErrInvalidSigningClaimAmount, v)
-		}
-		return uint64(v), nil
-	case int64:
-		if v < 0 {
-			return 0, fmt.Errorf("%w: got %d", ErrInvalidSigningClaimAmount, v)
-		}
-		return uint64(v), nil
-	case int32:
-		if v < 0 {
-			return 0, fmt.Errorf("%w: got %d", ErrInvalidSigningClaimAmount, v)
-		}
-		return uint64(v), nil
-	case int16:
-		if v < 0 {
-			return 0, fmt.Errorf("%w: got %d", ErrInvalidSigningClaimAmount, v)
-		}
-		return uint64(v), nil
-	case int8:
-		if v < 0 {
-			return 0, fmt.Errorf("%w: got %d", ErrInvalidSigningClaimAmount, v)
-		}
-		return uint64(v), nil
-	case float64:
-		if math.IsNaN(v) || math.IsInf(v, 0) || v != math.Trunc(v) || v < 0 || v > maxSafeFloat64Int {
-			return 0, fmt.Errorf("%w: got %v", ErrInvalidSigningClaimAmount, v)
-		}
-		return uint64(v), nil
-	default:
-		return 0, fmt.Errorf("%w: got %T", ErrInvalidSigningClaimAmount, value)
+	if s, ok := value.(string); ok {
+		return parseSigningClaimAmountString(s)
 	}
+	if drops, ok := typecheck.ToUint64(value); ok {
+		return drops, nil
+	}
+	return 0, fmt.Errorf("%w: got %v (%T)", ErrInvalidSigningClaimAmount, value, value)
 }
 
 func parseSigningClaimAmountString(s string) (uint64, error) {

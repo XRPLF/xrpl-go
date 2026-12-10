@@ -198,55 +198,80 @@ func IsMPTCurrency(input types.CurrencyAmount) (bool, error) {
 	return true, nil
 }
 
+type pathStepFields uint8
+
+const (
+	stepAccount pathStepFields = 1 << iota
+	stepCurrency
+	stepIssuer
+	stepMPT
+)
+
+func (p PathStep) fields() pathStepFields {
+	var fields pathStepFields
+	if p.Account != "" {
+		fields |= stepAccount
+	}
+	if p.Currency != "" {
+		fields |= stepCurrency
+	}
+	if p.Issuer != "" {
+		fields |= stepIssuer
+	}
+	if p.MPTIssuanceID != "" {
+		fields |= stepMPT
+	}
+	return fields
+}
+
+func validateMPTPathStep(step PathStep) error {
+	issuerID, ok := mptIssuerAccountID(step.MPTIssuanceID)
+	if !ok || addresscodec.IsZeroAccountID(issuerID) {
+		return ErrInvalidPathStepCombination
+	}
+	if step.Issuer != "" {
+		_, classicIssuerID, err := addresscodec.DecodeClassicAddressToAccountID(step.Issuer.String())
+		if err != nil || !bytes.Equal(issuerID, classicIssuerID) {
+			return ErrInvalidPathStepCombination
+		}
+	}
+	return nil
+}
+
 // IsPath checks if the given pathstep is valid.
 func IsPath(path []PathStep) (bool, error) {
 	prevWasMPT := false
 	for _, pathStep := range path {
-		hasAccount := pathStep.Account != ""
-		hasCurrency := pathStep.Currency != ""
-		hasIssuer := pathStep.Issuer != ""
-		hasMPT := pathStep.MPTIssuanceID != ""
+		fields := pathStep.fields()
 
 		// MPTs cannot ripple, so an MPT hop cannot be followed by a bare account or issuer hop (xrpld PaySteps.cpp).
-		if prevWasMPT && (hasAccount || (hasIssuer && !hasCurrency && !hasMPT)) {
+		if prevWasMPT && (fields == stepAccount || fields == stepIssuer) {
 			return false, ErrInvalidPathStepCombination
 		}
 
-		/**
-		In summary, the following combinations of fields are valid, optionally with type, type_hex, or both (but these two are deprecated):
-
-		- account by itself
-		- currency by itself
-		- currency and issuer as long as the currency is not XRP
-		- issuer by itself
-		- mpt_issuance_id by itself (with a non-zero embedded issuer AccountID)
-		- mpt_issuance_id and classic issuer matching the issuer embedded in mpt_issuance_id
-
-		Any other use of account, currency, issuer, and mpt_issuance_id fields in a path step is invalid.
-
-		https://xrpl.org/docs/concepts/tokens/fungible-tokens/paths#path-specifications
-		*/
-		switch {
-		case hasAccount && !hasCurrency && !hasIssuer && !hasMPT:
-		case hasCurrency && !hasAccount && !hasIssuer && !hasMPT:
-		case hasIssuer && !hasAccount && !hasCurrency && !hasMPT:
-		case hasIssuer && hasCurrency && !hasAccount && !hasMPT && pathStep.Currency != currency.NativeCurrencySymbol:
-		case hasMPT && !hasAccount && !hasCurrency:
-			issuerID, ok := mptIssuerAccountID(pathStep.MPTIssuanceID)
-			if !ok || addresscodec.IsZeroAccountID(issuerID) {
+		// Valid path step field combinations:
+		// - account
+		// - currency
+		// - issuer
+		// - currency + issuer (currency != "XRP")
+		// - mpt_issuance_id (with a non-zero embedded issuer AccountID)
+		// - mpt_issuance_id + classic issuer matching the embedded issuer
+		// https://xrpl.org/docs/concepts/tokens/fungible-tokens/paths#path-specifications
+		switch fields {
+		case stepAccount, stepCurrency, stepIssuer:
+		case stepCurrency | stepIssuer:
+			if pathStep.Currency == currency.NativeCurrencySymbol {
 				return false, ErrInvalidPathStepCombination
 			}
-			if hasIssuer {
-				_, classicIssuerID, err := addresscodec.DecodeClassicAddressToAccountID(pathStep.Issuer.String())
-				if err != nil || !bytes.Equal(issuerID, classicIssuerID) {
-					return false, ErrInvalidPathStepCombination
-				}
+		case stepMPT, stepMPT | stepIssuer:
+			if err := validateMPTPathStep(pathStep); err != nil {
+				return false, err
 			}
 		default:
 			return false, ErrInvalidPathStepCombination
 		}
 
-		prevWasMPT = hasMPT
+		prevWasMPT = fields&stepMPT != 0
 	}
 	return true, nil
 }

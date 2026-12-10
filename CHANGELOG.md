@@ -53,6 +53,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Added `ErrInvalidHexLength`, returned by `DecodeFixedHex` when the decoded length does not match.
 
+#### pkg/typecheck
+
+- Added `ToUint64` to convert integers, safe whole-number floating-point values, and ASCII-digit `json.Number` values to `uint64`.
+
 #### xrpl/currency
 
 - Added `SignedDropsToXrp` to convert a signed drops value, such as a balance difference, into an XRP string.
