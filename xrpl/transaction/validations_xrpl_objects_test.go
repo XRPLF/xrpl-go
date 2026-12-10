@@ -1036,3 +1036,27 @@ func TestIsMPTokenIssuer(t *testing.T) {
 		})
 	}
 }
+
+func TestIsHexBlobUpTo(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		maxBytes int
+		want     bool
+	}{
+		{name: "valid one byte", input: "00", maxBytes: 1, want: true},
+		{name: "valid at maxBytes mixed case", input: "0aBc", maxBytes: 2, want: true},
+		{name: "over maxBytes", input: "0aBcDe", maxBytes: 2},
+		{name: "empty", input: "", maxBytes: 2},
+		{name: "odd length hex", input: "ABC", maxBytes: 2},
+		{name: "non-hex", input: "zzzz", maxBytes: 2},
+		{name: "zero maxBytes", input: "00", maxBytes: 0},
+		{name: "negative maxBytes", input: "00", maxBytes: -1},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			require.Equal(t, test.want, isHexBlobUpTo(test.input, test.maxBytes))
+		})
+	}
+}
