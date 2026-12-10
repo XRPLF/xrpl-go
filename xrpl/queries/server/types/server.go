@@ -97,31 +97,34 @@ type ServerClose struct {
 
 // State represents a summary of the server's operational state, including load and ledger statistics.
 type State struct {
-	AmendmentBlocked        bool                 `json:"amendment_blocked,omitempty"`
-	BuildVersion            string               `json:"build_version"`
-	CompleteLedgers         string               `json:"complete_ledgers"`
-	ClosedLedger            ClosedLedgerState    `json:"closed_ledger,omitzero"`
-	IOLatencyMS             uint                 `json:"io_latency_ms"`
-	JQTransOverflow         string               `json:"jq_trans_overflow"`
-	LastClose               CloseState           `json:"last_close"`
-	Load                    ServerLoad           `json:"load,omitzero"`
-	LoadBase                int                  `json:"load_base"`
-	LoadFactor              uint                 `json:"load_factor"`
-	LoadFactorFeeEscelation uint                 `json:"load_factor_fee_escalation,omitempty"`
-	LoadFactorFeeQueue      uint                 `json:"load_factor_fee_queue,omitempty"`
-	LoadFactorFeeReference  uint                 `json:"load_factor_fee_reference,omitempty"`
-	LoadFactorServer        uint                 `json:"load_factor_server,omitempty"`
-	Peers                   uint                 `json:"peers,omitempty"`
-	PubkeyNode              string               `json:"pubkey_node"`
-	PubkeyValidator         string               `json:"pubkey_validator,omitempty"`
-	ServerState             string               `json:"server_state"`
-	ServerStateDurationUS   string               `json:"server_state_duration_us"`
-	StateAccounting         StateAccountingFinal `json:"state_accounting"`
-	Time                    string               `json:"time"`
-	Uptime                  uint                 `json:"uptime"`
-	ValidatedLedger         LedgerState          `json:"validated_ledger,omitzero"`
-	ValidationQuorum        uint                 `json:"validation_quorum"`
-	ValidatorListExpires    string               `json:"validator_list_expires,omitempty"`
+	AmendmentBlocked         bool                 `json:"amendment_blocked,omitempty"`
+	BuildVersion             string               `json:"build_version"`
+	CompleteLedgers          string               `json:"complete_ledgers"`
+	ClosedLedger             ClosedLedgerState    `json:"closed_ledger,omitzero"`
+	IOLatencyMS              uint                 `json:"io_latency_ms"`
+	JQTransOverflow          string               `json:"jq_trans_overflow"`
+	LastClose                CloseState           `json:"last_close"`
+	Load                     ServerLoad           `json:"load,omitzero"`
+	LoadBase                 int                  `json:"load_base"`
+	LoadFactor               uint                 `json:"load_factor"`
+	LoadFactorFeeEscelation  uint                 `json:"load_factor_fee_escalation,omitempty"`
+	LoadFactorFeeQueue       uint                 `json:"load_factor_fee_queue,omitempty"`
+	LoadFactorFeeReference   uint                 `json:"load_factor_fee_reference,omitempty"`
+	LoadFactorServer         uint                 `json:"load_factor_server,omitempty"`
+	NetworkID                *uint32              `json:"network_id,omitempty"`
+	PeerDisconnects          string               `json:"peer_disconnects,omitempty"`
+	PeerDisconnectsResources string               `json:"peer_disconnects_resources,omitempty"`
+	Peers                    uint                 `json:"peers,omitempty"`
+	PubkeyNode               string               `json:"pubkey_node"`
+	PubkeyValidator          string               `json:"pubkey_validator,omitempty"`
+	ServerState              string               `json:"server_state"`
+	ServerStateDurationUS    string               `json:"server_state_duration_us"`
+	StateAccounting          StateAccountingFinal `json:"state_accounting"`
+	Time                     string               `json:"time"`
+	Uptime                   uint                 `json:"uptime"`
+	ValidatedLedger          LedgerState          `json:"validated_ledger,omitzero"`
+	ValidationQuorum         uint                 `json:"validation_quorum"`
+	ValidatorListExpires     string               `json:"validator_list_expires,omitempty"`
 }
 
 // UnmarshalJSON implements json.Unmarshaler for State. It decodes all fields normally

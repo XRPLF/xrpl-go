@@ -44,3 +44,19 @@ func TestStateUnmarshalJSON(t *testing.T) {
 		})
 	}
 }
+
+func TestStateWireParityFields(t *testing.T) {
+	payload := `{
+		"network_id": 0,
+		"peer_disconnects": "12",
+		"peer_disconnects_resources": "3",
+		"validator_list_expires": 0
+	}`
+	var s State
+	require.NoError(t, json.Unmarshal([]byte(payload), &s))
+	require.NotNil(t, s.NetworkID)
+	require.Equal(t, uint32(0), *s.NetworkID)
+	require.Equal(t, "12", s.PeerDisconnects)
+	require.Equal(t, "3", s.PeerDisconnectsResources)
+	require.Equal(t, "0", s.ValidatorListExpires)
+}

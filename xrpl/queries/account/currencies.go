@@ -37,9 +37,10 @@ func (*CurrenciesRequest) Validate() error {
 
 // CurrenciesResponse represents the response returned by the account_currencies method.
 type CurrenciesResponse struct {
-	LedgerHash        common.LedgerHash  `json:"ledger_hash,omitempty"`
-	LedgerIndex       common.LedgerIndex `json:"ledger_index"`
-	ReceiveCurrencies []string           `json:"receive_currencies"`
-	SendCurrencies    []string           `json:"send_currencies"`
-	Validated         bool               `json:"validated"`
+	LedgerCurrentIndex common.LedgerIndex `json:"ledger_current_index,omitempty"`
+	LedgerHash         common.LedgerHash  `json:"ledger_hash,omitempty"`
+	LedgerIndex        common.LedgerIndex `json:"ledger_index,omitempty"`
+	ReceiveCurrencies  []string           `json:"receive_currencies"`
+	SendCurrencies     []string           `json:"send_currencies"`
+	Validated          bool               `json:"validated"`
 }

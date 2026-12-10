@@ -4,19 +4,20 @@
 package types
 
 import (
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	transactions "github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
-// OrderBook specifies the currencies and optional filters for subscribing to an order book stream.
+// OrderBook specifies the assets and optional filters for subscribing to an order book stream.
 type OrderBook struct {
-	TakerGets types.IssuedCurrencyAmount `json:"taker_gets"`
-	TakerPays types.IssuedCurrencyAmount `json:"taker_pays"`
-	Taker     types.Address              `json:"taker"`
-	Snapshot  bool                       `json:"snapshot,omitempty"`
-	Both      bool                       `json:"both,omitempty"`
-	Domain    *string                    `json:"domain,omitempty"`
+	TakerGets ledger.Asset  `json:"taker_gets"`
+	TakerPays ledger.Asset  `json:"taker_pays"`
+	Taker     types.Address `json:"taker,omitempty"`
+	Snapshot  bool          `json:"snapshot,omitempty"`
+	Both      bool          `json:"both,omitempty"`
+	Domain    *string       `json:"domain,omitempty"`
 }
 
 // OrderBookStream documented as identical to TransactionStream

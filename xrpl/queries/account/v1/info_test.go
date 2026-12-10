@@ -1,14 +1,18 @@
 package v1
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
+	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	accounttypes "github.com/XRPLF/xrpl-go/xrpl/queries/account/types"
 	typesv1 "github.com/XRPLF/xrpl-go/xrpl/queries/account/v1/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAccountInfoRequest(t *testing.T) {
@@ -151,4 +155,13 @@ func TestAccountInfoResponse(t *testing.T) {
 	if err := testutil.SerializeAndDeserialize(t, s, j); err != nil {
 		t.Error(err)
 	}
+
+	var raw map[string]any
+	dec := json.NewDecoder(strings.NewReader(j))
+	dec.UseNumber()
+	require.NoError(t, dec.Decode(&raw))
+
+	var got InfoResponse
+	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
+	require.Equal(t, s, got)
 }

@@ -7,6 +7,7 @@ import (
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	accounttypes "github.com/XRPLF/xrpl-go/xrpl/queries/account/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -129,4 +130,61 @@ func TestAccountTransactionsResponseClientDecode(t *testing.T) {
 	var got account.TransactionsResponse
 	require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 	require.Equal(t, want, got)
+}
+
+func TestAccountTransactionsRequestDelegateAndBinaryMetaBlob(t *testing.T) {
+	req := account.TransactionsRequest{
+		Account: "rAccount",
+		Delegate: &accounttypes.DelegateFilter{
+			DelegateFilter: accounttypes.DelegateFilterActor,
+			CounterParty:   "rDelegate",
+		},
+		Binary: true,
+	}
+	require.NoError(t, req.Validate())
+	encoded, err := json.Marshal(req)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"account":"rAccount","delegate":{"delegate_filter":"actor","counter_party":"rDelegate"},"binary":true}`, string(encoded))
+
+	authReq := account.TransactionsRequest{
+		Account:  "rAccount",
+		Delegate: &accounttypes.DelegateFilter{DelegateFilter: accounttypes.DelegateFilterAuthorizer},
+	}
+	require.NoError(t, authReq.Validate())
+	authEncoded, err := json.Marshal(authReq)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"account":"rAccount","delegate":{"delegate_filter":"authorizer"}}`, string(authEncoded))
+
+	invalidReq := account.TransactionsRequest{
+		Account:  "rAccount",
+		Delegate: &accounttypes.DelegateFilter{DelegateFilter: "invalid"},
+	}
+	require.ErrorIs(t, invalidReq.Validate(), accounttypes.ErrInvalidDelegateFilter)
+	require.NoError(t, (&account.TransactionsRequest{Account: "rAccount"}).Validate())
+
+	payload := `{
+  "account": "rAccount",
+  "ledger_index_min": 1,
+  "ledger_index_max": 100,
+  "limit": 10,
+  "validated": true,
+  "transactions": [
+    {
+      "ledger_index": 50,
+      "meta_blob": "201C0000",
+      "tx_blob": "120000",
+      "validated": true
+    }
+  ]
+}`
+	var raw map[string]any
+	dec := json.NewDecoder(strings.NewReader(payload))
+	dec.UseNumber()
+	require.NoError(t, dec.Decode(&raw))
+
+	var got account.TransactionsResponse
+	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
+	require.Len(t, got.Transactions, 1)
+	require.Equal(t, "120000", got.Transactions[0].TxBlob)
+	require.Equal(t, "201C0000", got.Transactions[0].MetaBlob)
 }

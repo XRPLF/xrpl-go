@@ -29,12 +29,13 @@ const (
 // It starts sending pathfinding information.
 type FindCreateRequest struct {
 	common.BaseRequest
-	Subcommand         SubCommand             `json:"subcommand"`
-	SourceAccount      types.Address          `json:"source_account,omitempty"`
-	DestinationAccount types.Address          `json:"destination_account,omitempty"`
-	DestinationAmount  types.CurrencyAmount   `json:"destination_amount,omitempty"`
-	SendMax            types.CurrencyAmount   `json:"send_max,omitempty"`
-	Paths              []transaction.PathStep `json:"paths,omitempty"`
+	Subcommand         SubCommand               `json:"subcommand"`
+	SourceAccount      types.Address            `json:"source_account,omitempty"`
+	DestinationAccount types.Address            `json:"destination_account,omitempty"`
+	DestinationAmount  types.CurrencyAmount     `json:"destination_amount,omitempty"`
+	SendMax            types.CurrencyAmount     `json:"send_max,omitempty"`
+	Paths              [][]transaction.PathStep `json:"paths,omitempty"`
+	Domain             *string                  `json:"domain,omitempty"`
 }
 
 // Method returns the JSON-RPC method name for the FindCreateRequest.

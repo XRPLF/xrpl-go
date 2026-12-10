@@ -1,12 +1,16 @@
 package v1
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
+	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	ledgertypesv1 "github.com/XRPLF/xrpl-go/xrpl/queries/ledger/v1/types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+	"github.com/stretchr/testify/require"
 )
 
 func TestLedgerRequest(t *testing.T) {
@@ -64,4 +68,40 @@ func TestLedgerResponse(t *testing.T) {
 	if err := testutil.SerializeAndDeserialize(t, s, j); err != nil {
 		t.Error(err)
 	}
+}
+
+func TestLedgerV1UnexpandedAccountStateAndQueue(t *testing.T) {
+	payload := `{
+  "ledger": {
+    "accountState": ["2B6AC232AA4C4BE41BF49D2459FA4A0347E1B543A4D92FCEE0821C0201E2E9A8"],
+    "closed": false,
+    "ledger_index": "54300933",
+    "close_time_iso": "2020-03-24T01:40:41Z",
+    "close_time_estimated": true,
+    "ledger_data": "AABBCC"
+  },
+  "ledger_current_index": 54300933,
+  "queue_data": [
+    {
+      "account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+      "tx": "E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F",
+      "retries_remaining": 10,
+      "preflight_result": "tesSUCCESS",
+      "LastLedgerSequence": 54300950
+    }
+  ]
+}`
+	var raw map[string]any
+	dec := json.NewDecoder(strings.NewReader(payload))
+	dec.UseNumber()
+	require.NoError(t, dec.Decode(&raw))
+
+	var got Response
+	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
+	require.Equal(t, common.LedgerIndex(54300933), got.LedgerCurrentIndex)
+	require.Equal(t, []any{"2B6AC232AA4C4BE41BF49D2459FA4A0347E1B543A4D92FCEE0821C0201E2E9A8"}, got.Ledger.AccountState)
+	require.Equal(t, "AABBCC", got.Ledger.LedgerData)
+	require.Len(t, got.QueueData, 1)
+	require.Equal(t, "E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F", got.QueueData[0].Tx)
+	require.Equal(t, uint32(54300950), got.QueueData[0].LastLedgerSequence)
 }

@@ -2,6 +2,7 @@
 package account
 
 import (
+	accounttypes "github.com/XRPLF/xrpl-go/xrpl/queries/account/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -15,6 +16,7 @@ type Transaction struct {
 	LedgerHash   common.LedgerHash           `json:"ledger_hash"`
 	LedgerIndex  uint64                      `json:"ledger_index"`
 	Meta         transaction.TxObjMeta       `json:"meta"`
+	MetaBlob     string                      `json:"meta_blob,omitempty"`
 	Tx           transaction.FlatTransaction `json:"tx_json"`
 	TxBlob       string                      `json:"tx_blob"`
 	Validated    bool                        `json:"validated"`
@@ -27,15 +29,16 @@ type Transaction struct {
 // TransactionsRequest retrieves a list of transactions that involved the specified account.
 type TransactionsRequest struct {
 	common.BaseRequest
-	Account        types.Address          `json:"account"`
-	LedgerIndexMin int                    `json:"ledger_index_min,omitempty"`
-	LedgerIndexMax int                    `json:"ledger_index_max,omitempty"`
-	LedgerHash     common.LedgerHash      `json:"ledger_hash,omitempty"`
-	LedgerIndex    common.LedgerSpecifier `json:"ledger_index,omitempty"`
-	Binary         bool                   `json:"binary,omitempty"`
-	Forward        bool                   `json:"forward,omitempty"`
-	Limit          int                    `json:"limit,omitempty"`
-	Marker         any                    `json:"marker,omitempty"`
+	Account        types.Address                `json:"account"`
+	Delegate       *accounttypes.DelegateFilter `json:"delegate,omitempty"`
+	LedgerIndexMin int                          `json:"ledger_index_min,omitempty"`
+	LedgerIndexMax int                          `json:"ledger_index_max,omitempty"`
+	LedgerHash     common.LedgerHash            `json:"ledger_hash,omitempty"`
+	LedgerIndex    common.LedgerSpecifier       `json:"ledger_index,omitempty"`
+	Binary         bool                         `json:"binary,omitempty"`
+	Forward        bool                         `json:"forward,omitempty"`
+	Limit          int                          `json:"limit,omitempty"`
+	Marker         any                          `json:"marker,omitempty"`
 }
 
 // Method returns the JSON-RPC method name for TransactionsRequest.
@@ -49,9 +52,8 @@ func (*TransactionsRequest) APIVersion() int {
 }
 
 // Validate performs validation of the TransactionsRequest.
-// TODO: implement V2
-func (*TransactionsRequest) Validate() error {
-	return nil
+func (r *TransactionsRequest) Validate() error {
+	return r.Delegate.Validate()
 }
 
 // ############################################################################

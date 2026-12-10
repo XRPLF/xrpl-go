@@ -50,11 +50,12 @@ func (r *ChannelsRequest) Validate() error {
 
 // ChannelsResponse is the response returned by the account_channels method.
 type ChannelsResponse struct {
-	Account     types.Address                `json:"account"`
-	Channels    []accounttypes.ChannelResult `json:"channels"`
-	LedgerIndex common.LedgerIndex           `json:"ledger_index,omitempty"`
-	LedgerHash  common.LedgerHash            `json:"ledger_hash,omitempty"`
-	Validated   bool                         `json:"validated,omitempty"`
-	Limit       int                          `json:"limit,omitempty"`
-	Marker      any                          `json:"marker,omitempty"`
+	Account            types.Address                `json:"account"`
+	Channels           []accounttypes.ChannelResult `json:"channels"`
+	LedgerCurrentIndex common.LedgerIndex           `json:"ledger_current_index,omitempty"`
+	LedgerIndex        common.LedgerIndex           `json:"ledger_index,omitempty"`
+	LedgerHash         common.LedgerHash            `json:"ledger_hash,omitempty"`
+	Validated          bool                         `json:"validated,omitempty"`
+	Limit              int                          `json:"limit,omitempty"`
+	Marker             any                          `json:"marker,omitempty"`
 }

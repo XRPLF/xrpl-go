@@ -1,12 +1,15 @@
 package v1
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+	"github.com/stretchr/testify/require"
 )
 
 func TestBookOffersRequest(t *testing.T) {
@@ -141,4 +144,14 @@ func TestBookOffersResponse(t *testing.T) {
 	if err := testutil.Serialize(t, s, j); err != nil {
 		t.Error(err)
 	}
+}
+
+func TestBookOffersRequestV1UnmarshalLedgerIndex(t *testing.T) {
+	var numeric BookOffersRequest
+	require.NoError(t, json.Unmarshal([]byte(`{"taker_gets":{"currency":"XRP"},"taker_pays":{"currency":"USD"},"ledger_index":54300932}`), &numeric))
+	require.Equal(t, common.LedgerIndex(54300932), numeric.LedgerIndex)
+
+	var named BookOffersRequest
+	require.NoError(t, json.Unmarshal([]byte(`{"taker_gets":{"currency":"XRP"},"taker_pays":{"currency":"USD"},"ledger_index":"validated"}`), &named))
+	require.Equal(t, common.Validated, named.LedgerIndex)
 }

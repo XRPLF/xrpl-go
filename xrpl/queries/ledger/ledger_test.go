@@ -93,3 +93,81 @@ func TestLedgerResponseClientDecode(t *testing.T) {
 	require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 	require.Equal(t, want, got)
 }
+
+func TestLedgerResponseVariants(t *testing.T) {
+	payload := `{
+  "ledger": {
+    "account_hash": "53BD4650A024E27DEB52DBB6A52EDB26528B987EC61C895C48D1EB44CEDD9AD3",
+    "accountState": [
+      "2B6AC232AA4C4BE41BF49D2459FA4A0347E1B543A4D92FCEE0821C0201E2E9A8",
+      {"LedgerEntryType": "AccountRoot", "Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"}
+    ],
+    "close_flags": 0,
+    "close_time": 638329241,
+    "close_time_estimated": true,
+    "close_time_human": "2020-Mar-24 01:40:41.000000000 UTC",
+    "close_time_iso": "2020-03-24T01:40:41Z",
+    "close_time_resolution": 10,
+    "closed": false,
+    "ledger_data": "DEADBEEF",
+    "ledger_hash": "",
+    "ledger_index": 54300933,
+    "parent_close_time": 638329240,
+    "parent_hash": "DF68B3BCABD31097634BABF0BDC87932D43D26E458BFEEFD36ADF2B3D94998C0",
+    "total_coins": "99999999999999997",
+    "transaction_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "ledger_current_index": 54300933,
+  "queue_data": [
+    {
+      "account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+      "hash": "E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F",
+      "tx_json": {"TransactionType": "OfferCreate", "Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"},
+      "owner_funds": "5000000",
+      "validated": false,
+      "retries_remaining": 10,
+      "preflight_result": "tesSUCCESS",
+      "LastLedgerSequence": 54300950
+    },
+    {
+      "account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+      "hash": "A08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F",
+      "tx_blob": "120000",
+      "retries_remaining": 9,
+      "preflight_result": "tesSUCCESS",
+      "LastLedgerSequence": 54300951
+    }
+  ]
+}`
+
+	var raw map[string]any
+	dec := json.NewDecoder(strings.NewReader(payload))
+	dec.UseNumber()
+	require.NoError(t, dec.Decode(&raw))
+
+	var got ledgerquery.Response
+	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
+	require.Equal(t, common.LedgerIndex(54300933), got.LedgerCurrentIndex)
+	require.Equal(t, "2020-03-24T01:40:41Z", got.Ledger.CloseTimeISO)
+	require.True(t, got.Ledger.CloseTimeEstimated)
+	require.Equal(t, "DEADBEEF", got.Ledger.LedgerData)
+	require.Len(t, got.Ledger.AccountState, 2)
+	require.Equal(t, "2B6AC232AA4C4BE41BF49D2459FA4A0347E1B543A4D92FCEE0821C0201E2E9A8", got.Ledger.AccountState[0])
+	require.Len(t, got.QueueData, 2)
+	require.Equal(t, types.Hash256("E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F"), got.QueueData[0].Hash)
+	require.Equal(t, "OfferCreate", got.QueueData[0].TxJSON["TransactionType"])
+	require.Equal(t, "5000000", got.QueueData[0].OwnerFunds)
+	require.NotNil(t, got.QueueData[0].Validated)
+	require.False(t, *got.QueueData[0].Validated)
+	require.Empty(t, got.QueueData[0].TxBlob)
+	require.Equal(t, uint32(54300950), got.QueueData[0].LastLedgerSequence)
+	require.Equal(t, types.Hash256("A08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F"), got.QueueData[1].Hash)
+	require.Equal(t, "120000", got.QueueData[1].TxBlob)
+	require.Nil(t, got.QueueData[1].Validated)
+	require.Nil(t, got.QueueData[1].TxJSON)
+	require.Equal(t, uint32(54300951), got.QueueData[1].LastLedgerSequence)
+
+	encodedQueue, err := json.Marshal(got.QueueData)
+	require.NoError(t, err)
+	require.Contains(t, string(encodedQueue), `"validated":false`)
+}

@@ -43,8 +43,12 @@ func (*NFTokenSellOffersRequest) Validate() error {
 
 // NFTokenSellOffersResponse contains all sell offers returned for a specified NFToken.
 type NFTokenSellOffersResponse struct {
-	NFTokenID types.NFTokenID         `json:"nft_id"`
-	Offers    []nfttypes.NFTokenOffer `json:"offers"`
-	Limit     int                     `json:"limit,omitempty"`
-	Marker    any                     `json:"marker,omitempty"`
+	NFTokenID          types.NFTokenID         `json:"nft_id"`
+	Offers             []nfttypes.NFTokenOffer `json:"offers"`
+	LedgerCurrentIndex common.LedgerIndex      `json:"ledger_current_index,omitempty"`
+	LedgerHash         common.LedgerHash       `json:"ledger_hash,omitempty"`
+	LedgerIndex        common.LedgerIndex      `json:"ledger_index,omitempty"`
+	Limit              int                     `json:"limit,omitempty"`
+	Marker             any                     `json:"marker,omitempty"`
+	Validated          bool                    `json:"validated,omitempty"`
 }

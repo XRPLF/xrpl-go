@@ -4,6 +4,7 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	ledgertypes "github.com/XRPLF/xrpl-go/xrpl/queries/ledger/types"
+	ledgertypesv1 "github.com/XRPLF/xrpl-go/xrpl/queries/ledger/v1/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 )
 
@@ -38,8 +39,11 @@ func (*DataRequest) Validate() error {
 
 // DataResponse is the response type for the ledger_data method.
 type DataResponse struct {
-	LedgerIndex uint32              `json:"ledger_index"`
-	LedgerHash  common.LedgerHash   `json:"ledger_hash"`
-	State       []ledgertypes.State `json:"state"`
-	Marker      any                 `json:"marker"`
+	LedgerIndex        uint32                    `json:"ledger_index,omitempty"`
+	LedgerHash         common.LedgerHash         `json:"ledger_hash,omitempty"`
+	LedgerCurrentIndex common.LedgerIndex        `json:"ledger_current_index,omitempty"`
+	Ledger             *ledgertypesv1.BaseLedger `json:"ledger,omitempty"`
+	State              []ledgertypes.State       `json:"state"`
+	Marker             any                       `json:"marker,omitempty"`
+	Validated          bool                      `json:"validated,omitempty"`
 }

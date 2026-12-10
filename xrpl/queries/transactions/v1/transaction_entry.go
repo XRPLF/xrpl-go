@@ -2,6 +2,7 @@ package v1
 
 import (
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
 
@@ -11,6 +12,7 @@ import (
 
 // EntryRequest retrieves information on a single transaction from a specific ledger version.
 type EntryRequest struct {
+	common.BaseRequest
 	LedgerHash  common.LedgerHash      `json:"ledger_hash,omitempty"`
 	LedgerIndex common.LedgerSpecifier `json:"ledger_index,omitempty"`
 	TxHash      string                 `json:"tx_hash"`
@@ -19,6 +21,19 @@ type EntryRequest struct {
 // Method returns the JSON-RPC method name for EntryRequest.
 func (*EntryRequest) Method() string {
 	return "transaction_entry"
+}
+
+// APIVersion returns the API version for EntryRequest.
+func (*EntryRequest) APIVersion() int {
+	return version.RippledAPIV1
+}
+
+// Validate verifies the EntryRequest parameters, returning ErrNoTxHash if TxHash is empty.
+func (r *EntryRequest) Validate() error {
+	if r.TxHash == "" {
+		return ErrNoTxHash
+	}
+	return nil
 }
 
 // ############################################################################
@@ -31,4 +46,5 @@ type EntryResponse struct {
 	LedgerHash  common.LedgerHash           `json:"ledger_hash,omitempty"`
 	Metadata    transaction.TxObjMeta       `json:"metadata"`
 	Tx          transaction.FlatTransaction `json:"tx_json"`
+	Validated   bool                        `json:"validated,omitempty"`
 }

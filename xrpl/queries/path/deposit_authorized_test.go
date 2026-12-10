@@ -17,12 +17,16 @@ func TestDepositAuthorizedRequest(t *testing.T) {
 		SourceAccount:      "rEhxGqkqPPSxQ3P25J66ft5TwpzV14k2de",
 		DestinationAccount: "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 		LedgerIndex:        common.Validated,
+		Credentials:        []string{"7DB0788C020F02780A673DC74757F23823FA3014C1866E72CC4CD8B226CD6EF4"},
 	}
 
 	j := `{
 	"source_account": "rEhxGqkqPPSxQ3P25J66ft5TwpzV14k2de",
 	"destination_account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-	"ledger_index": "validated"
+	"ledger_index": "validated",
+	"credentials": [
+		"7DB0788C020F02780A673DC74757F23823FA3014C1866E72CC4CD8B226CD6EF4"
+	]
 }`
 
 	if err := testutil.Serialize(t, s, j); err != nil {
@@ -38,6 +42,7 @@ func depositAuthorizedResponseFixture() (DepositAuthorizedResponse, string) {
 		LedgerIndex:        8,
 		LedgerCurrentIndex: 9,
 		SourceAccount:      "rEhxGqkqPPSxQ3P25J66ft5TwpzV14k2de",
+		Credentials:        []string{"7DB0788C020F02780A673DC74757F23823FA3014C1866E72CC4CD8B226CD6EF4"},
 		Validated:          true,
 	}
 	j := `{
@@ -47,6 +52,9 @@ func depositAuthorizedResponseFixture() (DepositAuthorizedResponse, string) {
 	"ledger_index": 8,
 	"ledger_current_index": 9,
 	"source_account": "rEhxGqkqPPSxQ3P25J66ft5TwpzV14k2de",
+	"credentials": [
+		"7DB0788C020F02780A673DC74757F23823FA3014C1866E72CC4CD8B226CD6EF4"
+	],
 	"validated": true
 }`
 	return s, j

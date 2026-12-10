@@ -28,6 +28,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changed `Loan.OverpaymentFee` from `*types.XRPLNumber` to `*uint32` to match xrpld's `UInt32` JSON number encoding and `LoanSet.OverpaymentFee`.
 - Removed `PermissionedDomain.Fee`, which is a transaction-only field not present on the ledger entry.
 
+#### xrpl/queries/clio
+
+- Renamed v2 `NFTHistoryTransactions.Tx` (`json:"tx,omitempty"`) to `TxJSON` (`json:"tx_json,omitempty"`) to match Clio's API v2 wire format.
+- Changed `NFTsByIssuerRequest.NftTaxon` from `uint32` to `*uint32` so explicit `nft_taxon: 0` can be sent.
+- Changed the JSON tag on `NFTInfoResponse.NFTokenSequence` (v1 & v2) and `types.NFToken.NFTokenSequence` from `nft_sequence` to `nft_serial`.
+
+#### xrpl/queries/ledger
+
+- Changed v2 `DataResponse.LedgerIndex` from `string` to `common.LedgerIndex` to match xrpld's numeric `ledger_index`.
+- Changed `BaseLedger.AccountState` (v1 & v2) from `[]ledger.FlatLedgerObject` to `[]any` and `QueueData.Tx` (v1 & v2) from `transaction.FlatTransaction` to `any` so unexpanded string IDs and hashes decode without error.
+
+#### xrpl/queries/path
+
+- Changed `BookOffersRequest.LedgerIndex` (v1 & v2) from `common.LedgerIndex` to `common.LedgerSpecifier` so named ledgers (`"validated"`, `"closed"`, `"current"`) can be requested, with custom JSON unmarshaling preserving both numeric and named inputs.
+- Changed `FindCreateRequest.Paths` (v1 & v2) from `[]transaction.PathStep` to `[][]transaction.PathStep` to match 2D `Path[]`.
+
+#### xrpl/queries/subscription
+
+- Changed `OrderBook.TakerGets`/`TakerPays` and `UnsubscribeOrderBook.TakerGets`/`TakerPays` (v1 & v2) from `types.IssuedCurrencyAmount` to `ledger.Asset` to support MPT book selectors, and marked `OrderBook.Taker` with `omitempty`.
+- Changed `Response.Offers` (v1 & v2) from `[]ledger.Offer` to `[]pathtypes.BookOffer` to preserve funded and owner-funds snapshot fields.
+
+#### xrpl/queries/transactions
+
+- Changed the JSON tag on v1 `TxResponse.CtID` from `ct_id` to `ctid`, and changed v1 `TxResponse` JSON encoding/decoding to place JSON transaction fields at the response root and binary payloads under string `"tx"`/`"meta"`.
+- `TxRequest.Validate` (v1 & v2) now requires exactly one of `Transaction` or `CTID`, returning `ErrInvalidTxRequest` otherwise.
+
 #### xrpl/transaction
 
 - Changed the JSON tag on `Balance.Value` from `json:"amount"` to `json:"value"`, matching xrpl.js `getBalanceChanges` output.
@@ -72,13 +98,53 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Added `AuthorizeCredentials` to `DepositPreauthObj` and marked `Authorize` with `omitempty`.
 - Added missing ledger entry fields from xrpld: `AMM.OwnerNode`, `Delegate.DestinationNode`, `DirectoryNode.Index` (`json:"index,omitempty"`), `Escrow.Sequence`, `MPTokenIssuance.IssuerKeyEpoch`, `MPTokenIssuance.AuditorKeyEpoch`, `Oracle.OracleDocumentID`, `PayChannel.Sequence`, and `SignerList.Owner`.
 
+#### xrpl/queries/account
+
+- Added `AccountFlags`, `LedgerHash`, and missing `QueueData` / `QueueTransaction` fields (`SequenceCount`, `TicketCount`, `LowestTicket`, `HighestTicket`, `Ticket`, `LastLedgerSequence`) to `account_info` (v1 & v2).
+- Added `*types.DelegateFilter` (`DelegateFilterActor`, `DelegateFilterAuthorizer`, `ErrInvalidDelegateFilter`) on `TransactionsRequest.Delegate` (v1 & v2) with request validation, and added `MetaBlob` to v2 `Transaction` (`account_tx`).
+- Added `Sponsored` to v1 `ObjectsRequest` and added valid server `ObjectType` constants (`AccountObject`, `AMMObject`, `DelegateObject`, `NFTokenPageObject`, and v1 non-XChain object types).
+- Added `DeepFreeze`/`DeepFreezePeer` to `TrustLine` and `Validated` to `LinesResponse` (v1 & v2), plus optional response fields on `account_channels`, `account_currencies`, `account_offers`, `gateway_balances` (`FrozenBalances`, `Locked`, `Validated`), and `noripple_check`.
+
+#### xrpl/queries/clio
+
+- Added `LedgerHash` and `LedgerIndex` to `NFTHistoryRequest` (v1 & v2) and `NFTsByIssuerRequest`.
+- Added `MetaBlob`, `Hash`, `LedgerHash`, `CloseTimeISO`, and `Date` to v2 `NFTHistoryTransactions`, `Date` and binary `MetaBlob` decoding to v1 `NFTHistoryTransactions`, `Validated` to `NFTInfoResponse` (v1 & v2), and `LedgerIndex`/`Validated` to `NFTsByIssuerResponse`.
+
 #### xrpl/queries/common
 
 - Added `ErrInvalidLedgerSpecifier`, returned by `UnmarshalLedgerSpecifier` for an unknown ledger name.
+- Added `UnmarshalMetaOrBlob`, shared by v1 query response decoders for string-or-object `meta` fields.
+
+#### xrpl/queries/ledger
+
+- Added `Validated`, `LedgerCurrentIndex`, and first-page `Ledger` to `DataResponse` (v1 & v2).
+- Added `LedgerData`, `CloseTimeISO`, `CloseTimeEstimated`, `LedgerCurrentIndex`, `QueueData.LastLedgerSequence` (v1 & v2), and v2 item-level `QueueData` fields (`Hash`, `TxJSON`, `TxBlob`, `Validated`, `OwnerFunds`) to `ledger` responses.
+
+#### xrpl/queries/nft
+
+- Added `LedgerCurrentIndex`, `LedgerHash`, `LedgerIndex`, and `Validated` to `NFTokenBuyOffersResponse` and `NFTokenSellOffersResponse` (v1 & v2).
+
+#### xrpl/queries/oracle
+
+- Added `LedgerHash` and `LedgerIndex` to `GetAggregatePriceRequest` and `GetAggregatePriceResponse`.
+
+#### xrpl/queries/path
+
+- Added `MPTIssuanceID` (and `omitempty` on `Currency`) to `BookOfferCurrency`, `Domain` to v1 `BookOffersRequest`, `FindCreateRequest`, and `RipplePathFindRequest`, and `DomainID`/`AdditionalBooks` to `BookOffer`.
+- Added `Credentials` to `DepositAuthorizedRequest` and `DepositAuthorizedResponse` (v1 & v2), `ID` to v2 `FindResponse`, `DestinationAmount`/`ID`/`LedgerHash`/`LedgerIndex` to v2 `RipplePathFindResponse`, and `LedgerHash`/`LedgerIndex` to v1 `RipplePathFindResponse`.
 
 #### xrpl/queries/server
 
 - Added `ErrInvalidDefinitionFormatField`, returned by `DefinitionFormatField.Validate` for an empty name or an out-of-range optionality.
+- Added `NetworkID`, `PeerDisconnects`, and `PeerDisconnectsResources` to `types.State` (`server_state`), and `Majority` to `types.FeatureStatus` (`feature`, including top-level `majority` decoding on single-feature `FeatureResponse`).
+
+#### xrpl/queries/subscription
+
+- Added `Domain` to v1 `OrderBook` and v1 & v2 `UnsubscribeOrderBook`, and added `Bids`, `Asks`, `NetworkID`, and `HostID` to `Response` (v1 & v2).
+
+#### xrpl/queries/transactions
+
+- Added `ErrNoTxHash` and `ErrInvalidTxRequest` (v1 & v2), `CTID` to `TxRequest` (v1 & v2), `TxBlob`/`MetaBlob`/`CTID`/`LedgerHash`/`CloseTimeISO` to v2 `TxResponse`, `Meta`/`Hash`/`CloseTimeISO`/`Validated` to v2 `EntryResponse`, `Validated` to v1 `EntryResponse`, and `Hash` to v2 `SubmitMultisignedResponse`.
 
 #### xrpl/rpc, xrpl/websocket
 
@@ -138,6 +204,20 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/ledger-entry-types
 
 - Added `omitempty` to ledger entry fields that xrpld omits when 0 or absent so absent fields round-trip without re-emitting zero or empty values: `AMM.TradingFee`, `AuctionSlot.DiscountedFee`, `VoteEntry.TradingFee`, `Loan.TotalValueOutstanding`, `Loan.PrincipalOutstanding`, `Loan.GracePeriod`, `Loan.NextPaymentDueDate`, `Loan.PaymentRemaining`, `LoanBroker.DebtMaximum`, `Credential.SubjectNode`, `RippleState.LowNode`, and `RippleState.HighNode`. (Numeric fields omit `0`; string-backed `XRPLNumber` fields omit `""` rather than explicit `"0"`.)
+
+#### xrpl/queries/account
+
+- Fixed v1 `account_tx` response decoding to accept binary string `"meta"` payloads into `MetaBlob` without failing JSON unmarshaling.
+- Fixed v1 `account_info` `AccountData` decoding through `DecodeResultInto` so embedded `AccountRoot` fields are preserved alongside `signer_lists`.
+
+#### xrpl/queries/ledger
+
+- Fixed `ledger_data` `State` JSON decoding (v1 & v2) so JSON-mode responses populate `State.LedgerObject`, `State.LedgerEntryType`, and `State.Index` instead of discarding the ledger entry body.
+
+#### xrpl/queries/transactions
+
+- Fixed `transaction_entry` `EntryRequest` (v1 & v2) to embed `common.BaseRequest` and implement `APIVersion()` and `Validate()`, satisfying both `rpc.XRPLRequest` and `websocket.Request`.
+- Fixed v1 `tx` `TxResponse` decoding to capture root-level JSON transaction payloads in `Tx` and binary string `"tx"`/`"meta"` payloads in `TxBlob`/`MetaBlob`.
 
 #### xrpl/rpc
 

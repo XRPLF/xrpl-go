@@ -52,4 +52,5 @@ type LinesResponse struct {
 	LedgerHash         common.LedgerHash        `json:"ledger_hash,omitempty"`
 	Marker             any                      `json:"marker,omitempty"`
 	Limit              int                      `json:"limit,omitempty"`
+	Validated          bool                     `json:"validated,omitempty"`
 }
