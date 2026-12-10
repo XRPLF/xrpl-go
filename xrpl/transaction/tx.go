@@ -1,5 +1,7 @@
 package transaction
 
+//go:generate go run ../internal/cmd/currencyamountgen -skip-prefix=XChain -out=zz_currency_amount_unmarshal_gen.go
+
 import (
 	"bytes"
 
