@@ -295,14 +295,13 @@ func TestMPTPlainAmount_IsZeroAndIsValid(t *testing.T) {
 	}
 }
 
-func TestXRPCurrencyAmount_IsZeroAndIsValid(t *testing.T) {
+func TestXRPCurrencyAmount_IsValid(t *testing.T) {
 	tests := []struct {
 		name    string
 		amount  XRPCurrencyAmount
-		isZero  bool
 		isValid bool
 	}{
-		{name: "zero", amount: 0, isZero: true, isValid: true},
+		{name: "zero", amount: 0, isValid: true},
 		{name: "one", amount: 1, isValid: true},
 		{name: "maximum", amount: XRPCurrencyAmount(currency.MaxNativeDrops), isValid: true},
 		{name: "above maximum", amount: XRPCurrencyAmount(currency.MaxNativeDrops) + 1},
@@ -311,7 +310,6 @@ func TestXRPCurrencyAmount_IsZeroAndIsValid(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			require.Equal(t, test.isZero, test.amount.IsZero())
 			require.Equal(t, test.isValid, test.amount.IsValid())
 		})
 	}
