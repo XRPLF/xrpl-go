@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 )
 
 const (

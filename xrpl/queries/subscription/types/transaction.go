@@ -4,8 +4,8 @@
 package types
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	transactions "github.com/Peersyst/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	transactions "github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
 
 // TransactionStream represents a transaction notification in a subscription stream.

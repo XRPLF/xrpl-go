@@ -2,7 +2,7 @@
 
 Ledger entries describe stored state. Transactions request changes to that state. The `xrpl/ledger-entry-types` package provides Go structs for ledger entries. Its Go package name is `ledger`, so use an import alias when also importing ledger query types.
 
-[Go ledger types](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types) · [XRPL ledger-entry reference](https://xrpl.org/docs/references/protocol/ledger-data/ledger-entry-types)
+[Go ledger types](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types) · [XRPL ledger-entry reference](https://xrpl.org/docs/references/protocol/ledger-data/ledger-entry-types)
 
 ## Typed and generic reads
 
@@ -32,10 +32,10 @@ import (
 	"fmt"
 	"log"
 
-	ledger "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	ledgerquery "github.com/Peersyst/xrpl-go/xrpl/queries/ledger"
-	"github.com/Peersyst/xrpl-go/xrpl/rpc"
+	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	ledgerquery "github.com/XRPLF/xrpl-go/xrpl/queries/ledger"
+	"github.com/XRPLF/xrpl-go/xrpl/rpc"
 )
 
 func main() {
@@ -72,7 +72,7 @@ The request selects an AccountRoot, so the example knows which struct to use. Fo
 
 `EntryRequest` requires exactly one top-level selector. `Bridge` is the exception: pair it with `BridgeAccount`. Use `Index` for a known ledger-entry index or a supported typed selector such as `AccountRoot` or `MPToken`. Zero or multiple selectors and invalid object-selector forms fail validation.
 
-See [ledger_entry](https://xrpl.org/docs/references/http-websocket-apis/public-api-methods/ledger-methods/ledger_entry) for protocol selectors and the [Go EntryRequest](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/ledger#EntryRequest) for their SDK forms. [Hash helpers](/docs/xrpl/hash) can derive some indexes offline.
+See [ledger_entry](https://xrpl.org/docs/references/http-websocket-apis/public-api-methods/ledger-methods/ledger_entry) for protocol selectors and the [Go EntryRequest](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/queries/ledger#EntryRequest) for their SDK forms. [Hash helpers](/docs/xrpl/hash) can derive some indexes offline.
 
 ## Binary and deleted entries
 

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/types/testutil"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/testutil"
 	"github.com/golang/mock/gomock"
 	"github.com/stretchr/testify/require"
 )
@@ -120,7 +120,7 @@ func TestHash_ToJson(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			hash, parser := tc.setup(t)
-			actual, err := hash.ToJSON(parser)
+			actual, err := hash.ToJSON(parser, DecodeContext{})
 			require.Equal(t, tc.expected, actual)
 			require.Equal(t, tc.expectedErr, err)
 		})

@@ -3,8 +3,8 @@ package types
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/binary-codec/definitions"
-	"github.com/Peersyst/xrpl-go/binary-codec/serdes"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
+	"github.com/XRPLF/xrpl-go/binary-codec/serdes"
 	"github.com/stretchr/testify/require"
 )
 

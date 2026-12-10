@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket/testutil"
-	wstypes "github.com/Peersyst/xrpl-go/xrpl/websocket/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/wallet"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket/testutil"
+	wstypes "github.com/XRPLF/xrpl-go/xrpl/websocket/types"
 	ws "github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
 )

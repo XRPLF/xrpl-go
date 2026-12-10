@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	streamtypes "github.com/Peersyst/xrpl-go/xrpl/queries/subscription/types"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket/testutil"
+	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
+	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/wallet"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket/testutil"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
 )

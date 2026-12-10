@@ -1,6 +1,6 @@
 package transaction
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
 // XChainCreateBridge creates a new Bridge ledger object and defines a new cross-chain bridge entrance on the chain that the transaction is submitted on.
 // It includes information about door accounts and assets for the bridge.

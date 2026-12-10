@@ -72,25 +72,25 @@ The links below lead to the Go API, not a second copy of the server method catal
 
 | Package | Use it for |
 | --- | --- |
-| [account](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/account) | Account data, trust lines, objects, offers, and transaction history |
-| [ledger](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/ledger) | Ledgers and individual ledger entries |
-| [transactions](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/transactions) | Submission, transaction lookup, and simulation |
-| [subscription](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/subscription) | WebSocket subscriptions |
-| [path](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/path) | Paths, order books, and deposit authorization |
-| [channel](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/channel) | Payment-channel signature verification |
-| [nft](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/nft) | NFT offers |
-| [amm](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/amm) | AMM information |
-| [oracle](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/oracle) | Aggregated prices |
-| [vault](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/vault) | Vault information |
-| [clio](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/clio) | Clio-specific queries |
-| [server](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/server) | Server state, fees, features, and definitions |
-| [utility](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/queries/utility) | Ping and random values |
+| [account](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/queries/account) | Account data, trust lines, objects, offers, and transaction history |
+| [ledger](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/queries/ledger) | Ledgers and individual ledger entries |
+| [transactions](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/queries/transactions) | Submission, transaction lookup, and simulation |
+| [subscription](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/queries/subscription) | WebSocket subscriptions |
+| [path](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/queries/path) | Paths, order books, and deposit authorization |
+| [channel](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/queries/channel) | Payment-channel signature verification |
+| [nft](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/queries/nft) | NFT offers |
+| [amm](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/queries/amm) | AMM information |
+| [oracle](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/queries/oracle) | Aggregated prices |
+| [vault](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/queries/vault) | Vault information |
+| [clio](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/queries/clio) | Clio-specific queries |
+| [server](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/queries/server) | Server state, fees, features, and definitions |
+| [utility](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/queries/utility) | Ping and random values |
 
 ## API versions and generic requests
 
 The main request packages use API v2. Some packages also provide explicit v1 types, such as `xrpl/queries/account/v1`. The `amm`, `oracle`, `server`, and `vault` packages have no v1 types. Some requests have no v1 type even in packages with a `v1` directory, such as `account.GatewayBalancesRequest`, `ledger.EntryRequest`, and `transactions.SimulateRequest`. A v1 Go type is not interchangeable with the v2 type accepted by `GetAccountInfo`.
 
-Use the client's lower-level `Request` method when you need an explicit version not exposed by its typed wrappers, or a request type without a typed wrapper, such as `transactions.TxRequest`. Its response form differs by transport. See the [RPC](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/rpc#Client.Request) or [WebSocket](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl/websocket#Client.Request) API before decoding it. Use `RequestContext` for the same request with caller cancellation and deadlines.
+Use the client's lower-level `Request` method when you need an explicit version not exposed by its typed wrappers, or a request type without a typed wrapper, such as `transactions.TxRequest`. Its response form differs by transport. See the [RPC](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/rpc#Client.Request) or [WebSocket](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/websocket#Client.Request) API before decoding it. Use `RequestContext` for the same request with caller cancellation and deadlines.
 
 SDK type availability, server API version support, and amendment activation are separate questions. A Go struct does not establish that a target network supports the operation.
 

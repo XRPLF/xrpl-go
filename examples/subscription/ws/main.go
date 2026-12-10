@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Peersyst/xrpl-go/xrpl/faucet"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/account"
-	subscribe "github.com/Peersyst/xrpl-go/xrpl/queries/subscription"
-	streamtypes "github.com/Peersyst/xrpl-go/xrpl/queries/subscription/types"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
+	"github.com/XRPLF/xrpl-go/xrpl/faucet"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	subscribe "github.com/XRPLF/xrpl-go/xrpl/queries/subscription"
+	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket"
 )
 
 func main() {

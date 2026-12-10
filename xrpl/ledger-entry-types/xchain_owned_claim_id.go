@@ -1,6 +1,6 @@
 package ledger
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
 // XChainClaimProofSig holds the parameters of a proof signature for a cross-chain claim attestation.
 type XChainClaimProofSig struct {

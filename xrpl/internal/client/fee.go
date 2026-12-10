@@ -6,7 +6,7 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/Peersyst/xrpl-go/xrpl/currency"
+	"github.com/XRPLF/xrpl-go/xrpl/currency"
 )
 
 // NetworkFeeDrops calculates the exact load-adjusted and capped network fee for

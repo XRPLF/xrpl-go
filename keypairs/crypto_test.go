@@ -3,8 +3,8 @@ package keypairs
 import (
 	"testing"
 
-	"github.com/Peersyst/xrpl-go/keypairs/interfaces"
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
+	"github.com/XRPLF/xrpl-go/keypairs/interfaces"
+	"github.com/XRPLF/xrpl-go/pkg/crypto"
 	"github.com/stretchr/testify/require"
 )
 

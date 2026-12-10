@@ -12,10 +12,10 @@ Run these commands in a new application directory:
 
 ```bash
 go mod init example.com/my-xrpl-app
-go get github.com/Peersyst/xrpl-go@latest
+go get github.com/XRPLF/xrpl-go@latest
 ```
 
-For an existing application, skip `go mod init`. The module path is `github.com/Peersyst/xrpl-go`, even though the repository is hosted under XRPLF.
+For an existing application, skip `go mod init`.
 
 Import the packages your application uses, then run:
 
@@ -27,7 +27,7 @@ go build ./...
 To check the selected version:
 
 ```bash
-go list -m github.com/Peersyst/xrpl-go
+go list -m github.com/XRPLF/xrpl-go
 ```
 
 ## Optional confidential helpers

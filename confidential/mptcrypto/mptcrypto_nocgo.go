@@ -2,7 +2,7 @@
 
 package mptcrypto
 
-import "github.com/Peersyst/xrpl-go/pkg/mptsizes"
+import "github.com/XRPLF/xrpl-go/pkg/mptsizes"
 
 // region ElGamal
 

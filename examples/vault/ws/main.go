@@ -3,15 +3,15 @@ package main
 import (
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/pkg/crypto"
-	"github.com/Peersyst/xrpl-go/xrpl/faucet"
-	ledger "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	txrequests "github.com/Peersyst/xrpl-go/xrpl/queries/transactions"
-	transactions "github.com/Peersyst/xrpl-go/xrpl/transaction"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
-	"github.com/Peersyst/xrpl-go/xrpl/wallet"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
-	wstypes "github.com/Peersyst/xrpl-go/xrpl/websocket/types"
+	"github.com/XRPLF/xrpl-go/pkg/crypto"
+	"github.com/XRPLF/xrpl-go/xrpl/faucet"
+	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	txrequests "github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
+	transactions "github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/wallet"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket"
+	wstypes "github.com/XRPLF/xrpl-go/xrpl/websocket/types"
 )
 
 func main() {

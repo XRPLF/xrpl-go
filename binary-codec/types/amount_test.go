@@ -8,12 +8,12 @@ import (
 	"strconv"
 	"testing"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/binary-codec/definitions"
-	"github.com/Peersyst/xrpl-go/binary-codec/serdes"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/testutil"
-	bigdecimal "github.com/Peersyst/xrpl-go/pkg/big-decimal"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
+	"github.com/XRPLF/xrpl-go/binary-codec/serdes"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/testutil"
+	bigdecimal "github.com/XRPLF/xrpl-go/pkg/big-decimal"
 	"github.com/golang/mock/gomock"
 	"github.com/stretchr/testify/require"
 )
@@ -1403,7 +1403,7 @@ func TestAmount_ToJson(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			amount := &Amount{}
 			mock := tc.malleate(t)
-			actual, err := amount.ToJSON(mock)
+			actual, err := amount.ToJSON(mock, DecodeContext{})
 			require.Equal(t, tc.expected, actual)
 			if tc.expPass {
 				require.NoError(t, err)
@@ -1470,7 +1470,7 @@ func TestAmount_ToJSONEnforcesCanonicalIOUValue(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			parser := serdes.NewBinaryParser(issuedCurrencyAmountBytes(tt.exponent, tt.mantissa), defs)
 
-			actual, err := (&Amount{}).ToJSON(parser)
+			actual, err := (&Amount{}).ToJSON(parser, DecodeContext{})
 
 			if tt.expectedErr != nil {
 				require.Nil(t, actual)

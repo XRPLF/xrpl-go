@@ -1,10 +1,10 @@
 package v1
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/common"
-	ledgertypes "github.com/Peersyst/xrpl-go/xrpl/queries/ledger/types"
-	"github.com/Peersyst/xrpl-go/xrpl/queries/version"
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	ledgertypes "github.com/XRPLF/xrpl-go/xrpl/queries/ledger/types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 )
 
 // DataRequest is the request type for the ledger_data method.

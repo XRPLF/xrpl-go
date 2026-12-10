@@ -3,7 +3,7 @@ package transaction
 import (
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // ConfidentialMPTClawback requires the ConfidentialTransfer amendment.

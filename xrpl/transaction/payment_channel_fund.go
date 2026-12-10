@@ -3,9 +3,9 @@ package transaction
 import (
 	"time"
 
-	"github.com/Peersyst/xrpl-go/xrpl/currency"
-	rippletime "github.com/Peersyst/xrpl-go/xrpl/time"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/currency"
+	rippletime "github.com/XRPLF/xrpl-go/xrpl/time"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // PaymentChannelFund adds additional XRP to an open payment channel, and optionally updates the expiration time of the channel. Only the source address of the channel can use this transaction.

@@ -3,7 +3,7 @@ package builder
 import (
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/confidential/elgamal"
+	"github.com/XRPLF/xrpl-go/confidential/elgamal"
 )
 
 // SpendingBalanceParams holds the inputs for GetSpendingBalance.
