@@ -487,9 +487,6 @@ func TestVaultCreate_Validate(t *testing.T) {
 			},
 			expected: ErrVaultCreateDomainIDInvalid,
 		},
-
-		// WithdrawalPolicy
-
 		{
 			name: "pass - WithdrawalPolicy omitted",
 			tx: &VaultCreate{
@@ -502,7 +499,7 @@ func TestVaultCreate_Validate(t *testing.T) {
 			expected: nil,
 		},
 		{
-			name: "pass - WithdrawalPolicy first come first serve",
+			name: "pass - WithdrawalPolicy first come, first served",
 			tx: &VaultCreate{
 				BaseTx: BaseTx{
 					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
@@ -537,12 +534,24 @@ func TestVaultCreate_Validate(t *testing.T) {
 			},
 			expected: ErrVaultCreateWithdrawalPolicyInvalid,
 		},
+		{
+			name: "fail - WithdrawalPolicy max uint8",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:            ledger.Asset{Currency: "XRP"},
+				WithdrawalPolicy: new(types.VaultWithdrawalPolicy(255)),
+			},
+			expected: ErrVaultCreateWithdrawalPolicyInvalid,
+		},
 	}
 
 	for _, testcase := range testcases {
 		t.Run(testcase.name, func(t *testing.T) {
 			ok, err := testcase.tx.Validate()
-			assert.Equal(t, ok, testcase.expected == nil)
+			assert.Equal(t, testcase.expected == nil, ok)
 			if testcase.expected != nil {
 				assert.ErrorIs(t, err, testcase.expected)
 			} else {
