@@ -518,7 +518,7 @@ var (
 
 	// ErrInvalidCounterpartySignature is returned when a LoanSet CounterpartySignature has a malformed field, an
 	// unsupported SigningPubKey, a TxnSignature without SigningPubKey, Signers together with a single signature field,
-	// or any signature field in an inner Batch transaction.
+	// an invalid, duplicate, unsorted, or oversized Signers list, or any signature field in an inner Batch transaction.
 	ErrInvalidCounterpartySignature = errors.New("loanSet: invalid CounterpartySignature")
 	// ErrLoanSetLoanBrokerIDRequired is returned when LoanBrokerID is not set on a LoanSet transaction.
 	ErrLoanSetLoanBrokerIDRequired = errors.New("loanSet: LoanBrokerID is required")

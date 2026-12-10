@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -240,8 +241,9 @@ func (tx *LoanSet) Validate() (bool, error) {
 	}
 
 	// CounterpartySignature is optional: the first party builds and signs a LoanSet before
-	// the counterparty signs it, xrpld stores a proposed LoanSet unsigned, and simulation
-	// accepts it without signatures.
+	// the counterparty signs it, inner Batch transactions omit it or pass an empty object,
+	// and xrpld stores a proposed LoanSet unsigned. Simulation requires the field to be
+	// present, though it accepts an empty object or unsigned placeholders.
 	if tx.CounterpartySignature != nil {
 		inner := types.IsFlagEnabled(tx.Flags, types.TfInnerBatchTxn)
 		if err := validateCounterpartySignature(tx.CounterpartySignature, inner); err != nil {
@@ -301,17 +303,32 @@ func (tx *LoanSet) Validate() (bool, error) {
 	return true, nil
 }
 
-// validateCounterpartySignature applies the CounterpartySignature checks that xrpld makes
-// in every mode, including simulation. Batch::preflight allows an inner transaction only an
-// empty object. Otherwise LoanSet::preflight rejects a SigningPubKey that is not a 33-byte
-// Ed25519 or compressed secp256k1 key. A TxnSignature without a SigningPubKey, or Signers
-// with a SigningPubKey, is neither a single signature nor a multisignature (STTx::checkSign),
-// and simulation rejects any TxnSignature (preflightCheckSimulateKeys). Blob fields must be
-// whole-byte hex. It does not require or verify signatures.
+// validateCounterpartySignature validates CounterpartySignature structure without requiring
+// or verifying cryptographic signatures. Batch::preflight allows an inner transaction only
+// an empty object. Otherwise LoanSet::preflight rejects a SigningPubKey that is not a
+// 33-byte Ed25519 or compressed secp256k1 key; a TxnSignature without a SigningPubKey, or
+// Signers combined with a single-signature field, is neither a single signature nor a
+// multisignature (STTx::checkSign), and simulation rejects any TxnSignature
+// (preflightCheckSimulateKeys). For a non-empty Signers list, Validate applies the
+// submitted transaction's multisigner list constraints (at most 32 unique signers sorted
+// ascending by decoded AccountID) to the supplied list, including simulation placeholders.
+// Blob fields must be whole-byte hex.
 func validateCounterpartySignature(signature *CounterpartySignature, inner bool) error {
 	if inner {
 		if signature.SigningPubKey != "" || signature.TxnSignature != "" || len(signature.Signers) > 0 {
 			return fmt.Errorf("%w: an inner Batch transaction allows only an empty object", ErrInvalidCounterpartySignature)
+		}
+		return nil
+	}
+	if len(signature.Signers) > 0 {
+		if signature.SigningPubKey != "" || signature.TxnSignature != "" {
+			return fmt.Errorf("%w: Signers cannot be combined with SigningPubKey or TxnSignature", ErrInvalidCounterpartySignature)
+		}
+		if err := validateSignerList(signature.Signers, validateCounterpartySigner); err != nil {
+			if errors.Is(err, ErrInvalidCounterpartySignature) {
+				return err
+			}
+			return fmt.Errorf("%w: %w", ErrInvalidCounterpartySignature, err)
 		}
 		return nil
 	}
@@ -324,33 +341,27 @@ func validateCounterpartySignature(signature *CounterpartySignature, inner bool)
 	if signature.TxnSignature != "" && signature.SigningPubKey == "" {
 		return fmt.Errorf("%w: TxnSignature needs a SigningPubKey", ErrInvalidCounterpartySignature)
 	}
-	if len(signature.Signers) > 0 && signature.SigningPubKey != "" {
-		return fmt.Errorf("%w: Signers cannot be combined with a SigningPubKey", ErrInvalidCounterpartySignature)
-	}
-	for _, signer := range signature.Signers {
-		if err := validateCounterpartySigner(signer.SignerData); err != nil {
-			return err
-		}
-	}
 	return nil
 }
 
 // validateCounterpartySigner checks one nested Signer the way validateCounterpartySignature
-// checks the single-signature fields, with the package's Signer.Account rules.
-func validateCounterpartySigner(signer types.SignerData) error {
-	if _, err := validateSignerAccount(signer.Account); err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalidCounterpartySignature, err)
+// checks the single-signature fields, with the package's Signer.Account rules, and returns
+// its validated AccountID for list-order validation.
+func validateCounterpartySigner(signer types.SignerData) ([]byte, error) {
+	accountID, err := validateSignerAccount(signer.Account)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalidCounterpartySignature, err)
 	}
 	if signer.SigningPubKey != "" && !isSigningPublicKey(signer.SigningPubKey) {
-		return fmt.Errorf("%w: unsupported Signer SigningPubKey", ErrInvalidCounterpartySignature)
+		return nil, fmt.Errorf("%w: unsupported Signer SigningPubKey", ErrInvalidCounterpartySignature)
 	}
 	if !isOptionalHexBlob(signer.TxnSignature) {
-		return fmt.Errorf("%w: Signer TxnSignature must be hex", ErrInvalidCounterpartySignature)
+		return nil, fmt.Errorf("%w: Signer TxnSignature must be hex", ErrInvalidCounterpartySignature)
 	}
 	if signer.TxnSignature != "" && signer.SigningPubKey == "" {
-		return fmt.Errorf("%w: Signer TxnSignature needs a SigningPubKey", ErrInvalidCounterpartySignature)
+		return nil, fmt.Errorf("%w: Signer TxnSignature needs a SigningPubKey", ErrInvalidCounterpartySignature)
 	}
-	return nil
+	return accountID, nil
 }
 
 // isOptionalHexBlob reports whether s is empty or whole-byte hex.
