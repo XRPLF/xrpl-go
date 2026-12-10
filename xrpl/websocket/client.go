@@ -15,7 +15,9 @@ import (
 	"time"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/pkg/crypto"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	"github.com/XRPLF/xrpl-go/xrpl/hash"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/ledger"
 	transaction "github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -449,6 +451,82 @@ func (c *Client) FundWallet(wallet *wallet.Wallet) error {
 	return ErrFundWalletBalanceNotUpdated
 }
 
+// FundWalletOptions configures wallet funding in FundWalletWithOptions.
+type FundWalletOptions = clientinternal.FundWalletOptions
+
+// FundWalletResult holds the funded wallet and its updated XRP balance.
+type FundWalletResult struct {
+	Wallet  *wallet.Wallet
+	Balance string
+}
+
+// FundWalletWithOptions funds an existing wallet (or generates a new ED25519 wallet
+// when w is nil), polls the validated ledger until the balance increases, and returns
+// the wallet alongside its updated XRP balance.
+//
+// It returns ErrNotConnected immediately if the WebSocket client is not connected,
+// before generating a wallet or posting to a faucet. If a legacy FaucetProvider that
+// does not implement common.FaucetProviderWithOptions is configured, passing custom
+// faucet options returns ErrUnsupportedFaucetOptions, and a legacy provider cannot
+// observe ctx cancellation once invoked.
+func (c *Client) FundWalletWithOptions(
+	ctx context.Context,
+	w *wallet.Wallet,
+	opts *FundWalletOptions,
+) (*FundWalletResult, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if !c.IsConnected() {
+		return nil, ErrNotConnected
+	}
+
+	targetWallet := w
+	isNewWallet := false
+	if targetWallet == nil {
+		generated, err := wallet.New(crypto.ED25519())
+		if err != nil {
+			return nil, err
+		}
+		targetWallet = &generated
+		isNewWallet = true
+	} else if targetWallet.ClassicAddress == "" {
+		return nil, ErrCannotFundWalletWithoutClassicAddress
+	}
+
+	networkID, _ := c.NetworkIdentity()
+	balance, err := clientinternal.FundWallet(ctx, clientinternal.FundWalletParams{
+		Address:        targetWallet.ClassicAddress,
+		IsNewWallet:    isNewWallet,
+		Options:        opts,
+		Provider:       c.cfg.faucetProvider,
+		NetworkID:      networkID,
+		FundWithHost:   faucet.Fund,
+		HostForNetwork: faucet.HostForNetwork,
+		GetBalance: func(ctx context.Context, addr types.Address) (types.XRPCurrencyAmount, error) {
+			var info account.InfoResponse
+			if err := c.requestResult(ctx, &account.InfoRequest{
+				Account:     addr,
+				LedgerIndex: common.Validated,
+			}, &info); err != nil {
+				return 0, err
+			}
+			return info.AccountData.Balance, nil
+		},
+		IsNotFound:   isFundWalletActNotFound,
+		MaxAttempts:  fundWalletMaxAttempts,
+		PollInterval: fundWalletPollInterval,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &FundWalletResult{
+		Wallet:  targetWallet,
+		Balance: balance,
+	}, nil
+}
+
 func isFundWalletActNotFound(err error) bool {
 	var wsErr *ErrorWebsocketClientXrplResponse
 	return errors.As(err, &wsErr) && wsErr.Type == actNotFound
@@ -473,8 +551,15 @@ func (c *Client) RequestContext(ctx context.Context, req interfaces.Request) (*C
 }
 
 func (c *Client) request(ctx context.Context, req interfaces.Request) (*ClientResponse, error) {
+	return c.requestWithMarker(ctx, req, nil)
+}
+
+func (c *Client) requestWithMarker(ctx context.Context, req interfaces.Request, marker any) (*ClientResponse, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if req == nil {
+		return nil, ErrNilRequest
 	}
 	if err := req.Validate(); err != nil {
 		return nil, err
@@ -485,7 +570,7 @@ func (c *Client) request(ctx context.Context, req interfaces.Request) (*ClientRe
 	defer cancel()
 
 	id := c.idCounter.Add(1)
-	msg, err := c.formatRequest(req, id, nil)
+	msg, err := c.formatRequest(req, id, marker)
 	if err != nil {
 		return nil, err
 	}
@@ -533,6 +618,8 @@ func (c *Client) request(ctx context.Context, req interfaces.Request) (*ClientRe
 	if err := res.CheckError(); err != nil {
 		return nil, err
 	}
+
+	attachPartialPaymentWarning(req.Method(), res)
 
 	return res, nil
 }
