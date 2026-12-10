@@ -1,0 +1,190 @@
+package faucet
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"mime"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/XRPLF/xrpl-go/xrpl/common"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+)
+
+const (
+	// DefaultFaucetPath is the default API path for XRPL faucet funding requests.
+	DefaultFaucetPath = "/accounts"
+	// DefaultFaucetProtocol is the default URL scheme for XRPL faucet requests.
+	DefaultFaucetProtocol = "https"
+	// DefaultFaucetTimeout bounds faucet HTTP requests when no custom HTTPClient is provided.
+	DefaultFaucetTimeout = 30 * time.Second
+)
+
+var defaultHTTPClient = &http.Client{Timeout: DefaultFaucetTimeout}
+
+type faucetRequestBody struct {
+	Destination  string `json:"destination"`
+	UserAgent    string `json:"userAgent"`
+	XRPAmount    string `json:"xrpAmount,omitempty"`
+	UsageContext string `json:"usageContext,omitempty"`
+}
+
+// Fund sends a context-aware faucet funding request for address using opts.
+// opts must specify a valid bare FaucetHost (host or host:port); FaucetPath
+// defaults to "/accounts", FaucetProtocol defaults to "https", and HTTPClient
+// defaults to a bounded-timeout HTTP client. Any 2xx status code is accepted.
+func Fund(ctx context.Context, address types.Address, opts *common.FaucetRequestOptions) error {
+	return requestFunding(ctx, address, "", DefaultFaucetPath, opts, defaultHTTPClient, true)
+}
+
+// HostForNetwork returns the default XRPL faucet hostname for a known network ID
+// (1 for Testnet, 2 for Devnet), or an empty string if no default faucet is known.
+func HostForNetwork(networkID uint32) string {
+	switch networkID {
+	case 1:
+		return TestnetFaucetHost
+	case 2:
+		return DevnetFaucetHost
+	default:
+		return ""
+	}
+}
+
+func requestFunding(
+	ctx context.Context,
+	address types.Address,
+	defaultHost string,
+	defaultPath string,
+	opts *common.FaucetRequestOptions,
+	fallbackClient *http.Client,
+	allow2xx bool,
+) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	var reqOpts common.FaucetRequestOptions
+	if opts != nil {
+		reqOpts = *opts
+	}
+
+	host := reqOpts.FaucetHost
+	if host == "" {
+		host = defaultHost
+	}
+	if host == "" {
+		return ErrMissingFaucetHost
+	}
+
+	protocol := reqOpts.FaucetProtocol
+	if protocol == "" {
+		protocol = DefaultFaucetProtocol
+	}
+	if protocol != "https" && protocol != "http" {
+		return fmt.Errorf("%w: %q", ErrInvalidFaucetProtocol, protocol)
+	}
+
+	if err := validateFaucetHost(protocol, host); err != nil {
+		return err
+	}
+
+	path := reqOpts.FaucetPath
+	if path == "" {
+		path = defaultPath
+	}
+	if path == "" {
+		path = DefaultFaucetPath
+	}
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+
+	payload := faucetRequestBody{
+		Destination:  address.String(),
+		UserAgent:    UserAgent,
+		XRPAmount:    reqOpts.Amount,
+		UsageContext: reqOpts.UsageContext,
+	}
+	jsonPayload, err := json.Marshal(payload)
+	if err != nil {
+		return ErrMarshalPayload{Err: err}
+	}
+
+	endpoint := (&url.URL{
+		Scheme: protocol,
+		Host:   host,
+		Path:   path,
+	}).String()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(jsonPayload))
+	if err != nil {
+		return ErrCreateRequest{Err: err}
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	httpClient := reqOpts.HTTPClient
+	if httpClient == nil {
+		httpClient = fallbackClient
+	}
+
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return ErrSendRequest{Err: err}
+	}
+	defer func() {
+		_ = resp.Body.Close()
+	}()
+	if allow2xx {
+		if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+			return ErrUnexpectedStatusCode{Code: resp.StatusCode}
+		}
+		if ct := strings.TrimSpace(resp.Header.Get("Content-Type")); ct != "" && !isJSONContentType(ct) {
+			return ErrUnexpectedContentType{ContentType: ct}
+		}
+	} else if resp.StatusCode != http.StatusOK {
+		return ErrUnexpectedStatusCode{Code: resp.StatusCode}
+	}
+
+	return nil
+}
+
+func isJSONContentType(contentType string) bool {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		return false
+	}
+	return mediaType == "application/json" || strings.HasSuffix(mediaType, "+json")
+}
+
+func validateFaucetHost(protocol, host string) error {
+	if strings.Contains(host, "://") || strings.ContainsAny(host, "/?#@\\") || strings.HasSuffix(host, ":") {
+		return fmt.Errorf("%w: %q", ErrInvalidFaucetHost, host)
+	}
+	for _, r := range host {
+		if r <= 0x20 || r >= 0x7f || unicode.IsSpace(r) {
+			return fmt.Errorf("%w: %q", ErrInvalidFaucetHost, host)
+		}
+	}
+
+	parsed, err := url.Parse(protocol + "://" + host)
+	if err != nil || parsed.Host != host || parsed.Hostname() == "" || parsed.User != nil ||
+		parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return fmt.Errorf("%w: %q", ErrInvalidFaucetHost, host)
+	}
+	if port := parsed.Port(); port != "" {
+		n, err := strconv.Atoi(port)
+		if err != nil || n < 1 || n > 65535 {
+			return fmt.Errorf("%w: %q", ErrInvalidFaucetHost, host)
+		}
+	}
+	return nil
+}

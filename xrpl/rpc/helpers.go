@@ -9,7 +9,6 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"strings"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	account "github.com/XRPLF/xrpl-go/xrpl/queries/account"
@@ -33,42 +32,16 @@ const (
 	RequiredNetworkIDVersion = clientinternal.RequiredNetworkIDVersion
 )
 
-// CreateRequest formats the parameters and method name ready for sending request
-// Params will have been serialised if required and added to request struct before being passed to this method
+// createRequest formats the parameters and method name ready for sending a request
+// without mutating reqParams.
 func createRequest(reqParams XRPLRequest) ([]byte, error) {
-	var body Request
+	return createRequestWithMarker(reqParams, nil)
+}
 
-	reqParams.SetAPIVersion(
-		reqParams.APIVersion(),
-	)
-
-	body = Request{
-		Method: reqParams.Method(),
-		// each param object will have a struct with json serialising tags
-		Params: [1]any{reqParams},
-	}
-
-	// Omit the Params field if method doesn't require any
-	paramBytes, err := jsoniter.Marshal(body.Params)
-	if err != nil {
-		return nil, err
-	}
-	paramString := string(paramBytes)
-	if strings.Compare(paramString, "[{}]") == 0 {
-		// need to remove params field from the body if it is empty
-		body = Request{
-			Method: reqParams.Method(),
-		}
-
-		jsonBytes, err := jsoniter.Marshal(body)
-		if err != nil {
-			return nil, err
-		}
-
-		return jsonBytes, nil
-	}
-
-	jsonBytes, err := jsoniter.Marshal(body)
+// createRequestWithMarker formats a JSON-RPC request while overlaying api_version
+// and (when non-nil) marker on the serialized params without mutating reqParams.
+func createRequestWithMarker(reqParams XRPLRequest, marker any) ([]byte, error) {
+	rawParams, err := jsoniter.Marshal(reqParams)
 	if err != nil {
 		return nil, ErrFailedToMarshalJSONRPCRequest{
 			Method: reqParams.Method(),
@@ -77,6 +50,86 @@ func createRequest(reqParams XRPLRequest) ([]byte, error) {
 		}
 	}
 
+	var paramsMap map[string]any
+	dec := json.NewDecoder(bytes.NewReader(rawParams))
+	dec.UseNumber()
+	if err := dec.Decode(&paramsMap); err != nil {
+		return nil, ErrFailedToMarshalJSONRPCRequest{
+			Method: reqParams.Method(),
+			Params: reqParams,
+			Err:    err,
+		}
+	}
+
+	apiVersion := reqParams.APIVersion()
+	if marker == nil {
+		present, matches := paramsMapAPIVersionMatches(paramsMap, apiVersion)
+		if matches {
+			if len(paramsMap) == 0 {
+				return marshalJSONRPCRequest(reqParams.Method(), Request{Method: reqParams.Method()}, reqParams)
+			}
+			return marshalJSONRPCRequest(
+				reqParams.Method(),
+				Request{Method: reqParams.Method(), Params: [1]any{json.RawMessage(rawParams)}},
+				reqParams,
+			)
+		}
+		if !present && apiVersion != 0 {
+			trimmed := bytes.TrimSpace(rawParams)
+			var withVersion []byte
+			if bytes.Equal(trimmed, []byte("{}")) {
+				withVersion = fmt.Appendf(nil, `{"api_version":%d}`, apiVersion)
+			} else if len(trimmed) > 0 && trimmed[0] == '{' {
+				withVersion = fmt.Appendf(nil, `{"api_version":%d,%s`, apiVersion, trimmed[1:])
+			}
+			if withVersion != nil {
+				return marshalJSONRPCRequest(
+					reqParams.Method(),
+					Request{Method: reqParams.Method(), Params: [1]any{json.RawMessage(withVersion)}},
+					reqParams,
+				)
+			}
+		}
+	}
+
+	if paramsMap == nil {
+		paramsMap = make(map[string]any)
+	}
+	if apiVersion != 0 {
+		paramsMap["api_version"] = apiVersion
+	}
+	if marker != nil {
+		paramsMap["marker"] = marker
+	}
+
+	return marshalJSONRPCRequest(
+		reqParams.Method(),
+		Request{Method: reqParams.Method(), Params: [1]any{paramsMap}},
+		paramsMap,
+	)
+}
+
+func paramsMapAPIVersionMatches(paramsMap map[string]any, want int) (present bool, matches bool) {
+	raw, ok := paramsMap["api_version"]
+	if !ok {
+		return false, want == 0
+	}
+	if num, ok := raw.(json.Number); ok {
+		got, err := num.Int64()
+		return true, err == nil && got == int64(want)
+	}
+	return true, false
+}
+
+func marshalJSONRPCRequest(method string, body Request, params any) ([]byte, error) {
+	jsonBytes, err := json.Marshal(body)
+	if err != nil {
+		return nil, ErrFailedToMarshalJSONRPCRequest{
+			Method: method,
+			Params: params,
+			Err:    err,
+		}
+	}
 	return jsonBytes, nil
 }
 

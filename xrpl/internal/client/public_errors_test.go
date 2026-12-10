@@ -35,6 +35,14 @@ func TestPublicClientErrorIdentity(t *testing.T) {
 	require.ErrorIs(t, rpc.ErrCouldNotFetchOwnerReserve, websocket.ErrCouldNotFetchOwnerReserve)
 	require.ErrorIs(t, rpc.ErrLoanBrokerIDRequired, websocket.ErrLoanBrokerIDRequired)
 	require.ErrorIs(t, rpc.ErrCouldNotFetchLoanBrokerOwner, websocket.ErrCouldNotFetchLoanBrokerOwner)
+	require.ErrorIs(t, rpc.ErrFaucetProviderRequired, websocket.ErrFaucetProviderRequired)
+	require.ErrorIs(t, rpc.ErrUnsupportedFaucetOptions, websocket.ErrUnsupportedFaucetOptions)
+	require.ErrorIs(t, rpc.ErrNilRequest, websocket.ErrNilRequest)
+	require.ErrorIs(t, rpc.ErrNoNextPage, websocket.ErrNoNextPage)
+	require.ErrorIs(t, rpc.ErrPaginationLoop, websocket.ErrPaginationLoop)
+	require.ErrorIs(t, rpc.ErrInvalidMaxPages, websocket.ErrInvalidMaxPages)
+	require.ErrorIs(t, rpc.ErrMaxPagesExceeded, websocket.ErrMaxPagesExceeded)
+	require.ErrorIs(t, rpc.ErrInvalidLimit, websocket.ErrInvalidLimit)
 	require.EqualError(t, websocket.ErrCannotFundWalletWithoutClassicAddress, "cannot fund wallet without a classic address")
 }
 

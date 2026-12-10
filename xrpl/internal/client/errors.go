@@ -35,6 +35,26 @@ var (
 	ErrCannotFundWalletWithoutClassicAddress = errors.New("cannot fund wallet without a classic address")
 	// ErrFundWalletBalanceNotUpdated is returned when the wallet balance does not update on the validated ledger after polling.
 	ErrFundWalletBalanceNotUpdated = errors.New("fund wallet: balance did not update on validated ledger after polling")
+	// ErrFaucetProviderRequired is returned when FundWalletWithOptions has neither a faucet provider, a faucet host, nor a known faucet network ID.
+	ErrFaucetProviderRequired = errors.New("faucet provider or faucet host is required")
+	// ErrUnsupportedFaucetOptions is returned when FundWalletWithOptions receives custom faucet options
+	// while using a legacy FaucetProvider that does not implement FaucetProviderWithOptions.
+	ErrUnsupportedFaucetOptions = errors.New("configured faucet provider does not support custom funding options")
+
+	// pagination and query sugar
+
+	// ErrNilRequest is returned when a pagination helper receives a nil request.
+	ErrNilRequest = errors.New("request must not be nil")
+	// ErrNoNextPage is returned by RequestNextPage when a response has no pagination marker.
+	ErrNoNextPage = errors.New("response does not have a next page")
+	// ErrPaginationLoop is returned by RequestAll when the server returns a repeated pagination marker.
+	ErrPaginationLoop = errors.New("pagination stopped: server returned a repeated marker")
+	// ErrInvalidMaxPages is returned when RequestAllOptions.MaxPages is negative.
+	ErrInvalidMaxPages = errors.New("max pages must not be negative")
+	// ErrMaxPagesExceeded is returned when RequestAll reaches MaxPages while more pages remain.
+	ErrMaxPagesExceeded = errors.New("pagination exceeded maximum page limit")
+	// ErrInvalidLimit is returned when a query helper receives a negative limit.
+	ErrInvalidLimit = errors.New("limit must not be negative")
 	// ErrAccountCannotBeDeleted is returned when associated objects prevent account deletion.
 	ErrAccountCannotBeDeleted = errors.New("account cannot be deleted; there are Escrows, PayChannels, RippleStates, or Checks associated with the account")
 	// ErrAccountHasSponsorshipObligations is returned when SponsoringOwnerCount or SponsoringAccountCount is present.

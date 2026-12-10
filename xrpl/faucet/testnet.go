@@ -1,11 +1,10 @@
 package faucet
 
 import (
-	"bytes"
-	"encoding/json"
-	"fmt"
+	"context"
 	"net/http"
 
+	"github.com/XRPLF/xrpl-go/xrpl/common"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -16,8 +15,8 @@ const (
 	TestnetFaucetPath = "/accounts"
 )
 
-// TestnetFaucetProvider implements the FaucetProvider interface for the XRPL Testnet.
-// It provides functionality to interact with the Testnet faucet for funding wallets.
+// TestnetFaucetProvider implements the FaucetProvider and FaucetProviderWithOptions
+// interfaces for the XRPL Testnet.
 type TestnetFaucetProvider struct {
 	host        string
 	accountPath string
@@ -33,39 +32,18 @@ func NewTestnetFaucetProvider() *TestnetFaucetProvider {
 }
 
 // FundWallet sends a request to the Testnet faucet to fund the specified wallet address.
+// It uses http.DefaultClient to preserve compatibility with callers that customize it.
 // It returns an error if the funding request fails.
 func (fp *TestnetFaucetProvider) FundWallet(address types.Address) error {
-	url := fmt.Sprintf("https://%s%s", fp.host, fp.accountPath)
-	payload := map[string]string{"destination": address.String(), "userAgent": UserAgent}
-	jsonPayload, err := json.Marshal(payload)
-	if err != nil {
-		return ErrMarshalPayload{
-			Err: err,
-		}
-	}
+	return requestFunding(context.Background(), address, fp.host, fp.accountPath, nil, http.DefaultClient, false)
+}
 
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(jsonPayload))
-	if err != nil {
-		return ErrCreateRequest{
-			Err: err,
-		}
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return ErrSendRequest{
-			Err: err,
-		}
-	}
-	defer func() {
-		_ = resp.Body.Close()
-	}()
-	if resp.StatusCode != http.StatusOK {
-		return ErrUnexpectedStatusCode{
-			Code: resp.StatusCode,
-		}
-	}
-
-	return nil
+// FundWalletWithOptions sends a context-aware request to the Testnet faucet with optional
+// funding overrides (amount, host, path, protocol, usage context, and HTTP client).
+func (fp *TestnetFaucetProvider) FundWalletWithOptions(
+	ctx context.Context,
+	address types.Address,
+	opts *common.FaucetRequestOptions,
+) error {
+	return requestFunding(ctx, address, fp.host, fp.accountPath, opts, defaultHTTPClient, true)
 }
