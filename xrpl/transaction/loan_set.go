@@ -369,10 +369,10 @@ func isOptionalHexBlob(s string) bool {
 	return s == "" || typecheck.IsHexBlob(s)
 }
 
-// isSigningPublicKey follows xrpld publicKeyType: 33 bytes, the length of a compressed
-// secp256k1 point, that start with 0x02 or 0x03, or with 0xED for Ed25519.
+// isSigningPublicKey follows xrpld publicKeyType: 33 bytes that start with
+// 0x02 or 0x03 for a compressed secp256k1 key, or with 0xED for Ed25519.
 func isSigningPublicKey(key string) bool {
-	if !isValidFixedHexBlob(key, CompressedPointLen) {
+	if !isValidFixedHexBlob(key, 2*addresscodec.AccountPublicKeyLength) {
 		return false
 	}
 	prefix := key[:2]

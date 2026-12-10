@@ -120,6 +120,11 @@ func TestLoanSet_Validate(t *testing.T) {
 	signers := func(pubKey, signature string) []types.Signer {
 		return signerFor(signerAccount, pubKey, signature)
 	}
+	maxSimulatedSigners := orderedTransactionSigners(t, maxTransactionSigners)
+	for i := range maxSimulatedSigners {
+		maxSimulatedSigners[i].SignerData.SigningPubKey = ""
+		maxSimulatedSigners[i].SignerData.TxnSignature = ""
+	}
 	// countersigned returns an otherwise valid LoanSet with the given flags and CounterpartySignature.
 	countersigned := func(flags uint32, signature *CounterpartySignature) *LoanSet {
 		return &LoanSet{
@@ -301,6 +306,7 @@ func TestLoanSet_Validate(t *testing.T) {
 		{name: "pass - simulated multisignature without signer signatures", tx: countersigned(0, &CounterpartySignature{Signers: signers(secpKey, "")})},
 		{name: "pass - simulated multisignature without signer key or signature", tx: countersigned(0, &CounterpartySignature{Signers: signers("", "")})},
 		{name: "pass - untagged X-address Signer Account", tx: countersigned(0, &CounterpartySignature{Signers: signerFor(xAddr(t, string(signerAccount), 0, false), secpKey, "")})},
+		{name: "pass - simulated multisignature at maximum signers", tx: countersigned(0, &CounterpartySignature{Signers: maxSimulatedSigners})},
 		{name: "fail - odd-length Signer TxnSignature", tx: countersigned(0, &CounterpartySignature{Signers: signers(secpKey, sig[1:])}), expected: ErrInvalidCounterpartySignature},
 		{name: "fail - non-hex Signer SigningPubKey", tx: countersigned(0, &CounterpartySignature{Signers: signers("ZZ"+secpKey[2:], sig)}), expected: ErrInvalidCounterpartySignature},
 		{name: "fail - unsupported nonempty Signer SigningPubKey", tx: countersigned(0, &CounterpartySignature{Signers: signers("00", "AB")}), expected: ErrInvalidCounterpartySignature},
@@ -343,7 +349,6 @@ func TestLoanSet_ValidateCounterpartySignerList(t *testing.T) {
 		signers []types.Signer
 		wantErr error
 	}{
-		{name: "valid sorted at maximum", signers: sorted[:maxTransactionSigners]},
 		{name: "too many", signers: sorted, wantErr: errTooManyTransactionSigners},
 		{name: "unsorted", signers: []types.Signer{sorted[1], sorted[0]}, wantErr: errUnsortedTransactionSigners},
 		{name: "duplicate", signers: []types.Signer{sorted[0], sorted[0]}, wantErr: errDuplicateTransactionSigner},
@@ -365,13 +370,9 @@ func TestLoanSet_ValidateCounterpartySignerList(t *testing.T) {
 				CounterpartySignature: &CounterpartySignature{Signers: tt.signers},
 			}
 			ok, err := tx.Validate()
-			require.Equal(t, tt.wantErr == nil, ok)
-			if tt.wantErr == nil {
-				require.NoError(t, err)
-			} else {
-				require.ErrorIs(t, err, ErrInvalidCounterpartySignature)
-				require.ErrorIs(t, err, tt.wantErr)
-			}
+			require.False(t, ok)
+			require.ErrorIs(t, err, ErrInvalidCounterpartySignature)
+			require.ErrorIs(t, err, tt.wantErr)
 		})
 	}
 }
