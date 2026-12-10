@@ -114,6 +114,7 @@ func Sign(msg, privKey string) (string, error) {
 // Validate validates a signature of a message with a given public key.
 // The public key needs to satisfy a crypto algorithm implementation. Otherwise, it returns an error.
 // Currently, only ED25519 and SECP256K1 are supported.
+// Weak Ed25519 public keys (small-order points and non-canonical y-coordinates) return ErrInvalidPublicKeyFormat.
 // If the message is empty, it returns an error.
 func Validate(msg, pubKey, sig string) (bool, error) {
 	alg, decoded, err := getCryptoImplementationFromKey(pubKey, publicKeyType)

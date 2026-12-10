@@ -96,7 +96,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
-- `EncodeForSigningClaim` now returns `ErrInvalidSigningClaimAmount` for invalid `Amount` inputs instead of `*types.InvalidAmountError` or `strconv` errors.
+- `EncodeForSigningClaim` now returns `ErrInvalidSigningClaimAmount` for invalid `Amount` inputs instead of `types.Amount` parser errors.
 - A `PathSet` step that is not an object now returns an error wrapping `types.ErrInvalidPathSet`. Its text gains the `invalid path set: ` prefix.
 - A non-string `AccountID` value now returns `account ID must be a string: got <type>` instead of `expected a string but got <type>`.
 - An unknown field type now returns `unknown field type: type "<type>", field "<field>"` instead of `unknown type "<type>" for field "<field>"`.
@@ -143,7 +143,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### keypairs, pkg/crypto
 
-- Fixed `ED25519CryptoAlgorithm.Validate` and `keypairs.Validate` (and `wallet.VerifyPaymentChannelClaim`) to reject weak Ed25519 public keys (small-order points and non-canonical y-coordinates, returning `keypairs.ErrInvalidPublicKeyFormat` from `keypairs.Validate`), matching xrpld's `isWeakEd25519Key` check.
+- Fixed `ED25519CryptoAlgorithm.Validate` and `keypairs.Validate` (and callers such as `xrpl.Multisign`) to reject weak Ed25519 public keys (small-order points and non-canonical y-coordinates, returning `keypairs.ErrInvalidPublicKeyFormat` from `keypairs.Validate`), matching xrpld's `isWeakEd25519Key` check.
 
 #### xrpl/rpc
 
