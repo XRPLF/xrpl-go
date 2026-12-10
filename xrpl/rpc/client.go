@@ -15,11 +15,14 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/XRPLF/xrpl-go/pkg/crypto"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	commonconstants "github.com/XRPLF/xrpl-go/xrpl/common"
+	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	"github.com/XRPLF/xrpl-go/xrpl/hash"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	querycommon "github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	requests "github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
 	rpctypes "github.com/XRPLF/xrpl-go/xrpl/rpc/types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -78,8 +81,15 @@ func (c *Client) RequestContext(ctx context.Context, reqParams XRPLRequest) (XRP
 }
 
 func (c *Client) request(ctx context.Context, reqParams XRPLRequest) (XRPLResponse, error) {
+	return c.requestWithMarker(ctx, reqParams, nil)
+}
+
+func (c *Client) requestWithMarker(ctx context.Context, reqParams XRPLRequest, marker any) (XRPLResponse, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if reqParams == nil {
+		return nil, ErrNilRequest
 	}
 
 	requestURL := c.cfg.URL
@@ -93,7 +103,7 @@ func (c *Client) request(ctx context.Context, reqParams XRPLRequest) (XRPLRespon
 		return nil, err
 	}
 
-	body, err := createRequest(reqParams)
+	body, err := createRequestWithMarker(reqParams, marker)
 	if err != nil {
 		return nil, err
 	}
@@ -180,6 +190,8 @@ func (c *Client) request(ctx context.Context, reqParams XRPLRequest) (XRPLRespon
 		}
 		return nil, redactAuthorizationError(err, requestURL, headers)
 	}
+
+	attachPartialPaymentWarning(reqParams.Method(), &jr)
 
 	return &jr, nil
 }
@@ -494,6 +506,90 @@ func (c *Client) FundWallet(wallet *wallet.Wallet) error {
 	}
 
 	return ErrFundWalletBalanceNotUpdated
+}
+
+// FundWalletOptions configures wallet funding in FundWalletWithOptions.
+type FundWalletOptions = clientinternal.FundWalletOptions
+
+// FundWalletResult holds the funded wallet and its updated XRP balance.
+type FundWalletResult struct {
+	Wallet  *wallet.Wallet
+	Balance string
+}
+
+// FundWalletWithOptions funds an existing wallet (or generates a new ED25519 wallet
+// when w is nil), polls the validated ledger until the balance increases, and returns
+// the wallet alongside its updated XRP balance.
+//
+// When neither a client FaucetProvider nor opts.FaucetHost is configured, this method
+// lazily discovers the server's network identity via server_info and selects the
+// default faucet for Testnet (network ID 1) or Devnet (network ID 2). If a legacy
+// FaucetProvider that does not implement common.FaucetProviderWithOptions is
+// configured, passing custom faucet options returns ErrUnsupportedFaucetOptions, and
+// a legacy provider cannot observe ctx cancellation once invoked.
+func (c *Client) FundWalletWithOptions(
+	ctx context.Context,
+	w *wallet.Wallet,
+	opts *FundWalletOptions,
+) (*FundWalletResult, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	targetWallet := w
+	isNewWallet := false
+	if targetWallet == nil {
+		generated, err := wallet.New(crypto.ED25519())
+		if err != nil {
+			return nil, err
+		}
+		targetWallet = &generated
+		isNewWallet = true
+	} else if targetWallet.ClassicAddress == "" {
+		return nil, ErrCannotFundWalletWithoutClassicAddress
+	}
+
+	var networkID *uint32
+	if c.cfg.faucetProvider == nil && (opts == nil || opts.FaucetHost == "") {
+		identity, err := c.ensureNetworkIdentity(ctx)
+		if err != nil {
+			return nil, err
+		}
+		networkID = identity.NetworkID
+	} else {
+		networkID, _ = c.NetworkIdentity()
+	}
+
+	balance, err := clientinternal.FundWallet(ctx, clientinternal.FundWalletParams{
+		Address:        targetWallet.ClassicAddress,
+		IsNewWallet:    isNewWallet,
+		Options:        opts,
+		Provider:       c.cfg.faucetProvider,
+		NetworkID:      networkID,
+		FundWithHost:   faucet.Fund,
+		HostForNetwork: faucet.HostForNetwork,
+		GetBalance: func(ctx context.Context, addr types.Address) (types.XRPCurrencyAmount, error) {
+			var info account.InfoResponse
+			if err := c.requestResult(ctx, &account.InfoRequest{
+				Account:     addr,
+				LedgerIndex: querycommon.Validated,
+			}, &info); err != nil {
+				return 0, err
+			}
+			return info.AccountData.Balance, nil
+		},
+		IsNotFound:   isFundWalletActNotFound,
+		MaxAttempts:  fundWalletMaxAttempts,
+		PollInterval: fundWalletPollInterval,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &FundWalletResult{
+		Wallet:  targetWallet,
+		Balance: balance,
+	}, nil
 }
 
 func isFundWalletActNotFound(err error) bool {

@@ -9,6 +9,8 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/amm"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/channel"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/clio"
+	cliotypes "github.com/XRPLF/xrpl-go/xrpl/queries/clio/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	ledgerqueries "github.com/XRPLF/xrpl-go/xrpl/queries/ledger"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/nft"
@@ -17,6 +19,7 @@ import (
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/server"
 	servertypes "github.com/XRPLF/xrpl-go/xrpl/queries/server/types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/utility"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/vault"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -563,4 +566,111 @@ func TestClient_GetAMMInfo(t *testing.T) {
 	got := request()
 	require.Equal(t, "amm_info", got["command"])
 	require.Equal(t, "rAMM", got["amm_account"])
+}
+
+func TestClient_GetTransaction(t *testing.T) {
+	expected := &transactions.TxResponse{
+		Hash:        "E08D6E9754025BA2534A7870EC605E0601F03ECE063687A1A16BA9198175A2D6",
+		LedgerIndex: 12345,
+		Validated:   true,
+	}
+	client, request := setupQueryTestClient(t, expected)
+	response, err := client.GetTransaction(&transactions.TxRequest{
+		Transaction: "E08D6E9754025BA2534A7870EC605E0601F03ECE063687A1A16BA9198175A2D6",
+	})
+	require.NoError(t, err)
+	require.Equal(t, expected, response)
+	got := request()
+	require.Equal(t, "tx", got["command"])
+	require.Equal(t, "E08D6E9754025BA2534A7870EC605E0601F03ECE063687A1A16BA9198175A2D6", got["transaction"])
+}
+
+func TestClient_GetTransactionEntry(t *testing.T) {
+	expected := &transactions.EntryResponse{
+		LedgerIndex: 12345,
+		Hash:        "E08D6E9754025BA2534A7870EC605E0601F03ECE063687A1A16BA9198175A2D6",
+		Validated:   true,
+	}
+	client, request := setupQueryTestClient(t, expected)
+	response, err := client.GetTransactionEntry(&transactions.EntryRequest{
+		TxHash:      "E08D6E9754025BA2534A7870EC605E0601F03ECE063687A1A16BA9198175A2D6",
+		LedgerIndex: common.Validated,
+	})
+	require.NoError(t, err)
+	require.Equal(t, expected, response)
+	got := request()
+	require.Equal(t, "transaction_entry", got["command"])
+	require.Equal(t, "E08D6E9754025BA2534A7870EC605E0601F03ECE063687A1A16BA9198175A2D6", got["tx_hash"])
+}
+
+func TestClient_GetNFTInfo(t *testing.T) {
+	expected := &clio.NFTInfoResponse{
+		NFTokenID:   "00080000B4F4AFC5FBCBD76873F18006173D2193467D3EE70000099B00000000",
+		LedgerIndex: 55,
+		Owner:       "rOwner",
+		Issuer:      "rIssuer",
+		Validated:   true,
+	}
+	client, request := setupQueryTestClient(t, expected)
+	response, err := client.GetNFTInfo(&clio.NFTInfoRequest{
+		NFTokenID: "00080000B4F4AFC5FBCBD76873F18006173D2193467D3EE70000099B00000000",
+	})
+	require.NoError(t, err)
+	require.Equal(t, expected, response)
+	got := request()
+	require.Equal(t, "nft_info", got["command"])
+	require.Equal(t, "00080000B4F4AFC5FBCBD76873F18006173D2193467D3EE70000099B00000000", got["nft_id"])
+}
+
+func TestClient_GetNFTHistory(t *testing.T) {
+	expected := &clio.NFTHistoryResponse{
+		NFTokenID:    "00080000B4F4AFC5FBCBD76873F18006173D2193467D3EE70000099B00000000",
+		Transactions: []clio.NFTHistoryTransactions{},
+		Validated:    true,
+	}
+	client, request := setupQueryTestClient(t, expected)
+	response, err := client.GetNFTHistory(&clio.NFTHistoryRequest{
+		NFTokenID: "00080000B4F4AFC5FBCBD76873F18006173D2193467D3EE70000099B00000000",
+	})
+	require.NoError(t, err)
+	require.Equal(t, expected, response)
+	got := request()
+	require.Equal(t, "nft_history", got["command"])
+	require.Equal(t, "00080000B4F4AFC5FBCBD76873F18006173D2193467D3EE70000099B00000000", got["nft_id"])
+}
+
+func TestClient_GetNFTsByIssuer(t *testing.T) {
+	expected := &clio.NFTsByIssuerResponse{
+		Issuer:    "rIssuer",
+		NFTs:      []cliotypes.NFToken{},
+		Validated: true,
+	}
+	client, request := setupQueryTestClient(t, expected)
+	response, err := client.GetNFTsByIssuer(&clio.NFTsByIssuerRequest{
+		Issuer: "rIssuer",
+	})
+	require.NoError(t, err)
+	require.Equal(t, expected, response)
+	got := request()
+	require.Equal(t, "nfts_by_issuer", got["command"])
+	require.Equal(t, "rIssuer", got["issuer"])
+}
+
+func TestClient_GetNoRippleCheck(t *testing.T) {
+	expected := &account.NoRippleCheckResponse{
+		LedgerIndex: 100,
+		Problems:    []string{"You should immediately set your default ripple flag"},
+		Validated:   true,
+	}
+	client, request := setupQueryTestClient(t, expected)
+	response, err := client.GetNoRippleCheck(&account.NoRippleCheckRequest{
+		Account: "rAccount",
+		Role:    "gateway",
+	})
+	require.NoError(t, err)
+	require.Equal(t, expected, response)
+	got := request()
+	require.Equal(t, "noripple_check", got["command"])
+	require.Equal(t, "rAccount", got["account"])
+	require.Equal(t, "gateway", got["role"])
 }

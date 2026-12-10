@@ -97,7 +97,10 @@ func (c *Client) GetAccountOffers(req *account.OffersRequest) (*account.OffersRe
 
 // GetAccountTransactions retrieves a list of transactions that involved a specific account.
 // It takes an AccountTransactionsRequest as input and returns an AccountTransactionsResponse,
-// along with any error encountered.
+// along with any error encountered. Because this typed wrapper decodes only the response
+// result payload (not Response.Warnings), use HasPartialPayment or DetectPartialPaymentWarning
+// on returned entries (or inspect Response.Warnings via Request/RequestContext) when checking
+// for partial payment warning 2001.
 func (c *Client) GetAccountTransactions(req *account.TransactionsRequest) (*account.TransactionsResponse, error) {
 	return clientinternal.DecodeResult[account.TransactionsResponse](c.Request(req))
 }
@@ -107,6 +110,12 @@ func (c *Client) GetAccountTransactions(req *account.TransactionsRequest) (*acco
 // along with any error encountered.
 func (c *Client) GetGatewayBalances(req *account.GatewayBalancesRequest) (*account.GatewayBalancesResponse, error) {
 	return clientinternal.DecodeResult[account.GatewayBalancesResponse](c.Request(req))
+}
+
+// GetNoRippleCheck checks the DefaultRipple setting and NoRipple trust line flags
+// for an account against recommended settings.
+func (c *Client) GetNoRippleCheck(req *account.NoRippleCheckRequest) (*account.NoRippleCheckResponse, error) {
+	return clientinternal.DecodeResult[account.NoRippleCheckResponse](c.Request(req))
 }
 
 // Channel queries
@@ -119,6 +128,24 @@ func (c *Client) GetChannelVerify(req *channel.VerifyRequest) (*channel.VerifyRe
 }
 
 // Transaction queries
+
+// GetTransaction retrieves information about a single transaction by hash or CTID.
+// Because this typed wrapper decodes only the response result payload (not Response.Warnings),
+// use HasPartialPayment or DetectPartialPaymentWarning on the returned transaction/meta (or
+// inspect Response.Warnings via Request/RequestContext) when checking for partial payment
+// warning 2001.
+func (c *Client) GetTransaction(req *transactions.TxRequest) (*transactions.TxResponse, error) {
+	return clientinternal.DecodeResult[transactions.TxResponse](c.Request(req))
+}
+
+// GetTransactionEntry retrieves a single transaction from a specific ledger version.
+// Because this typed wrapper decodes only the response result payload (not Response.Warnings),
+// use HasPartialPayment or DetectPartialPaymentWarning on the returned transaction/metadata
+// (or inspect Response.Warnings via Request/RequestContext) when checking for partial payment
+// warning 2001.
+func (c *Client) GetTransactionEntry(req *transactions.EntryRequest) (*transactions.EntryResponse, error) {
+	return clientinternal.DecodeResult[transactions.EntryResponse](c.Request(req))
+}
 
 // Simulate executes an unsigned transaction as a dry run without submitting it
 // to the network. Results reflect current ledger state and do not guarantee the
@@ -183,6 +210,21 @@ func (c *Client) GetNFTBuyOffers(req *nft.NFTokenBuyOffersRequest) (*nft.NFToken
 // along with any error encountered.
 func (c *Client) GetNFTSellOffers(req *nft.NFTokenSellOffersRequest) (*nft.NFTokenSellOffersResponse, error) {
 	return clientinternal.DecodeResult[nft.NFTokenSellOffersResponse](c.Request(req))
+}
+
+// GetNFTInfo retrieves information about a specific NFToken (Clio-only command).
+func (c *Client) GetNFTInfo(req *clio.NFTInfoRequest) (*clio.NFTInfoResponse, error) {
+	return clientinternal.DecodeResult[clio.NFTInfoResponse](c.Request(req))
+}
+
+// GetNFTHistory retrieves transactions that modified a specific NFToken (Clio-only command).
+func (c *Client) GetNFTHistory(req *clio.NFTHistoryRequest) (*clio.NFTHistoryResponse, error) {
+	return clientinternal.DecodeResult[clio.NFTHistoryResponse](c.Request(req))
+}
+
+// GetNFTsByIssuer retrieves NFToken objects issued by an account (Clio-only command).
+func (c *Client) GetNFTsByIssuer(req *clio.NFTsByIssuerRequest) (*clio.NFTsByIssuerResponse, error) {
+	return clientinternal.DecodeResult[clio.NFTsByIssuerResponse](c.Request(req))
 }
 
 // Path queries

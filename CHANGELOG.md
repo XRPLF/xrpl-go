@@ -83,10 +83,18 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Added `ErrInvalidHexLength`, returned by `DecodeFixedHex` when the decoded length does not match.
 
+#### xrpl/common
+
+- Added `FaucetRequestOptions` and the optional `FaucetProviderWithOptions` interface so faucet providers can support caller contexts and per-request funding overrides while keeping `FaucetProvider` backwards-compatible.
+
 #### xrpl/currency
 
 - Added `SignedDropsToXrp` to convert a signed drops value, such as a balance difference, into an XRP string.
 - Added `Drops.IsValid`, which reports whether a value is a whole number of drops no greater than `MaxNativeDrops`.
+
+#### xrpl/faucet
+
+- Added `Fund`, `HostForNetwork`, `DefaultFaucetPath`, `DefaultFaucetProtocol`, `DefaultFaucetTimeout`, `ErrMissingFaucetHost`, `ErrInvalidFaucetHost`, `ErrInvalidFaucetProtocol`, `ErrUnexpectedContentType`, and `FundWalletWithOptions` on `TestnetFaucetProvider` and `DevnetFaucetProvider` (implementing `common.FaucetProviderWithOptions`), supporting context cancellation, validated bare host/host:port overrides, custom path/protocol, `xrpAmount`, `usageContext`, `2xx` JSON response validation, and a bounded-timeout default HTTP client while keeping legacy `FundWallet` compatible with `http.DefaultClient` and `200`-only responses.
 
 #### xrpl/hash
 
@@ -149,6 +157,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc, xrpl/websocket
 
 - Added `RequestContext`, a `Request` variant with caller cancellation and deadlines.
+- Added pagination helpers `HasNextPage`, `RequestNextPage`, `RequestAll`, `RequestAllOptions`, and shared pagination errors (`ErrNilRequest`, `ErrNoNextPage`, `ErrPaginationLoop`, `ErrInvalidMaxPages`, `ErrMaxPagesExceeded`). `RequestAll` treats `req.Limit` as per-page wire semantics and returns collected pages alongside `ErrMaxPagesExceeded` when `MaxPages` is exceeded.
+- Added typed query wrappers `GetTransaction`, `GetTransactionEntry`, `GetNFTInfo`, `GetNFTHistory`, `GetNFTsByIssuer`, and `GetNoRippleCheck`.
+- Added `GetBalances` (`Balance`, `GetBalancesOptions`) and `GetOrderbook` (`Orderbook`, `GetOrderbookOptions`, `DefaultOrderbookLimit`, `ErrInvalidLimit`).
+- Added automatic partial payment warning detection (code `2001`, `PartialPaymentWarningID`, `PartialPaymentWarningMessage`) attached to `Response.Warnings` / `ClientResponse.Warnings` on raw `Request`/`RequestContext`/`RequestNextPage`/`RequestAll` calls for `tx`, `account_tx`, and `transaction_entry` responses, plus pure helpers `HasPartialPayment` and `DetectPartialPaymentWarning` for typed wrapper responses and streams.
+- Added `FundWalletWithOptions` (`FundWalletOptions`, `FundWalletResult`, `ErrFaucetProviderRequired`, `ErrUnsupportedFaucetOptions`) supporting automatic wallet generation, lazy network identity discovery on RPC clients, disconnected-client guard on WebSocket clients, custom faucet host/path/protocol, amount, usage context, context cancellation, and returning the updated XRP balance.
 
 #### xrpl/wallet
 
