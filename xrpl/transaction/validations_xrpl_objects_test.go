@@ -1036,3 +1036,23 @@ func TestIsMPTokenIssuer(t *testing.T) {
 		})
 	}
 }
+
+func TestIsOptionalHexBlob(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  bool
+	}{
+		{name: "empty", input: "", want: true},
+		{name: "even-length uppercase hex", input: "ABCD", want: true},
+		{name: "even-length lowercase hex", input: "abcd01", want: true},
+		{name: "odd-length hex", input: "ABC"},
+		{name: "non-hex", input: "ZZZZ"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			require.Equal(t, test.want, isOptionalHexBlob(test.input))
+		})
+	}
+}

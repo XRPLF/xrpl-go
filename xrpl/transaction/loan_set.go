@@ -3,9 +3,9 @@ package transaction
 import (
 	"errors"
 	"fmt"
-	"strings"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/keypairs"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
@@ -57,6 +57,7 @@ func (cs *CounterpartySignature) Flatten() map[string]any {
 	if len(cs.Signers) > 0 {
 		flattenedSigners := make([]map[string]any, len(cs.Signers))
 		for i, signer := range cs.Signers {
+			// Emit all three required Signer keys directly because signer.Flatten omits empty strings.
 			flattenedSigners[i] = map[string]any{"Signer": map[string]any{
 				"Account":       signer.SignerData.Account.String(),
 				"SigningPubKey": signer.SignerData.SigningPubKey,
@@ -191,6 +192,7 @@ func (tx *LoanSet) Flatten() FlatTransaction {
 		flattened["OverpaymentInterestRate"] = uint32(*tx.OverpaymentInterestRate)
 	}
 
+	// Keep explicit zero so Flatten does not drop it to xrpld's default of 1.
 	if tx.PaymentTotal != nil {
 		flattened["PaymentTotal"] = uint32(*tx.PaymentTotal)
 	}
@@ -332,7 +334,7 @@ func validateCounterpartySignature(signature *CounterpartySignature, inner bool)
 		}
 		return nil
 	}
-	if signature.SigningPubKey != "" && !isSigningPublicKey(signature.SigningPubKey) {
+	if signature.SigningPubKey != "" && !keypairs.IsValidPublicKey(signature.SigningPubKey) {
 		return fmt.Errorf("%w: unsupported SigningPubKey", ErrInvalidCounterpartySignature)
 	}
 	if !isOptionalHexBlob(signature.TxnSignature) {
@@ -352,7 +354,7 @@ func validateCounterpartySigner(signer types.SignerData) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidCounterpartySignature, err)
 	}
-	if signer.SigningPubKey != "" && !isSigningPublicKey(signer.SigningPubKey) {
+	if signer.SigningPubKey != "" && !keypairs.IsValidPublicKey(signer.SigningPubKey) {
 		return nil, fmt.Errorf("%w: unsupported Signer SigningPubKey", ErrInvalidCounterpartySignature)
 	}
 	if !isOptionalHexBlob(signer.TxnSignature) {
@@ -362,19 +364,4 @@ func validateCounterpartySigner(signer types.SignerData) ([]byte, error) {
 		return nil, fmt.Errorf("%w: Signer TxnSignature needs a SigningPubKey", ErrInvalidCounterpartySignature)
 	}
 	return accountID, nil
-}
-
-// isOptionalHexBlob reports whether s is empty or whole-byte hex.
-func isOptionalHexBlob(s string) bool {
-	return s == "" || typecheck.IsHexBlob(s)
-}
-
-// isSigningPublicKey follows xrpld publicKeyType: 33 bytes that start with
-// 0x02 or 0x03 for a compressed secp256k1 key, or with 0xED for Ed25519.
-func isSigningPublicKey(key string) bool {
-	if !isValidFixedHexBlob(key, 2*addresscodec.AccountPublicKeyLength) {
-		return false
-	}
-	prefix := key[:2]
-	return prefix == "02" || prefix == "03" || strings.EqualFold(prefix, "ED")
 }

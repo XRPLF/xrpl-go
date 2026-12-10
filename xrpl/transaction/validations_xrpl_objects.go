@@ -370,3 +370,8 @@ func IsTokenAmount(amount types.CurrencyAmount) bool {
 func isValidFixedHexBlob(s string, hexLen int) bool {
 	return len(s) == hexLen && typecheck.IsHex(s)
 }
+
+// isOptionalHexBlob reports whether s is empty or whole-byte hex.
+func isOptionalHexBlob(s string) bool {
+	return s == "" || typecheck.IsHexBlob(s)
+}

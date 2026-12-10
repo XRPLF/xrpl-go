@@ -122,3 +122,11 @@ func Validate(msg, pubKey, sig string) (bool, error) {
 	}
 	return alg.Validate(msg, pubKey, sig), nil
 }
+
+// IsValidPublicKey reports whether key is a hex-encoded 33-byte Ed25519 (0xED)
+// or compressed secp256k1 (0x02 or 0x03) public key. It checks key format only
+// and does not verify that a secp256k1 key lies on the curve.
+func IsValidPublicKey(key string) bool {
+	_, _, err := getCryptoImplementationFromKey(key, publicKeyType)
+	return err == nil
+}
