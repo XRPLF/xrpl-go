@@ -1,13 +1,50 @@
 package client
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
 
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
+
+func TestRejectPseudoTransaction(t *testing.T) {
+	validInner := map[string]any{"RawTransaction": map[string]any{"TransactionType": "Payment", "Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": ""}}
+
+	tests := []struct {
+		name    string
+		tx      map[string]any
+		wantErr error
+	}{
+		{name: "EnableAmendment string", tx: map[string]any{"TransactionType": "EnableAmendment"}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "SetFee string", tx: map[string]any{"TransactionType": "SetFee"}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "UNLModify string", tx: map[string]any{"TransactionType": "UNLModify"}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "EnableAmendment TxType", tx: map[string]any{"TransactionType": transaction.EnableAmendmentTx}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "EnableAmendment numeric int 100", tx: map[string]any{"TransactionType": 100}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "SetFee numeric uint16 101", tx: map[string]any{"TransactionType": uint16(101)}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "UNLModify numeric float64 102", tx: map[string]any{"TransactionType": float64(102)}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "EnableAmendment numeric json.Number 100", tx: map[string]any{"TransactionType": json.Number("100")}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "Batch with pseudo-tx inner by name", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []map[string]any{{"RawTransaction": map[string]any{"TransactionType": "SetFee"}}, validInner}}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "Batch with pseudo-tx inner by numeric code", tx: map[string]any{"TransactionType": 71, "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": uint16(102)}}, validInner}}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "Payment allowed", tx: map[string]any{"TransactionType": "Payment"}},
+		{name: "Payment numeric 0 allowed", tx: map[string]any{"TransactionType": 0}},
+		{name: "missing TransactionType allowed", tx: map[string]any{}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := RejectPseudoTransaction(tt.tx)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
 
 func TestInspectSignedTransaction(t *testing.T) {
 	const (
@@ -79,27 +116,50 @@ func TestInspectSignedBatchInners(t *testing.T) {
 	tests := []struct {
 		name    string
 		tx      map[string]any
-		wantErr bool
+		wantErr error
 	}{
 		{name: "non-Batch is ignored", tx: map[string]any{"TransactionType": "Payment", "SigningPubKey": publicKey}},
 		{name: "valid inner form with named type", tx: map[string]any{"TransactionType": namedTransactionType("Batch"), "RawTransactions": []any{validInner, validInner}}},
 		{name: "flattened inner slice", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []map[string]any{validInner, validInner}}},
-		{name: "inner carries a signature", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "TxnSignature": signature}}, validInner}}, wantErr: true},
-		{name: "inner missing inner-batch flag", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"SigningPubKey": ""}}, validInner}}, wantErr: true},
-		{name: "malformed RawTransactions", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": "invalid"}, wantErr: true},
-		{name: "malformed inner wrapper", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{42}}, wantErr: true},
+		{name: "inner carries a signature", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "TxnSignature": signature}}, validInner}}, wantErr: ErrInvalidSignedTransaction},
+		{name: "inner pseudo-transaction rejected by name", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": "EnableAmendment", "Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": ""}}, validInner}}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "inner pseudo-transaction rejected by numeric code", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": uint16(101), "Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": ""}}, validInner}}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "inner missing inner-batch flag", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"SigningPubKey": ""}}, validInner}}, wantErr: ErrInvalidSignedTransaction},
+		{name: "malformed RawTransactions", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": "invalid"}, wantErr: ErrRawTransactionsFieldIsNotAnArray},
+		{name: "malformed inner wrapper", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{42}}, wantErr: ErrRawTransactionFieldIsNotAnObject},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := InspectSignedBatchInners(tt.tx)
-			if tt.wantErr {
-				require.Error(t, err)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
 				return
 			}
 			require.NoError(t, err)
 		})
 	}
+}
+
+func TestAutofillBatchRawTransactionsRejectsPseudoTransaction(t *testing.T) {
+	fetchCalled := false
+	tx := map[string]any{
+		"TransactionType": "Batch",
+		"Account":         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+		"RawTransactions": []map[string]any{
+			{"RawTransaction": map[string]any{
+				"TransactionType": 100,
+				"Account":         "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+				"Flags":           uint32(types.TfInnerBatchTxn),
+			}},
+		},
+	}
+	err := AutofillBatchRawTransactions(tx, func(string) (uint32, error) {
+		fetchCalled = true
+		return 1, nil
+	})
+	require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+	require.False(t, fetchCalled, "must reject pseudo-transaction inner before fetching sequences")
 }
 
 func TestInspectSignedBatchInnersCount(t *testing.T) {

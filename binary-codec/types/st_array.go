@@ -17,7 +17,9 @@ const (
 )
 
 // STArray represents an array of STObject instances.
-type STArray struct{}
+type STArray struct {
+	definitions *definitions.Definitions
+}
 
 // ErrNotSTObjectInSTArray is returned when a non-STObject value is found in an STArray.
 var ErrNotSTObjectInSTArray = errors.New("not STObject in STArray. Array fields must be STObjects")
@@ -26,10 +28,10 @@ var ErrNotSTObjectInSTArray = errors.New("not STObject in STArray. Array fields 
 // serialized form of the STArray, including the array end marker.
 // It returns an error if the JSON value is not a slice.
 func (t *STArray) FromJSON(json any) ([]byte, error) {
-	return arrayFromJSON(json, 0)
+	return arrayFromJSON(json, 0, t.definitions)
 }
 
-func arrayFromJSON(json any, depth int) ([]byte, error) {
+func arrayFromJSON(json any, depth int, defs *definitions.Definitions) ([]byte, error) {
 	switch v := json.(type) {
 	case []any:
 		json = v
@@ -42,9 +44,10 @@ func arrayFromJSON(json any, depth int) ([]byte, error) {
 		return nil, ErrNotSTObjectInSTArray
 	}
 
+	resolved := resolveDefinitions(defs)
 	var sink []byte
 	for _, v := range json.([]any) {
-		st := NewSTObject(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get())))
+		st := NewSTObjectWithDefinitions(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(resolved)), defs)
 		b, err := st.fromJSON(v, nil, depth)
 		if err != nil {
 			return nil, err
@@ -81,7 +84,7 @@ func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, err
 			return nil, ErrMaxNestingDepth
 		}
 
-		res, err := (&STObject{}).ToJSON(p, DecodeContext{FieldName: fi.FieldName, depth: ctx.depth + 1})
+		res, err := (&STObject{definitions: t.definitions}).ToJSON(p, DecodeContext{FieldName: fi.FieldName, depth: ctx.depth + 1})
 		if err != nil {
 			return nil, err
 		}

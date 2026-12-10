@@ -1,6 +1,7 @@
 package types
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 )
@@ -277,6 +278,97 @@ func TestRawTransaction_Validate(t *testing.T) {
 			},
 			expectedValid: true,
 			expectedError: nil,
+		},
+		{
+			name: "fail - pseudo-transaction EnableAmendment by name",
+			rawTx: &RawTransaction{
+				RawTransaction: map[string]any{
+					"TransactionType": "EnableAmendment",
+					"Flags":           TfInnerBatchTxn,
+					"Fee":             "0",
+					"SigningPubKey":   "",
+				},
+			},
+			expectedValid: false,
+			expectedError: ErrBatchPseudoTransaction,
+		},
+		{
+			name: "fail - pseudo-transaction SetFee by name",
+			rawTx: &RawTransaction{
+				RawTransaction: map[string]any{
+					"TransactionType": "SetFee",
+					"Flags":           TfInnerBatchTxn,
+					"Fee":             "0",
+					"SigningPubKey":   "",
+				},
+			},
+			expectedValid: false,
+			expectedError: ErrBatchPseudoTransaction,
+		},
+		{
+			name: "fail - pseudo-transaction UNLModify by name",
+			rawTx: &RawTransaction{
+				RawTransaction: map[string]any{
+					"TransactionType": "UNLModify",
+					"Flags":           TfInnerBatchTxn,
+					"Fee":             "0",
+					"SigningPubKey":   "",
+				},
+			},
+			expectedValid: false,
+			expectedError: ErrBatchPseudoTransaction,
+		},
+		{
+			name: "fail - pseudo-transaction 100 as int",
+			rawTx: &RawTransaction{
+				RawTransaction: map[string]any{
+					"TransactionType": 100,
+					"Flags":           TfInnerBatchTxn,
+					"Fee":             "0",
+					"SigningPubKey":   "",
+				},
+			},
+			expectedValid: false,
+			expectedError: ErrBatchPseudoTransaction,
+		},
+		{
+			name: "fail - pseudo-transaction 101 as uint16",
+			rawTx: &RawTransaction{
+				RawTransaction: map[string]any{
+					"TransactionType": uint16(101),
+					"Flags":           TfInnerBatchTxn,
+					"Fee":             "0",
+					"SigningPubKey":   "",
+				},
+			},
+			expectedValid: false,
+			expectedError: ErrBatchPseudoTransaction,
+		},
+		{
+			name: "fail - pseudo-transaction 102 as float64",
+			rawTx: &RawTransaction{
+				RawTransaction: map[string]any{
+					"TransactionType": float64(102),
+					"Flags":           TfInnerBatchTxn,
+					"Fee":             "0",
+					"SigningPubKey":   "",
+				},
+			},
+			expectedValid: false,
+			expectedError: ErrBatchPseudoTransaction,
+		},
+		{
+			name: "fail - pseudo-transaction 100 as json.Number",
+			rawTx: &RawTransaction{
+				RawTransaction: map[string]any{
+					"TransactionType": json.Number("100"),
+					"Flags":           TfInnerBatchTxn,
+					"Fee":             "0",
+					"SigningPubKey":   "",
+				},
+			},
+			expectedValid: false,
+			expectedError: ErrBatchPseudoTransaction,
 		},
 	}
 

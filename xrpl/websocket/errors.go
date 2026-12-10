@@ -28,6 +28,8 @@ var (
 	ErrNilTransaction = clientinternal.ErrNilTransaction
 	// ErrTransactionNotMultisigned is returned when SubmitMultisigned receives a transaction in another signing form.
 	ErrTransactionNotMultisigned = clientinternal.ErrTransactionNotMultisigned
+	// ErrPseudoTransactionNotSubmittable is returned when attempting to submit a consensus-generated pseudo-transaction.
+	ErrPseudoTransactionNotSubmittable = clientinternal.ErrPseudoTransactionNotSubmittable
 	// ErrSignerDataIsEmpty is a compatibility alias for ErrTransactionNotMultisigned.
 	//
 	// Deprecated: Use ErrTransactionNotMultisigned.

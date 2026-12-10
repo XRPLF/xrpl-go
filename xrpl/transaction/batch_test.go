@@ -511,3 +511,44 @@ func TestBatch_Flags(t *testing.T) {
 		})
 	}
 }
+
+func TestBatchValidateRejectsPseudoTransactionInners(t *testing.T) {
+	tests := []struct {
+		name   string
+		txType any
+	}{
+		{name: "EnableAmendment by name", txType: EnableAmendmentTx.String()},
+		{name: "SetFee by name", txType: SetFeeTx.String()},
+		{name: "UNLModify by name", txType: UNLModifyTx.String()},
+		{name: "EnableAmendment numeric 100", txType: 100},
+		{name: "SetFee numeric 101", txType: uint16(101)},
+		{name: "UNLModify numeric 102", txType: float64(102)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := &Batch{
+				BaseTx: BaseTx{
+					Account:         testAddrAccount,
+					TransactionType: BatchTx,
+					Flags:           TfAllOrNothing,
+				},
+				RawTransactions: []types.RawTransaction{
+					{
+						RawTransaction: map[string]any{
+							"TransactionType": tt.txType,
+							"Account":         "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+							"Flags":           types.TfInnerBatchTxn,
+							"Fee":             "0",
+							"SigningPubKey":   "",
+						},
+					},
+					{RawTransaction: paymentTx.Flatten()},
+				},
+			}
+			valid, err := b.Validate()
+			require.False(t, valid)
+			require.ErrorIs(t, err, types.ErrBatchPseudoTransaction)
+		})
+	}
+}

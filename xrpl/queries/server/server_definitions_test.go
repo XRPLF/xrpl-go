@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/server"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
@@ -156,6 +158,37 @@ func TestDefinitionsResponseFullClientDecode(t *testing.T) {
 	var got server.DefinitionsResponse
 	require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 	require.Equal(t, want, got)
+}
+
+func TestDefinitionsResponseLoadDefinitionsRoundTrip(t *testing.T) {
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal(definitions.DefaultDefinitionsJSON(), &raw))
+	raw["hash"] = definitionsHash
+	raw["TRANSACTION_TYPES"].(map[string]any)["CustomServerTx"] = 250
+
+	payload, err := json.Marshal(raw)
+	require.NoError(t, err)
+
+	var resp server.DefinitionsResponse
+	require.NoError(t, json.Unmarshal(payload, &resp))
+
+	marshaled, err := json.Marshal(resp)
+	require.NoError(t, err)
+
+	customDefs, err := definitions.LoadDefinitions(marshaled)
+	require.NoError(t, err)
+
+	tx := map[string]any{
+		"TransactionType": "CustomServerTx",
+		"Account":         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+		"Fee":             "10",
+		"Sequence":        uint32(1),
+	}
+	blob, err := binarycodec.EncodeWithDefinitions(tx, customDefs)
+	require.NoError(t, err)
+	decoded, err := binarycodec.DecodeWithDefinitions(blob, customDefs)
+	require.NoError(t, err)
+	require.Equal(t, tx, decoded)
 }
 
 func definitionsResponseLegacyFixture() (server.DefinitionsResponse, string) {

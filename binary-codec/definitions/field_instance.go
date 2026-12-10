@@ -42,6 +42,9 @@ func (fi *fieldInstanceMap) CodecEncodeSelf(_ *codec.Encoder) {}
 func (fi *fieldInstanceMap) CodecDecodeSelf(d *codec.Decoder) {
 	var x [][]any
 	d.MustDecode(&x)
-	y := convertToFieldInstanceMap(x)
+	y, err := convertToFieldInstanceMap(x)
+	if err != nil {
+		panic(err)
+	}
 	*fi = y
 }

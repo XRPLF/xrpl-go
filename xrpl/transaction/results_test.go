@@ -1,8 +1,14 @@
 package transaction
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"strconv"
+	"strings"
 	"testing"
 
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/stretchr/testify/require"
 )
 
@@ -283,6 +289,161 @@ func TestTxResult_String(t *testing.T) {
 			txResult: TecUNFUNDED_OFFER,
 			expected: "tecUNFUNDED_OFFER",
 		},
+		{
+			name:     "TecARRAY_EMPTY",
+			txResult: TecARRAY_EMPTY,
+			expected: "tecARRAY_EMPTY",
+		},
+		{
+			name:     "TecARRAY_TOO_LARGE",
+			txResult: TecARRAY_TOO_LARGE,
+			expected: "tecARRAY_TOO_LARGE",
+		},
+		{
+			name:     "TecBAD_CREDENTIALS",
+			txResult: TecBAD_CREDENTIALS,
+			expected: "tecBAD_CREDENTIALS",
+		},
+		{
+			name:     "TecBAD_PROOF",
+			txResult: TecBAD_PROOF,
+			expected: "tecBAD_PROOF",
+		},
+		{
+			name:     "TecINCOMPLETE",
+			txResult: TecINCOMPLETE,
+			expected: "tecINCOMPLETE",
+		},
+		{
+			name:     "TecINVALID_UPDATE_TIME",
+			txResult: TecINVALID_UPDATE_TIME,
+			expected: "tecINVALID_UPDATE_TIME",
+		},
+		{
+			name:     "TecLIMIT_EXCEEDED",
+			txResult: TecLIMIT_EXCEEDED,
+			expected: "tecLIMIT_EXCEEDED",
+		},
+		{
+			name:     "TecLOCKED",
+			txResult: TecLOCKED,
+			expected: "tecLOCKED",
+		},
+		{
+			name:     "TecNO_SPONSOR_PERMISSION",
+			txResult: TecNO_SPONSOR_PERMISSION,
+			expected: "tecNO_SPONSOR_PERMISSION",
+		},
+		{
+			name:     "TecPRECISION_LOSS",
+			txResult: TecPRECISION_LOSS,
+			expected: "tecPRECISION_LOSS",
+		},
+		{
+			name:     "TecPSEUDO_ACCOUNT",
+			txResult: TecPSEUDO_ACCOUNT,
+			expected: "tecPSEUDO_ACCOUNT",
+		},
+		{
+			name:     "TecTOKEN_PAIR_NOT_FOUND",
+			txResult: TecTOKEN_PAIR_NOT_FOUND,
+			expected: "tecTOKEN_PAIR_NOT_FOUND",
+		},
+		{
+			name:     "TecUNFUNDED_AMM",
+			txResult: TecUNFUNDED_AMM,
+			expected: "tecUNFUNDED_AMM",
+		},
+		{
+			name:     "TecWRONG_ASSET",
+			txResult: TecWRONG_ASSET,
+			expected: "tecWRONG_ASSET",
+		},
+		{
+			name:     "TecXCHAIN_ACCOUNT_CREATE_PAST",
+			txResult: TecXCHAIN_ACCOUNT_CREATE_PAST,
+			expected: "tecXCHAIN_ACCOUNT_CREATE_PAST",
+		},
+		{
+			name:     "TecXCHAIN_ACCOUNT_CREATE_TOO_MANY",
+			txResult: TecXCHAIN_ACCOUNT_CREATE_TOO_MANY,
+			expected: "tecXCHAIN_ACCOUNT_CREATE_TOO_MANY",
+		},
+		{
+			name:     "TecXCHAIN_BAD_CLAIM_ID",
+			txResult: TecXCHAIN_BAD_CLAIM_ID,
+			expected: "tecXCHAIN_BAD_CLAIM_ID",
+		},
+		{
+			name:     "TecXCHAIN_BAD_PUBLIC_KEY_ACCOUNT_PAIR",
+			txResult: TecXCHAIN_BAD_PUBLIC_KEY_ACCOUNT_PAIR,
+			expected: "tecXCHAIN_BAD_PUBLIC_KEY_ACCOUNT_PAIR",
+		},
+		{
+			name:     "TecXCHAIN_BAD_TRANSFER_ISSUE",
+			txResult: TecXCHAIN_BAD_TRANSFER_ISSUE,
+			expected: "tecXCHAIN_BAD_TRANSFER_ISSUE",
+		},
+		{
+			name:     "TecXCHAIN_CLAIM_NO_QUORUM",
+			txResult: TecXCHAIN_CLAIM_NO_QUORUM,
+			expected: "tecXCHAIN_CLAIM_NO_QUORUM",
+		},
+		{
+			name:     "TecXCHAIN_CREATE_ACCOUNT_DISABLED",
+			txResult: TecXCHAIN_CREATE_ACCOUNT_DISABLED,
+			expected: "tecXCHAIN_CREATE_ACCOUNT_DISABLED",
+		},
+		{
+			name:     "TecXCHAIN_CREATE_ACCOUNT_NONXRP_ISSUE",
+			txResult: TecXCHAIN_CREATE_ACCOUNT_NONXRP_ISSUE,
+			expected: "tecXCHAIN_CREATE_ACCOUNT_NONXRP_ISSUE",
+		},
+		{
+			name:     "TecXCHAIN_INSUFF_CREATE_AMOUNT",
+			txResult: TecXCHAIN_INSUFF_CREATE_AMOUNT,
+			expected: "tecXCHAIN_INSUFF_CREATE_AMOUNT",
+		},
+		{
+			name:     "TecXCHAIN_NO_CLAIM_ID",
+			txResult: TecXCHAIN_NO_CLAIM_ID,
+			expected: "tecXCHAIN_NO_CLAIM_ID",
+		},
+		{
+			name:     "TecXCHAIN_NO_SIGNERS_LIST",
+			txResult: TecXCHAIN_NO_SIGNERS_LIST,
+			expected: "tecXCHAIN_NO_SIGNERS_LIST",
+		},
+		{
+			name:     "TecXCHAIN_PAYMENT_FAILED",
+			txResult: TecXCHAIN_PAYMENT_FAILED,
+			expected: "tecXCHAIN_PAYMENT_FAILED",
+		},
+		{
+			name:     "TecXCHAIN_PROOF_UNKNOWN_KEY",
+			txResult: TecXCHAIN_PROOF_UNKNOWN_KEY,
+			expected: "tecXCHAIN_PROOF_UNKNOWN_KEY",
+		},
+		{
+			name:     "TecXCHAIN_REWARD_MISMATCH",
+			txResult: TecXCHAIN_REWARD_MISMATCH,
+			expected: "tecXCHAIN_REWARD_MISMATCH",
+		},
+		{
+			name:     "TecXCHAIN_SELF_COMMIT",
+			txResult: TecXCHAIN_SELF_COMMIT,
+			expected: "tecXCHAIN_SELF_COMMIT",
+		},
+		{
+			name:     "TecXCHAIN_SENDING_ACCOUNT_MISMATCH",
+			txResult: TecXCHAIN_SENDING_ACCOUNT_MISMATCH,
+			expected: "tecXCHAIN_SENDING_ACCOUNT_MISMATCH",
+		},
+		{
+			name:     "TecXCHAIN_WRONG_CHAIN",
+			txResult: TecXCHAIN_WRONG_CHAIN,
+			expected: "tecXCHAIN_WRONG_CHAIN",
+		},
 
 		// Tef Codes
 		{
@@ -390,6 +551,21 @@ func TestTxResult_String(t *testing.T) {
 			txResult: TefWRONG_PRIOR,
 			expected: "tefWRONG_PRIOR",
 		},
+		{
+			name:     "TefBAD_PATH_COUNT",
+			txResult: TefBAD_PATH_COUNT,
+			expected: "tefBAD_PATH_COUNT",
+		},
+		{
+			name:     "TefINVALID_LEDGER_FIX_TYPE",
+			txResult: TefINVALID_LEDGER_FIX_TYPE,
+			expected: "tefINVALID_LEDGER_FIX_TYPE",
+		},
+		{
+			name:     "TefNO_DST_PARTIAL",
+			txResult: TefNO_DST_PARTIAL,
+			expected: "tefNO_DST_PARTIAL",
+		},
 		// Tel Codes
 		{
 			name:     "TelBAD_DOMAIN",
@@ -470,6 +646,11 @@ func TestTxResult_String(t *testing.T) {
 			name:     "TelWRONG_NETWORK",
 			txResult: TelWRONG_NETWORK,
 			expected: "telWRONG_NETWORK",
+		},
+		{
+			name:     "TelENV_RPC_FAILED",
+			txResult: TelENV_RPC_FAILED,
+			expected: "telENV_RPC_FAILED",
 		},
 
 		// Tem Codes
@@ -658,6 +839,91 @@ func TestTxResult_String(t *testing.T) {
 			txResult: TemDISABLED,
 			expected: "temDISABLED",
 		},
+		{
+			name:     "TemARRAY_EMPTY",
+			txResult: TemARRAY_EMPTY,
+			expected: "temARRAY_EMPTY",
+		},
+		{
+			name:     "TemARRAY_TOO_LARGE",
+			txResult: TemARRAY_TOO_LARGE,
+			expected: "temARRAY_TOO_LARGE",
+		},
+		{
+			name:     "TemBAD_CIPHERTEXT",
+			txResult: TemBAD_CIPHERTEXT,
+			expected: "temBAD_CIPHERTEXT",
+		},
+		{
+			name:     "TemBAD_MPT",
+			txResult: TemBAD_MPT,
+			expected: "temBAD_MPT",
+		},
+		{
+			name:     "TemBAD_REGKEY",
+			txResult: TemBAD_REGKEY,
+			expected: "temBAD_REGKEY",
+		},
+		{
+			name:     "TemBAD_TICK_SIZE",
+			txResult: TemBAD_TICK_SIZE,
+			expected: "temBAD_TICK_SIZE",
+		},
+		{
+			name:     "TemBAD_TRANSFER_FEE",
+			txResult: TemBAD_TRANSFER_FEE,
+			expected: "temBAD_TRANSFER_FEE",
+		},
+		{
+			name:     "TemEMPTY_DID",
+			txResult: TemEMPTY_DID,
+			expected: "temEMPTY_DID",
+		},
+		{
+			name:     "TemINVALID_ACCOUNT_ID",
+			txResult: TemINVALID_ACCOUNT_ID,
+			expected: "temINVALID_ACCOUNT_ID",
+		},
+		{
+			name:     "TemINVALID_INNER_BATCH",
+			txResult: TemINVALID_INNER_BATCH,
+			expected: "temINVALID_INNER_BATCH",
+		},
+		{
+			name:     "TemSEQ_AND_TICKET",
+			txResult: TemSEQ_AND_TICKET,
+			expected: "temSEQ_AND_TICKET",
+		},
+		{
+			name:     "TemXCHAIN_BAD_PROOF",
+			txResult: TemXCHAIN_BAD_PROOF,
+			expected: "temXCHAIN_BAD_PROOF",
+		},
+		{
+			name:     "TemXCHAIN_BRIDGE_BAD_ISSUES",
+			txResult: TemXCHAIN_BRIDGE_BAD_ISSUES,
+			expected: "temXCHAIN_BRIDGE_BAD_ISSUES",
+		},
+		{
+			name:     "TemXCHAIN_BRIDGE_BAD_MIN_ACCOUNT_CREATE_AMOUNT",
+			txResult: TemXCHAIN_BRIDGE_BAD_MIN_ACCOUNT_CREATE_AMOUNT,
+			expected: "temXCHAIN_BRIDGE_BAD_MIN_ACCOUNT_CREATE_AMOUNT",
+		},
+		{
+			name:     "TemXCHAIN_BRIDGE_BAD_REWARD_AMOUNT",
+			txResult: TemXCHAIN_BRIDGE_BAD_REWARD_AMOUNT,
+			expected: "temXCHAIN_BRIDGE_BAD_REWARD_AMOUNT",
+		},
+		{
+			name:     "TemXCHAIN_BRIDGE_NONDOOR_OWNER",
+			txResult: TemXCHAIN_BRIDGE_NONDOOR_OWNER,
+			expected: "temXCHAIN_BRIDGE_NONDOOR_OWNER",
+		},
+		{
+			name:     "TemXCHAIN_EQUAL_DOOR_ACCOUNTS",
+			txResult: TemXCHAIN_EQUAL_DOOR_ACCOUNTS,
+			expected: "temXCHAIN_EQUAL_DOOR_ACCOUNTS",
+		},
 
 		// Ter codes
 		{
@@ -730,6 +996,26 @@ func TestTxResult_String(t *testing.T) {
 			txResult: TerSUBMITTED,
 			expected: "terSUBMITTED",
 		},
+		{
+			name:     "TerADDRESS_COLLISION",
+			txResult: TerADDRESS_COLLISION,
+			expected: "terADDRESS_COLLISION",
+		},
+		{
+			name:     "TerLOCKED",
+			txResult: TerLOCKED,
+			expected: "terLOCKED",
+		},
+		{
+			name:     "TerNO_DELEGATE_PERMISSION",
+			txResult: TerNO_DELEGATE_PERMISSION,
+			expected: "terNO_DELEGATE_PERMISSION",
+		},
+		{
+			name:     "TerNO_PERMISSION",
+			txResult: TerNO_PERMISSION,
+			expected: "terNO_PERMISSION",
+		},
 		// Tes codes
 		{
 			name:     "TesSUCCESS",
@@ -742,5 +1028,65 @@ func TestTxResult_String(t *testing.T) {
 			result := test.txResult.String()
 			require.Equal(t, test.expected, result)
 		})
+	}
+}
+
+func TestTxResult_DefinitionsParity(t *testing.T) {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "results.go", nil, 0)
+	require.NoError(t, err)
+
+	declared := make(map[string]string)
+	for _, decl := range file.Decls {
+		genDecl, ok := decl.(*ast.GenDecl)
+		if !ok || genDecl.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range genDecl.Specs {
+			vs, ok := spec.(*ast.ValueSpec)
+			if !ok {
+				continue
+			}
+			ident, ok := vs.Type.(*ast.Ident)
+			if !ok || ident.Name != "TxResult" {
+				continue
+			}
+			for i, name := range vs.Names {
+				lit, ok := vs.Values[i].(*ast.BasicLit)
+				require.True(t, ok, "constant %s must be a string literal", name.Name)
+				val, err := strconv.Unquote(lit.Value)
+				require.NoError(t, err)
+				_, duplicate := declared[val]
+				require.False(t, duplicate, "duplicate TxResult string %q", val)
+				declared[val] = name.Name
+				require.Equal(t, strings.ToUpper(val[:1])+val[1:], name.Name)
+			}
+		}
+	}
+
+	defsResults := definitions.Get().TransactionResults
+	require.NotEmpty(t, defsResults)
+
+	for resultName := range defsResults {
+		constName, ok := declared[resultName]
+		require.True(t, ok, "definitions.json TRANSACTION_RESULTS entry %q is missing from results.go", resultName)
+		require.Equal(t, strings.ToUpper(resultName[:1])+resultName[1:], constName)
+	}
+
+	// Preserve existing Go-only constants for backwards compatibility.
+	legacyGoOnly := map[string]bool{
+		"tecAMM_UNFUNDED":       true,
+		"temBAD_AUTH_MASTER":    true,
+		"temREDUNDANT_SEND_MAX": true,
+		"terSUBMITTED":          true,
+	}
+	for legacy := range legacyGoOnly {
+		_, ok := declared[legacy]
+		require.True(t, ok, "legacy Go-only constant %q must not be removed", legacy)
+	}
+	for val := range declared {
+		if _, inDefs := defsResults[val]; !inDefs {
+			require.True(t, legacyGoOnly[val], "unexpected constant %q not in definitions.json", val)
+		}
 	}
 }

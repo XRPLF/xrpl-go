@@ -3,6 +3,7 @@ package websocket
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"testing"
 	"time"
 
@@ -123,21 +124,22 @@ func TestClientSubmitOptionsAndCallerOwnership(t *testing.T) {
 func TestClientSubmitRejectsInvalidSignedForms(t *testing.T) {
 	cl := NewClient(*NewClientConfig())
 	tests := []struct {
-		name string
-		tx   transaction.FlatTransaction
+		name    string
+		tx      transaction.FlatTransaction
+		wantErr error
 	}{
-		{name: "partial single-sign", tx: transaction.FlatTransaction{"TransactionType": "Payment", "SigningPubKey": "AABB"}},
-		{name: "malformed multisign", tx: transaction.FlatTransaction{"TransactionType": "Payment", "Signers": []any{"invalid"}}},
-		{name: "inner Batch cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": "Payment", "Flags": uint32(0x40000000), "SigningPubKey": ""}},
-		{name: "EnableAmendment cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": transaction.EnableAmendmentTx.String(), "SigningPubKey": ""}},
-		{name: "SetFee cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": transaction.SetFeeTx.String(), "SigningPubKey": ""}},
-		{name: "UNLModify cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": transaction.UNLModifyTx.String(), "SigningPubKey": ""}},
+		{name: "partial single-sign", tx: transaction.FlatTransaction{"TransactionType": "Payment", "SigningPubKey": "AABB"}, wantErr: ErrInvalidSignedTransaction},
+		{name: "malformed multisign", tx: transaction.FlatTransaction{"TransactionType": "Payment", "Signers": []any{"invalid"}}, wantErr: ErrInvalidSignedTransaction},
+		{name: "inner Batch cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": "Payment", "Flags": uint32(0x40000000), "SigningPubKey": ""}, wantErr: ErrInvalidSignedTransaction},
+		{name: "EnableAmendment cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": transaction.EnableAmendmentTx.String(), "SigningPubKey": ""}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "SetFee cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": transaction.SetFeeTx.String(), "SigningPubKey": ""}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "UNLModify cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": transaction.UNLModifyTx.String(), "SigningPubKey": ""}, wantErr: ErrPseudoTransactionNotSubmittable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			require.NotPanics(t, func() {
 				_, err := cl.SubmitTx(tt.tx, nil)
-				require.ErrorIs(t, err, ErrInvalidSignedTransaction)
+				require.ErrorIs(t, err, tt.wantErr)
 			})
 		})
 	}
@@ -653,4 +655,189 @@ func TestClientAutofillNormalizesSponsorAddresses(t *testing.T) {
 			require.Equal(t, "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", tx[field])
 		})
 	}
+}
+
+func TestClientSubmitRejectsPseudoTransactions(t *testing.T) {
+	signer, err := wallet.FromSeed("sEdSuqBPSQaood2DmNYVkwWTn1oQTj2", "")
+	require.NoError(t, err)
+
+	baseFeeDrops := transactiontypes.XRPCurrencyAmount(10)
+	reserveBaseDrops := transactiontypes.XRPCurrencyAmount(10000000)
+	reserveIncDrops := transactiontypes.XRPCurrencyAmount(2000000)
+
+	pseudoTxs := []struct {
+		name string
+		tx   transaction.FlatTransaction
+	}{
+		{
+			name: "EnableAmendment",
+			tx: (&transaction.EnableAmendment{
+				BaseTx:         transaction.BaseTx{Account: "rrrrrrrrrrrrrrrrrrrrrhoLvTp", TransactionType: transaction.EnableAmendmentTx},
+				Amendment:      "AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E",
+				LedgerSequence: 84206081,
+			}).Flatten(),
+		},
+		{
+			name: "SetFee",
+			tx: (&transaction.SetFee{
+				BaseTx:                transaction.BaseTx{Account: "rrrrrrrrrrrrrrrrrrrrrhoLvTp", TransactionType: transaction.SetFeeTx},
+				LedgerSequence:        86000000,
+				BaseFeeDrops:          &baseFeeDrops,
+				ReserveBaseDrops:      &reserveBaseDrops,
+				ReserveIncrementDrops: &reserveIncDrops,
+			}).Flatten(),
+		},
+		{
+			name: "UNLModify",
+			tx: (&transaction.UNLModify{
+				BaseTx:             transaction.BaseTx{Account: "", TransactionType: transaction.UNLModifyTx},
+				LedgerSequence:     67850752,
+				UNLModifyDisabling: 1,
+				UNLModifyValidator: "EDB6FC8E803EE8EDC2793F1EC917B2EE41D35255618DEB91D3F9B1FC89B75D4539",
+			}).Flatten(),
+		},
+	}
+
+	for _, tc := range pseudoTxs {
+		t.Run(tc.name, func(t *testing.T) {
+			blob, err := binarycodec.Encode(tc.tx)
+			require.NoError(t, err)
+
+			cl, seen, cleanup := setupWSSubmitCapture(t)
+			defer cleanup()
+
+			_, err = cl.SubmitTx(tc.tx, &wstypes.SubmitOptions{Autofill: true, Wallet: &signer})
+			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+
+			_, err = cl.SubmitTxAndWait(tc.tx, &wstypes.SubmitOptions{Autofill: true, Wallet: &signer})
+			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+
+			_, err = cl.SubmitTxBlob(blob, false)
+			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+
+			_, err = cl.SubmitTxBlobAndWait(blob, false)
+			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+
+			_, err = cl.SubmitMultisigned(blob, false)
+			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+
+			autofillTx := maps.Clone(tc.tx)
+			err = cl.Autofill(&autofillTx)
+			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+			require.Equal(t, tc.tx, autofillTx)
+
+			err = cl.AutofillMultisigned(&autofillTx, 2)
+			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+			require.Equal(t, tc.tx, autofillTx)
+
+			require.Empty(t, seen, "pseudo-transaction submission must fail locally before any WebSocket call")
+		})
+	}
+
+	t.Run("numeric pseudo-transaction types and Batch inner rejected before autofill", func(t *testing.T) {
+		cl, seen, cleanup := setupWSSubmitCapture(t)
+		defer cleanup()
+		numericCases := []transaction.FlatTransaction{
+			{"TransactionType": 100, "Account": "rrrrrrrrrrrrrrrrrrrrrhoLvTp"},
+			{"TransactionType": uint16(101), "Account": "rrrrrrrrrrrrrrrrrrrrrhoLvTp"},
+			{"TransactionType": float64(102), "Account": ""},
+			{"TransactionType": json.Number("100"), "Account": "rrrrrrrrrrrrrrrrrrrrrhoLvTp"},
+			{
+				"TransactionType": "Batch",
+				"Account":         signer.ClassicAddress.String(),
+				"RawTransactions": []map[string]any{
+					{"RawTransaction": map[string]any{"TransactionType": 100, "Account": "rrrrrrrrrrrrrrrrrrrrrhoLvTp", "Flags": uint32(0x40000000)}},
+					{"RawTransaction": map[string]any{"TransactionType": "Payment", "Account": signer.ClassicAddress.String(), "Flags": uint32(0x40000000)}},
+				},
+			},
+		}
+		for _, tx := range numericCases {
+			_, err := cl.SubmitTx(tx, &wstypes.SubmitOptions{Autofill: true, Wallet: &signer})
+			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+
+			autofillTx := maps.Clone(tx)
+			err = cl.Autofill(&autofillTx)
+			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+
+			err = cl.AutofillMultisigned(&autofillTx, 2)
+			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+		}
+		require.Empty(t, seen)
+	})
+
+	t.Run("signed, multisigned, and Batch blobs carrying pseudo-transactions rejected locally", func(t *testing.T) {
+		cl, seen, cleanup := setupWSSubmitCapture(t)
+		defer cleanup()
+
+		signedPseudo := maps.Clone(pseudoTxs[0].tx)
+		signedPseudo["LastLedgerSequence"] = uint32(90000000)
+		signedPseudo["SigningPubKey"] = signer.PublicKey
+		signedPseudo["TxnSignature"] = "AABBCCDD"
+		signedPseudoBlob, err := binarycodec.Encode(signedPseudo)
+		require.NoError(t, err)
+
+		multisignedPseudo := maps.Clone(pseudoTxs[0].tx)
+		multisignedPseudo["LastLedgerSequence"] = uint32(90000000)
+		multisignedPseudo["SigningPubKey"] = ""
+		multisignedPseudo["Signers"] = []any{
+			map[string]any{
+				"Signer": map[string]any{
+					"Account":       signer.ClassicAddress.String(),
+					"SigningPubKey": signer.PublicKey,
+					"TxnSignature":  "AABBCCDD",
+				},
+			},
+		}
+		multisignedPseudoBlob, err := binarycodec.Encode(multisignedPseudo)
+		require.NoError(t, err)
+
+		batchWithPseudo := map[string]any{
+			"TransactionType":    "Batch",
+			"Account":            signer.ClassicAddress.String(),
+			"Fee":                "30",
+			"Flags":              uint32(0x00010000),
+			"Sequence":           uint32(1),
+			"LastLedgerSequence": uint32(90000000),
+			"SigningPubKey":      signer.PublicKey,
+			"TxnSignature":       "AABBCCDD",
+			"RawTransactions": []any{
+				map[string]any{
+					"RawTransaction": map[string]any{
+						"TransactionType": "EnableAmendment",
+						"Account":         "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+						"Amendment":       "AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E",
+						"LedgerSequence":  uint32(84206081),
+						"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+						"Fee":             "0",
+						"Sequence":        uint32(0),
+						"SigningPubKey":   "",
+					},
+				},
+				map[string]any{
+					"RawTransaction": map[string]any{
+						"TransactionType": "Payment",
+						"Account":         signer.ClassicAddress.String(),
+						"Destination":     "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+						"Amount":          "1000000",
+						"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+						"Fee":             "0",
+						"Sequence":        uint32(2),
+						"SigningPubKey":   "",
+					},
+				},
+			},
+		}
+		batchBlob, err := binarycodec.Encode(batchWithPseudo)
+		require.NoError(t, err)
+
+		for _, blob := range []string{signedPseudoBlob, multisignedPseudoBlob, batchBlob} {
+			_, err = cl.SubmitTxBlob(blob, false)
+			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+			_, err = cl.SubmitTxBlobAndWait(blob, false)
+			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+			_, err = cl.SubmitMultisigned(blob, false)
+			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+		}
+		require.Empty(t, seen)
+	})
 }

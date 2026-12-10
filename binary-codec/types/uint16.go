@@ -12,7 +12,11 @@ import (
 )
 
 // UInt16 represents a 16-bit unsigned integer.
-type UInt16 struct{}
+type UInt16 struct {
+	definitions *definitions.Definitions
+}
+
+var _ fieldAwareEncoder = (*UInt16)(nil)
 
 // checkRange validates that a value fits within the uint16 range (0-65535).
 func (u *UInt16) checkRange(value int64) error {
@@ -27,16 +31,43 @@ func (u *UInt16) checkRange(value int64) error {
 // The method returns an error when the name does not have a corresponding type code.
 func (u *UInt16) FromJSON(value any) ([]byte, error) {
 	if stringValue, ok := typecheck.ToString(value); ok {
-		tc, err := definitions.Get().GetTransactionTypeCodeByTransactionTypeName(stringValue)
+		defs := resolveDefinitions(u.definitions)
+		tc, err := defs.GetTransactionTypeCodeByTransactionTypeName(stringValue)
 		if err != nil {
-			tc, err = definitions.Get().GetLedgerEntryTypeCodeByLedgerEntryTypeName(stringValue)
+			tc, err = defs.GetLedgerEntryTypeCodeByLedgerEntryTypeName(stringValue)
 			if err != nil {
 				return nil, err
 			}
 		}
 		value = int(tc)
 	}
+	return u.encodeNumeric(value)
+}
 
+func (u *UInt16) fromJSONForField(value any, fieldName string) ([]byte, error) {
+	if stringValue, ok := typecheck.ToString(value); ok {
+		defs := resolveDefinitions(u.definitions)
+		switch fieldName {
+		case "TransactionType":
+			tc, err := defs.GetTransactionTypeCodeByTransactionTypeName(stringValue)
+			if err != nil {
+				return nil, err
+			}
+			value = int(tc)
+		case "LedgerEntryType":
+			tc, err := defs.GetLedgerEntryTypeCodeByLedgerEntryTypeName(stringValue)
+			if err != nil {
+				return nil, err
+			}
+			value = int(tc)
+		default:
+			return nil, ErrUInt16OutOfRange
+		}
+	}
+	return u.encodeNumeric(value)
+}
+
+func (u *UInt16) encodeNumeric(value any) ([]byte, error) {
 	var int64Value int64
 
 	switch v := value.(type) {
