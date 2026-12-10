@@ -93,7 +93,7 @@ func (c *Clawback) Validate() (bool, error) {
 			return false, ErrClawbackHolderNotAllowed
 		}
 
-		// IsIssuedCurrency verified Issuer decodes; Issuer has no companion tag field, so a tagged X-address cannot be used.
+		// IsIssuedCurrency verified Issuer decodes. Issuer has no companion tag field, so a tagged X-address cannot be used.
 		issuerID, hasTag, _ := decodeAddressAccountID(amount.Issuer)
 		if hasTag {
 			return false, ErrClawbackInvalidAmount
