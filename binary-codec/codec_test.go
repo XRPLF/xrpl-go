@@ -3,6 +3,8 @@ package binarycodec
 import (
 	"encoding/json"
 	"errors"
+	"math"
+	"strings"
 	"testing"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
@@ -919,6 +921,8 @@ func TestEncodeForMultisigningDoesNotMutateInput(t *testing.T) {
 }
 
 func TestEncodeForSigningClaim(t *testing.T) {
+	const channel = "43904CBFCDCEC530B4037871F86EE90BF799DF8D2E0EA564BC8A3F332E4F5FB1"
+
 	tt := []struct {
 		description string
 		input       map[string]any
@@ -928,27 +932,279 @@ func TestEncodeForSigningClaim(t *testing.T) {
 		{
 			description: "successfully encode claim",
 			input: map[string]any{
-				"Channel": "43904CBFCDCEC530B4037871F86EE90BF799DF8D2E0EA564BC8A3F332E4F5FB1",
+				"Channel": channel,
 				"Amount":  "1000",
 			},
-			output:      "434C4D0043904CBFCDCEC530B4037871F86EE90BF799DF8D2E0EA564BC8A3F332E4F5FB100000000000003E8",
-			expectedErr: nil,
+			output: "434C4D00" + channel + "00000000000003E8",
+		},
+		{
+			description: "successfully encode claim with zero amount",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  "0",
+			},
+			output: "434C4D00" + channel + "0000000000000000",
+		},
+		{
+			description: "successfully encode claim with amount >= 2^56 (1e17 drops)",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  "100000000000000000",
+			},
+			output: "434C4D00" + channel + "016345785D8A0000",
+		},
+		{
+			description: "successfully encode claim with amount equal to 2^56",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  "72057594037927936",
+			},
+			output: "434C4D00" + channel + "0100000000000000",
+		},
+		{
+			description: "successfully encode claim containing inner 0x40 byte",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  "18014398509481984",
+			},
+			output: "434C4D00" + channel + "0040000000000000",
+		},
+		{
+			description: "successfully encode claim with max uint64 amount",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  "18446744073709551615",
+			},
+			output: "434C4D00" + channel + "FFFFFFFFFFFFFFFF",
+		},
+		{
+			description: "successfully encode claim with integer amount",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  1000,
+			},
+			output: "434C4D00" + channel + "00000000000003E8",
+		},
+		{
+			description: "successfully encode claim with uint64 max amount",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  uint64(math.MaxUint64),
+			},
+			output: "434C4D00" + channel + "FFFFFFFFFFFFFFFF",
+		},
+		{
+			description: "successfully encode claim with json.Number amount",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  json.Number("1000"),
+			},
+			output: "434C4D00" + channel + "00000000000003E8",
+		},
+		{
+			description: "successfully encode claim with safe float64 integer amount",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  float64(1000),
+			},
+			output: "434C4D00" + channel + "00000000000003E8",
 		},
 		{
 			description: "fail to encode claim - no channel",
 			input: map[string]any{
 				"Amount": "1000",
 			},
-			output:      "",
 			expectedErr: ErrSigningClaimFieldNotFound,
 		},
 		{
 			description: "fail to encode claim - no amount",
 			input: map[string]any{
-				"Channel": "43904CBFCDCEC530B4037871F86EE90BF799DF8D2E0EA564BC8A3F332E4F5FB1",
+				"Channel": channel,
 			},
-			output:      "",
 			expectedErr: ErrSigningClaimFieldNotFound,
+		},
+		{
+			description: "fail to encode claim - IOU amount map",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount": map[string]any{
+					"currency": "USD",
+					"issuer":   "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+					"value":    "10",
+				},
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - MPT amount map",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount": map[string]any{
+					"mpt_issuance_id": "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+					"value":           "10",
+				},
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - uint64 overflow (2^64)",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  "18446744073709551616",
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - uint64 overflow (2^64 + 5)",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  "18446744073709551621",
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - negative string",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  "-1",
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - negative zero string",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  "-0",
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - leading plus",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  "+10",
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - empty string",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  "",
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - whitespace",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  " 5 ",
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - hex string",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  "0x10",
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - decimal string",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  "1.5",
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - scientific notation string",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  "1e3",
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - negative int",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  -1,
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - negative int64",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  int64(-1),
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - fractional float64",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  1.5,
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - negative float64",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  float64(-1),
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - float64 exceeding max safe integer",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  float64(1 << 53),
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - float64 NaN",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  math.NaN(),
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - float64 Inf",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  math.Inf(1),
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - negative json.Number",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  json.Number("-1"),
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - overflowing json.Number",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  json.Number("18446744073709551616"),
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
+		},
+		{
+			description: "fail to encode claim - boolean amount",
+			input: map[string]any{
+				"Channel": channel,
+				"Amount":  true,
+			},
+			expectedErr: ErrInvalidSigningClaimAmount,
 		},
 	}
 
@@ -957,7 +1213,7 @@ func TestEncodeForSigningClaim(t *testing.T) {
 			got, err := EncodeForSigningClaim(tc.input)
 
 			if tc.expectedErr != nil {
-				require.EqualError(t, err, tc.expectedErr.Error())
+				require.ErrorIs(t, err, tc.expectedErr)
 				require.Empty(t, got)
 			} else {
 				require.NoError(t, err)
@@ -965,6 +1221,140 @@ func TestEncodeForSigningClaim(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMPTPathHopEncodeDecode(t *testing.T) {
+	const (
+		account   = "rsjFqp7jgizfFrfJRmAr7TQXY8E78TFFxr"
+		hopIssuer = "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe"
+	)
+	mptID := "00000001" + strings.Repeat("AA", 20)
+
+	_, hopIssuerBytes, err := addresscodec.DecodeClassicAddressToAccountID(hopIssuer)
+	require.NoError(t, err)
+	hopIssuerHex := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(
+		func() string {
+			const hexDigits = "0123456789ABCDEF"
+			out := make([]byte, len(hopIssuerBytes)*2)
+			for i, b := range hopIssuerBytes {
+				out[i*2] = hexDigits[b>>4]
+				out[i*2+1] = hexDigits[b&0x0F]
+			}
+			return string(out)
+		}(),
+	), " ", ""))
+	matchingMPTID := "00000001" + hopIssuerHex
+
+	baseTx := func(paths []any) map[string]any {
+		return map[string]any{
+			"TransactionType": "Payment",
+			"Account":         account,
+			"Destination":     hopIssuer,
+			"Amount": map[string]any{
+				"currency": "USD",
+				"issuer":   hopIssuer,
+				"value":    "1",
+			},
+			"Sequence":      uint32(1),
+			"Fee":           "12",
+			"SigningPubKey": "",
+			"Flags":         uint32(0),
+			"Paths":         paths,
+		}
+	}
+
+	t.Run("round-trips an MPT path hop", func(t *testing.T) {
+		encoded, err := Encode(baseTx([]any{[]any{map[string]any{"mpt_issuance_id": mptID}}}))
+		require.NoError(t, err)
+
+		decoded, err := Decode(encoded)
+		require.NoError(t, err)
+		require.Equal(t, account, decoded["Account"])
+		require.Equal(t, []any{
+			[]any{
+				map[string]any{
+					"mpt_issuance_id": mptID,
+					"type":            64,
+					"type_hex":        "0000000000000040",
+				},
+			},
+		}, decoded["Paths"])
+	})
+
+	t.Run("round-trips an MPT path hop with matching issuer", func(t *testing.T) {
+		encoded, err := Encode(baseTx([]any{[]any{map[string]any{
+			"mpt_issuance_id": matchingMPTID,
+			"issuer":          hopIssuer,
+		}}}))
+		require.NoError(t, err)
+
+		decoded, err := Decode(encoded)
+		require.NoError(t, err)
+		require.Equal(t, []any{
+			[]any{
+				map[string]any{
+					"mpt_issuance_id": matchingMPTID,
+					"issuer":          hopIssuer,
+					"type":            96,
+					"type_hex":        "0000000000000060",
+				},
+			},
+		}, decoded["Paths"])
+	})
+
+	t.Run("rejects MPT path hop with mismatched issuer", func(t *testing.T) {
+		_, err := Encode(baseTx([]any{[]any{map[string]any{
+			"mpt_issuance_id": mptID,
+			"issuer":          hopIssuer,
+		}}}))
+		require.ErrorIs(t, err, types.ErrInvalidPathSet)
+	})
+
+	t.Run("rejects hop with both currency and mpt_issuance_id", func(t *testing.T) {
+		_, err := Encode(baseTx([]any{[]any{map[string]any{
+			"currency":        "USD",
+			"mpt_issuance_id": mptID,
+		}}}))
+		require.ErrorIs(t, err, types.ErrInvalidPathSet)
+	})
+
+	t.Run("rejects empty path hop", func(t *testing.T) {
+		_, err := Encode(baseTx([]any{[]any{
+			map[string]any{"account": hopIssuer},
+			map[string]any{},
+		}}))
+		require.ErrorIs(t, err, types.ErrInvalidPathSet)
+	})
+
+	t.Run("rejects decoding a path hop type byte with an unknown bit set", func(t *testing.T) {
+		blob, err := Encode(baseTx([]any{[]any{map[string]any{"account": hopIssuer}}}))
+		require.NoError(t, err)
+
+		hop := "01" + hopIssuerHex
+		idx := strings.Index(blob, hop)
+		require.Positive(t, idx)
+		invalid := blob[:idx] + "80" + blob[idx+len(hop):]
+
+		_, err = Decode(invalid)
+		require.ErrorIs(t, err, types.ErrInvalidPathSet)
+	})
+
+	t.Run("rejects decoding a PathSet missing the 0x00 terminator after an MPT hop", func(t *testing.T) {
+		// Field header 0112 = Paths (type 18, field 1), followed by 0x40 + 24-byte MPT ID with no 0x00 terminator.
+		_, err := Decode("011240" + mptID)
+		require.ErrorIs(t, err, types.ErrInvalidPathSet)
+	})
+
+	t.Run("rejects decoding a PathSet with a truncated MPT issuance ID", func(t *testing.T) {
+		// Field header 0112 = Paths, followed by 0x40 and only 20 bytes instead of 24.
+		_, err := Decode("011240" + mptID[:40])
+		require.Error(t, err)
+	})
+}
+
+func TestUInt64FieldRejectsOutOfRangeNumericInput(t *testing.T) {
+	_, err := Encode(map[string]any{"HighNode": math.Pow(2, 64)})
+	require.ErrorIs(t, err, types.ErrInvalidUInt64String)
 }
 
 func TestEncodeForSigningDoesNotMutateInput(t *testing.T) {

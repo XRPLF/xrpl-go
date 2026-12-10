@@ -200,37 +200,53 @@ func IsMPTCurrency(input types.CurrencyAmount) (bool, error) {
 
 // IsPath checks if the given pathstep is valid.
 func IsPath(path []PathStep) (bool, error) {
+	prevWasMPT := false
 	for _, pathStep := range path {
-
 		hasAccount := pathStep.Account != ""
 		hasCurrency := pathStep.Currency != ""
 		hasIssuer := pathStep.Issuer != ""
+		hasMPT := pathStep.MPTIssuanceID != ""
+
+		// MPTs cannot ripple, so an MPT hop cannot be followed by a bare account or issuer hop (xrpld PaySteps.cpp).
+		if prevWasMPT && (hasAccount || (hasIssuer && !hasCurrency && !hasMPT)) {
+			return false, ErrInvalidPathStepCombination
+		}
 
 		/**
-		In summary, the following combination of fields are valid, optionally with type, type_hex, or both (but these two are deprecated):
+		In summary, the following combinations of fields are valid, optionally with type, type_hex, or both (but these two are deprecated):
 
 		- account by itself
 		- currency by itself
 		- currency and issuer as long as the currency is not XRP
 		- issuer by itself
+		- mpt_issuance_id by itself (with a non-zero embedded issuer AccountID)
+		- mpt_issuance_id and classic issuer matching the issuer embedded in mpt_issuance_id
 
-		Any other use of account, currency, and issuer fields in a path step is invalid.
+		Any other use of account, currency, issuer, and mpt_issuance_id fields in a path step is invalid.
 
 		https://xrpl.org/docs/concepts/tokens/fungible-tokens/paths#path-specifications
 		*/
 		switch {
-		case hasAccount && !hasCurrency && !hasIssuer:
-			return true, nil
-		case hasCurrency && !hasAccount && !hasIssuer:
-			return true, nil
-		case hasIssuer && !hasAccount && !hasCurrency:
-			return true, nil
-		case hasIssuer && hasCurrency && pathStep.Currency != currency.NativeCurrencySymbol:
-			return true, nil
+		case hasAccount && !hasCurrency && !hasIssuer && !hasMPT:
+		case hasCurrency && !hasAccount && !hasIssuer && !hasMPT:
+		case hasIssuer && !hasAccount && !hasCurrency && !hasMPT:
+		case hasIssuer && hasCurrency && !hasAccount && !hasMPT && pathStep.Currency != currency.NativeCurrencySymbol:
+		case hasMPT && !hasAccount && !hasCurrency:
+			issuerID, ok := mptIssuerAccountID(pathStep.MPTIssuanceID)
+			if !ok || addresscodec.IsZeroAccountID(issuerID) {
+				return false, ErrInvalidPathStepCombination
+			}
+			if hasIssuer {
+				_, classicIssuerID, err := addresscodec.DecodeClassicAddressToAccountID(pathStep.Issuer.String())
+				if err != nil || !bytes.Equal(issuerID, classicIssuerID) {
+					return false, ErrInvalidPathStepCombination
+				}
+			}
 		default:
 			return false, ErrInvalidPathStepCombination
 		}
 
+		prevWasMPT = hasMPT
 	}
 	return true, nil
 }

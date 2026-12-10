@@ -1,7 +1,9 @@
 package types
 
 import (
+	"encoding/hex"
 	"errors"
+	"strings"
 	"testing"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
@@ -126,6 +128,117 @@ func TestPathSet_FromJson(t *testing.T) {
 			},
 		},
 		{
+			name: "fail - mpt_issuance_id is not a string",
+			input: []any{
+				[]any{
+					map[string]any{"mpt_issuance_id": 123},
+				},
+			},
+			err: ErrInvalidPathSet,
+		},
+		{
+			name: "fail - invalid mpt_issuance_id length",
+			input: []any{
+				[]any{
+					map[string]any{"mpt_issuance_id": "00000001"},
+				},
+			},
+			err: ErrInvalidPathSet,
+			innerCheck: func(t *testing.T, err error) {
+				var lenErr *ErrInvalidHashLength
+				require.ErrorAs(t, err, &lenErr)
+				require.Equal(t, MPTIssuanceIDByteLength, lenErr.Expected)
+			},
+		},
+		{
+			name: "fail - invalid mpt_issuance_id hex",
+			input: []any{
+				[]any{
+					map[string]any{"mpt_issuance_id": "ZZZZ0001B5F762798A53D543A014CAF8B297CFF8F2F937E8"},
+				},
+			},
+			err: ErrInvalidPathSet,
+			innerCheck: func(t *testing.T, err error) {
+				var hexErr *ErrInvalidHexString
+				require.ErrorAs(t, err, &hexErr)
+			},
+		},
+		{
+			name: "fail - currency and mpt_issuance_id are mutually exclusive",
+			input: []any{
+				[]any{
+					map[string]any{
+						"currency":        "USD",
+						"mpt_issuance_id": "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+					},
+				},
+			},
+			err: ErrInvalidPathSet,
+		},
+		{
+			name: "fail - MPT path hop issuer mismatch",
+			input: []any{
+				[]any{
+					map[string]any{
+						"mpt_issuance_id": "00000001" + strings.Repeat("AA", 20),
+						"issuer":          "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+					},
+				},
+			},
+			err: ErrInvalidPathSet,
+		},
+		{
+			name: "pass - valid MPT path hop only",
+			input: []any{
+				[]any{
+					map[string]any{
+						"mpt_issuance_id": "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+					},
+				},
+			},
+			output: []byte{
+				0x40,
+				0x00, 0x00, 0x00, 0x01, 0xb5, 0xf7, 0x62, 0x79, 0x8a, 0x53, 0xd5, 0x43, 0xa0, 0x14, 0xca, 0xf8, 0xb2, 0x97, 0xcf, 0xf8, 0xf2, 0xf9, 0x37, 0xe8,
+				0x00,
+			},
+		},
+		{
+			name: "pass - valid MPT path hop with matching issuer",
+			input: []any{
+				[]any{
+					map[string]any{
+						"mpt_issuance_id": "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+						"issuer":          "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+					},
+				},
+			},
+			output: []byte{
+				0x60,
+				0x00, 0x00, 0x00, 0x01, 0xb5, 0xf7, 0x62, 0x79, 0x8a, 0x53, 0xd5, 0x43, 0xa0, 0x14, 0xca, 0xf8, 0xb2, 0x97, 0xcf, 0xf8, 0xf2, 0xf9, 0x37, 0xe8,
+				0xb5, 0xf7, 0x62, 0x79, 0x8a, 0x53, 0xd5, 0x43, 0xa0, 0x14, 0xca, 0xf8, 0xb2, 0x97, 0xcf, 0xf8, 0xf2, 0xf9, 0x37, 0xe8,
+				0x00,
+			},
+		},
+		{
+			name: "pass - valid account + MPT + matching issuer wire byte order",
+			input: []any{
+				[]any{
+					map[string]any{
+						"account":         "rDTXLQ7ZKZVKz33zJbHjgVShjsBnqMBhmN",
+						"mpt_issuance_id": "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+						"issuer":          "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+					},
+				},
+			},
+			output: []byte{
+				0x61,
+				0x88, 0xa5, 0xa5, 0x7c, 0x82, 0x9f, 0x40, 0xf2, 0x5e, 0xa8, 0x33, 0x85, 0xbb, 0xde, 0x6c, 0x3d, 0x8b, 0x4c, 0xa0, 0x82,
+				0x00, 0x00, 0x00, 0x01, 0xb5, 0xf7, 0x62, 0x79, 0x8a, 0x53, 0xd5, 0x43, 0xa0, 0x14, 0xca, 0xf8, 0xb2, 0x97, 0xcf, 0xf8, 0xf2, 0xf9, 0x37, 0xe8,
+				0xb5, 0xf7, 0x62, 0x79, 0x8a, 0x53, 0xd5, 0x43, 0xa0, 0x14, 0xca, 0xf8, 0xb2, 0x97, 0xcf, 0xf8, 0xf2, 0xf9, 0x37, 0xe8,
+				0x00,
+			},
+		},
+		{
 			name: "pass - valid path set",
 			input: []any{
 				[]any{
@@ -187,6 +300,107 @@ func TestPathSet_ToJson(t *testing.T) {
 			err: errors.New("read byte error"),
 		},
 		{
+			name: "pass - valid MPT path hop",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				raw, err := hex.DecodeString("4000000001B5F762798A53D543A014CAF8B297CFF8F2F937E800")
+				require.NoError(t, err)
+				return serdes.NewBinaryParser(raw, definitions.Get())
+			},
+			output: []any{
+				[]any{
+					map[string]any{
+						"mpt_issuance_id": "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+						"type":            64,
+						"type_hex":        "0000000000000040",
+					},
+				},
+			},
+		},
+		{
+			name: "pass - valid MPT path hop with issuer",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				raw, err := hex.DecodeString("6000000001B5F762798A53D543A014CAF8B297CFF8F2F937E8B5F762798A53D543A014CAF8B297CFF8F2F937E800")
+				require.NoError(t, err)
+				return serdes.NewBinaryParser(raw, definitions.Get())
+			},
+			output: []any{
+				[]any{
+					map[string]any{
+						"mpt_issuance_id": "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+						"issuer":          "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+						"type":            96,
+						"type_hex":        "0000000000000060",
+					},
+				},
+			},
+		},
+		{
+			name: "fail - unknown path hop type bit 0x80",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				return serdes.NewBinaryParser([]byte{0x80, 0x00}, definitions.Get())
+			},
+			err: ErrInvalidPathSet,
+		},
+		{
+			name: "fail - unknown path hop type bit 0x02",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				return serdes.NewBinaryParser([]byte{0x02, 0x00}, definitions.Get())
+			},
+			err: ErrInvalidPathSet,
+		},
+		{
+			name: "fail - both currency and MPT bits (0x50)",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				raw := append([]byte{0x50}, make([]byte, 44)...)
+				return serdes.NewBinaryParser(raw, definitions.Get())
+			},
+			err: ErrInvalidPathSet,
+		},
+		{
+			name: "fail - empty hop type byte after path separator",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				hop := "01B5F762798A53D543A014CAF8B297CFF8F2F937E8"
+				raw, err := hex.DecodeString(hop + "FF00" + hop + "00")
+				require.NoError(t, err)
+				return serdes.NewBinaryParser(raw, definitions.Get())
+			},
+			err: ErrInvalidPathSet,
+		},
+		{
+			name: "fail - leading pathset end byte 0x00",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				return serdes.NewBinaryParser([]byte{0x00}, definitions.Get())
+			},
+			err: ErrInvalidPathSet,
+		},
+		{
+			name: "fail - trailing path separator with no following path",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				raw, err := hex.DecodeString("01B5F762798A53D543A014CAF8B297CFF8F2F937E8FF")
+				require.NoError(t, err)
+				return serdes.NewBinaryParser(raw, definitions.Get())
+			},
+			err: ErrInvalidPathSet,
+		},
+		{
+			name: "fail - missing 0x00 terminator after MPT hop",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				raw, err := hex.DecodeString("4000000001B5F762798A53D543A014CAF8B297CFF8F2F937E8")
+				require.NoError(t, err)
+				return serdes.NewBinaryParser(raw, definitions.Get())
+			},
+			err: ErrInvalidPathSet,
+		},
+		{
+			name: "fail - truncated MPT issuance ID",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				raw, err := hex.DecodeString("4000000001B5F762798A53D543A014CAF8B297CFF8")
+				require.NoError(t, err)
+				return serdes.NewBinaryParser(raw, definitions.Get())
+			},
+			err: serdes.ErrParserOutOfBound,
+		},
+		{
 			name: "pass - valid path set",
 			malleate: func(t *testing.T) interfaces.BinaryParser {
 				return serdes.NewBinaryParser([]byte{0x31, 0xb5, 0xf7, 0x62, 0x79, 0x8a, 0x53, 0xd5, 0x43, 0xa0, 0x14, 0xca, 0xf8, 0xb2, 0x97, 0xcf, 0xf8, 0xf2, 0xf9, 0x37, 0xe8, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x55, 0x53, 0x44, 0x0, 0x0, 0x0, 0x0, 0x0, 0xb5, 0xf7, 0x62, 0x79, 0x8a, 0x53, 0xd5, 0x43, 0xa0, 0x14, 0xca, 0xf8, 0xb2, 0x97, 0xcf, 0xf8, 0xf2, 0xf9, 0x37, 0xe8, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0}, definitions.Get())
@@ -212,7 +426,9 @@ func TestPathSet_ToJson(t *testing.T) {
 			act, err := pathset.ToJSON(tc.malleate(t), DecodeContext{})
 			if tc.err != nil {
 				require.Error(t, err)
-				require.Equal(t, tc.err, err)
+				if !errors.Is(err, tc.err) {
+					require.Equal(t, tc.err, err)
+				}
 				return
 			}
 			require.NoError(t, err)
@@ -299,6 +515,13 @@ func TestIsPathStep(t *testing.T) {
 			expected: true,
 		},
 		{
+			description: "represents valid MPT path step",
+			input: map[string]any{
+				"mpt_issuance_id": "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+			},
+			expected: true,
+		},
+		{
 			description: "represents invalid path step",
 			input:       map[string]any{},
 			expected:    false,
@@ -336,6 +559,11 @@ func TestNewPathStep(t *testing.T) {
 			require.Equal(t, tc.expected, actual)
 		})
 	}
+
+	t.Run("fail - empty path step", func(t *testing.T) {
+		_, err := newPathStep(map[string]any{})
+		require.ErrorIs(t, err, ErrInvalidPathSet)
+	})
 }
 
 func TestNewPath(t *testing.T) {
