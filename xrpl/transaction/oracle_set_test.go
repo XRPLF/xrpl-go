@@ -42,10 +42,10 @@ func TestOracleSet_Flatten(t *testing.T) {
 					LastLedgerSequence: 3000000,
 				},
 				OracleDocumentID: 1,
-				Provider:         "Chainlink",
-				URI:              "https://example.com",
+				Provider:         "436861696E6C696E6B",
+				URI:              "68747470733A2F2F6578616D706C652E636F6D",
 				LastUpdateTime:   1715702400,
-				AssetClass:       "currency",
+				AssetClass:       "63757272656E6379",
 				PriceDataSeries: []ledger.PriceDataWrapper{
 					{
 						PriceData: ledger.PriceData{
@@ -64,10 +64,10 @@ func TestOracleSet_Flatten(t *testing.T) {
 				"Sequence":           uint32(1),
 				"LastLedgerSequence": uint32(3000000),
 				"OracleDocumentID":   uint32(1),
-				"Provider":           "Chainlink",
-				"URI":                "https://example.com",
+				"Provider":           "436861696E6C696E6B",
+				"URI":                "68747470733A2F2F6578616D706C652E636F6D",
 				"LastUpdateTime":     uint32(1715702400),
-				"AssetClass":         "currency",
+				"AssetClass":         "63757272656E6379",
 				"PriceDataSeries": []map[string]any{
 					{
 						"PriceData": map[string]any{
@@ -454,6 +454,9 @@ func TestOracleSet_Validate(t *testing.T) {
 					TransactionType: OracleSetTx,
 				},
 				LastUpdateTime: 946684799,
+				PriceDataSeries: []ledger.PriceDataWrapper{
+					{PriceData: ledger.PriceData{BaseAsset: "XRP", QuoteAsset: "USD", AssetPrice: ledger.AssetPrice(740), Scale: 3}},
+				},
 			},
 			expected: ErrOracleLastUpdateTimeInvalid,
 		},
@@ -463,6 +466,9 @@ func TestOracleSet_Validate(t *testing.T) {
 				BaseTx: BaseTx{
 					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
 					TransactionType: OracleSetTx,
+				},
+				PriceDataSeries: []ledger.PriceDataWrapper{
+					{PriceData: ledger.PriceData{BaseAsset: "XRP", QuoteAsset: "USD", AssetPrice: ledger.AssetPrice(740), Scale: 3}},
 				},
 			},
 			expected: ErrOracleLastUpdateTimeInvalid,

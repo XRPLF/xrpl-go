@@ -59,7 +59,7 @@ type OracleSet struct {
 	// This field is required when creating a new Oracle ledger entry, but is optional for updates.
 	Provider string `json:",omitempty"`
 	// (Optional) A Universal Resource Identifier to reference price data off-chain, as hex of
-	// 1 to 256 bytes. An empty string omits it.
+	// 1 to 256 bytes (up to 512 hex characters). An empty string omits it.
 	URI string `json:",omitempty"`
 	// (Variable) Describes the type of asset, such as "currency", "commodity", or "index", as hex
 	// of 1 to 16 bytes (up to 32 hex characters). An empty string omits it.
@@ -111,6 +111,7 @@ func (tx *OracleSet) Flatten() FlatTransaction {
 }
 
 // Validate checks OracleSet transaction fields and returns false with an error if invalid.
+// OracleDocumentID is always serialized and accepts the full uint32 range.
 func (tx *OracleSet) Validate() (bool, error) {
 	if ok, err := tx.BaseTx.Validate(); !ok {
 		return false, err
@@ -151,7 +152,7 @@ func (tx *OracleSet) Validate() (bool, error) {
 	return true, nil
 }
 
-// isHexBlobUpTo reports whether s is whole-byte hex of at most maxBytes bytes.
+// isHexBlobUpTo reports whether s is non-empty whole-byte hex of 1 to maxBytes bytes.
 func isHexBlobUpTo(s string, maxBytes int) bool {
 	return len(s) <= 2*maxBytes && typecheck.IsHexBlob(s)
 }
