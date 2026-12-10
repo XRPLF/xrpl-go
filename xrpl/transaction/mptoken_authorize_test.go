@@ -171,7 +171,7 @@ func TestMPTokenAuthorize_Validate(t *testing.T) {
 			valid, err := tt.tx.Validate()
 			if tt.wantErr {
 				require.Error(t, err)
-				require.Equal(t, tt.errMessage, err)
+				require.ErrorIs(t, err, tt.errMessage)
 				require.False(t, valid)
 			} else {
 				require.NoError(t, err)
