@@ -85,7 +85,7 @@ Configure the account's signer list and quorum on the ledger first. Autofill the
 
 ## Authorize a payment-channel claim
 
-`wallet.AuthorizeChannel(channelID, amount, w)` returns a claim signature. `amount` is in drops. This does not create a channel, submit a claim, or sign a Payment transaction.
+`wallet.AuthorizeChannel(channelID, amount, w)` returns a claim signature. `wallet.VerifyPaymentChannelClaim(channelID, amount, signature, publicKey)` verifies a claim signature offline against the channel's hex-encoded public key. `amount` is in drops. Neither function creates a channel, submits a claim, or signs a Payment transaction.
 
 This offline demonstration uses a temporary wallet and an illustrative channel ID. A real claim requires the signing key authorized for that channel:
 
@@ -110,7 +110,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	valid, err := wallet.VerifyPaymentChannelClaim(channelID, "1000000", signature, w.PublicKey)
+	if err != nil {
+		log.Fatal(err)
+	}
 	fmt.Println("Claim signature:", signature)
+	fmt.Println("Signature valid:", valid)
 }
 ```
 
