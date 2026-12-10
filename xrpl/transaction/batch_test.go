@@ -299,6 +299,28 @@ func TestBatch_Validate(t *testing.T) {
 			expected: true,
 		},
 		{
+			name: "pass - valid batch with LastLedgerSequence on inner transaction",
+			input: Batch{
+				BaseTx: BaseTx{
+					Account:         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+					TransactionType: BatchTx,
+					Fee:             types.XRPCurrencyAmount(12),
+					Flags:           TfAllOrNothing,
+				},
+				RawTransactions: []types.RawTransaction{
+					{
+						RawTransaction: func() FlatTransaction {
+							inner := paymentTx.Flatten()
+							inner["LastLedgerSequence"] = uint32(1000)
+							return inner
+						}(),
+					},
+					{RawTransaction: offerCreateTx.Flatten()},
+				},
+			},
+			expected: true,
+		},
+		{
 			name: "fail - empty raw transactions",
 			input: Batch{
 				BaseTx: BaseTx{

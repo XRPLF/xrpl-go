@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Raised the minimum Go version from 1.25.13 to 1.26.11 to fix standard-library vulnerabilities in `net/http`, `net/textproto`, and `crypto/tls` (GO-2026-6603, GO-2026-6605, GO-2026-6607, GO-2026-6608, GO-2026-6610, GO-2026-6611, GO-2026-6612, GO-2026-6613, GO-2026-6617, GO-2026-6859). Go 1.25 no longer receives security fixes, and `golang.org/x/crypto` v0.56.0 requires Go 1.26. Modules that build with Go 1.25 must upgrade Go before they use this release.
 
+#### xrpl/rpc, xrpl/websocket
+
+- Removed `ErrLastLedgerSequenceFieldMustBeAbsent` because inner `Batch` transactions may now include `LastLedgerSequence`, matching `xrpld`.
+
 #### xrpl/wallet
 
 - `FromMnemonic` now normalizes input with NFKD before validation and derivation, matching xrpl.js. Compatibility spaces now derive the same address as the same words separated by single ASCII spaces, instead of the previous address; other noncanonical whitespace is rejected. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#wallet-mnemonics) for recovery steps.
@@ -67,6 +71,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc, xrpl/websocket
 
 - Added `RequestContext`, a `Request` variant with caller cancellation and deadlines.
+- Added `AutofillOptions` and `Client.AutofillWithOptions` with `SignersCount` and `SponsorSignersCount` to include multisigned sponsor signature fees when autofilling standalone and `Batch` transactions.
 
 #### xrpl/wallet
 
@@ -123,12 +128,24 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Context-aware methods return `ctx.Err()` when the caller cancels while the response body is read.
 
+#### xrpl/rpc, xrpl/websocket
+
+- Allowed `LastLedgerSequence` on inner `Batch` transactions during autofill, preserving supplied values and not autofilling absent inner values, while rejecting non-uint32 values with `types.ErrBatchInnerTransactionInvalid`.
+
 #### xrpl/transaction
 
 - Fixed `GetBalanceChanges` to report exact balance deltas and return errors for malformed balance fields, values longer than 1024 characters, or values with an exponent beyond ±256. `AccountRoot` balances must also be whole, non-negative drops values no greater than `MaxNativeDrops`. Issued currency values use exponential notation below 1e-6 and from 1e21, matching xrpl.js.
 - Fixed `Payment.Validate()` and `CheckCreate.Validate()` to reject malformed non-empty `InvoiceID` values with `ErrInvalidInvoiceID`.
 - Fixed `Payment.Flatten()` path serialization so payments with non-empty `Paths` can be encoded and signed without an `invalid path set` error.
 - Standardized concrete transaction `Flatten()` methods on `TxType().String()`, fixing `XChainClaim` to store `TransactionType` as a plain string.
+
+#### xrpl/transaction/types
+
+- Allowed `LastLedgerSequence` on inner `Batch` transactions in `RawTransaction.Validate()`, matching `xrpld`, while rejecting non-uint32 values with `ErrBatchInnerTransactionInvalid`.
+
+#### xrpl/wallet
+
+- Fixed `SignMultiBatch` to accept the `Sponsor` of a co-signed inner transaction (carrying a `SponsorSignature` placeholder and differing from the outer `Batch` `Account`) as a batch signer, and to compare batch signer accounts by decoded `AccountID` for classic and X-address equivalence.
 
 #### xrpl/websocket
 

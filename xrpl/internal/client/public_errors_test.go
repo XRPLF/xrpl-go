@@ -60,4 +60,6 @@ func TestAccountDeleteErrorCompatibility(t *testing.T) {
 func TestAutofillNilTransactionAcrossTransports(t *testing.T) {
 	require.ErrorIs(t, new(rpc.Client).Autofill(nil), websocket.ErrNilTransaction)
 	require.ErrorIs(t, new(websocket.Client).Autofill(nil), rpc.ErrNilTransaction)
+	require.ErrorIs(t, new(rpc.Client).AutofillWithOptions(nil, nil), websocket.ErrNilTransaction)
+	require.ErrorIs(t, new(websocket.Client).AutofillWithOptions(nil, nil), rpc.ErrNilTransaction)
 }

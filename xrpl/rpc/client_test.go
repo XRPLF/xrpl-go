@@ -773,7 +773,7 @@ func TestClientCalculateFeeForNamedTransactionType(t *testing.T) {
 	})
 	tx := transaction.FlatTransaction{"TransactionType": transaction.AccountDeleteTx}
 
-	require.NoError(t, cl.calculateFeePerTransactionType(context.Background(), &tx, 0))
+	require.NoError(t, cl.calculateFeePerTransactionType(context.Background(), &tx, AutofillOptions{}))
 	require.Equal(t, "2000000", tx["Fee"])
 }
 
@@ -1202,6 +1202,53 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 				},
 			},
 			expectedErr: ErrRawTransactionFieldIsNotAnObject,
+		},
+		{
+			name: "pass - preserves inner LastLedgerSequence",
+			tx: transaction.FlatTransaction{
+				"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"TransactionType": "Batch",
+				"RawTransactions": []map[string]any{
+					{
+						"RawTransaction": map[string]any{
+							"TransactionType":    "Payment",
+							"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Destination":        "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
+							"Amount":             "1000000",
+							"LastLedgerSequence": uint32(1000),
+						},
+					},
+				},
+			},
+			mockResponses: []string{
+				`{
+					"result": {
+						"account_data": {
+							"Sequence": 42
+						}
+					}
+				}`,
+			},
+			networkID: 0,
+			expectedTx: transaction.FlatTransaction{
+				"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"TransactionType": "Batch",
+				"RawTransactions": []map[string]any{
+					{
+						"RawTransaction": map[string]any{
+							"TransactionType":    "Payment",
+							"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Destination":        "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
+							"Amount":             "1000000",
+							"Fee":                "0",
+							"SigningPubKey":      "",
+							"Sequence":           uint32(43),
+							"LastLedgerSequence": uint32(1000),
+						},
+					},
+				},
+			},
+			expectedErr: nil,
 		},
 		{
 			name: "fail - Fee field set to non-zero value - error",

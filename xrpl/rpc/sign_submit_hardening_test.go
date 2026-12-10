@@ -311,7 +311,7 @@ func TestClientAutofillRawTransactionsRejectsNullSigningFields(t *testing.T) {
 	}{
 		{name: "null Fee", field: "Fee", expectedErr: transactiontypes.ErrBatchInnerTransactionInvalid},
 		{name: "null SigningPubKey", field: "SigningPubKey", expectedErr: ErrSigningPubKeyFieldMustBeEmpty},
-		{name: "null LastLedgerSequence", field: "LastLedgerSequence", expectedErr: ErrLastLedgerSequenceFieldMustBeAbsent},
+		{name: "null LastLedgerSequence", field: "LastLedgerSequence", expectedErr: transactiontypes.ErrBatchInnerTransactionInvalid},
 		{name: "null TxnSignature", field: "TxnSignature", expectedErr: ErrTxnSignatureFieldMustBeEmpty},
 		{name: "null Signers", field: "Signers", expectedErr: ErrSignersFieldMustBeEmpty},
 	}
@@ -377,6 +377,102 @@ func TestClientAutofillMultisignedFee(t *testing.T) {
 	})
 }
 
+func TestClientAutofillWithOptions(t *testing.T) {
+	serverInfo := `{"result":{"info":{"validated_ledger":{"base_fee_xrp":0.00001},"load_factor":1}}}`
+	tests := []struct {
+		name     string
+		tx       transaction.FlatTransaction
+		opts     *AutofillOptions
+		expected string
+	}{
+		{
+			name: "nil options uses single-sign fee",
+			tx: transaction.FlatTransaction{
+				"TransactionType":    transaction.PaymentTx,
+				"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"Sequence":           uint32(1),
+				"LastLedgerSequence": uint32(20),
+			},
+			opts:     nil,
+			expected: "10",
+		},
+		{
+			name: "multisigned sponsor adds fee for sponsor signers",
+			tx: transaction.FlatTransaction{
+				"TransactionType":    transaction.PaymentTx,
+				"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"Sponsor":            "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+				"SponsorFlags":       transactiontypes.SpfSponsorFee,
+				"Sequence":           uint32(1),
+				"LastLedgerSequence": uint32(20),
+			},
+			opts:     &AutofillOptions{SponsorSignersCount: 3},
+			expected: "40",
+		},
+		{
+			name: "multisigned account and multisigned sponsor combine",
+			tx: transaction.FlatTransaction{
+				"TransactionType":    transaction.PaymentTx,
+				"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"Sponsor":            "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+				"SponsorFlags":       transactiontypes.SpfSponsorFee,
+				"Sequence":           uint32(1),
+				"LastLedgerSequence": uint32(20),
+			},
+			opts:     &AutofillOptions{SignersCount: 2, SponsorSignersCount: 3},
+			expected: "60",
+		},
+		{
+			name: "Batch with batch signers and multisigned outer sponsor preserves inner LastLedgerSequence",
+			tx: transaction.FlatTransaction{
+				"TransactionType":    transaction.BatchTx,
+				"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"Sponsor":            "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+				"SponsorFlags":       transactiontypes.SpfSponsorFee,
+				"Sequence":           uint32(1),
+				"LastLedgerSequence": uint32(20),
+				"RawTransactions": []map[string]any{
+					{
+						"RawTransaction": map[string]any{
+							"TransactionType":    "Payment",
+							"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Flags":              transactiontypes.TfInnerBatchTxn,
+							"Sequence":           uint32(2),
+							"LastLedgerSequence": uint32(1000),
+						},
+					},
+					{
+						"RawTransaction": map[string]any{
+							"TransactionType": "Payment",
+							"Account":         "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
+							"Flags":           transactiontypes.TfInnerBatchTxn,
+							"Sequence":        uint32(3),
+						},
+					},
+				},
+			},
+			opts:     &AutofillOptions{SignersCount: 1, SponsorSignersCount: 2},
+			expected: "70",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cl := setupTestRPCClientForAutofill(t, []string{serverInfo})
+			cl.cfg.feeCushion = 1
+
+			require.NoError(t, cl.AutofillWithOptions(&tt.tx, tt.opts))
+			require.Equal(t, tt.expected, tt.tx["Fee"])
+			if rawTxs, ok := tt.tx["RawTransactions"].([]map[string]any); ok {
+				firstInner := rawTxs[0]["RawTransaction"].(map[string]any)
+				secondInner := rawTxs[1]["RawTransaction"].(map[string]any)
+				require.Equal(t, uint32(1000), firstInner["LastLedgerSequence"])
+				require.NotContains(t, secondInner, "LastLedgerSequence")
+			}
+		})
+	}
+}
+
 func TestClientFeeParity(t *testing.T) {
 	serverInfo := `{"result":{"info":{"validated_ledger":{"base_fee_xrp":0.00001},"load_factor":1}}}`
 	halfDropServerInfo := `{"result":{"info":{"validated_ledger":{"base_fee_xrp":0.000001},"load_factor":10}}}`
@@ -424,7 +520,7 @@ func TestClientFeeParity(t *testing.T) {
 			if tt.fulfillmentPresent {
 				tx["Fulfillment"] = tt.fulfillment
 			}
-			require.NoError(t, cl.calculateFeePerTransactionType(context.Background(), &tx, tt.nSigners))
+			require.NoError(t, cl.calculateFeePerTransactionType(context.Background(), &tx, AutofillOptions{SignersCount: tt.nSigners}))
 			require.Equal(t, tt.expected, tx["Fee"])
 		})
 	}
@@ -442,7 +538,7 @@ func TestClientCalculateBatchFeesIncludesConfidentialMultiplier(t *testing.T) {
 	cl, requestCount := setupTestRPCClientForAutofillWithRequestCount(t, []string{serverInfo})
 	cl.cfg.feeCushion = 1
 
-	require.NoError(t, cl.calculateFeePerTransactionType(context.Background(), &tx, 0))
+	require.NoError(t, cl.calculateFeePerTransactionType(context.Background(), &tx, AutofillOptions{}))
 	// One server_info answers the Batch and both inner transactions.
 	require.Equal(t, 1, requestCount())
 	require.Equal(t, "130", tx["Fee"])
@@ -471,7 +567,7 @@ func TestClientInvalidMaximumFeeUsesPublicError(t *testing.T) {
 	tx := transaction.FlatTransaction{"TransactionType": "Payment"}
 	require.ErrorIs(
 		t,
-		cl.calculateFeePerTransactionType(context.Background(), &tx, 0),
+		cl.calculateFeePerTransactionType(context.Background(), &tx, AutofillOptions{}),
 		ErrInvalidFeeValue,
 	)
 }

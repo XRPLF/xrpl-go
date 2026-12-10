@@ -230,8 +230,10 @@ func AutofillBatchRawTransactions(
 				return ErrSigningPubKeyFieldMustBeEmpty
 			}
 		}
-		if _, exists := inner["LastLedgerSequence"]; exists {
-			return ErrLastLedgerSequenceFieldMustBeAbsent
+		if lastLedgerSequence, exists := inner["LastLedgerSequence"]; exists {
+			if _, ok := typecheck.ToUint32(lastLedgerSequence); !ok {
+				return types.ErrBatchInnerTransactionInvalid
+			}
 		}
 		if _, exists := inner["TxnSignature"]; exists {
 			return ErrTxnSignatureFieldMustBeEmpty

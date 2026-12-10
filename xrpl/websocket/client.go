@@ -321,22 +321,17 @@ func (c *Client) FaucetProvider() commonconstants.FaucetProvider {
 	return c.cfg.faucetProvider
 }
 
+// AutofillOptions configures optional signer counts for transaction autofill.
+type AutofillOptions = clientinternal.AutofillOptions
+
 // Autofill fills missing fields in a transaction. It commits all changes to the
 // caller's map only after autofill succeeds. If autofill returns an error, the
 // caller's map is unchanged.
 func (c *Client) Autofill(tx *transaction.FlatTransaction) error {
-	if tx == nil || *tx == nil {
-		return ErrNilTransaction
-	}
-	working := transaction.FlatTransaction(clientinternal.CloneTransaction(*tx))
-	if err := c.autofill(context.Background(), &working, 0); err != nil {
-		return err
-	}
-	clientinternal.ReplaceTransactionContents(*tx, working)
-	return nil
+	return c.AutofillWithOptions(tx, nil)
 }
 
-func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, nSigners uint64) error {
+func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, opts AutofillOptions) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -366,7 +361,7 @@ func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, 
 		}
 	}
 	if _, ok := (*tx)["Fee"]; !ok {
-		if err := c.calculateFeePerTransactionType(ctx, tx, nSigners); err != nil {
+		if err := c.calculateFeePerTransactionType(ctx, tx, opts); err != nil {
 			return err
 		}
 	}
@@ -399,11 +394,24 @@ func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, 
 // This function is used to fill in the missing fields in a multisigned transaction.
 // It fills in the missing fields in the transaction and calculates the fee per number of signers.
 func (c *Client) AutofillMultisigned(tx *transaction.FlatTransaction, nSigners uint64) error {
+	return c.AutofillWithOptions(tx, &AutofillOptions{SignersCount: nSigners})
+}
+
+// AutofillWithOptions fills missing fields in a transaction using the supplied
+// signer counts for fee calculation. A nil opts is equivalent to a zero-value
+// AutofillOptions. It commits all changes to the caller's map only after
+// autofill succeeds. If autofill returns an error, the caller's map is
+// unchanged.
+func (c *Client) AutofillWithOptions(tx *transaction.FlatTransaction, opts *AutofillOptions) error {
 	if tx == nil || *tx == nil {
 		return ErrNilTransaction
 	}
+	var resolved AutofillOptions
+	if opts != nil {
+		resolved = *opts
+	}
 	working := transaction.FlatTransaction(clientinternal.CloneTransaction(*tx))
-	if err := c.autofill(context.Background(), &working, nSigners); err != nil {
+	if err := c.autofill(context.Background(), &working, resolved); err != nil {
 		return err
 	}
 	clientinternal.ReplaceTransactionContents(*tx, working)
@@ -874,13 +882,14 @@ func (c *Client) feeSettings() clientinternal.FeeSettings {
 
 // calculateFeePerTransactionType calculates the fee for a transaction,
 // including special costs for EscrowFinish, owner-reserve transactions, Batch,
-// confidential MPT transactions, LoanSet, and multisigning.
+// confidential MPT transactions, LoanSet, multisigning, and multisigned
+// sponsor signatures.
 func (c *Client) calculateFeePerTransactionType(
 	ctx context.Context,
 	tx *transaction.FlatTransaction,
-	nSigners uint64,
+	opts AutofillOptions,
 ) error {
-	_, err := clientinternal.CalculateFee(ctx, c.requestResultFunc(), tx, nSigners, c.feeSettings())
+	_, err := clientinternal.CalculateFee(ctx, c.requestResultFunc(), tx, opts, c.feeSettings())
 	return err
 }
 
@@ -1230,7 +1239,7 @@ func (c *Client) getSignedTx(
 	if autofill {
 		// working is already a private deep copy, so the unexported worker is
 		// enough. The public Autofill wrapper would clone it a second time.
-		if err := c.autofill(ctx, &working, 0); err != nil {
+		if err := c.autofill(ctx, &working, AutofillOptions{}); err != nil {
 			return "", err
 		}
 	} else {

@@ -988,7 +988,7 @@ func TestClient_calculateFeePerTransactionType(t *testing.T) {
 			cl.cfg.feeCushion = tt.feeCushion
 			cl.cfg.maxFeeXRP = DefaultMaxFeeXRP
 
-			err := cl.calculateFeePerTransactionType(context.Background(), &tt.tx, tt.nSigners)
+			err := cl.calculateFeePerTransactionType(context.Background(), &tt.tx, AutofillOptions{SignersCount: tt.nSigners})
 
 			if tt.expectedErr != nil {
 				if !reflect.DeepEqual(err.Error(), tt.expectedErr.Error()) {
@@ -1012,7 +1012,7 @@ func TestClient_InvalidMaximumFeeUsesPublicError(t *testing.T) {
 	tx := transaction.FlatTransaction{"TransactionType": "Payment"}
 	require.ErrorIs(
 		t,
-		client.calculateFeePerTransactionType(context.Background(), &tx, 0),
+		client.calculateFeePerTransactionType(context.Background(), &tx, AutofillOptions{}),
 		ErrInvalidFeeValue,
 	)
 }
@@ -1852,6 +1852,54 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 				},
 			},
 			expectedErr: ErrRawTransactionFieldIsNotAnObject,
+		},
+		{
+			name: "pass - preserves inner LastLedgerSequence",
+			tx: transaction.FlatTransaction{
+				"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"TransactionType": "Batch",
+				"RawTransactions": []map[string]any{
+					{
+						"RawTransaction": map[string]any{
+							"TransactionType":    "Payment",
+							"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Destination":        "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
+							"Amount":             "1000000",
+							"LastLedgerSequence": uint32(1000),
+						},
+					},
+				},
+			},
+			serverMessages: []map[string]any{
+				{
+					"id": 1,
+					"result": map[string]any{
+						"account_data": map[string]any{
+							"Sequence": uint32(42),
+						},
+					},
+				},
+			},
+			networkID: 0,
+			expectedTx: transaction.FlatTransaction{
+				"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"TransactionType": "Batch",
+				"RawTransactions": []map[string]any{
+					{
+						"RawTransaction": map[string]any{
+							"TransactionType":    "Payment",
+							"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Destination":        "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
+							"Amount":             "1000000",
+							"Fee":                "0",
+							"SigningPubKey":      "",
+							"Sequence":           uint32(43),
+							"LastLedgerSequence": uint32(1000),
+						},
+					},
+				},
+			},
+			expectedErr: nil,
 		},
 		{
 			name: "fail - Fee field set to non-zero value - error",
