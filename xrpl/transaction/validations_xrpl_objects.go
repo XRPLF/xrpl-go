@@ -198,80 +198,18 @@ func IsMPTCurrency(input types.CurrencyAmount) (bool, error) {
 	return true, nil
 }
 
-type pathStepFields uint8
-
-const (
-	stepAccount pathStepFields = 1 << iota
-	stepCurrency
-	stepIssuer
-	stepMPT
-)
-
-func (p PathStep) fields() pathStepFields {
-	var fields pathStepFields
-	if p.Account != "" {
-		fields |= stepAccount
-	}
-	if p.Currency != "" {
-		fields |= stepCurrency
-	}
-	if p.Issuer != "" {
-		fields |= stepIssuer
-	}
-	if p.MPTIssuanceID != "" {
-		fields |= stepMPT
-	}
-	return fields
-}
-
-func validateMPTPathStep(step PathStep) error {
-	issuerID, ok := mptIssuerAccountID(step.MPTIssuanceID)
-	if !ok || addresscodec.IsZeroAccountID(issuerID) {
-		return ErrInvalidPathStepCombination
-	}
-	if step.Issuer != "" {
-		_, classicIssuerID, err := addresscodec.DecodeClassicAddressToAccountID(step.Issuer.String())
-		if err != nil || !bytes.Equal(issuerID, classicIssuerID) {
-			return ErrInvalidPathStepCombination
-		}
-	}
-	return nil
-}
-
 // IsPath checks if the given pathstep is valid.
 func IsPath(path []PathStep) (bool, error) {
 	prevWasMPT := false
-	for _, pathStep := range path {
-		fields := pathStep.fields()
-
-		// MPTs cannot ripple, so an MPT hop cannot be followed by a bare account or issuer hop (xrpld PaySteps.cpp).
-		if prevWasMPT && (fields == stepAccount || fields == stepIssuer) {
+	for i := range path {
+		step := &path[i]
+		if prevWasMPT && !step.canFollowMPT() {
 			return false, ErrInvalidPathStepCombination
 		}
-
-		// Valid path step field combinations:
-		// - account
-		// - currency
-		// - issuer
-		// - currency + issuer (currency != "XRP")
-		// - mpt_issuance_id (with a non-zero embedded issuer AccountID)
-		// - mpt_issuance_id + classic issuer matching the embedded issuer
-		// https://xrpl.org/docs/concepts/tokens/fungible-tokens/paths#path-specifications
-		switch fields {
-		case stepAccount, stepCurrency, stepIssuer:
-		case stepCurrency | stepIssuer:
-			if pathStep.Currency == currency.NativeCurrencySymbol {
-				return false, ErrInvalidPathStepCombination
-			}
-		case stepMPT, stepMPT | stepIssuer:
-			if err := validateMPTPathStep(pathStep); err != nil {
-				return false, err
-			}
-		default:
-			return false, ErrInvalidPathStepCombination
+		if err := step.validate(); err != nil {
+			return false, err
 		}
-
-		prevWasMPT = fields&stepMPT != 0
+		prevWasMPT = step.MPTIssuanceID != ""
 	}
 	return true, nil
 }

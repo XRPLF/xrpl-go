@@ -1,7 +1,20 @@
 package transaction
 
 import (
+	"bytes"
+
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/xrpl/currency"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+)
+
+type pathStepFields uint8
+
+const (
+	stepAccount pathStepFields = 1 << iota
+	stepCurrency
+	stepIssuer
+	stepMPT
 )
 
 // PathStep represents a single step in a payment path, including optional account, currency, issuer, and MPT issuance ID.
@@ -33,4 +46,66 @@ func (p *PathStep) Flatten() map[string]any {
 	}
 
 	return flattened
+}
+
+func (p *PathStep) fields() pathStepFields {
+	var fields pathStepFields
+	if p.Account != "" {
+		fields |= stepAccount
+	}
+	if p.Currency != "" {
+		fields |= stepCurrency
+	}
+	if p.Issuer != "" {
+		fields |= stepIssuer
+	}
+	if p.MPTIssuanceID != "" {
+		fields |= stepMPT
+	}
+	return fields
+}
+
+// canFollowMPT reports whether this step can follow an MPT hop.
+// MPTs cannot ripple, so a bare account or issuer hop is not allowed after an MPT hop (xrpld PaySteps.cpp).
+func (p *PathStep) canFollowMPT() bool {
+	fields := p.fields()
+	return fields != stepAccount && fields != stepIssuer
+}
+
+func (p *PathStep) validate() error {
+	// Valid path step field combinations:
+	// - account
+	// - currency
+	// - issuer
+	// - currency + issuer (currency != "XRP")
+	// - mpt_issuance_id (with a non-zero embedded issuer AccountID)
+	// - mpt_issuance_id + classic issuer matching the embedded issuer
+	// https://xrpl.org/docs/concepts/tokens/fungible-tokens/paths#path-specifications
+	switch p.fields() {
+	case stepAccount, stepCurrency, stepIssuer:
+		return nil
+	case stepCurrency | stepIssuer:
+		if p.Currency == currency.NativeCurrencySymbol {
+			return ErrInvalidPathStepCombination
+		}
+		return nil
+	case stepMPT, stepMPT | stepIssuer:
+		return p.validateMPT()
+	default:
+		return ErrInvalidPathStepCombination
+	}
+}
+
+func (p *PathStep) validateMPT() error {
+	issuerID, ok := mptIssuerAccountID(p.MPTIssuanceID)
+	if !ok || addresscodec.IsZeroAccountID(issuerID) {
+		return ErrInvalidPathStepCombination
+	}
+	if p.Issuer != "" {
+		_, classicIssuerID, err := addresscodec.DecodeClassicAddressToAccountID(p.Issuer.String())
+		if err != nil || !bytes.Equal(issuerID, classicIssuerID) {
+			return ErrInvalidPathStepCombination
+		}
+	}
+	return nil
 }
