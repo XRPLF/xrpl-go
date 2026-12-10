@@ -81,6 +81,12 @@ const (
 	// MaxTransferRate is the maximum TransferRate. 2_000_000_000 represents a 2.0 rate (100% fee cap).
 	MaxTransferRate uint32 = 2000000000
 
+	// MaxDomainLength is the maximum decoded byte length for the Domain field (kMaxDomainLength in rippled).
+	MaxDomainLength = 256
+
+	// zeroHash128 is the all-zero 128-bit hash sent to clear EmailHash on the ledger.
+	zeroHash128 = "00000000000000000000000000000000"
+
 	// reservedAccountSetFlagHooks is the asf value (11) reserved by rippled on
 	// mainnet for the Hooks amendment. It currently sits in the otherwise
 	// contiguous Asf* range and is rejected by isValidAccountSetFlag.
@@ -141,7 +147,11 @@ func (s *AccountSet) Flatten() FlatTransaction {
 		flattened["Domain"] = *s.Domain
 	}
 	if s.EmailHash != nil {
-		flattened["EmailHash"] = s.EmailHash.String()
+		if *s.EmailHash == "" {
+			flattened["EmailHash"] = zeroHash128
+		} else {
+			flattened["EmailHash"] = s.EmailHash.String()
+		}
 	}
 	if s.MessageKey != nil {
 		flattened["MessageKey"] = *s.MessageKey
@@ -440,6 +450,18 @@ func (s *AccountSet) Validate() (bool, error) {
 
 	if s.TickSize != nil && *s.TickSize != 0 && (*s.TickSize < MinTickSize || *s.TickSize > MaxTickSize) {
 		return false, ErrAccountSetInvalidTickSize
+	}
+
+	if s.Domain != nil && *s.Domain != "" && !isHexBlobUpTo(*s.Domain, MaxDomainLength) {
+		return false, ErrAccountSetInvalidDomain
+	}
+
+	if s.EmailHash != nil && *s.EmailHash != "" && !isValidFixedHexBlob(s.EmailHash.String(), Hex128Length) {
+		return false, ErrAccountSetInvalidEmailHash
+	}
+
+	if s.MessageKey != nil && *s.MessageKey != "" && !isValidPublicKeyHex(*s.MessageKey) {
+		return false, ErrAccountSetInvalidMessageKey
 	}
 
 	return true, nil

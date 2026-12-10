@@ -160,8 +160,13 @@ func (a *AMMWithdraw) Validate() (bool, error) {
 		return false, err
 	}
 
-	if ok, err := IsIssuedCurrency(a.LPTokenIn); !ok {
-		return false, err
+	if !a.LPTokenIn.IsEmpty() {
+		if ok, err := IsIssuedCurrency(a.LPTokenIn); !ok {
+			return false, err
+		}
+		if a.LPTokenIn.IsZero() {
+			return false, ErrInvalidTokenValue
+		}
 	}
 
 	return true, nil

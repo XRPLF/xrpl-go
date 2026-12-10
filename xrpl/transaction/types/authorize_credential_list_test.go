@@ -1,11 +1,22 @@
 package types
 
 import (
-	"errors"
 	"testing"
+
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAuthorizeCredentialList_Validate(t *testing.T) {
+	issuerClassic := Address("rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD")
+	issuerXAddrStr, err := addresscodec.ClassicAddressToXAddress(issuerClassic.String(), 0, false, false)
+	require.NoError(t, err)
+	issuerXAddr := Address(issuerXAddrStr)
+	issuerTaggedXAddrStr, err := addresscodec.ClassicAddressToXAddress(issuerClassic.String(), 7, true, false)
+	require.NoError(t, err)
+	issuerTaggedXAddr := Address(issuerTaggedXAddrStr)
+
 	tests := []struct {
 		name        string
 		ac          AuthorizeCredentialList
@@ -39,8 +50,8 @@ func TestAuthorizeCredentialList_Validate(t *testing.T) {
 			ac: AuthorizeCredentialList{
 				AuthorizeCredential{
 					Credential: Credential{
-						Issuer:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-						CredentialType: CredentialType("1234"),
+						Issuer:         issuerClassic,
+						CredentialType: CredentialType("invalid"),
 					},
 				},
 			},
@@ -53,13 +64,13 @@ func TestAuthorizeCredentialList_Validate(t *testing.T) {
 			ac: AuthorizeCredentialList{
 				AuthorizeCredential{
 					Credential: Credential{
-						Issuer:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+						Issuer:         issuerClassic,
 						CredentialType: CredentialType("1234"),
 					},
 				},
 				AuthorizeCredential{
 					Credential: Credential{
-						Issuer:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+						Issuer:         issuerClassic,
 						CredentialType: CredentialType("1234"),
 					},
 				},
@@ -68,15 +79,63 @@ func TestAuthorizeCredentialList_Validate(t *testing.T) {
 			wantErr:     true,
 			expectedErr: ErrDuplicateCredentials,
 		},
+		{
+			name: "fail - duplicated credential across hex case and X-address",
+			ac: AuthorizeCredentialList{
+				AuthorizeCredential{
+					Credential: Credential{
+						Issuer:         issuerClassic,
+						CredentialType: CredentialType("abcd"),
+					},
+				},
+				AuthorizeCredential{
+					Credential: Credential{
+						Issuer:         issuerXAddr,
+						CredentialType: CredentialType("ABCD"),
+					},
+				},
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrDuplicateCredentials,
+		},
+		{
+			name: "fail - zero issuer",
+			ac: AuthorizeCredentialList{
+				AuthorizeCredential{
+					Credential: Credential{
+						Issuer:         "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+						CredentialType: CredentialType("1234"),
+					},
+				},
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrZeroCredentialIssuer,
+		},
+		{
+			name: "fail - tagged X-address issuer",
+			ac: AuthorizeCredentialList{
+				AuthorizeCredential{
+					Credential: Credential{
+						Issuer:         issuerTaggedXAddr,
+						CredentialType: CredentialType("1234"),
+					},
+				},
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: bctypes.ErrAccountIDTagNotAllowed,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := tt.ac.Validate()
-			if err != nil {
-				if !errors.Is(err, tt.expectedErr) {
-					t.Errorf("expected error %v, got %v", tt.expectedErr, err)
-				}
+			if tt.wantErr {
+				require.ErrorIs(t, err, tt.expectedErr)
+			} else {
+				require.NoError(t, err)
 			}
 		})
 	}

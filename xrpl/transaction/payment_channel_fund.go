@@ -1,9 +1,6 @@
 package transaction
 
 import (
-	"time"
-
-	rippletime "github.com/XRPLF/xrpl-go/xrpl/time"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -61,10 +58,8 @@ func (p *PaymentChannelFund) Validate() (bool, error) {
 		return false, err
 	}
 
-	// check the expiration time is in the future. /!\ Incomplete as the channel SettleDelay is not taken into account but it's already a good check.
-	currentRippleTime := rippletime.UnixTimeToRippleTime(time.Now().Unix())
-	if (p.Expiration != 0) && (int64(p.Expiration) < currentRippleTime) {
-		return false, ErrInvalidExpiration
+	if !isNonZeroHex256(p.Channel.String()) {
+		return false, ErrInvalidChannel
 	}
 
 	return true, nil

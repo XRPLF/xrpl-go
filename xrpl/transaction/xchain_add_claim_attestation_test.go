@@ -38,7 +38,7 @@ func TestXChainAddClaimAttestation_Flatten(t *testing.T) {
 				Destination:              types.Address("rKT9gDkaedAosiHyHZTjyZs2HvXpzuiGmC"),
 				OtherChainSource:         types.Address("rnJmYAiqEVngtnb5ckRroXLtCbWC7CRUBx"),
 				PublicKey:                "03ADB44CA8E56F78A0096825E5667C450ABD5C24C34E027BC1AAF7E5BD114CB5B5",
-				Signature:                "3044022036C8B90F85E8073C465F00625248A72D4714600F98EBBADBAD3B7ED226109A3A02204C5A0AE12D169CF790F66541F3DB59C289E0D9CA7511FDFE352BB601F667A26",
+				Signature:                "3044022036C8B90F85E8073C465F00625248A72D4714600F98EBBADBAD3B7ED226109A3A02204C5A0AE12D169CF790F66541F3DB59C289E0D9CA7511FDFE352BB601F667A260",
 				WasLockingChainSend:      1,
 				XChainBridge: types.XChainBridge{
 					LockingChainDoor:  "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
@@ -57,7 +57,7 @@ func TestXChainAddClaimAttestation_Flatten(t *testing.T) {
 				"Destination":              "rKT9gDkaedAosiHyHZTjyZs2HvXpzuiGmC",
 				"OtherChainSource":         "rnJmYAiqEVngtnb5ckRroXLtCbWC7CRUBx",
 				"PublicKey":                "03ADB44CA8E56F78A0096825E5667C450ABD5C24C34E027BC1AAF7E5BD114CB5B5",
-				"Signature":                "3044022036C8B90F85E8073C465F00625248A72D4714600F98EBBADBAD3B7ED226109A3A02204C5A0AE12D169CF790F66541F3DB59C289E0D9CA7511FDFE352BB601F667A26",
+				"Signature":                "3044022036C8B90F85E8073C465F00625248A72D4714600F98EBBADBAD3B7ED226109A3A02204C5A0AE12D169CF790F66541F3DB59C289E0D9CA7511FDFE352BB601F667A260",
 				"WasLockingChainSend":      uint8(1),
 				"XChainBridge": types.FlatXChainBridge{
 					"LockingChainDoor":  "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
@@ -181,6 +181,40 @@ func TestXChainAddClaimAttestation_Validate(t *testing.T) {
 			expectedErr: ErrInvalidPublicKey,
 		},
 		{
+			name: "fail - non-hex public key",
+			tx: &XChainAddClaimAttestation{
+				BaseTx: BaseTx{
+					Account:         "rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo",
+					TransactionType: XChainAddClaimAttestationTx,
+				},
+				Amount:                   types.XRPCurrencyAmount(100),
+				AttestationRewardAccount: types.Address("rpFp36UHW6FpEcZjZqq5jSJWY6UCj3k4Es"),
+				AttestationSignerAccount: types.Address("rEziJZmeZzsJvGVUmpUTey7qxQLKYxaK9f"),
+				Destination:              types.Address("rKT9gDkaedAosiHyHZTjyZs2HvXpzuiGmC"),
+				OtherChainSource:         types.Address("rnJmYAiqEVngtnb5ckRroXLtCbWC7CRUBx"),
+				PublicKey:                "not-hex-pubkey",
+			},
+			expected:    false,
+			expectedErr: ErrInvalidPublicKey,
+		},
+		{
+			name: "fail - odd-length hex public key",
+			tx: &XChainAddClaimAttestation{
+				BaseTx: BaseTx{
+					Account:         "rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo",
+					TransactionType: XChainAddClaimAttestationTx,
+				},
+				Amount:                   types.XRPCurrencyAmount(100),
+				AttestationRewardAccount: types.Address("rpFp36UHW6FpEcZjZqq5jSJWY6UCj3k4Es"),
+				AttestationSignerAccount: types.Address("rEziJZmeZzsJvGVUmpUTey7qxQLKYxaK9f"),
+				Destination:              types.Address("rKT9gDkaedAosiHyHZTjyZs2HvXpzuiGmC"),
+				OtherChainSource:         types.Address("rnJmYAiqEVngtnb5ckRroXLtCbWC7CRUBx"),
+				PublicKey:                "ABC",
+			},
+			expected:    false,
+			expectedErr: ErrInvalidPublicKey,
+		},
+		{
 			name: "fail - invalid signature",
 			tx: &XChainAddClaimAttestation{
 				BaseTx: BaseTx{
@@ -199,6 +233,42 @@ func TestXChainAddClaimAttestation_Validate(t *testing.T) {
 			expectedErr: ErrInvalidSignature,
 		},
 		{
+			name: "fail - non-hex signature",
+			tx: &XChainAddClaimAttestation{
+				BaseTx: BaseTx{
+					Account:         "rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo",
+					TransactionType: XChainAddClaimAttestationTx,
+				},
+				Amount:                   types.XRPCurrencyAmount(100),
+				AttestationRewardAccount: types.Address("rpFp36UHW6FpEcZjZqq5jSJWY6UCj3k4Es"),
+				AttestationSignerAccount: types.Address("rEziJZmeZzsJvGVUmpUTey7qxQLKYxaK9f"),
+				Destination:              types.Address("rKT9gDkaedAosiHyHZTjyZs2HvXpzuiGmC"),
+				OtherChainSource:         types.Address("rnJmYAiqEVngtnb5ckRroXLtCbWC7CRUBx"),
+				PublicKey:                "03ADB44CA8E56F78A0096825E5667C450ABD5C24C34E027BC1AAF7E5BD114CB5B5",
+				Signature:                "not-hex-signature",
+			},
+			expected:    false,
+			expectedErr: ErrInvalidSignature,
+		},
+		{
+			name: "fail - odd-length hex signature",
+			tx: &XChainAddClaimAttestation{
+				BaseTx: BaseTx{
+					Account:         "rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo",
+					TransactionType: XChainAddClaimAttestationTx,
+				},
+				Amount:                   types.XRPCurrencyAmount(100),
+				AttestationRewardAccount: types.Address("rpFp36UHW6FpEcZjZqq5jSJWY6UCj3k4Es"),
+				AttestationSignerAccount: types.Address("rEziJZmeZzsJvGVUmpUTey7qxQLKYxaK9f"),
+				Destination:              types.Address("rKT9gDkaedAosiHyHZTjyZs2HvXpzuiGmC"),
+				OtherChainSource:         types.Address("rnJmYAiqEVngtnb5ckRroXLtCbWC7CRUBx"),
+				PublicKey:                "03ADB44CA8E56F78A0096825E5667C450ABD5C24C34E027BC1AAF7E5BD114CB5B5",
+				Signature:                "DEF",
+			},
+			expected:    false,
+			expectedErr: ErrInvalidSignature,
+		},
+		{
 			name: "fail - invalid was locking chain send",
 			tx: &XChainAddClaimAttestation{
 				BaseTx: BaseTx{
@@ -211,7 +281,7 @@ func TestXChainAddClaimAttestation_Validate(t *testing.T) {
 				Destination:              types.Address("rKT9gDkaedAosiHyHZTjyZs2HvXpzuiGmC"),
 				OtherChainSource:         types.Address("rnJmYAiqEVngtnb5ckRroXLtCbWC7CRUBx"),
 				PublicKey:                "03ADB44CA8E56F78A0096825E5667C450ABD5C24C34E027BC1AAF7E5BD114CB5B5",
-				Signature:                "3044022036C8B90F85E8073C465F00625248A72D4714600F98EBBADBAD3B7ED226109A3A02204C5A0AE12D169CF790F66541F3DB59C289E0D9CA7511FDFE352BB601F667A26",
+				Signature:                "3044022036C8B90F85E8073C465F00625248A72D4714600F98EBBADBAD3B7ED226109A3A02204C5A0AE12D169CF790F66541F3DB59C289E0D9CA7511FDFE352BB601F667A260",
 				WasLockingChainSend:      2,
 			},
 			expected:    false,
@@ -230,7 +300,7 @@ func TestXChainAddClaimAttestation_Validate(t *testing.T) {
 				Destination:              types.Address("rKT9gDkaedAosiHyHZTjyZs2HvXpzuiGmC"),
 				OtherChainSource:         types.Address("rnJmYAiqEVngtnb5ckRroXLtCbWC7CRUBx"),
 				PublicKey:                "03ADB44CA8E56F78A0096825E5667C450ABD5C24C34E027BC1AAF7E5BD114CB5B5",
-				Signature:                "3044022036C8B90F85E8073C465F00625248A72D4714600F98EBBADBAD3B7ED226109A3A02204C5A0AE12D169CF790F66541F3DB59C289E0D9CA7511FDFE352BB601F667A26",
+				Signature:                "3044022036C8B90F85E8073C465F00625248A72D4714600F98EBBADBAD3B7ED226109A3A02204C5A0AE12D169CF790F66541F3DB59C289E0D9CA7511FDFE352BB601F667A260",
 				WasLockingChainSend:      1,
 				XChainClaimID:            "",
 			},
@@ -250,7 +320,7 @@ func TestXChainAddClaimAttestation_Validate(t *testing.T) {
 				Destination:              types.Address("rKT9gDkaedAosiHyHZTjyZs2HvXpzuiGmC"),
 				OtherChainSource:         types.Address("rnJmYAiqEVngtnb5ckRroXLtCbWC7CRUBx"),
 				PublicKey:                "03ADB44CA8E56F78A0096825E5667C450ABD5C24C34E027BC1AAF7E5BD114CB5B5",
-				Signature:                "3044022036C8B90F85E8073C465F00625248A72D4714600F98EBBADBAD3B7ED226109A3A02204C5A0AE12D169CF790F66541F3DB59C289E0D9CA7511FDFE352BB601F667A26",
+				Signature:                "3044022036C8B90F85E8073C465F00625248A72D4714600F98EBBADBAD3B7ED226109A3A02204C5A0AE12D169CF790F66541F3DB59C289E0D9CA7511FDFE352BB601F667A260",
 				WasLockingChainSend:      1,
 				XChainClaimID:            "0000000000000001",
 			},
@@ -270,7 +340,7 @@ func TestXChainAddClaimAttestation_Validate(t *testing.T) {
 				Destination:              types.Address("rKT9gDkaedAosiHyHZTjyZs2HvXpzuiGmC"),
 				OtherChainSource:         types.Address("rnJmYAiqEVngtnb5ckRroXLtCbWC7CRUBx"),
 				PublicKey:                "03ADB44CA8E56F78A0096825E5667C450ABD5C24C34E027BC1AAF7E5BD114CB5B5",
-				Signature:                "3044022036C8B90F85E8073C465F00625248A72D4714600F98EBBADBAD3B7ED226109A3A02204C5A0AE12D169CF790F66541F3DB59C289E0D9CA7511FDFE352BB601F667A26",
+				Signature:                "3044022036C8B90F85E8073C465F00625248A72D4714600F98EBBADBAD3B7ED226109A3A02204C5A0AE12D169CF790F66541F3DB59C289E0D9CA7511FDFE352BB601F667A260",
 				WasLockingChainSend:      1,
 				XChainClaimID:            "0000000000000001",
 				XChainBridge: types.XChainBridge{

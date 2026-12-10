@@ -1,8 +1,10 @@
 package transaction
 
 import (
+	"fmt"
 	"testing"
 
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
@@ -123,11 +125,33 @@ func TestDepositPreauth_Flatten(t *testing.T) {
 }
 
 func TestDepositPreauth_Validate(t *testing.T) {
+	issuerClassic := types.Address("rEhxGqkqPPSxQ3P25J66ft5TwpzV14k2de")
+	issuerXAddrStr, err := addresscodec.ClassicAddressToXAddress(issuerClassic.String(), 0, false, false)
+	require.NoError(t, err)
+	issuerXAddr := types.Address(issuerXAddrStr)
+	issuerTaggedXAddrStr, err := addresscodec.ClassicAddressToXAddress(issuerClassic.String(), 12345, true, false)
+	require.NoError(t, err)
+	issuerTaggedXAddr := types.Address(issuerTaggedXAddrStr)
+
+	makeCreds := func(count int) []types.AuthorizeCredentialsWrapper {
+		creds := make([]types.AuthorizeCredentialsWrapper, count)
+		for i := range count {
+			creds[i] = types.AuthorizeCredentialsWrapper{
+				Credential: types.AuthorizeCredentials{
+					Issuer:         issuerClassic,
+					CredentialType: types.CredentialType(fmt.Sprintf("48656C6C%02X", i)),
+				},
+			}
+		}
+		return creds
+	}
+
 	testcases := []struct {
-		name        string
-		tx          *DepositPreauth
-		expected    bool
-		expectedErr error
+		name          string
+		tx            *DepositPreauth
+		expected      bool
+		expectedErr   error
+		expectedErrIs []error
 	}{
 		{
 			name: "fail - base transaction missing account",
@@ -259,6 +283,292 @@ func TestDepositPreauth_Validate(t *testing.T) {
 			expected:    false,
 			expectedErr: ErrDepositPreauthUnauthorizeCannotBeSender,
 		},
+		{
+			name: "pass - 8 distinct AuthorizeCredentials at max length",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				AuthorizeCredentials: makeCreds(maxCredentialsArraySize),
+			},
+			expected: true,
+		},
+		{
+			name: "pass - 8 distinct UnauthorizeCredentials at max length",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				UnauthorizeCredentials: makeCreds(maxCredentialsArraySize),
+			},
+			expected: true,
+		},
+		{
+			name: "pass - different issuers with same CredentialType",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				AuthorizeCredentials: []types.AuthorizeCredentialsWrapper{
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         issuerClassic,
+							CredentialType: types.CredentialType("48656C6C6F"),
+						},
+					},
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+							CredentialType: types.CredentialType("48656C6C6F"),
+						},
+					},
+				},
+			},
+			expected: true,
+		},
+		{
+			name: "fail - AuthorizeCredentials exceeds max length",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				AuthorizeCredentials: makeCreds(maxCredentialsArraySize + 1),
+			},
+			expected:    false,
+			expectedErr: ErrDepositPreauthAuthorizeCredentialsTooMany,
+		},
+		{
+			name: "fail - UnauthorizeCredentials exceeds max length",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				UnauthorizeCredentials: makeCreds(maxCredentialsArraySize + 1),
+			},
+			expected:    false,
+			expectedErr: ErrDepositPreauthUnauthorizeCredentialsTooMany,
+		},
+		{
+			name: "fail - duplicate AuthorizeCredentials",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				AuthorizeCredentials: []types.AuthorizeCredentialsWrapper{
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         issuerClassic,
+							CredentialType: types.CredentialType("48656C6C6F"),
+						},
+					},
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         issuerClassic,
+							CredentialType: types.CredentialType("48656C6C6F"),
+						},
+					},
+				},
+			},
+			expected:    false,
+			expectedErr: ErrDepositPreauthDuplicateAuthorizeCredentials,
+		},
+		{
+			name: "fail - duplicate AuthorizeCredentials across classic and X-address",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				AuthorizeCredentials: []types.AuthorizeCredentialsWrapper{
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         issuerClassic,
+							CredentialType: types.CredentialType("48656C6C6F"),
+						},
+					},
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         issuerXAddr,
+							CredentialType: types.CredentialType("48656C6C6F"),
+						},
+					},
+				},
+			},
+			expected:    false,
+			expectedErr: ErrDepositPreauthDuplicateAuthorizeCredentials,
+		},
+		{
+			name: "fail - duplicate AuthorizeCredentials across hex case variants",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				AuthorizeCredentials: []types.AuthorizeCredentialsWrapper{
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         issuerClassic,
+							CredentialType: types.CredentialType("48656C6C6F"),
+						},
+					},
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         issuerClassic,
+							CredentialType: types.CredentialType("48656c6c6f"),
+						},
+					},
+				},
+			},
+			expected:    false,
+			expectedErr: ErrDepositPreauthDuplicateAuthorizeCredentials,
+		},
+		{
+			name: "fail - duplicate UnauthorizeCredentials",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				UnauthorizeCredentials: []types.AuthorizeCredentialsWrapper{
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         issuerClassic,
+							CredentialType: types.CredentialType("48656C6C6F"),
+						},
+					},
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         issuerXAddr,
+							CredentialType: types.CredentialType("48656c6c6f"),
+						},
+					},
+				},
+			},
+			expected:    false,
+			expectedErr: ErrDepositPreauthDuplicateUnauthorizeCredentials,
+		},
+		{
+			name: "pass - untagged X-address issuer in AuthorizeCredentials",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				AuthorizeCredentials: []types.AuthorizeCredentialsWrapper{
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         issuerXAddr,
+							CredentialType: types.CredentialType("48656C6C6F"),
+						},
+					},
+				},
+			},
+			expected: true,
+		},
+		{
+			name: "pass - untagged X-address issuer in UnauthorizeCredentials",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				UnauthorizeCredentials: []types.AuthorizeCredentialsWrapper{
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         issuerXAddr,
+							CredentialType: types.CredentialType("48656C6C6F"),
+						},
+					},
+				},
+			},
+			expected: true,
+		},
+		{
+			name: "fail - AuthorizeCredentials with ACCOUNT_ZERO issuer",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				AuthorizeCredentials: []types.AuthorizeCredentialsWrapper{
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+							CredentialType: types.CredentialType("48656C6C6F"),
+						},
+					},
+				},
+			},
+			expected:      false,
+			expectedErr:   ErrDepositPreauthAuthorizeCredentialsZeroIssuer,
+			expectedErrIs: []error{ErrDepositPreauthInvalidAuthorizeCredentials, ErrZeroAccountID},
+		},
+		{
+			name: "fail - UnauthorizeCredentials with ACCOUNT_ZERO issuer",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				UnauthorizeCredentials: []types.AuthorizeCredentialsWrapper{
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+							CredentialType: types.CredentialType("48656C6C6F"),
+						},
+					},
+				},
+			},
+			expected:      false,
+			expectedErr:   ErrDepositPreauthUnauthorizeCredentialsZeroIssuer,
+			expectedErrIs: []error{ErrDepositPreauthInvalidUnauthorizeCredentials, ErrZeroAccountID},
+		},
+		{
+			name: "fail - AuthorizeCredentials with tagged X-address issuer",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				AuthorizeCredentials: []types.AuthorizeCredentialsWrapper{
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         issuerTaggedXAddr,
+							CredentialType: types.CredentialType("48656C6C6F"),
+						},
+					},
+				},
+			},
+			expected:      false,
+			expectedErr:   ErrDepositPreauthAuthorizeCredentialsIssuerTagNotAllowed,
+			expectedErrIs: []error{ErrDepositPreauthInvalidAuthorizeCredentials, ErrAccountIDTagNotAllowed},
+		},
+		{
+			name: "fail - UnauthorizeCredentials with tagged X-address issuer",
+			tx: &DepositPreauth{
+				BaseTx: BaseTx{
+					Account:         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+					TransactionType: DepositPreauthTx,
+				},
+				UnauthorizeCredentials: []types.AuthorizeCredentialsWrapper{
+					{
+						Credential: types.AuthorizeCredentials{
+							Issuer:         issuerTaggedXAddr,
+							CredentialType: types.CredentialType("48656C6C6F"),
+						},
+					},
+				},
+			},
+			expected:      false,
+			expectedErr:   ErrDepositPreauthUnauthorizeCredentialsIssuerTagNotAllowed,
+			expectedErrIs: []error{ErrDepositPreauthInvalidUnauthorizeCredentials, ErrAccountIDTagNotAllowed},
+		},
 	}
 
 	for _, testcase := range testcases {
@@ -268,6 +578,9 @@ func TestDepositPreauth_Validate(t *testing.T) {
 			if testcase.expectedErr != nil {
 				require.Error(t, err)
 				require.Equal(t, testcase.expectedErr, err)
+				for _, target := range testcase.expectedErrIs {
+					require.ErrorIs(t, err, target)
+				}
 			} else {
 				require.NoError(t, err)
 			}

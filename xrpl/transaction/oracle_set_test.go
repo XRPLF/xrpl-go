@@ -198,12 +198,100 @@ func TestOracleSet_Validate(t *testing.T) {
 					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
 					TransactionType: OracleSetTx,
 				},
-				Provider: strings.Repeat("a", 257),
+				Provider: strings.Repeat("aa", OracleSetProviderMaxLength+1),
 			},
 			expected: ErrOracleProviderLength{
-				Length: 257,
+				Length: OracleSetProviderMaxLength + 1,
 				Limit:  OracleSetProviderMaxLength,
 			},
+		},
+		{
+			name: "fail - non-hex provider",
+			tx: &OracleSet{
+				BaseTx: BaseTx{
+					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
+					TransactionType: OracleSetTx,
+				},
+				Provider: "Chainlink",
+			},
+			expected: ErrOracleSetInvalidProvider,
+		},
+		{
+			name: "fail - odd-length hex provider",
+			tx: &OracleSet{
+				BaseTx: BaseTx{
+					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
+					TransactionType: OracleSetTx,
+				},
+				Provider: "abc",
+			},
+			expected: ErrOracleSetInvalidProvider,
+		},
+		{
+			name: "fail - non-hex URI",
+			tx: &OracleSet{
+				BaseTx: BaseTx{
+					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
+					TransactionType: OracleSetTx,
+				},
+				URI: "https://example.com",
+			},
+			expected: ErrOracleSetInvalidURI,
+		},
+		{
+			name: "fail - odd-length hex URI",
+			tx: &OracleSet{
+				BaseTx: BaseTx{
+					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
+					TransactionType: OracleSetTx,
+				},
+				URI: "123",
+			},
+			expected: ErrOracleSetInvalidURI,
+		},
+		{
+			name: "fail - URI exceeds 256 bytes",
+			tx: &OracleSet{
+				BaseTx: BaseTx{
+					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
+					TransactionType: OracleSetTx,
+				},
+				URI: strings.Repeat("bb", OracleSetURIMaxLength+1),
+			},
+			expected: ErrOracleSetInvalidURI,
+		},
+		{
+			name: "fail - non-hex AssetClass",
+			tx: &OracleSet{
+				BaseTx: BaseTx{
+					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
+					TransactionType: OracleSetTx,
+				},
+				AssetClass: "currency",
+			},
+			expected: ErrOracleSetInvalidAssetClass,
+		},
+		{
+			name: "fail - odd-length hex AssetClass",
+			tx: &OracleSet{
+				BaseTx: BaseTx{
+					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
+					TransactionType: OracleSetTx,
+				},
+				AssetClass: "abc",
+			},
+			expected: ErrOracleSetInvalidAssetClass,
+		},
+		{
+			name: "fail - AssetClass exceeds 16 bytes",
+			tx: &OracleSet{
+				BaseTx: BaseTx{
+					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
+					TransactionType: OracleSetTx,
+				},
+				AssetClass: strings.Repeat("cc", OracleSetAssetClassMaxLength+1),
+			},
+			expected: ErrOracleSetInvalidAssetClass,
 		},
 		{
 			name: "fail - price data series items",
@@ -286,10 +374,35 @@ func TestOracleSet_Validate(t *testing.T) {
 					TransactionType: OracleSetTx,
 				},
 				OracleDocumentID: 1,
-				Provider:         "Chainlink",
-				URI:              "https://example.com",
+				Provider:         "436861696E6C696E6B",
+				URI:              "68747470733A2F2F6578616D706C652E636F6D",
 				LastUpdateTime:   1715702400,
-				AssetClass:       "currency",
+				AssetClass:       "63757272656E6379",
+				PriceDataSeries: []ledger.PriceDataWrapper{
+					{
+						PriceData: ledger.PriceData{
+							BaseAsset:  "XRP",
+							QuoteAsset: "USD",
+							AssetPrice: ledger.AssetPrice(740),
+							Scale:      3,
+						},
+					},
+				},
+			},
+			expected: nil,
+		},
+		{
+			name: "pass - Provider, URI, and AssetClass at max byte lengths",
+			tx: &OracleSet{
+				BaseTx: BaseTx{
+					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
+					TransactionType: OracleSetTx,
+				},
+				OracleDocumentID: 1,
+				Provider:         strings.Repeat("aa", OracleSetProviderMaxLength),
+				URI:              strings.Repeat("bb", OracleSetURIMaxLength),
+				LastUpdateTime:   1715702400,
+				AssetClass:       strings.Repeat("cc", OracleSetAssetClassMaxLength),
 				PriceDataSeries: []ledger.PriceDataWrapper{
 					{
 						PriceData: ledger.PriceData{

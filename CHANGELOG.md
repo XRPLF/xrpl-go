@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Raised the minimum Go version from 1.25.13 to 1.26.11 to fix standard-library vulnerabilities in `net/http`, `net/textproto`, and `crypto/tls` (GO-2026-6603, GO-2026-6605, GO-2026-6607, GO-2026-6608, GO-2026-6610, GO-2026-6611, GO-2026-6612, GO-2026-6613, GO-2026-6617, GO-2026-6859). Go 1.25 no longer receives security fixes, and `golang.org/x/crypto` v0.56.0 requires Go 1.26. Modules that build with Go 1.25 must upgrade Go before they use this release.
 
+#### xrpl/transaction
+
+- Transaction validation now rejects malformed values that `xrpld` rejects or that `xrpl-go` cannot encode: non-hex, odd-length, or oversized blobs in `DIDSet` (`Data`, `DIDDocument`, `URI`, up to 256 bytes each), `AccountSet.Domain` (up to 256 bytes), and `OracleSet` (`Provider` and `URI` up to 256 bytes, `AssetClass` up to 16 bytes); non-empty `AccountSet.EmailHash` other than 32 hex chars; non-empty `AccountSet.MessageKey` other than a 33-byte hex public key (`02`/`03`/`ED` prefix); non-hex or odd-length `PublicKey`/`Signature` in `XChainAddAccountCreateAttestation` and `XChainAddClaimAttestation`; invalid or zero 64-char hex IDs in `PaymentChannelClaim.Channel`, `PaymentChannelFund.Channel`, `PermissionedDomainDelete.DomainID`, and `PermissionedDomainSet.DomainID`; invalid, zero, or negative `AMMWithdraw.LPTokenIn`, `AMMDeposit.LPTokenOut`, and invalid `AMMDeposit.TradingFee` (`> 1000` or nonzero without `TfTwoAssetIfEmpty`); and credential lists in `DepositPreauth` (>8 entries) and `PermissionedDomainSet` with invalid, zero, or tagged X-address issuers or canonical `(AccountID, CredentialType)` duplicates.
+
 #### xrpl/wallet
 
 - `FromMnemonic` now normalizes input with NFKD before validation and derivation, matching xrpl.js. Compatibility spaces now derive the same address as the same words separated by single ASCII spaces, instead of the previous address; other noncanonical whitespace is rejected. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#wallet-mnemonics) for recovery steps.
@@ -67,6 +71,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc, xrpl/websocket
 
 - Added `RequestContext`, a `Request` variant with caller cancellation and deadlines.
+
+#### xrpl/transaction
+
+- Added validation sentinels `ErrAMMDepositTradingFeeRequiresTwoAssetIfEmpty`, `ErrDIDSetInvalidData`, `ErrDIDSetInvalidDIDDocument`, `ErrDIDSetInvalidURI`, `ErrAccountSetInvalidDomain`, `ErrAccountSetInvalidEmailHash`, `ErrAccountSetInvalidMessageKey`, `ErrOracleSetInvalidProvider`, `ErrOracleSetInvalidURI`, `ErrOracleSetInvalidAssetClass`, `ErrDepositPreauthAuthorizeCredentialsZeroIssuer`, `ErrDepositPreauthAuthorizeCredentialsIssuerTagNotAllowed`, `ErrDepositPreauthAuthorizeCredentialsTooMany`, `ErrDepositPreauthDuplicateAuthorizeCredentials`, `ErrDepositPreauthUnauthorizeCredentialsZeroIssuer`, `ErrDepositPreauthUnauthorizeCredentialsIssuerTagNotAllowed`, `ErrDepositPreauthUnauthorizeCredentialsTooMany`, `ErrDepositPreauthDuplicateUnauthorizeCredentials`, `types.ErrZeroCredentialIssuer`, and `types.ErrCredentialIssuerTagNotAllowed`, plus `types.ValidateCredentialList` and length constants `Hex128Length`, `DIDSetMaxDataBytes`, `DIDSetMaxDIDDocumentBytes`, `DIDSetMaxURIBytes`, `MaxDomainLength`, `OracleSetURIMaxLength`, and `OracleSetAssetClassMaxLength`.
 
 #### xrpl/wallet
 
@@ -129,6 +137,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `Payment.Validate()` and `CheckCreate.Validate()` to reject malformed non-empty `InvoiceID` values with `ErrInvalidInvoiceID`.
 - Fixed `Payment.Flatten()` path serialization so payments with non-empty `Paths` can be encoded and signed without an `invalid path set` error.
 - Standardized concrete transaction `Flatten()` methods on `TxType().String()`, fixing `XChainClaim` to store `TransactionType` as a plain string.
+- Fixed `AMMWithdraw.Validate()` to skip `LPTokenIn` validation when omitted (unblocking withdrawals such as `TfWithdrawAll` and `TfSingleAsset`), and fixed `IsIssuedCurrency` to accept `*types.IssuedCurrencyAmount` pointers while rejecting typed nil pointers.
+- Fixed `OracleSet.Validate()` to measure `Provider` in decoded bytes (256 bytes / 512 hex chars) instead of raw hex characters.
+- Fixed `PaymentChannelFund.Validate()` to remove the non-deterministic local `time.Now()` check on `Expiration` (deprecating `ErrInvalidExpiration`).
+- Fixed `AccountSet.Flatten()` to normalize an empty `EmailHash` (`""`) to 32 zeros so clearing `EmailHash` encodes with `binary-codec`.
 
 #### xrpl/websocket
 

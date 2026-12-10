@@ -2,6 +2,7 @@ package transaction
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -376,9 +377,9 @@ func TestAccountSet_Validate(t *testing.T) {
 				BaseTx:       validBaseTx,
 				ClearFlag:    1,
 				SetFlag:      2,
-				Domain:       new("A5B21758D2318FA2C"),
-				EmailHash:    types.EmailHash("1234567890abcdef"),
-				MessageKey:   new("messageKey"),
+				Domain:       new("6578616D706C652E636F6D"),
+				EmailHash:    types.EmailHash("98B4375E1D753E5A3F075C48A3C9AE0A"),
+				MessageKey:   new("020000000000000000000000000000000000000000000000000000000000000001"),
 				TransferRate: types.TransferRate(1000000001),
 				TickSize:     types.TickSize(5),
 			},
@@ -526,6 +527,127 @@ func TestAccountSet_Validate(t *testing.T) {
 			},
 			expectedErr: ErrAccountSetMutuallyExclusiveFlags,
 		},
+		{
+			name: "pass - empty Domain clears value",
+			accountSet: &AccountSet{
+				BaseTx: validBaseTx,
+				Domain: new(""),
+			},
+		},
+		{
+			name: "pass - Domain at max 256 bytes",
+			accountSet: &AccountSet{
+				BaseTx: validBaseTx,
+				Domain: new(strings.Repeat("ab", MaxDomainLength)),
+			},
+		},
+		{
+			name: "fail - non-hex Domain",
+			accountSet: &AccountSet{
+				BaseTx: validBaseTx,
+				Domain: new("example.com"),
+			},
+			expectedErr: ErrAccountSetInvalidDomain,
+		},
+		{
+			name: "fail - odd-length hex Domain",
+			accountSet: &AccountSet{
+				BaseTx: validBaseTx,
+				Domain: new("A5B21758D2318FA2C"),
+			},
+			expectedErr: ErrAccountSetInvalidDomain,
+		},
+		{
+			name: "fail - Domain exceeds 256 bytes",
+			accountSet: &AccountSet{
+				BaseTx: validBaseTx,
+				Domain: new(strings.Repeat("ab", MaxDomainLength+1)),
+			},
+			expectedErr: ErrAccountSetInvalidDomain,
+		},
+		{
+			name: "pass - empty EmailHash clears value",
+			accountSet: &AccountSet{
+				BaseTx:    validBaseTx,
+				EmailHash: types.EmailHash(""),
+			},
+		},
+		{
+			name: "pass - zero EmailHash clears value",
+			accountSet: &AccountSet{
+				BaseTx:    validBaseTx,
+				EmailHash: types.EmailHash(types.Hash128(strings.Repeat("0", Hex128Length))),
+			},
+		},
+		{
+			name: "fail - non-hex EmailHash",
+			accountSet: &AccountSet{
+				BaseTx:    validBaseTx,
+				EmailHash: types.EmailHash("not-hex-email-hash-1234567890123"),
+			},
+			expectedErr: ErrAccountSetInvalidEmailHash,
+		},
+		{
+			name: "fail - EmailHash wrong length (too short)",
+			accountSet: &AccountSet{
+				BaseTx:    validBaseTx,
+				EmailHash: types.EmailHash("1234567890abcdef"),
+			},
+			expectedErr: ErrAccountSetInvalidEmailHash,
+		},
+		{
+			name: "fail - EmailHash wrong length (30 zeros)",
+			accountSet: &AccountSet{
+				BaseTx:    validBaseTx,
+				EmailHash: types.EmailHash(types.Hash128(strings.Repeat("0", Hex128Length-2))),
+			},
+			expectedErr: ErrAccountSetInvalidEmailHash,
+		},
+		{
+			name: "pass - empty MessageKey clears value",
+			accountSet: &AccountSet{
+				BaseTx:     validBaseTx,
+				MessageKey: new(""),
+			},
+		},
+		{
+			name: "pass - MessageKey secp256k1 03 prefix",
+			accountSet: &AccountSet{
+				BaseTx:     validBaseTx,
+				MessageKey: new("03" + strings.Repeat("ab", 32)),
+			},
+		},
+		{
+			name: "pass - MessageKey Ed25519 ed prefix",
+			accountSet: &AccountSet{
+				BaseTx:     validBaseTx,
+				MessageKey: new("ed" + strings.Repeat("12", 32)),
+			},
+		},
+		{
+			name: "fail - non-hex MessageKey",
+			accountSet: &AccountSet{
+				BaseTx:     validBaseTx,
+				MessageKey: new("messageKey"),
+			},
+			expectedErr: ErrAccountSetInvalidMessageKey,
+		},
+		{
+			name: "fail - MessageKey wrong length",
+			accountSet: &AccountSet{
+				BaseTx:     validBaseTx,
+				MessageKey: new("02" + strings.Repeat("ab", 31)),
+			},
+			expectedErr: ErrAccountSetInvalidMessageKey,
+		},
+		{
+			name: "fail - MessageKey invalid prefix",
+			accountSet: &AccountSet{
+				BaseTx:     validBaseTx,
+				MessageKey: new("04" + strings.Repeat("ab", 32)),
+			},
+			expectedErr: ErrAccountSetInvalidMessageKey,
+		},
 	}
 
 	for _, tc := range testCases {
@@ -618,7 +740,7 @@ func TestAccountSet_Flatten(t *testing.T) {
 				"SigningPubKey":   "ghijk",
 				"TxnSignature":    "A1B2C3D4E5F6",
 				"Domain":          "",
-				"EmailHash":       "",
+				"EmailHash":       zeroHash128,
 				"TickSize":        uint8(0),
 				"TransferRate":    uint32(0),
 				"NFTokenMinter":   "",

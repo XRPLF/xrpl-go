@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 var (
@@ -261,10 +262,12 @@ var (
 	ErrSponsorCreatedAccountRequiresXRP = errors.New("TfSponsorCreatedAccount requires a native XRP Amount")
 
 	// ErrInvalidExpiration indicates the expiration time must be either later than the current time plus the SettleDelay of the channel, or the existing Expiration of the channel.
+	//
+	// Deprecated: PaymentChannelFund.Validate no longer checks Expiration against local wall-clock time; expiration bounds are validated by the ledger.
 	ErrInvalidExpiration = errors.New("expiration time must be either later than the current time plus the SettleDelay of the channel, or the existing Expiration of the channel")
 
-	// ErrInvalidChannel is returned when the Channel is not a valid 64-character hexadecimal string.
-	ErrInvalidChannel = errors.New("invalid Channel, must be a valid 64-character hexadecimal string")
+	// ErrInvalidChannel is returned when the Channel is not a valid non-zero 64-character hexadecimal string.
+	ErrInvalidChannel = errors.New("invalid Channel, must be a valid non-zero 64-character hexadecimal string")
 	// ErrInvalidSignature is returned when the Signature is not a valid hexadecimal string.
 	ErrInvalidSignature = errors.New("invalid Signature, must be a valid hexadecimal string")
 
@@ -386,6 +389,12 @@ var (
 
 	// ErrDIDSetMustSetEitherDataOrDIDDocumentOrURI is returned when Data, DIDDocument, and URI are all unset in a DIDSet transaction.
 	ErrDIDSetMustSetEitherDataOrDIDDocumentOrURI = errors.New("did set: must set either Data, DIDDocument, or URI")
+	// ErrDIDSetInvalidData is returned when Data is not a valid hex string or exceeds 256 bytes.
+	ErrDIDSetInvalidData = errors.New("did set: Data must be a valid hex string and at most 256 bytes")
+	// ErrDIDSetInvalidDIDDocument is returned when DIDDocument is not a valid hex string or exceeds 256 bytes.
+	ErrDIDSetInvalidDIDDocument = errors.New("did set: DIDDocument must be a valid hex string and at most 256 bytes")
+	// ErrDIDSetInvalidURI is returned when URI is not a valid hex string or exceeds 256 bytes.
+	ErrDIDSetInvalidURI = errors.New("did set: URI must be a valid hex string and at most 256 bytes")
 
 	// deposit preauth
 
@@ -395,8 +404,28 @@ var (
 	ErrDepositPreauthInvalidUnauthorize = errors.New("deposit preauth: invalid Unauthorize")
 	// ErrDepositPreauthInvalidAuthorizeCredentials is returned when an AuthorizeCredentials entry is invalid.
 	ErrDepositPreauthInvalidAuthorizeCredentials = errors.New("deposit preauth: invalid AuthorizeCredentials")
+	// ErrDepositPreauthAuthorizeCredentialsZeroIssuer is returned when an AuthorizeCredentials issuer decodes to ACCOUNT_ZERO.
+	// It wraps ErrDepositPreauthInvalidAuthorizeCredentials and ErrZeroAccountID so a caller can match either.
+	ErrDepositPreauthAuthorizeCredentialsZeroIssuer = fmt.Errorf("%w: %w", ErrDepositPreauthInvalidAuthorizeCredentials, ErrZeroAccountID)
+	// ErrDepositPreauthAuthorizeCredentialsIssuerTagNotAllowed is returned when an AuthorizeCredentials issuer is an X-address with an embedded tag.
+	// It wraps ErrDepositPreauthInvalidAuthorizeCredentials and ErrAccountIDTagNotAllowed so a caller can match either.
+	ErrDepositPreauthAuthorizeCredentialsIssuerTagNotAllowed = fmt.Errorf("%w: %w", ErrDepositPreauthInvalidAuthorizeCredentials, ErrAccountIDTagNotAllowed)
+	// ErrDepositPreauthAuthorizeCredentialsTooMany is returned when AuthorizeCredentials exceeds the maximum allowed entries.
+	ErrDepositPreauthAuthorizeCredentialsTooMany = fmt.Errorf("%w: at most %d credentials are allowed", ErrDepositPreauthInvalidAuthorizeCredentials, maxCredentialsArraySize)
+	// ErrDepositPreauthDuplicateAuthorizeCredentials is returned when AuthorizeCredentials contains duplicate credentials.
+	ErrDepositPreauthDuplicateAuthorizeCredentials = fmt.Errorf("%w: %w", ErrDepositPreauthInvalidAuthorizeCredentials, types.ErrDuplicateCredentials)
 	// ErrDepositPreauthInvalidUnauthorizeCredentials is returned when an UnauthorizeCredentials entry is invalid.
 	ErrDepositPreauthInvalidUnauthorizeCredentials = errors.New("deposit preauth: invalid UnauthorizeCredentials")
+	// ErrDepositPreauthUnauthorizeCredentialsZeroIssuer is returned when an UnauthorizeCredentials issuer decodes to ACCOUNT_ZERO.
+	// It wraps ErrDepositPreauthInvalidUnauthorizeCredentials and ErrZeroAccountID so a caller can match either.
+	ErrDepositPreauthUnauthorizeCredentialsZeroIssuer = fmt.Errorf("%w: %w", ErrDepositPreauthInvalidUnauthorizeCredentials, ErrZeroAccountID)
+	// ErrDepositPreauthUnauthorizeCredentialsIssuerTagNotAllowed is returned when an UnauthorizeCredentials issuer is an X-address with an embedded tag.
+	// It wraps ErrDepositPreauthInvalidUnauthorizeCredentials and ErrAccountIDTagNotAllowed so a caller can match either.
+	ErrDepositPreauthUnauthorizeCredentialsIssuerTagNotAllowed = fmt.Errorf("%w: %w", ErrDepositPreauthInvalidUnauthorizeCredentials, ErrAccountIDTagNotAllowed)
+	// ErrDepositPreauthUnauthorizeCredentialsTooMany is returned when UnauthorizeCredentials exceeds the maximum allowed entries.
+	ErrDepositPreauthUnauthorizeCredentialsTooMany = fmt.Errorf("%w: at most %d credentials are allowed", ErrDepositPreauthInvalidUnauthorizeCredentials, maxCredentialsArraySize)
+	// ErrDepositPreauthDuplicateUnauthorizeCredentials is returned when UnauthorizeCredentials contains duplicate credentials.
+	ErrDepositPreauthDuplicateUnauthorizeCredentials = fmt.Errorf("%w: %w", ErrDepositPreauthInvalidUnauthorizeCredentials, types.ErrDuplicateCredentials)
 	// ErrDepositPreauthMustSetOnlyOneField is returned when more than one preauth field is set.
 	ErrDepositPreauthMustSetOnlyOneField = errors.New("deposit preauth: must set only one field (Authorize or AuthorizeCredentials or Unauthorize or UnauthorizeCredentials)")
 	// ErrDepositPreauthAuthorizeCannotBeSender is returned when Authorize equals the sender's account.
@@ -487,8 +516,26 @@ var (
 	ErrAMMAtLeastOneAssetMustBeNonXRP = errors.New("at least one of the assets must be non-XRP")
 	// ErrAMMAuthAccountsTooMany is returned when more than four AuthAccount objects are provided.
 	ErrAMMAuthAccountsTooMany = errors.New("authAccounts should have at most 4 AuthAccount objects")
+	// ErrAMMDepositTradingFeeRequiresTwoAssetIfEmpty is returned when TradingFee is set on AMMDeposit without the TfTwoAssetIfEmpty flag.
+	ErrAMMDepositTradingFeeRequiresTwoAssetIfEmpty = errors.New("amm deposit: TradingFee requires TfTwoAssetIfEmpty flag")
+
+	// oracle
+
+	// ErrOracleSetInvalidProvider is returned when Provider is not a valid hexadecimal string.
+	ErrOracleSetInvalidProvider = errors.New("oracle set: Provider must be a valid hexadecimal string")
+	// ErrOracleSetInvalidURI is returned when URI is not a valid hexadecimal string or exceeds 256 bytes.
+	ErrOracleSetInvalidURI = errors.New("oracle set: URI must be a valid hexadecimal string and at most 256 bytes")
+	// ErrOracleSetInvalidAssetClass is returned when AssetClass is not a valid hexadecimal string or exceeds 16 bytes.
+	ErrOracleSetInvalidAssetClass = errors.New("oracle set: AssetClass must be a valid hexadecimal string and at most 16 bytes")
 
 	// account
+
+	// ErrAccountSetInvalidDomain is returned when Domain is not empty or a valid hex string of at most 256 bytes.
+	ErrAccountSetInvalidDomain = errors.New("account set: Domain must be empty or a valid hex string of at most 256 bytes")
+	// ErrAccountSetInvalidEmailHash is returned when EmailHash is not empty or a valid 32-character hexadecimal string.
+	ErrAccountSetInvalidEmailHash = errors.New("account set: EmailHash must be empty or a valid 32-character hexadecimal string")
+	// ErrAccountSetInvalidMessageKey is returned when MessageKey is not empty or a valid 33-byte hexadecimal public key.
+	ErrAccountSetInvalidMessageKey = errors.New("account set: MessageKey must be empty or a valid 33-byte hexadecimal public key")
 
 	// ErrAccountSetInvalidSetFlag is returned when SetFlag is not a valid AccountSet flag.
 	ErrAccountSetInvalidSetFlag = fmt.Errorf(

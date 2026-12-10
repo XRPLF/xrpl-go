@@ -24,8 +24,12 @@ const (
 	IssuedCurrencySize = 3
 	// StandardCurrencyCodeLen is the required length of a standard three-character currency code.
 	StandardCurrencyCodeLen = 3
+	// Hex128Length is the number of characters in a 128-bit hexadecimal value.
+	Hex128Length = 32
 	// Hex256Length is the number of characters in a 256-bit hexadecimal value.
 	Hex256Length = 64
+	// publicKeyHexLength is the number of hex characters in a 33-byte XRPL public key.
+	publicKeyHexLength = 66
 	// MPTIssuanceIDLength is the hex-encoded length of an MPT issuance ID (48 hex chars).
 	MPTIssuanceIDLength = 2 * bctypes.MPTIssuanceIDByteLength
 )
@@ -136,12 +140,29 @@ func IsAmount(field types.CurrencyAmount, fieldName string, isFieldRequired bool
 
 // IsIssuedCurrency checks if the given object is a valid IssuedCurrency object.
 func IsIssuedCurrency(input types.CurrencyAmount) (bool, error) {
-	if input.Kind() == types.XRP {
-		return false, ErrInvalidTokenType
+	if input == nil {
+		return false, ErrInvalidTokenFields
 	}
 
-	// Get the size of the IssuedCurrency object.
-	issuedAmount, _ := input.(types.IssuedCurrencyAmount)
+	var issuedAmount types.IssuedCurrencyAmount
+	switch v := input.(type) {
+	case types.IssuedCurrencyAmount:
+		issuedAmount = v
+	case *types.IssuedCurrencyAmount:
+		if v == nil {
+			return false, ErrInvalidTokenFields
+		}
+		issuedAmount = *v
+	case types.XRPCurrencyAmount, *types.XRPCurrencyAmount:
+		return false, ErrInvalidTokenType
+	case types.MPTCurrencyAmount, *types.MPTCurrencyAmount, types.MPTPlainAmount, *types.MPTPlainAmount:
+		return false, ErrInvalidTokenFields
+	default:
+		if input.Kind() == types.XRP {
+			return false, ErrInvalidTokenType
+		}
+		return false, ErrInvalidTokenFields
+	}
 
 	numOfKeys := len(maputils.GetKeys(issuedAmount.Flatten().(map[string]any)))
 	if numOfKeys != IssuedCurrencySize {
@@ -302,7 +323,7 @@ func IsDomainID(id string) bool {
 // IsNonZeroDomainID reports whether id is exactly 64 hexadecimal characters
 // other than zero. It does not check ledger existence or permissions.
 func IsNonZeroDomainID(id string) bool {
-	return IsDomainID(id) && strings.TrimLeft(id, "0") != ""
+	return isNonZeroHex256(id)
 }
 
 // IsLedgerEntryID checks if the input is a valid ledger entry id.
@@ -360,4 +381,26 @@ func IsTokenAmount(amount types.CurrencyAmount) bool {
 // isValidFixedHexBlob reports whether s is hexadecimal with the exact encoded length.
 func isValidFixedHexBlob(s string, hexLen int) bool {
 	return len(s) == hexLen && typecheck.IsHex(s)
+}
+
+// isNonZeroHex256 reports whether s is a non-zero 256-bit value encoded as 64 hexadecimal characters.
+func isNonZeroHex256(s string) bool {
+	return IsHex256(s) && strings.TrimLeft(s, "0") != ""
+}
+
+// isHexBlobUpTo reports whether s is a non-empty hexadecimal string encoding
+// whole bytes with at most maxBytes decoded bytes (2*maxBytes hex characters).
+func isHexBlobUpTo(s string, maxBytes int) bool {
+	return typecheck.IsHexBlob(s) && len(s) <= maxBytes*2
+}
+
+// isValidPublicKeyHex reports whether s is a 33-byte XRPL public key encoded as
+// 66 hexadecimal characters with prefix 0x02, 0x03 (secp256k1), or 0xED (Ed25519),
+// matching rippled's publicKeyType.
+func isValidPublicKeyHex(s string) bool {
+	if !isValidFixedHexBlob(s, publicKeyHexLength) {
+		return false
+	}
+	prefix := strings.ToUpper(s[:2])
+	return prefix == "02" || prefix == "03" || prefix == "ED"
 }

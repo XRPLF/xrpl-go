@@ -235,6 +235,29 @@ func TestIsIssuedCurrency(t *testing.T) {
 			},
 		},
 		{
+			name: "pass - valid IssuedCurrency pointer",
+			input: &types.IssuedCurrencyAmount{
+				Value:    "100",
+				Issuer:   "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW",
+				Currency: "USD",
+			},
+		},
+		{
+			name:        "fail - typed nil IssuedCurrency pointer",
+			input:       (*types.IssuedCurrencyAmount)(nil),
+			expectedErr: ErrInvalidTokenFields,
+		},
+		{
+			name:        "fail - typed nil XRP pointer",
+			input:       (*types.XRPCurrencyAmount)(nil),
+			expectedErr: ErrInvalidTokenType,
+		},
+		{
+			name:        "fail - typed nil MPT pointer",
+			input:       (*types.MPTCurrencyAmount)(nil),
+			expectedErr: ErrInvalidTokenFields,
+		},
+		{
 			name: "pass - valid IssuedCurrency object with signed zero value",
 			input: types.IssuedCurrencyAmount{
 				Value:    "-0",
