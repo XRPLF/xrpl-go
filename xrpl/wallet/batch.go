@@ -8,6 +8,7 @@ import (
 	"github.com/XRPLF/xrpl-go/keypairs"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl"
+	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	wallettypes "github.com/XRPLF/xrpl-go/xrpl/wallet/types"
@@ -79,6 +80,11 @@ func SignMultiBatch(wallet Wallet, tx *transaction.FlatTransaction, opts *SignMu
 		innerRawTx, ok := rawTx["RawTransaction"].(map[string]any)
 		if !ok {
 			return wallettypes.ErrRawTransactionFieldIsNotAnObject
+		}
+
+		flags, ok := typecheck.ToUint32(innerRawTx["Flags"])
+		if !ok || !flag.Contains(flags, types.TfInnerBatchTxn) {
+			return types.ErrBatchMissingInnerFlag
 		}
 
 		sponsorSig, err := transaction.InspectSponsorFields(innerRawTx)

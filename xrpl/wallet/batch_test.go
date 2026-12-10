@@ -443,6 +443,30 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 			wantErr: transaction.ErrInnerBatchFeeSponsorship,
 		},
 		{
+			name:   "inner transaction missing TfInnerBatchTxn with signed sponsor fields is rejected",
+			wallet: sponsorWallet,
+			setupInner: func(inner map[string]any) {
+				delete(inner, "Flags")
+				inner["SigningPubKey"] = innerAccountWallet.PublicKey
+				inner["TxnSignature"] = "ABCD"
+				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
+				inner["SponsorFlags"] = types.SpfSponsorFee
+				inner["SponsorSignature"] = map[string]any{
+					"SigningPubKey": sponsorWallet.PublicKey,
+					"TxnSignature":  "ABCD",
+				}
+			},
+			wantErr: types.ErrBatchMissingInnerFlag,
+		},
+		{
+			name:   "inner transaction without TfInnerBatchTxn flag bit is rejected",
+			wallet: innerAccountWallet,
+			setupInner: func(inner map[string]any) {
+				inner["Flags"] = uint32(0)
+			},
+			wantErr: types.ErrBatchMissingInnerFlag,
+		},
+		{
 			name:   "outer account sponsoring inner transaction is rejected",
 			wallet: outerWallet,
 			setupInner: func(inner map[string]any) {
