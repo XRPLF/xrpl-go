@@ -30,12 +30,25 @@ type FeeSettings struct {
 	// contains the ledger's fee settings.
 	LedgerEntryType EntryType
 	// The transaction cost of the "reference transaction" in drops of XRP as hexadecimal.
-	BaseFee           string
-	ReferenceFeeUnits uint32
+	// Present only before the XRPFees amendment.
+	BaseFee string `json:",omitempty"`
+	// The BaseFee translated into "fee units". Present only before the XRPFees amendment.
+	ReferenceFeeUnits uint32 `json:",omitempty"`
 	// The base reserve for an account in the XRP Ledger, as drops of XRP.
-	ReserveBase uint32
+	// Present only before the XRPFees amendment.
+	ReserveBase uint32 `json:",omitempty"`
 	// The incremental owner reserve for owning objects, as drops of XRP.
-	ReserveIncrement uint32
+	// Present only before the XRPFees amendment.
+	ReserveIncrement uint32 `json:",omitempty"`
+	// The transaction cost of the "reference transaction" in drops of XRP.
+	// Present after the XRPFees amendment.
+	BaseFeeDrops *types.XRPCurrencyAmount `json:",omitempty"`
+	// The base reserve for an account in the XRP Ledger, in drops of XRP.
+	// Present after the XRPFees amendment.
+	ReserveBaseDrops *types.XRPCurrencyAmount `json:",omitempty"`
+	// The incremental owner reserve for owning objects, in drops of XRP.
+	// Present after the XRPFees amendment.
+	ReserveIncrementDrops *types.XRPCurrencyAmount `json:",omitempty"`
 	// The identifying hash of the transaction that most recently modified this entry.
 	// (Added by the fixPreviousTxnID amendment.)
 	PreviousTxnID types.Hash256 `json:",omitempty"`

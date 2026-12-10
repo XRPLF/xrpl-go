@@ -52,7 +52,12 @@ type NFTokenPage struct {
 	// The collection of NFToken objects contained in this NFTokenPage object. This
 	// specification places an upper bound of 32 NFToken objects per page. Objects are
 	// sorted from low to high with the NFTokenID used as the sorting parameter.
-	NFTokens []types.NFToken
+	NFTokens []NFTokenWrapper
+}
+
+// NFTokenWrapper wraps an NFToken entry in an NFTokenPage's NFTokens array.
+type NFTokenWrapper struct {
+	NFToken types.NFToken
 }
 
 // EntryType returns the type of the ledger entry.

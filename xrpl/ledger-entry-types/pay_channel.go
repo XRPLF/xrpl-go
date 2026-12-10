@@ -56,6 +56,8 @@ type PayChannel struct {
 	// the channel and must match the public key used in claims against the channel.
 	// The channel source address can also send XRP from this channel to the destination without signed claims.
 	PublicKey string
+	// The Sequence (or TicketSequence if created with a ticket) of the transaction that created this payment channel. (Added by the fixIncludeKeyletFields amendment.)
+	Sequence uint32 `json:",omitempty"`
 	// 	Number of seconds the source address must wait to close the channel if it still has
 	// any XRP in it. Smaller values mean that the destination address has less time to redeem any
 	// outstanding claims after the source address requests to close the channel. Can be any value

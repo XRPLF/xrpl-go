@@ -77,8 +77,11 @@ type AMM struct {
 	// The total outstanding balance of liquidity provider tokens from this AMM instance.
 	// The holders of these tokens can vote on the AMM's trading fee in proportion to their holdings, or redeem the tokens for a share of the AMM's assets which grows with the trading fees collected.
 	LPTokenBalance types.CurrencyAmount
+	// A hint indicating which page of the AMM pseudo-account's owner directory links to this entry, in case the directory consists of multiple pages.
+	OwnerNode string `json:",omitempty"`
 	// The percentage fee to be charged for trades against this AMM instance, in units of 1/100,000. The maximum value is 1000, for a 1% fee.
-	TradingFee uint16
+	// Omitted on the ledger when 0.
+	TradingFee uint16 `json:",omitempty"`
 	// A list of vote objects, representing votes on the pool's trading fee.
 	VoteSlots []VoteSlots `json:",omitempty"`
 	// The identifying hash of the transaction that most recently modified this entry. (Added by the fixPreviousTxnID amendment.)
@@ -94,7 +97,8 @@ type AuctionSlot struct {
 	// A list of at most 4 additional accounts that are authorized to trade at the discounted fee for this AMM instance.
 	AuthAccounts []AuthAccounts `json:",omitempty"`
 	// The trading fee to be charged to the auction owner, in the same format as TradingFee. Normally, this is 1/10 of the normal fee for this AMM.
-	DiscountedFee uint16
+	// Omitted on the ledger when 0.
+	DiscountedFee uint16 `json:",omitempty"`
 	// The amount the auction owner paid to win this slot, in LP Tokens.
 	Price types.CurrencyAmount
 	// The time when this slot expires, in seconds since the Ripple Epoch. https://xrpl.org/docs/references/protocol/data-types/basic-data-types#specifying-time.
@@ -144,7 +148,8 @@ type VoteEntry struct {
 	// The account that cast the vote.
 	Account types.Address
 	// The proposed trading fee, in units of 1/100,000; a value of 1 is equivalent to 0.001%. The maximum value is 1000, indicating a 1% fee.
-	TradingFee uint16
+	// Omitted on the ledger when 0.
+	TradingFee uint16 `json:",omitempty"`
 	// The weight of the vote, in units of 1/100,000. For example, a value of 1234 means this vote counts as 1.234% of the weighted total vote.
 	// The weight is determined by the percentage of this AMM's LP Tokens the account owns. The maximum value is 100000.
 	VoteWeight uint32

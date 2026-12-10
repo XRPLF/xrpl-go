@@ -50,6 +50,8 @@ type Escrow struct {
 	// The address of the owner (sender) of this escrow. This is the account that provided the XRP,
 	// and gets it back if the escrow is canceled.
 	Account types.Address
+	// The Sequence (or TicketSequence if created with a ticket) of the transaction that created this escrow. (Added by the fixIncludeKeyletFields amendment.)
+	Sequence uint32 `json:",omitempty"`
 	// Amount of XRP or fungible tokens to deduct from the sender's balance and escrow.
 	// Once escrowed, the payment can either go to the Destination address (after the FinishAfter time) or be returned to the sender (after the CancelAfter time).
 	Amount types.CurrencyAmount
