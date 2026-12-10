@@ -3,25 +3,28 @@ package v1
 import (
 	"testing"
 
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/v1/types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 func TestSubscribeRequest(t *testing.T) {
+	domain := "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
 	s := Request{
 		Streams:          []string{"abc", "def"},
 		Accounts:         []types.Address{"ghi", "jkl"},
 		AccountsProposed: []types.Address{"bcd", "efg"},
 		Books: []streamtypes.OrderBook{
 			{
-				TakerGets: types.IssuedCurrencyAmount{
+				TakerGets: ledger.Asset{
 					Currency: "EUR",
 				},
-				TakerPays: types.IssuedCurrencyAmount{
-					Currency: "USD",
+				TakerPays: ledger.Asset{
+					MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB",
 				},
-				Taker: "jkl",
+				Taker:  "jkl",
+				Domain: &domain,
 			},
 		},
 	}
@@ -45,9 +48,10 @@ func TestSubscribeRequest(t *testing.T) {
 				"currency": "EUR"
 			},
 			"taker_pays": {
-				"currency": "USD"
+				"mpt_issuance_id": "00000123456789ABCDEF0123456789ABCDEF0123456789AB"
 			},
-			"taker": "jkl"
+			"taker": "jkl",
+			"domain": "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
 		}
 	]
 }`

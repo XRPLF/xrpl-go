@@ -2,6 +2,9 @@
 package server
 
 import (
+	"bytes"
+	"encoding/json"
+
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/server/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
@@ -76,5 +79,51 @@ func (*FeatureOneRequest) Validate() error {
 // ############################################################################
 
 // FeatureResponse is the response type returned by the feature command for a single amendment.
-// It maps the amendment name to its FeatureStatus.
+// It maps the amendment ID to its FeatureStatus. When xrpld returns a top-level numeric
+// "majority" field alongside the amendment entry, UnmarshalJSON propagates it onto the entry's Majority field.
 type FeatureResponse map[string]types.FeatureStatus
+
+// UnmarshalJSON decodes a single-feature response, handling xrpld's top-level numeric
+// "majority" field without failing map decoding.
+func (r *FeatureResponse) UnmarshalJSON(data []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+
+	var (
+		majority    uint32
+		hasMajority bool
+	)
+	if v, ok := raw["majority"]; ok {
+		trimmed := bytes.TrimSpace(v)
+		if len(trimmed) > 0 && trimmed[0] != '{' {
+			if err := json.Unmarshal(trimmed, &majority); err != nil {
+				return err
+			}
+			hasMajority = true
+		}
+	}
+
+	decoded := make(FeatureResponse, len(raw))
+	for k, v := range raw {
+		if k == "majority" && hasMajority {
+			continue
+		}
+		switch k {
+		case "status", "warning", "warnings", "forwarded":
+			continue
+		}
+		var status types.FeatureStatus
+		if err := json.Unmarshal(v, &status); err != nil {
+			return err
+		}
+		if hasMajority && status.Majority == 0 {
+			status.Majority = majority
+		}
+		decoded[k] = status
+	}
+
+	*r = decoded
+	return nil
+}

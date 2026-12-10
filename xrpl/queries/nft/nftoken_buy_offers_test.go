@@ -155,3 +155,29 @@ func TestNFTokenBuyOffersResponseClientDecode(t *testing.T) {
 	require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 	require.Equal(t, want, got)
 }
+
+func TestNFTokenOffersLedgerMetadata(t *testing.T) {
+	payload := `{
+  "nft_id": "00090000D0B007439B080E9B05BF62403911301A7B1F0CFAA048C0A200000007",
+  "ledger_hash": "842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8",
+  "ledger_index": 54321,
+  "validated": true,
+  "offers": []
+}`
+	var raw map[string]any
+	dec := json.NewDecoder(strings.NewReader(payload))
+	dec.UseNumber()
+	require.NoError(t, dec.Decode(&raw))
+
+	var buy NFTokenBuyOffersResponse
+	require.NoError(t, clientinternal.DecodeResultInto(raw, &buy))
+	require.Equal(t, common.LedgerHash("842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8"), buy.LedgerHash)
+	require.Equal(t, common.LedgerIndex(54321), buy.LedgerIndex)
+	require.True(t, buy.Validated)
+
+	var sell NFTokenSellOffersResponse
+	require.NoError(t, clientinternal.DecodeResultInto(raw, &sell))
+	require.Equal(t, common.LedgerHash("842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8"), sell.LedgerHash)
+	require.Equal(t, common.LedgerIndex(54321), sell.LedgerIndex)
+	require.True(t, sell.Validated)
+}

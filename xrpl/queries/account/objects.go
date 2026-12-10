@@ -12,8 +12,11 @@ type ObjectType string
 
 // ObjectType constants for account_objects requests.
 const (
+	AccountObject            ObjectType = "account"
+	AMMObject                ObjectType = "amm"
 	CheckObject              ObjectType = "check"
 	CredentialObject         ObjectType = "credential"
+	DelegateObject           ObjectType = "delegate"
 	DepositPreauthObject     ObjectType = "deposit_preauth"
 	DIDObject                ObjectType = "did"
 	EscrowObject             ObjectType = "escrow"
@@ -22,6 +25,7 @@ const (
 	MPTokenObject            ObjectType = "mptoken"
 	MPTIssuanceObject        ObjectType = "mpt_issuance"
 	NFTOfferObject           ObjectType = "nft_offer"
+	NFTokenPageObject        ObjectType = "nft_page"
 	OfferObject              ObjectType = "offer"
 	OracleObject             ObjectType = "oracle"
 	PaymentChannelObject     ObjectType = "payment_channel"

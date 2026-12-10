@@ -43,7 +43,10 @@ func (*NoRippleCheckRequest) Validate() error {
 
 // NoRippleCheckResponse represents the response for a NoRippleCheckRequest.
 type NoRippleCheckResponse struct {
-	LedgerCurrentIndex common.LedgerIndex            `json:"ledger_current_index"`
+	LedgerCurrentIndex common.LedgerIndex            `json:"ledger_current_index,omitempty"`
+	LedgerHash         common.LedgerHash             `json:"ledger_hash,omitempty"`
+	LedgerIndex        common.LedgerIndex            `json:"ledger_index,omitempty"`
 	Problems           []string                      `json:"problems"`
 	Transactions       []transaction.FlatTransaction `json:"transactions"`
+	Validated          bool                          `json:"validated,omitempty"`
 }

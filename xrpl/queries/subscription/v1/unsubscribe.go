@@ -1,15 +1,17 @@
 package v1
 
 import (
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // UnsubscribeOrderBook specifies an order book to unsubscribe from.
 type UnsubscribeOrderBook struct {
-	TakerGets types.IssuedCurrencyAmount `json:"taker_gets,omitzero"`
-	TakerPays types.IssuedCurrencyAmount `json:"taker_pays,omitzero"`
-	Both      bool                       `json:"both,omitempty"`
+	TakerGets ledger.Asset `json:"taker_gets,omitzero"`
+	TakerPays ledger.Asset `json:"taker_pays,omitzero"`
+	Both      bool         `json:"both,omitempty"`
+	Domain    *string      `json:"domain,omitempty"`
 }
 
 // ############################################################################

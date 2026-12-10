@@ -44,8 +44,11 @@ func (*DataRequest) Validate() error {
 
 // DataResponse is the response returned by the ledger_data method, containing ledger state entries.
 type DataResponse struct {
-	LedgerIndex string              `json:"ledger_index"`
-	LedgerHash  common.LedgerHash   `json:"ledger_hash"`
-	State       []ledgertypes.State `json:"state"`
-	Marker      any                 `json:"marker"`
+	LedgerIndex        common.LedgerIndex      `json:"ledger_index,omitempty"`
+	LedgerHash         common.LedgerHash       `json:"ledger_hash,omitempty"`
+	LedgerCurrentIndex common.LedgerIndex      `json:"ledger_current_index,omitempty"`
+	Ledger             *ledgertypes.BaseLedger `json:"ledger,omitempty"`
+	State              []ledgertypes.State     `json:"state"`
+	Marker             any                     `json:"marker,omitempty"`
+	Validated          bool                    `json:"validated,omitempty"`
 }

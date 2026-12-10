@@ -66,9 +66,16 @@ type GatewayBalancesResponse struct {
 	// addresses and the values are arrays of currency amounts they hold.
 	Balances map[string][]GatewayBalance `json:"balances,omitempty"`
 
+	// Frozen balances held by accounts. The keys are addresses and the values are
+	// arrays of currency amounts they hold.
+	FrozenBalances map[string][]GatewayBalance `json:"frozen_balances,omitempty"`
+
 	// Total amounts held that are issued by others. In the recommended
 	// configuration, the issuing address should have none.
 	Assets map[string][]GatewayBalance `json:"assets,omitempty"`
+
+	// Total amounts locked in escrow, as a map of currencies to locked totals.
+	Locked map[string]string `json:"locked,omitempty"`
 
 	// The identifying hash of the ledger version that was used to generate
 	// this response.
@@ -81,4 +88,7 @@ type GatewayBalancesResponse struct {
 	// The ledger index of the current in-progress ledger version, which was
 	// used to retrieve this information.
 	LedgerIndex common.LedgerIndex `json:"ledger_index,omitempty"`
+
+	// True if this data is from a validated ledger version.
+	Validated bool `json:"validated,omitempty"`
 }

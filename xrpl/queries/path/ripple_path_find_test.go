@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
@@ -358,4 +359,29 @@ func TestRipplePathFindResponseIssuedSourceAmountClientDecode(t *testing.T) {
 	var got RipplePathFindResponse
 	require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 	require.Equal(t, want, got)
+}
+
+func TestRipplePathFindResponseWireParityFields(t *testing.T) {
+	payload := `{
+  "alternatives": [],
+  "destination_account": "rDest",
+  "destination_amount": "1000000",
+  "destination_currencies": ["XRP"],
+  "id": "req-1",
+  "ledger_hash": "842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8",
+  "ledger_index": 54321,
+  "source_account": "rSrc",
+  "validated": true
+}`
+	var raw map[string]any
+	dec := json.NewDecoder(strings.NewReader(payload))
+	dec.UseNumber()
+	require.NoError(t, dec.Decode(&raw))
+
+	var got RipplePathFindResponse
+	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
+	require.Equal(t, "1000000", got.DestinationAmount)
+	require.Equal(t, "req-1", got.ID)
+	require.Equal(t, common.LedgerHash("842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8"), got.LedgerHash)
+	require.Equal(t, common.LedgerIndex(54321), got.LedgerIndex)
 }

@@ -15,7 +15,7 @@ import (
 func featureAllResponseFixture() (server.FeatureAllResponse, string) {
 	r := server.FeatureAllResponse{
 		Features: map[string]types.FeatureStatus{
-			"feature1": {Enabled: true, Name: "feature1", Supported: true},
+			"feature1": {Enabled: true, Majority: 770472000, Name: "feature1", Supported: true},
 			"feature2": {Enabled: false, Name: "feature2", Supported: false},
 		},
 	}
@@ -23,6 +23,7 @@ func featureAllResponseFixture() (server.FeatureAllResponse, string) {
 	"features": {
 		"feature1": {
 			"enabled": true,
+			"majority": 770472000,
 			"name": "feature1",
 			"supported": true
 		},
@@ -112,4 +113,61 @@ func TestFeatureOneResponseClientDecode(t *testing.T) {
 	var got server.FeatureResponse
 	require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 	require.Equal(t, want, got)
+}
+
+func TestFeatureOneResponseTopLevelMajorityDecode(t *testing.T) {
+	tests := []struct {
+		name    string
+		payload string
+	}{
+		{
+			name: "websocket result with top-level majority",
+			payload: `{
+  "4C97EBA926031A7CF7D7B36FDE3ED66DDA5421192D63DE53FFB46E43B9DC8373": {
+    "enabled": false,
+    "name": "MultiSignReserve",
+    "supported": true
+  },
+  "majority": 770472000
+}`,
+		},
+		{
+			name: "http json-rpc result with status and top-level majority",
+			payload: `{
+  "4C97EBA926031A7CF7D7B36FDE3ED66DDA5421192D63DE53FFB46E43B9DC8373": {
+    "enabled": false,
+    "name": "MultiSignReserve",
+    "supported": true
+  },
+  "majority": 770472000,
+  "status": "success"
+}`,
+		},
+	}
+
+	want := server.FeatureResponse{
+		"4C97EBA926031A7CF7D7B36FDE3ED66DDA5421192D63DE53FFB46E43B9DC8373": {
+			Enabled:   false,
+			Majority:  770472000,
+			Name:      "MultiSignReserve",
+			Supported: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotJSON server.FeatureResponse
+			require.NoError(t, json.Unmarshal([]byte(tt.payload), &gotJSON))
+			require.Equal(t, want, gotJSON)
+
+			var raw map[string]any
+			dec := json.NewDecoder(strings.NewReader(tt.payload))
+			dec.UseNumber()
+			require.NoError(t, dec.Decode(&raw))
+
+			var gotClient server.FeatureResponse
+			require.NoError(t, clientinternal.DecodeResultInto(raw, &gotClient))
+			require.Equal(t, want, gotClient)
+		})
+	}
 }

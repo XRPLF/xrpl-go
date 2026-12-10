@@ -49,6 +49,7 @@ func TestFindCreateRequestWithDomain(t *testing.T) {
 		SourceAccount:      "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 		DestinationAccount: "rDCNEYQDfUYEgHjfLZ6CVHXNUCg6SdQgFN",
 		DestinationAmount:  types.XRPCurrencyAmount(1000000),
+		Paths:              [][]transaction.PathStep{{{Currency: "USD", Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"}}},
 		Domain:             &domain,
 	}
 
@@ -57,6 +58,14 @@ func TestFindCreateRequestWithDomain(t *testing.T) {
 	"source_account": "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 	"destination_account": "rDCNEYQDfUYEgHjfLZ6CVHXNUCg6SdQgFN",
 	"destination_amount": "1000000",
+	"paths": [
+		[
+			{
+				"currency": "USD",
+				"issuer": "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"
+			}
+		]
+	],
 	"domain": "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
 }`
 

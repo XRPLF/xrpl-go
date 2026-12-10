@@ -7,6 +7,7 @@ import (
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
@@ -216,4 +217,89 @@ func TestBookOffersResponseClientDecode(t *testing.T) {
 	var got BookOffersResponse
 	require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 	require.Equal(t, want, got)
+}
+
+func TestBookOffersMPTLedgerSpecifierAndDomainOfferFields(t *testing.T) {
+	req := BookOffersRequest{
+		TakerGets:   pathtypes.BookOfferCurrency{MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB"},
+		TakerPays:   pathtypes.BookOfferCurrency{Currency: "XRP"},
+		LedgerIndex: common.Validated,
+	}
+	encoded, err := json.Marshal(req)
+	require.NoError(t, err)
+	require.JSONEq(t, `{
+		"taker_gets": {"mpt_issuance_id": "00000123456789ABCDEF0123456789ABCDEF0123456789AB"},
+		"taker_pays": {"currency": "XRP"},
+		"ledger_index": "validated"
+	}`, string(encoded))
+
+	payload := `{
+  "ledger_index": 100,
+  "validated": true,
+  "offers": [
+    {
+      "Account": "rM3X3QSr8icjTGpaF52dozhbT2BZSXJQYM",
+      "LedgerEntryType": "Offer",
+      "DomainID": "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF",
+      "AdditionalBooks": [
+        {
+          "Book": {
+            "BookDirectory": "7E5F614417C2D0A7CEFEB73C4AA773ED5B078DE2B5771F6D55055E4C405218EB",
+            "BookNode": "0000000000000000"
+          }
+        }
+      ]
+    }
+  ]
+}`
+	var raw map[string]any
+	dec := json.NewDecoder(strings.NewReader(payload))
+	dec.UseNumber()
+	require.NoError(t, dec.Decode(&raw))
+
+	var got BookOffersResponse
+	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
+	require.Len(t, got.Offers, 1)
+	require.NotNil(t, got.Offers[0].DomainID)
+	require.Equal(t, "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF", *got.Offers[0].DomainID)
+	require.Len(t, got.Offers[0].AdditionalBooks, 1)
+	require.Equal(t, "7E5F614417C2D0A7CEFEB73C4AA773ED5B078DE2B5771F6D55055E4C405218EB", got.Offers[0].AdditionalBooks[0].Book.BookDirectory)
+}
+
+func TestBookOffersRequestUnmarshalLedgerIndex(t *testing.T) {
+	tests := []struct {
+		name    string
+		payload string
+		want    common.LedgerSpecifier
+		wantErr error
+	}{
+		{
+			name:    "numeric ledger index",
+			payload: `{"taker_gets":{"currency":"XRP"},"taker_pays":{"currency":"USD"},"ledger_index":54300932}`,
+			want:    common.LedgerIndex(54300932),
+		},
+		{
+			name:    "named ledger specifier",
+			payload: `{"taker_gets":{"currency":"XRP"},"taker_pays":{"currency":"USD"},"ledger_index":"validated"}`,
+			want:    common.Validated,
+		},
+		{
+			name:    "invalid named ledger specifier",
+			payload: `{"taker_gets":{"currency":"XRP"},"taker_pays":{"currency":"USD"},"ledger_index":"bogus"}`,
+			wantErr: common.ErrInvalidLedgerSpecifier,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got BookOffersRequest
+			err := json.Unmarshal([]byte(tt.payload), &got)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.want, got.LedgerIndex)
+		})
+	}
 }

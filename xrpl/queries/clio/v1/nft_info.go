@@ -48,6 +48,7 @@ type NFTInfoResponse struct {
 	TransferFee     uint               `json:"transfer_fee"`
 	Issuer          types.Address      `json:"issuer"`
 	NFTokenTaxon    uint               `json:"nft_taxon"`
-	NFTokenSequence uint               `json:"nft_sequence"`
+	NFTokenSequence uint               `json:"nft_serial"`
 	URI             types.NFTokenURI   `json:"uri"`
+	Validated       bool               `json:"validated,omitempty"`
 }

@@ -17,6 +17,7 @@ type DepositAuthorizedRequest struct {
 	DestinationAccount types.Address          `json:"destination_account"`
 	LedgerHash         common.LedgerHash      `json:"ledger_hash,omitempty"`
 	LedgerIndex        common.LedgerSpecifier `json:"ledger_index,omitempty"`
+	Credentials        []string               `json:"credentials,omitempty"`
 }
 
 // Method returns the JSON-RPC method name for the DepositAuthorizedRequest.
@@ -47,5 +48,6 @@ type DepositAuthorizedResponse struct {
 	LedgerIndex        common.LedgerIndex `json:"ledger_index,omitempty"`
 	LedgerCurrentIndex common.LedgerIndex `json:"ledger_current_index,omitempty"`
 	SourceAccount      types.Address      `json:"source_account"`
+	Credentials        []string           `json:"credentials,omitempty"`
 	Validated          bool               `json:"validated,omitempty"`
 }

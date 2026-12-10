@@ -1,27 +1,35 @@
 package subscribe
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
+	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSubscribeRequest(t *testing.T) {
+	domain := "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
 	s := Request{
 		Streams:          []string{"abc", "def"},
 		Accounts:         []types.Address{"ghi", "jkl"},
 		AccountsProposed: []types.Address{"bcd", "efg"},
 		Books: []streamtypes.OrderBook{
 			{
-				TakerGets: types.IssuedCurrencyAmount{
+				TakerGets: ledger.Asset{
 					Currency: "EUR",
 				},
-				TakerPays: types.IssuedCurrencyAmount{
-					Currency: "USD",
+				TakerPays: ledger.Asset{
+					MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB",
 				},
-				Taker: "jkl",
+				Taker:  "jkl",
+				Domain: &domain,
 			},
 		},
 	}
@@ -45,9 +53,10 @@ func TestSubscribeRequest(t *testing.T) {
 				"currency": "EUR"
 			},
 			"taker_pays": {
-				"currency": "USD"
+				"mpt_issuance_id": "00000123456789ABCDEF0123456789ABCDEF0123456789AB"
 			},
-			"taker": "jkl"
+			"taker": "jkl",
+			"domain": "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
 		}
 	]
 }`
@@ -55,6 +64,62 @@ func TestSubscribeRequest(t *testing.T) {
 	if err := testutil.SerializeAndDeserialize(t, s, j); err != nil {
 		t.Error(err)
 	}
+}
+
+func TestSubscribeResponseBookSnapshotsAndMetadata(t *testing.T) {
+	networkID := uint32(0)
+	payload := `{
+  "hostid": "NODE-1",
+  "network_id": 0,
+  "server_status": "full",
+  "offers": [
+    {
+      "Account": "rOffer1",
+      "LedgerEntryType": "Offer",
+      "owner_funds": "500000",
+      "taker_gets_funded": "100000",
+      "taker_pays_funded": "50000",
+      "quality": "0.5"
+    }
+  ],
+  "bids": [
+    {
+      "Account": "rBid1",
+      "LedgerEntryType": "Offer",
+      "owner_funds": "250000"
+    }
+  ],
+  "asks": [
+    {
+      "Account": "rAsk1",
+      "LedgerEntryType": "Offer",
+      "owner_funds": "750000"
+    }
+  ]
+}`
+
+	var raw map[string]any
+	dec := json.NewDecoder(strings.NewReader(payload))
+	dec.UseNumber()
+	require.NoError(t, dec.Decode(&raw))
+
+	var got Response
+	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
+	require.Equal(t, "NODE-1", got.HostID)
+	require.NotNil(t, got.NetworkID)
+	require.Equal(t, networkID, *got.NetworkID)
+	require.Equal(t, []pathtypes.BookOffer{{
+		Account:         "rOffer1",
+		LedgerEntryType: ledger.OfferEntry,
+		OwnerFunds:      "500000",
+		TakerGetsFunded: "100000",
+		TakerPaysFunded: "50000",
+		Quality:         "0.5",
+	}}, got.Offers)
+	require.Len(t, got.Bids, 1)
+	require.Equal(t, "250000", got.Bids[0].OwnerFunds)
+	require.Len(t, got.Asks, 1)
+	require.Equal(t, "750000", got.Asks[0].OwnerFunds)
 }
 
 func TestSubscribeResponse(t *testing.T) {

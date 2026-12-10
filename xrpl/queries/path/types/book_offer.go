@@ -44,10 +44,15 @@ type BookOffer struct {
 	// TakerPaysFunded types.CurrencyAmount `json:"taker_pays_funded,omitempty"`
 	TakerPaysFunded any    `json:"taker_pays_funded,omitempty"`
 	Quality         string `json:"quality,omitempty"`
+	// The domain that the offer must be a part of.
+	DomainID *string `json:",omitempty"`
+	// An additional list of order book directories that this offer belongs to.
+	AdditionalBooks []ledger.Book `json:",omitempty"`
 }
 
-// BookOfferCurrency represents a currency and optional issuer in a book offer.
+// BookOfferCurrency represents a currency (XRP/IOU) or MPT issuance selector in a book offer request.
 type BookOfferCurrency struct {
-	Currency string `json:"currency"`
-	Issuer   string `json:"issuer,omitempty"`
+	Currency      string              `json:"currency,omitempty"`
+	Issuer        string              `json:"issuer,omitempty"`
+	MPTIssuanceID types.MPTIssuanceID `json:"mpt_issuance_id,omitempty"`
 }

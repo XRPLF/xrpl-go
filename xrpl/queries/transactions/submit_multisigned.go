@@ -4,6 +4,7 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // ############################################################################
@@ -42,6 +43,7 @@ type SubmitMultisignedResponse struct {
 	EngineResult        string                      `json:"engine_result"`
 	EngineResultCode    int                         `json:"engine_result_code"`
 	EngineResultMessage string                      `json:"engine_result_message"`
+	Hash                types.Hash256               `json:"hash,omitempty"`
 	TxBlob              string                      `json:"tx_blob"`
 	Tx                  transaction.FlatTransaction `json:"tx_json"`
 }

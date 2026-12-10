@@ -58,9 +58,10 @@ func (*Request) Validate() error {
 
 // Response is the response type for the ledger method.
 type Response struct {
-	Ledger      ledgertypesv1.BaseLedger  `json:"ledger"`
-	LedgerHash  string                    `json:"ledger_hash"`
-	LedgerIndex common.LedgerIndex        `json:"ledger_index"`
-	Validated   bool                      `json:"validated,omitempty"`
-	QueueData   []ledgertypesv1.QueueData `json:"queue_data,omitempty"`
+	Ledger             ledgertypesv1.BaseLedger  `json:"ledger"`
+	LedgerHash         string                    `json:"ledger_hash,omitempty"`
+	LedgerIndex        common.LedgerIndex        `json:"ledger_index,omitempty"`
+	LedgerCurrentIndex common.LedgerIndex        `json:"ledger_current_index,omitempty"`
+	Validated          bool                      `json:"validated,omitempty"`
+	QueueData          []ledgertypesv1.QueueData `json:"queue_data,omitempty"`
 }

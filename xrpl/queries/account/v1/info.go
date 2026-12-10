@@ -45,9 +45,11 @@ func (*InfoRequest) Validate() error {
 
 // InfoResponse represents the expected response from the account_info method.
 type InfoResponse struct {
-	AccountData        typesv1.AccountData    `json:"account_data"`
-	LedgerCurrentIndex common.LedgerIndex     `json:"ledger_current_index,omitempty"`
-	LedgerIndex        common.LedgerIndex     `json:"ledger_index,omitempty"`
-	QueueData          accounttypes.QueueData `json:"queue_data,omitzero"`
-	Validated          bool                   `json:"validated"`
+	AccountData        typesv1.AccountData        `json:"account_data"`
+	AccountFlags       *accounttypes.AccountFlags `json:"account_flags,omitempty"`
+	LedgerCurrentIndex common.LedgerIndex         `json:"ledger_current_index,omitempty"`
+	LedgerHash         common.LedgerHash          `json:"ledger_hash,omitempty"`
+	LedgerIndex        common.LedgerIndex         `json:"ledger_index,omitempty"`
+	QueueData          accounttypes.QueueData     `json:"queue_data,omitzero"`
+	Validated          bool                       `json:"validated"`
 }

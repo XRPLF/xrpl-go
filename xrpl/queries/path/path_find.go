@@ -27,13 +27,13 @@ const (
 // FindCreateRequest starts sending pathfinding information for a path_find request.
 type FindCreateRequest struct {
 	common.BaseRequest
-	Subcommand         SubCommand             `json:"subcommand"`
-	SourceAccount      types.Address          `json:"source_account,omitempty"`
-	DestinationAccount types.Address          `json:"destination_account,omitempty"`
-	DestinationAmount  types.CurrencyAmount   `json:"destination_amount,omitempty"`
-	SendMax            types.CurrencyAmount   `json:"send_max,omitempty"`
-	Paths              []transaction.PathStep `json:"paths,omitempty"`
-	Domain             *string                `json:"domain,omitempty"`
+	Subcommand         SubCommand               `json:"subcommand"`
+	SourceAccount      types.Address            `json:"source_account,omitempty"`
+	DestinationAccount types.Address            `json:"destination_account,omitempty"`
+	DestinationAmount  types.CurrencyAmount     `json:"destination_amount,omitempty"`
+	SendMax            types.CurrencyAmount     `json:"send_max,omitempty"`
+	Paths              [][]transaction.PathStep `json:"paths,omitempty"`
+	Domain             *string                  `json:"domain,omitempty"`
 }
 
 // Method returns the JSON-RPC method name for FindCreateRequest.
@@ -108,14 +108,13 @@ func (*FindStatusRequest) Validate() error {
 // Response
 // ############################################################################
 
-// TODO: Add ID handling (v2)
-
 // FindResponse is returned by a path_find request, including alternatives, destination, and status.
 type FindResponse struct {
 	Alternatives       []pathtypes.Alternative `json:"alternatives"`
 	DestinationAccount types.Address           `json:"destination_account"`
 	// DestinationAmount  types.CurrencyAmount    `json:"destination_amount"`
 	DestinationAmount any           `json:"destination_amount"`
+	ID                any           `json:"id,omitempty"`
 	SourceAccount     types.Address `json:"source_account"`
 	FullReply         bool          `json:"full_reply"`
 	Closed            bool          `json:"closed,omitempty"`

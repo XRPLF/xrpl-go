@@ -25,13 +25,15 @@ func TestNFTInfoRequest(t *testing.T) {
 
 func TestNFTInfoResponse(t *testing.T) {
 	s := NFTInfoResponse{
-		NFTokenID:   "00080000B4F4AFC5FBCBD76873F18006173D2193467D3EE70000099B00000000",
-		LedgerIndex: 270,
-		Owner:       "rG9gdNygQ6npA9JvDFWBoeXbiUcTYJnEnk",
-		IsBurned:    true,
-		Flags:       8,
-		TransferFee: 0,
-		Issuer:      "rHVokeuSnjPjz718qdb47bGXBBHNMP3KDQ",
+		NFTokenID:       "00080000B4F4AFC5FBCBD76873F18006173D2193467D3EE70000099B00000000",
+		LedgerIndex:     270,
+		Owner:           "rG9gdNygQ6npA9JvDFWBoeXbiUcTYJnEnk",
+		IsBurned:        true,
+		Flags:           8,
+		TransferFee:     0,
+		Issuer:          "rHVokeuSnjPjz718qdb47bGXBBHNMP3KDQ",
+		NFTokenSequence: 42,
+		Validated:       true,
 	}
 	j := `{
 	"nft_id": "00080000B4F4AFC5FBCBD76873F18006173D2193467D3EE70000099B00000000",
@@ -42,8 +44,9 @@ func TestNFTInfoResponse(t *testing.T) {
 	"transfer_fee": 0,
 	"issuer": "rHVokeuSnjPjz718qdb47bGXBBHNMP3KDQ",
 	"nft_taxon": 0,
-	"nft_sequence": 0,
-	"uri": ""
+	"nft_serial": 42,
+	"uri": "",
+	"validated": true
 }`
 	if err := testutil.SerializeAndDeserialize(t, s, j); err != nil {
 		t.Error(err)

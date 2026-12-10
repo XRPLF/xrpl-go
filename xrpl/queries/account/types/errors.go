@@ -4,5 +4,9 @@ package types
 
 import "errors"
 
-// ErrNoAccountID is returned when no account ID is specified.
-var ErrNoAccountID = errors.New("no account ID specified")
+var (
+	// ErrNoAccountID is returned when no account ID is specified.
+	ErrNoAccountID = errors.New("no account ID specified")
+	// ErrInvalidDelegateFilter is returned when delegate_filter is not "actor" or "authorizer".
+	ErrInvalidDelegateFilter = errors.New(`account_tx: delegate_filter must be "actor" or "authorizer"`)
+)
