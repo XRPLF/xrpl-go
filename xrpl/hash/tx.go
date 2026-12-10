@@ -4,10 +4,10 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
-	"github.com/Peersyst/xrpl-go/pkg/typecheck"
-	clientinternal "github.com/Peersyst/xrpl-go/xrpl/internal/client"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction"
+	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
 
 // SignTxBlob hashes a signed or pseudo-transaction blob.

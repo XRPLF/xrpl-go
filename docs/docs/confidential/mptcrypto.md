@@ -6,7 +6,7 @@ sidebar_label: Native API reference
 
 The `confidential/mptcrypto` package provides low-level Go bindings for the [XRPLF/mpt-crypto](https://github.com/XRPLF/mpt-crypto) C library, used by XLS-96 confidential MPT transactions. It exposes encryption, commitments, transaction context hashes, and proof generation and verification.
 
-[Installation](/docs/confidential/installation) · [Go API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/confidential/mptcrypto) · [Package README](https://github.com/XRPLF/xrpl-go/blob/main/confidential/mptcrypto/README.md)
+[Installation](/docs/confidential/installation) · [Go API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/confidential/mptcrypto) · [Package README](https://github.com/XRPLF/xrpl-go/blob/main/confidential/mptcrypto/README.md)
 
 ## Choose the right level
 
@@ -26,7 +26,7 @@ When the backend is unavailable, every native operation returns `ErrCgoRequired`
 
 ### Size constants
 
-All sizes are in bytes. The size constants are exported by the core package `github.com/Peersyst/xrpl-go/pkg/mptsizes`. The snippets on this page omit the `mptsizes.` qualifier. On native builds, `sizes_cgo.go` checks the shared `pkg/mptsizes` constants against the vendored native headers at compile time.
+All sizes are in bytes. The size constants are exported by the core package `github.com/XRPLF/xrpl-go/pkg/mptsizes`. The snippets on this page omit the `mptsizes.` qualifier. On native builds, `sizes_cgo.go` checks the shared `pkg/mptsizes` constants against the vendored native headers at compile time.
 
 | Constant | Bytes | Meaning |
 | --- | ---: | --- |

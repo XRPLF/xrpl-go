@@ -1,6 +1,6 @@
 package ledger
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
 // Delegate entry type represents a set of permissions that an account has delegated to another account.
 // This allows one account to authorize another account to perform specific transactions on its behalf.

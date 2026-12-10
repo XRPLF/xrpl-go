@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
 )
 
 // AccountID struct represents an account ID.
@@ -51,21 +51,20 @@ func (a *AccountID) FromJSON(value any) ([]byte, error) {
 
 // ToJSON is a method for the AccountID type that deserializes a byte slice
 // representation of an AccountID into a JSON value.
-// It takes a binary parser and an optional length prefix size as arguments.
-// The method reads the bytes using the binary parser,
-// then encodes the result to an AccountID format.
-// If no length prefix size is given, it returns an ErrNoLengthPrefix error.
-// If the length is 0, it returns an empty string.
-func (a *AccountID) ToJSON(p interfaces.BinaryParser, opts ...int) (any, error) {
-	if opts == nil {
+// It reads *ctx.Length bytes from the binary parser and encodes the result
+// to an AccountID format.
+// If ctx.Length is nil, it returns an ErrNoLengthPrefix error.
+// If *ctx.Length is 0, it returns an empty string.
+func (a *AccountID) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, error) {
+	if ctx.Length == nil {
 		return nil, ErrNoLengthPrefix
 	}
 
-	if opts[0] == 0 {
+	if *ctx.Length == 0 {
 		return "", nil
 	}
 
-	b, err := p.ReadBytes(opts[0])
+	b, err := p.ReadBytes(*ctx.Length)
 	if err != nil {
 		return nil, err
 	}

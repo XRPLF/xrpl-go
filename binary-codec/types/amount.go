@@ -12,10 +12,10 @@ import (
 	"strconv"
 	"strings"
 
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/binary-codec/types/interfaces"
-	bigdecimal "github.com/Peersyst/xrpl-go/pkg/big-decimal"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
+	bigdecimal "github.com/XRPLF/xrpl-go/pkg/big-decimal"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 )
 
 const (
@@ -194,7 +194,7 @@ func (a *Amount) fromJSONForField(value any, fieldName string) ([]byte, error) {
 // 1. If bit 0x80 is set → IOU (48 bytes)
 // 2. If bit 0x20 is set → MPT (33 bytes)
 // 3. Otherwise → XRP (8 bytes)
-func (a *Amount) ToJSON(p interfaces.BinaryParser, _ ...int) (any, error) {
+func (a *Amount) ToJSON(p interfaces.BinaryParser, _ DecodeContext) (any, error) {
 	b, err := p.Peek()
 	if err != nil {
 		return nil, err

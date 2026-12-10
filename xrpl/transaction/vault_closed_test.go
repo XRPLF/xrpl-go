@@ -5,9 +5,9 @@ import (
 	"math"
 	"testing"
 
-	binarycodec "github.com/Peersyst/xrpl-go/binary-codec"
-	ledger "github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
 

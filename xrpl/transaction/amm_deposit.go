@@ -1,8 +1,8 @@
 package transaction
 
 import (
-	"github.com/Peersyst/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // AMMDeposit deposits funds into an Automated Market Maker (AMM) and receives liquidity provider tokens (LP Tokens) in exchange.

@@ -2,7 +2,7 @@
 
 Use these packages to query the XRP Ledger, subscribe to ledger events, and build, sign, and submit transactions.
 
-[Installation and quick start](../README.md#quick-start) · [API reference](https://pkg.go.dev/github.com/Peersyst/xrpl-go/xrpl) · [Examples](../examples)
+[Installation and quick start](../README.md#quick-start) · [API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl) · [Examples](../examples)
 
 ## Choose a client
 
@@ -59,9 +59,9 @@ import (
 	"log"
 	"time"
 
-	subscribe "github.com/Peersyst/xrpl-go/xrpl/queries/subscription"
-	streamtypes "github.com/Peersyst/xrpl-go/xrpl/queries/subscription/types"
-	"github.com/Peersyst/xrpl-go/xrpl/websocket"
+	subscribe "github.com/XRPLF/xrpl-go/xrpl/queries/subscription"
+	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket"
 )
 
 func main() {

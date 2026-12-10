@@ -1,6 +1,6 @@
 package ledger
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
 // DID ledger entry holds references to, or data associated with, a single DID.
 // Requires the "did" amendment to be enabled.

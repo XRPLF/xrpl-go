@@ -1,8 +1,8 @@
 package transaction
 
 import (
-	addresscodec "github.com/Peersyst/xrpl-go/address-codec"
-	"github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // XChainCreateClaimID transaction creates a new cross-chain claim ID that is used for a cross-chain transfer.

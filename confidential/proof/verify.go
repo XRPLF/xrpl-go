@@ -3,9 +3,9 @@ package proof
 import (
 	"fmt"
 
-	"github.com/Peersyst/xrpl-go/confidential/mptcrypto"
-	"github.com/Peersyst/xrpl-go/pkg/hexutil"
-	"github.com/Peersyst/xrpl-go/pkg/mptsizes"
+	"github.com/XRPLF/xrpl-go/confidential/mptcrypto"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
+	"github.com/XRPLF/xrpl-go/pkg/mptsizes"
 )
 
 // VerifyRevealedAmount verifies that a revealed amount and blinding factor are consistent

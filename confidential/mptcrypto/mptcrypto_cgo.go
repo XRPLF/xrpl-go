@@ -18,7 +18,7 @@ import (
 	"math"
 	"unsafe"
 
-	"github.com/Peersyst/xrpl-go/pkg/mptsizes"
+	"github.com/XRPLF/xrpl-go/pkg/mptsizes"
 )
 
 func uint8Ptr(p *byte) *C.uint8_t {

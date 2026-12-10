@@ -1,6 +1,6 @@
 package transaction
 
-import "github.com/Peersyst/xrpl-go/xrpl/transaction/types"
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
 // ConfidentialMPTConvert converts public MPT balance into confidential (encrypted) balance.
 // It requires the ConfidentialTransfer amendment.
