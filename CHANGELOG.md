@@ -42,6 +42,14 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Added the `types.ErrInvalidVector256Length` error type, returned when a `Vector256` byte length is not a multiple of 32. Match it with `errors.As`; its `Got` field holds the byte length.
 - Added `types.ErrMaxNestingDepth`, returned when a serialized field exceeds the maximum nesting depth.
 - Added `types.ErrNumberUnderflow`, returned when a `Number` value is too small to represent.
+- Added `EncodeBytes` to serialize a JSON object directly to canonical XRPL binary bytes.
+- Added `definitions.Definitions.TransactionFlags` loaded from `TRANSACTION_FLAGS` in `definitions.json`.
+- Added `serdes.EncodeVariableLength` to encode XRPL variable-length prefixes.
+- Added `types.EncodeIssuedCurrencyCode` to encode 3-character ISO and 40-character hex issued currency codes to 20 bytes.
+
+#### keypairs
+
+- Added `DeriveXAddress` to derive an X-Address from a public key, optional destination tag, and network flag.
 
 #### pkg/hexutil
 
@@ -51,10 +59,18 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Added `SignedDropsToXrp` to convert a signed drops value, such as a balance difference, into an XRP string.
 - Added `Drops.IsValid`, which reports whether a value is a whole number of drops no greater than `MaxNativeDrops`.
+- Added billionths conversion helpers `DecimalToTransferRate`, `PercentToTransferRate`, `TransferRateToDecimal`, `DecimalToQuality`, `PercentToQuality`, and `QualityToDecimal` with exact rational arithmetic and sentinel errors.
 
 #### xrpl/hash
 
 - Added `ErrInvalidMPTokenIssuanceID`, returned by `MPTokenIssuance` for an ID that is not 48 hex characters.
+- Added ledger entry index hash helpers `AccountRoot`, `SignerList`, `Offer`, `Trustline`, and `Escrow`.
+- Added SHAMap and ledger hashing helpers `TxTree`, `StateTree`, `LedgerHeader`, and `Ledger` (with `LedgerIndex`, `LedgerHeaderData`, `LedgerData`, and associated sentinel errors).
+- Added single-signing transaction digest helper `TxSigning` and protocol hash prefix constants (`TxSigningPrefix`, `TransactionNodePrefix`, `InnerNodePrefix`, `LeafNodePrefix`, `LedgerPrefix`).
+
+#### xrpl/ledger-entry-types
+
+- Added `ParseAccountRootFlags`, `ParseMPTokenIssuanceFlags`, and `ParseMPTokenIssuanceImmutableFlags` (XLS-94) along with their typed flag structs.
 
 #### xrpl/queries/common
 
@@ -67,6 +83,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc, xrpl/websocket
 
 - Added `RequestContext`, a `Request` variant with caller cancellation and deadlines.
+
+#### xrpl/transaction
+
+- Added `ParseTransactionFlags` to decode a transaction's numeric `Flags` bitmask into a map of enabled flag names (including global flags).
+- Added NFT helpers `ParseNFTokenID`, `GetNFTokenID`, and `GetNFTokenIDFromBlob`.
 
 #### xrpl/wallet
 
@@ -113,6 +134,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Encode and Decode return an error for fields nested deeper than xrpld's limit of 10.
 - Blob fields return an error for non-string JSON values.
 - Empty Vector256 fields decode to JSON arrays and can be encoded again after a JSON round trip.
+- Non-ISO 40-character hex currency codes that start with `00` now preserve their original 20 bytes during issued-currency amount encoding instead of being zeroed out.
 
 #### dependencies
 

@@ -32,4 +32,23 @@ var (
 	ErrDropsToXrpFractionalDrops = errors.New("drops to xrp: value cannot contain fractional drops")
 	// ErrDropsToXrpExceedsMax indicates a drops amount above the maximum native supply.
 	ErrDropsToXrpExceedsMax = errors.New("drops to xrp: value exceeds maximum XRP supply")
+
+	// ErrInvalidDecimalValue indicates a string that cannot be parsed as a decimal number.
+	ErrInvalidDecimalValue = errors.New("value is not a valid decimal number")
+	// ErrInvalidPercentValue indicates a percent string that does not end with a single '%'.
+	ErrInvalidPercentValue = errors.New("percent value must end with a single '%'")
+	// ErrTransferRateOutOfRange indicates a transfer rate decimal outside [0, 1.00].
+	ErrTransferRateOutOfRange = errors.New("transfer rate decimal value must be between 0 and 1.00")
+	// ErrTransferRateExceedsPrecision indicates a transfer rate with more than nine decimal places.
+	ErrTransferRateExceedsPrecision = errors.New("transfer rate decimal exceeds maximum precision")
+	// ErrNegativeTransferRate indicates a non-zero transfer rate below one billion.
+	ErrNegativeTransferRate = errors.New("negative transfer rate")
+	// ErrNegativeQuality indicates a negative quality value.
+	ErrNegativeQuality = errors.New("quality cannot be negative")
+	// ErrZeroQuality indicates a zero quality value, which XRPL cannot represent because 0 encodes parity (1.00).
+	ErrZeroQuality = errors.New("quality cannot be zero")
+	// ErrQualityExceedsPrecision indicates a quality with more than nine decimal places.
+	ErrQualityExceedsPrecision = errors.New("quality decimal exceeds maximum precision")
+	// ErrQualityOutOfRange indicates a quality value that exceeds the maximum uint32 billionths representation.
+	ErrQualityOutOfRange = errors.New("quality exceeds maximum uint32 billionths value")
 )

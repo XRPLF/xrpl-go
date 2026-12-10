@@ -32,6 +32,16 @@ const (
 // Encode converts a JSON transaction object to a hex string in the canonical binary format.
 // The binary format is defined in XRPL's core codebase.
 func Encode(json map[string]any) (string, error) {
+	b, err := EncodeBytes(json)
+	if err != nil {
+		return "", err
+	}
+
+	return hexutil.EncodeToUpperHex(b), nil
+}
+
+// EncodeBytes converts a JSON object to raw bytes in the canonical XRPL binary format.
+func EncodeBytes(json map[string]any) ([]byte, error) {
 	st := types.NewSTObject(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get())))
 
 	filteredJSON := make(map[string]any, len(json))
@@ -43,19 +53,14 @@ func Encode(json map[string]any) (string, error) {
 
 	overrides, err := transactionRawFieldValueOverrides(filteredJSON)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if overrides != nil {
 		// UInt16 expects a built-in string. Normalize only the private copy used for encoding.
 		filteredJSON["TransactionType"] = unlModifyTransactionType
 	}
 
-	b, err := st.FromJSONWithRawFieldValueOverrides(filteredJSON, overrides)
-	if err != nil {
-		return "", err
-	}
-
-	return hexutil.EncodeToUpperHex(b), nil
+	return st.FromJSONWithRawFieldValueOverrides(filteredJSON, overrides)
 }
 
 func transactionRawFieldValueOverrides(json map[string]any) (types.RawFieldValueOverrides, error) {

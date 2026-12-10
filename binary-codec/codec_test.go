@@ -7,6 +7,7 @@ import (
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/binary-codec/types"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -1473,4 +1474,20 @@ func TestFeeAmountDeltaDecodesExistingNegativeZero(t *testing.T) {
 	decoded, err := Decode("60220000000000000000")
 	require.NoError(t, err)
 	require.Equal(t, map[string]any{"FeeAmountDelta": "-0"}, decoded)
+}
+
+func TestEncodeBytesMatchesEncode(t *testing.T) {
+	input := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+	}
+
+	raw, err := EncodeBytes(input)
+	require.NoError(t, err)
+
+	encodedHex, err := Encode(input)
+	require.NoError(t, err)
+	require.Equal(t, encodedHex, hexutil.EncodeToUpperHex(raw))
 }

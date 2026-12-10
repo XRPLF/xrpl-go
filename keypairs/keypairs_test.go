@@ -616,3 +616,87 @@ func TestDeriveNodeAddress(t *testing.T) {
 		})
 	}
 }
+
+func TestDeriveXAddress(t *testing.T) {
+	tag := uint32(12345)
+	zeroTag := uint32(0)
+
+	testcases := []struct {
+		name        string
+		pubKey      string
+		tag         *uint32
+		isTestnet   bool
+		expected    string
+		expectedErr error
+	}{
+		{
+			name:      "pass - secp256k1 mainnet without tag",
+			pubKey:    "035332FBA71D705BD5D97014A833BE2BBB25BEFCD3506198E14AFEA241B98C2D06",
+			tag:       nil,
+			isTestnet: false,
+			expected:  "XVZVpQj8YSVpNyiwXYSqvQoQqgBttTxAZwMcuJd4xteQHyt",
+		},
+		{
+			name:      "pass - secp256k1 testnet without tag",
+			pubKey:    "035332FBA71D705BD5D97014A833BE2BBB25BEFCD3506198E14AFEA241B98C2D06",
+			tag:       nil,
+			isTestnet: true,
+			expected:  "TVVrSWtmQQssgVcmoMBcFQZKKf56QscyWLKnUyiuZW8ALU4",
+		},
+		{
+			name:      "pass - ed25519 mainnet without tag",
+			pubKey:    "ED02C98225BD1C79E9A4F95C6978026D300AFB7CA2A34358920BCFBCEBE6AFCD6A",
+			tag:       nil,
+			isTestnet: false,
+			expected:  "X7FbrqVEqdTNoX5qq94rTdarGjeVYmkxi8A1TKAJUnyLL9g",
+		},
+		{
+			name:      "pass - secp256k1 mainnet with tag",
+			pubKey:    "035332FBA71D705BD5D97014A833BE2BBB25BEFCD3506198E14AFEA241B98C2D06",
+			tag:       &tag,
+			isTestnet: false,
+			expected:  "XVZVpQj8YSVpNyiwXYSqvQoQqgBtt7hiLoG5JagLSbH4fav",
+		},
+		{
+			name:      "pass - ed25519 testnet with zero tag",
+			pubKey:    "ED02C98225BD1C79E9A4F95C6978026D300AFB7CA2A34358920BCFBCEBE6AFCD6A",
+			tag:       &zeroTag,
+			isTestnet: true,
+			expected:  "T7kfRAeN6brGEsVTaxa8McqukBBJhMVqrEMASb2mcgkUUHn",
+		},
+		{
+			name:        "fail - invalid public key",
+			pubKey:      "INVALID",
+			tag:         nil,
+			isTestnet:   false,
+			expectedErr: ErrInvalidPublicKeyFormat,
+		},
+	}
+
+	for _, tc := range testcases {
+		t.Run(tc.name, func(t *testing.T) {
+			actual, err := DeriveXAddress(tc.pubKey, tc.tag, tc.isTestnet)
+			if tc.expectedErr != nil {
+				require.ErrorIs(t, err, tc.expectedErr)
+				require.Empty(t, actual)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.expected, actual)
+
+			// Verify round-trip via XAddressToClassicAddress matches DeriveClassicAddress, tag, and network.
+			wantClassic, err := DeriveClassicAddress(tc.pubKey)
+			require.NoError(t, err)
+			gotClassic, gotTag, hasTag, gotTestnet, err := addresscodec.XAddressToClassicAddress(actual)
+			require.NoError(t, err)
+			require.Equal(t, wantClassic, gotClassic)
+			require.Equal(t, tc.isTestnet, gotTestnet)
+			if tc.tag == nil {
+				require.False(t, hasTag)
+			} else {
+				require.True(t, hasTag)
+				require.Equal(t, *tc.tag, gotTag)
+			}
+		})
+	}
+}

@@ -1,10 +1,13 @@
 package hash
 
 import (
+	"encoding/hex"
 	"maps"
 	"testing"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/pkg/crypto"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
@@ -19,6 +22,78 @@ const (
 
 func TestErrMissingSignatureAliasesErrNonSignedTransaction(t *testing.T) {
 	require.ErrorIs(t, ErrNonSignedTransaction, ErrMissingSignature)
+}
+
+func TestTxSigning(t *testing.T) {
+	paymentTx := map[string]any{
+		"TransactionType": "Payment",
+		"Account":         testAccount,
+		"Destination":     testSigner,
+		"Amount":          "1000000",
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+	}
+
+	signedPaymentTx := maps.Clone(paymentTx)
+	signedPaymentTx["TxnSignature"] = testSignature
+	signedPaymentTx["Signers"] = []map[string]any{
+		{
+			"Signer": map[string]any{
+				"Account":       testSigner,
+				"SigningPubKey": testPublicKey,
+				"TxnSignature":  testSignature,
+			},
+		},
+	}
+
+	// Independent reference: binarycodec.EncodeForSigning prepends STX\0 (0x53545800).
+	signingHex, err := binarycodec.EncodeForSigning(paymentTx)
+	require.NoError(t, err)
+	signingBytes, err := hex.DecodeString(signingHex)
+	require.NoError(t, err)
+	independentHash := hexutil.EncodeToUpperHex(crypto.Sha512Half(signingBytes))
+
+	const pinnedPaymentSigningHash = "C11AE5541D537C3AAF0C23BD56EF393C1BCCD270597AE1F319A0707DD3994684"
+
+	tests := []struct {
+		name      string
+		tx        map[string]any
+		want      string
+		wantError bool
+	}{
+		{
+			name: "pass - unsigned tx matches EncodeForSigning SHA-512Half",
+			tx:   paymentTx,
+			want: pinnedPaymentSigningHash,
+		},
+		{
+			name: "pass - non-signing fields such as TxnSignature and Signers are excluded",
+			tx:   signedPaymentTx,
+			want: pinnedPaymentSigningHash,
+		},
+		{
+			name: "fail - invalid field value",
+			tx: map[string]any{
+				"TransactionType": "Payment",
+				"Account":         "not-an-address",
+			},
+			wantError: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := TxSigning(tt.tx)
+			if tt.wantError {
+				require.Error(t, err)
+				require.Empty(t, got)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, independentHash, got)
+			require.Equal(t, tt.want, got)
+		})
+	}
 }
 
 func TestSignTxSignedFormMatrix(t *testing.T) {

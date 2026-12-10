@@ -619,6 +619,12 @@ func TestSerializeIssuedCurrencyCode(t *testing.T) {
 			expectedErr: nil,
 		},
 		{
+			name:        "pass - custom non-ISO 160-bit currency starting with 0x00",
+			input:       "0001000000000000000000000000000000000000",
+			expected:    []byte{0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
 			name:        "pass - standard currency - valid symbols in currency code - 3 characters",
 			input:       "A*B",
 			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0x2a, 0x42, 0x00, 0x00, 0x00, 0x00, 0x00},
@@ -645,7 +651,7 @@ func TestSerializeIssuedCurrencyCode(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := serializeIssuedCurrencyCode(tt.input)
+			got, err := EncodeIssuedCurrencyCode(tt.input)
 
 			if tt.expectedErr != nil {
 				require.EqualError(t, tt.expectedErr, err.Error())
