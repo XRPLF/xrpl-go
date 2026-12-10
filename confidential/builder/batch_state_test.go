@@ -3,6 +3,8 @@ package builder
 import (
 	"testing"
 
+	"github.com/XRPLF/xrpl-go/confidential/elgamal"
+	"github.com/XRPLF/xrpl-go/pkg/mptsizes"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
@@ -238,6 +240,74 @@ func TestBuildBatchClawbackAfterClawbackResetsMirror(t *testing.T) {
 	mirror := addCiphertexts(t, resetMirror, innerOf(t, batch, 1)["IssuerEncryptedAmount"].(string))
 	require.Equal(t, types.MPTPlainAmount(25).String(), innerOf(t, batch, 2)["MPTAmount"])
 	requireClawbackBinding(t, clawbackInner(t, batch, 2), issuer.PubKeyHex, mirror, 7)
+}
+
+func TestBuildBatchSendToClawedBackHolder(t *testing.T) {
+	const (
+		senderBalance = 100
+		clawedBack    = 50
+		sent          = 25
+	)
+
+	newFixture := func(t *testing.T) *batchFixture {
+		t.Helper()
+		return newBatchFixture(t).
+			withIssuance(testIssuerIssuanceID).
+			withHolder(testDelegate, testIssuerIssuanceID, holderFixture{spending: amountOf(senderBalance)}).
+			withHolder(testDestination, testIssuerIssuanceID, holderFixture{spending: amountOf(clawedBack), inbox: amountOf(0)}).
+			withSequence(testAccount, 20).
+			withSequence(testDelegate, 10)
+	}
+
+	t.Run("clawback then send", func(t *testing.T) {
+		fixture := newFixture(t)
+		batch, err := BuildBatch(fixture.querier(), BuildBatchParams{
+			Account: testAccount,
+			Operations: []BatchOperation{
+				clawbackOp(fixture, testAccount, testDestination, testIssuerIssuanceID),
+				sendOp(fixture, testDelegate, testDestination, testIssuerIssuanceID, sent),
+			},
+		})
+		require.NoError(t, err)
+		require.Equal(t, types.MPTPlainAmount(clawedBack).String(), innerOf(t, batch, 0)["MPTAmount"])
+
+		send := firstSend(t, batch, 1)
+		destKey := fixture.holderKey(testDestination, testIssuerIssuanceID)
+		require.Equal(t, uint64(sent), decryptField(t, send.DestinationEncryptedAmount, destKey.PrivKeyHex))
+
+		keys := sendKeys{
+			sender:   fixture.holderKey(testDelegate, testIssuerIssuanceID).PubKeyHex,
+			receiver: destKey.PubKeyHex,
+			issuer:   fixture.issuerKey(testIssuerIssuanceID).PubKeyHex,
+		}
+		requireSendBinding(t, send, keys, spendingCiphertext(t, fixture, testDelegate, testIssuerIssuanceID), 10, 0)
+	})
+
+	t.Run("clawback then send then clawback", func(t *testing.T) {
+		fixture := newFixture(t)
+		batch, err := BuildBatch(fixture.querier(), BuildBatchParams{
+			Account: testAccount,
+			Operations: []BatchOperation{
+				clawbackOp(fixture, testAccount, testDestination, testIssuerIssuanceID),
+				sendOp(fixture, testDelegate, testDestination, testIssuerIssuanceID, sent),
+				clawbackOp(fixture, testAccount, testDestination, testIssuerIssuanceID),
+			},
+		})
+		require.NoError(t, err)
+		require.Equal(t, types.MPTPlainAmount(clawedBack).String(), innerOf(t, batch, 0)["MPTAmount"])
+		require.Equal(t, types.MPTPlainAmount(sent).String(), innerOf(t, batch, 2)["MPTAmount"])
+
+		send := firstSend(t, batch, 1)
+		challenge := send.ZKProof[:2*mptsizes.BlindingFactorSize]
+		issuer := fixture.issuerKey(testIssuerIssuanceID)
+		reblind, err := elgamal.Encrypt(0, issuer.PubKeyHex, challenge)
+		require.NoError(t, err)
+		creditedMirror, err := elgamal.Add(send.IssuerEncryptedAmount, reblind)
+		require.NoError(t, err)
+		resetMirror := canonicalZeroOf(t, issuer.PubKeyHex, testDestination, testIssuerIssuanceID)
+		mirror := addCiphertexts(t, resetMirror, creditedMirror)
+		requireClawbackBinding(t, clawbackInner(t, batch, 2), issuer.PubKeyHex, mirror, 22)
+	})
 }
 
 func TestBuildBatchResetBalancesStillUsable(t *testing.T) {

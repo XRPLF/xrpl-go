@@ -28,6 +28,34 @@ func TestGenerateKeypair(t *testing.T) {
 	require.Contains(t, []string{"02", "03"}, prefix, "PubKeyHex prefix: got %q, want 02 or 03", prefix)
 }
 
+func TestDeriveKeypairEncryptDecryptRoundtrip(t *testing.T) {
+	tests := []struct {
+		name   string
+		seed   string
+		amount uint64
+	}{
+		{name: "secp256k1 seed", seed: "sh3pdwcaoo7vt5rtrEZJ7a75LnDo3", amount: 250},
+		{name: "ed25519 seed", seed: "sEdTjrdnJaPE2NNjmavQqXQdrf71NiH", amount: 77},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			kp, err := elgamal.DeriveKeypair(tt.seed)
+			require.NoError(t, err)
+
+			bf, err := elgamal.GenerateBlindingFactor()
+			require.NoError(t, err)
+
+			ct, err := elgamal.Encrypt(tt.amount, kp.PubKeyHex, bf)
+			require.NoError(t, err)
+
+			got, err := elgamal.Decrypt(ct, kp.PrivKeyHex, elgamal.AmountRange{Low: 0, High: tt.amount})
+			require.NoError(t, err)
+			require.Equal(t, tt.amount, got)
+		})
+	}
+}
+
 func TestGenerateBlindingFactor(t *testing.T) {
 	bf, err := elgamal.GenerateBlindingFactor()
 	require.NoError(t, err)

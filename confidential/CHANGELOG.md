@@ -18,7 +18,17 @@ and this module follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - Raised the minimum Go version from 1.25.13 to 1.26.11 to fix standard-library vulnerabilities in `net/http`, `net/textproto`, and `crypto/tls` (GO-2026-6603, GO-2026-6605, GO-2026-6607, GO-2026-6608, GO-2026-6610, GO-2026-6611, GO-2026-6612, GO-2026-6613, GO-2026-6617, GO-2026-6859). Go 1.25 no longer receives security fixes, and `golang.org/x/crypto` v0.56.0 requires Go 1.26. Modules that build with Go 1.25 must upgrade Go before they use this release.
 
+### Added
+
+#### elgamal
+
+- Added `DeriveKeypair()` to deterministically derive a secp256k1 ElGamal keypair from any XRPL family seed in pure Go without CGo, matching `xrpl.js` key recovery.
+
 ### Fixed
+
+#### builder
+
+- Allowed `LastLedgerSequence` on `TransactionOp` inner Batch transactions and normalized it to `uint32`, matching xrpld and `xrpl.js`.
 
 #### dependencies
 
