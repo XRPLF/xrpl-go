@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -123,7 +122,7 @@ func (e *EscrowCreate) Validate() (bool, error) {
 	}
 
 	// Condition is a Blob field, so the hex string must encode whole bytes (even length).
-	if e.Condition != "" && !typecheck.IsHexBlob(e.Condition) {
+	if !isOptionalHexBlob(e.Condition) {
 		return false, ErrEscrowCreateInvalidCondition
 	}
 
