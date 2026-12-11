@@ -86,14 +86,18 @@ func TestAMM_CurrencyAmountUnmarshalBehavior(t *testing.T) {
 func TestLedgerCurrencyAmount_CoverageGuard(t *testing.T) {
 	t.Parallel()
 
-	// Every non-Bridge, non-XChain ledger struct with a types.CurrencyAmount field must be covered.
+	// Every ledger struct with a types.CurrencyAmount field must be covered.
 	registered := []any{
 		&AMM{},
 		&AuctionSlot{},
+		&Bridge{},
 		&Check{},
 		&Escrow{},
 		&NFTokenOffer{},
 		&Offer{},
+		&XChainClaimProofSig{},
+		&XChainCreateAccountProofSig{},
+		&XChainOwnedClaimID{},
 	}
 
 	discovered := discoverLedgerCurrencyAmountStructs(t, ".")
@@ -214,7 +218,7 @@ func discoverLedgerCurrencyAmountStructs(t *testing.T, dir string) []string {
 					continue
 				}
 				structName := typeSpec.Name.Name
-				if !ast.IsExported(structName) || structName == "Bridge" || strings.HasPrefix(structName, "XChain") {
+				if !ast.IsExported(structName) {
 					continue
 				}
 				for _, field := range st.Fields.List {

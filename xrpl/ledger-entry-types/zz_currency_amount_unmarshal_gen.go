@@ -54,6 +54,32 @@ func (a *AuctionSlot) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// UnmarshalJSON decodes MinAccountCreateAmount and SignatureReward into their concrete amount types.
+// JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
+func (b *Bridge) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
+		return nil
+	}
+	type amountFields Bridge
+	var decoded struct {
+		amountFields
+		MinAccountCreateAmount json.RawMessage `json:",omitempty"`
+		SignatureReward        json.RawMessage
+	}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var err error
+	if decoded.amountFields.MinAccountCreateAmount, err = types.UnmarshalCurrencyAmount(decoded.MinAccountCreateAmount); err != nil {
+		return fmt.Errorf("Bridge.MinAccountCreateAmount: %w", err)
+	}
+	if decoded.amountFields.SignatureReward, err = types.UnmarshalCurrencyAmount(decoded.SignatureReward); err != nil {
+		return fmt.Errorf("Bridge.SignatureReward: %w", err)
+	}
+	*b = Bridge(decoded.amountFields)
+	return nil
+}
+
 // UnmarshalJSON decodes SendMax into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
 func (c *Check) UnmarshalJSON(data []byte) error {
@@ -117,5 +143,71 @@ func (n *NFTokenOffer) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("NFTokenOffer.Amount: %w", err)
 	}
 	*n = NFTokenOffer(decoded.amountFields)
+	return nil
+}
+
+// UnmarshalJSON decodes Amount into its concrete amount type.
+// JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
+func (x *XChainClaimProofSig) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
+		return nil
+	}
+	type amountFields XChainClaimProofSig
+	var decoded struct {
+		amountFields
+		Amount json.RawMessage
+	}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var err error
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+		return fmt.Errorf("XChainClaimProofSig.Amount: %w", err)
+	}
+	*x = XChainClaimProofSig(decoded.amountFields)
+	return nil
+}
+
+// UnmarshalJSON decodes Amount into its concrete amount type.
+// JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
+func (x *XChainCreateAccountProofSig) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
+		return nil
+	}
+	type amountFields XChainCreateAccountProofSig
+	var decoded struct {
+		amountFields
+		Amount json.RawMessage
+	}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var err error
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+		return fmt.Errorf("XChainCreateAccountProofSig.Amount: %w", err)
+	}
+	*x = XChainCreateAccountProofSig(decoded.amountFields)
+	return nil
+}
+
+// UnmarshalJSON decodes SignatureReward into its concrete amount type.
+// JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
+func (x *XChainOwnedClaimID) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
+		return nil
+	}
+	type amountFields XChainOwnedClaimID
+	var decoded struct {
+		amountFields
+		SignatureReward json.RawMessage
+	}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var err error
+	if decoded.amountFields.SignatureReward, err = types.UnmarshalCurrencyAmount(decoded.SignatureReward); err != nil {
+		return fmt.Errorf("XChainOwnedClaimID.SignatureReward: %w", err)
+	}
+	*x = XChainOwnedClaimID(decoded.amountFields)
 	return nil
 }

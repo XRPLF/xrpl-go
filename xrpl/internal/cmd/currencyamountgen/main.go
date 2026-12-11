@@ -5,7 +5,7 @@
 // into it directly. Running this generator via go:generate keeps every struct
 // on a single, consistent decoding pattern without reflection at runtime:
 //
-//	//go:generate go run ../internal/cmd/currencyamountgen -skip-prefix=XChain -out=zz_currency_amount_unmarshal_gen.go
+//	//go:generate go run ../internal/cmd/currencyamountgen -out=zz_currency_amount_unmarshal_gen.go
 //
 // Structs that already define a handwritten UnmarshalJSON method in a
 // non-generated file (for example Offer, which also normalizes DomainID) are
@@ -35,8 +35,6 @@ func run(args []string, stdout io.Writer) error {
 	fs.SetOutput(io.Discard)
 	dir := fs.String("dir", ".", "directory containing the target Go package")
 	out := fs.String("out", "", "output file name relative to -dir")
-	skip := fs.String("skip", "", "comma-separated exact struct names to skip")
-	skipPrefix := fs.String("skip-prefix", "", "comma-separated struct name prefixes to skip")
 
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -55,10 +53,8 @@ func run(args []string, stdout io.Writer) error {
 	}
 
 	cfg := config{
-		dir:          filepath.Clean(*dir),
-		outFile:      outName,
-		skipNames:    splitCSV(*skip),
-		skipPrefixes: splitCSV(*skipPrefix),
+		dir:     filepath.Clean(*dir),
+		outFile: outName,
 	}
 
 	outPath := filepath.Join(cfg.dir, cfg.outFile)
@@ -104,17 +100,4 @@ func ensureSafeOverwrite(outPath string) error {
 		return fmt.Errorf("%w: %s", errOutputNotGenerated, outPath)
 	}
 	return nil
-}
-
-func splitCSV(raw string) []string {
-	if strings.TrimSpace(raw) == "" {
-		return nil
-	}
-	var out []string
-	for part := range strings.SplitSeq(raw, ",") {
-		if trimmed := strings.TrimSpace(part); trimmed != "" {
-			out = append(out, trimmed)
-		}
-	}
-	return out
 }

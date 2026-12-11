@@ -65,7 +65,7 @@ After adding or changing a `types.CurrencyAmount` field on a covered struct, reg
 GOWORK=off make generate
 ```
 
-Structs with a handwritten `UnmarshalJSON` (such as `Offer`, which also normalizes `DomainID`) are skipped automatically. Deferred XChain models (`XChain*` and `Bridge`) are excluded via `-skip` / `-skip-prefix` flags on the package `//go:generate` directives (tracked in [#478](https://github.com/XRPLF/xrpl-go/issues/478) and deferred pending removal in [#479](https://github.com/XRPLF/xrpl-go/pull/479)). Core CI runs `make generate` and verifies the working tree is clean.
+Structs with a handwritten `UnmarshalJSON` (such as `Offer`, which also normalizes `DomainID`) are skipped automatically. Core CI runs `make generate` and verifies the working tree is clean.
 
 ### Work on confidential helpers
 
