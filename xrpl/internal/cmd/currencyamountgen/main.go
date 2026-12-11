@@ -17,26 +17,33 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 )
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintf(os.Stderr, "currencyamountgen: %v\n", err)
+	if err := run(os.Args[1:], os.Stdout); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "currencyamountgen: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-func run(args []string) error {
+func run(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("currencyamountgen", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
 	dir := fs.String("dir", ".", "directory containing the target Go package")
 	out := fs.String("out", "", "output file name relative to -dir")
 	skip := fs.String("skip", "", "comma-separated exact struct names to skip")
 	skipPrefix := fs.String("skip-prefix", "", "comma-separated struct name prefixes to skip")
 
 	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			fs.SetOutput(stdout)
+			fs.Usage()
+			return nil
+		}
 		return err
 	}
 	if fs.NArg() > 0 {

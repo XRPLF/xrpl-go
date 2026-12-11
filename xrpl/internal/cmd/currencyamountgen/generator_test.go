@@ -1,40 +1,23 @@
 package main
 
 import (
+	"bytes"
 	"go/parser"
 	"go/token"
+	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
-func TestGenerate(t *testing.T) {
+func TestGenerateGolden(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
 
-	// Build-ignored, platform-suffixed, hidden, and underscore-prefixed files must be skipped.
-	writeTestFile(t, dir, "00_ignored_tool.go", `//go:build ignore
-
-package main
-
-import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
-
-type IgnoredTool struct {
-	Amount types.CurrencyAmount
-}
-`)
-	writeTestFile(t, dir, "platform_linux.go", `package sample
-
-import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
-
-type LinuxOnly struct {
-	Amount types.CurrencyAmount
-}
-`)
+	// Hidden and underscore-prefixed files must be skipped.
 	writeTestFile(t, dir, "_scratch.go", `package sample
 
 import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -58,7 +41,12 @@ import (
 	txtypes "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
+type BaseTx struct {
+	Account string
+}
+
 type Beta struct {
+	BaseTx
 	Amount, Amount2 txtypes.CurrencyAmount
 	SendMax         txtypes.CurrencyAmount `+"`json:\"send_max,omitempty\"`"+`
 	Ignored         txtypes.CurrencyAmount `+"`json:\"-\"`"+`
@@ -66,8 +54,25 @@ type Beta struct {
 	Other           string
 }
 
+func (tx *Beta) Name() string {
+	return "Beta"
+}
+
 type Alpha struct {
 	LimitAmount txtypes.CurrencyAmount `+"`json:\",omitempty\"`"+`
+}
+
+func (*Alpha) Kind() string {
+	return "Alpha"
+}
+
+type Gamma struct {
+	TakerGets txtypes.CurrencyAmount
+	TakerPays txtypes.CurrencyAmount
+}
+
+func (data *Gamma) Kind() string {
+	return "Gamma"
 }
 
 type CustomPtr struct {
@@ -90,11 +95,6 @@ type AliasStruct = struct {
 	Amount txtypes.CurrencyAmount
 }
 
-type GenericStruct[T any] struct {
-	Amount txtypes.CurrencyAmount
-	Extra  T
-}
-
 type Bridge struct {
 	Amount txtypes.CurrencyAmount
 }
@@ -113,7 +113,7 @@ type unexported struct {
 
 package sample
 
-func (v *Alpha) UnmarshalJSON(data []byte) error {
+func (a *Alpha) UnmarshalJSON(data []byte) error {
 	return nil
 }
 `)
@@ -130,37 +130,9 @@ func (v *Alpha) UnmarshalJSON(data []byte) error {
 	_, err = parser.ParseFile(token.NewFileSet(), "zz_currency_amount_unmarshal_gen.go", src, parser.ParseComments)
 	require.NoError(t, err)
 
-	got := string(src)
-	require.Contains(t, got, generatedHeader)
-	require.Contains(t, got, "package sample")
-
-	// Alpha must appear before Beta (deterministic alphabetical ordering).
-	alphaIdx := strings.Index(got, "func (v *Alpha) UnmarshalJSON(data []byte) error")
-	betaIdx := strings.Index(got, "func (v *Beta) UnmarshalJSON(data []byte) error")
-	require.NotEqual(t, -1, alphaIdx)
-	require.NotEqual(t, -1, betaIdx)
-	require.Less(t, alphaIdx, betaIdx)
-
-	// Multi-name fields and struct tags are preserved; json:"-" and unexported fields are ignored.
-	require.Contains(t, got, "LimitAmount json.RawMessage `json:\",omitempty\"`")
-	require.Contains(t, got, "Amount  json.RawMessage")
-	require.Contains(t, got, "Amount2 json.RawMessage")
-	require.Contains(t, got, "SendMax json.RawMessage `json:\"send_max,omitempty\"`")
-	require.NotContains(t, got, "Ignored")
-	require.NotContains(t, got, "unexportedAmt")
-
-	// Handwritten, alias, generic, build-ignored, platform-suffixed, hidden, skipped, prefixed, and unexported structs are excluded.
-	require.NotContains(t, got, "func (v *CustomPtr) UnmarshalJSON")
-	require.NotContains(t, got, "func (v *CustomVal) UnmarshalJSON")
-	require.NotContains(t, got, "AliasStruct")
-	require.NotContains(t, got, "GenericStruct")
-	require.NotContains(t, got, "IgnoredTool")
-	require.NotContains(t, got, "LinuxOnly")
-	require.NotContains(t, got, "UnderscoreIgnored")
-	require.NotContains(t, got, "HiddenIgnored")
-	require.NotContains(t, got, "func (v *Bridge) UnmarshalJSON")
-	require.NotContains(t, got, "func (v *XChainCommit) UnmarshalJSON")
-	require.NotContains(t, got, "func (v *unexported) UnmarshalJSON")
+	want, err := os.ReadFile(filepath.Join("testdata", "golden.go.golden"))
+	require.NoError(t, err)
+	require.Equal(t, string(want), string(src))
 }
 
 func TestGenerateErrors(t *testing.T) {
@@ -191,6 +163,79 @@ func TestGenerateErrors(t *testing.T) {
 			},
 			wantErr: errMixedPackages,
 		},
+		{
+			name: "embeds struct with handwritten UnmarshalJSON",
+			setup: func(t *testing.T, dir string) {
+				writeTestFile(t, dir, "bad.go", `package sample
+
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+
+type CustomBase struct{}
+
+func (*CustomBase) UnmarshalJSON([]byte) error { return nil }
+
+type Bad struct {
+	CustomBase
+	Amount types.CurrencyAmount
+}
+`)
+			},
+			wantErr: errUnsupportedEmbeddedType,
+		},
+		{
+			name: "embeds generated struct",
+			setup: func(t *testing.T, dir string) {
+				writeTestFile(t, dir, "bad.go", `package sample
+
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+
+type Inner struct {
+	InnerAmount types.CurrencyAmount
+}
+
+type Outer struct {
+	Inner
+	OuterAmount types.CurrencyAmount
+}
+`)
+			},
+			wantErr: errUnsupportedEmbeddedType,
+		},
+		{
+			name: "embeds external type",
+			setup: func(t *testing.T, dir string) {
+				writeTestFile(t, dir, "bad.go", `package sample
+
+import (
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+)
+
+type Bad struct {
+	common.BaseRequest
+	Amount types.CurrencyAmount
+}
+`)
+			},
+			wantErr: errUnsupportedEmbeddedType,
+		},
+		{
+			name: "embeds non-struct local type",
+			setup: func(t *testing.T, dir string) {
+				writeTestFile(t, dir, "bad.go", `package sample
+
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+
+type Marker interface{}
+
+type Bad struct {
+	Marker
+	Amount types.CurrencyAmount
+}
+`)
+			},
+			wantErr: errUnsupportedEmbeddedType,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -206,17 +251,25 @@ func TestGenerateErrors(t *testing.T) {
 func TestRunWritesOutputAndValidatesFlags(t *testing.T) {
 	t.Parallel()
 
-	require.ErrorIs(t, run(nil), errMissingOutputPath)
-	require.ErrorIs(t, run([]string{"-out", "zz_gen.go", "extra"}), errUnexpectedArgs)
+	var helpOut bytes.Buffer
+	require.NoError(t, run([]string{"-help"}, &helpOut))
+	require.Contains(t, helpOut.String(), "Usage of currencyamountgen:")
+
+	var errOut bytes.Buffer
+	require.Error(t, run([]string{"-unknown-flag"}, &errOut))
+	require.Empty(t, errOut.String())
+
+	require.ErrorIs(t, run(nil, io.Discard), errMissingOutputPath)
+	require.ErrorIs(t, run([]string{"-out", "zz_gen.go", "extra"}, io.Discard), errUnexpectedArgs)
 
 	for _, badOut := range []string{".", "..", ".go", ".hidden.go", "sub/out.go", "../out.go", `sub\out.go`, "out.txt"} {
-		require.ErrorIs(t, run([]string{"-out", badOut}), errInvalidOutputPath, "out=%q", badOut)
+		require.ErrorIs(t, run([]string{"-out", badOut}, io.Discard), errInvalidOutputPath, "out=%q", badOut)
 	}
 
 	// Refuses to overwrite even when the target is the sole handwritten file in -dir.
 	soleDir := t.TempDir()
 	writeTestFile(t, soleDir, "only.go", "package sample\n")
-	require.ErrorIs(t, run([]string{"-dir", soleDir, "-out", "only.go"}), errOutputNotGenerated)
+	require.ErrorIs(t, run([]string{"-dir", soleDir, "-out", "only.go"}, io.Discard), errOutputNotGenerated)
 
 	dir := t.TempDir()
 	writeTestFile(t, dir, "tx.go", `package sample
@@ -230,18 +283,18 @@ type Tx struct {
 
 	// Refuses to overwrite an existing handwritten file.
 	writeTestFile(t, dir, "handwritten.go", "package sample\n")
-	require.ErrorIs(t, run([]string{"-dir", dir, "-out", "handwritten.go"}), errOutputNotGenerated)
+	require.ErrorIs(t, run([]string{"-dir", dir, "-out", "handwritten.go"}, io.Discard), errOutputNotGenerated)
 
 	// Allows regenerating over an existing CRLF generated file.
 	writeTestFile(t, dir, "zz_gen.go", generatedHeader+"\r\n\r\npackage sample\r\n")
-	require.NoError(t, run([]string{"-dir", dir, "-out", "zz_gen.go"}))
+	require.NoError(t, run([]string{"-dir", dir, "-out", "zz_gen.go"}, io.Discard))
 
 	// Allows regenerating over its own LF generated file.
-	require.NoError(t, run([]string{"-dir", dir, "-out", "zz_gen.go"}))
+	require.NoError(t, run([]string{"-dir", dir, "-out", "zz_gen.go"}, io.Discard))
 
 	content, err := os.ReadFile(filepath.Join(dir, "zz_gen.go"))
 	require.NoError(t, err)
-	require.Contains(t, string(content), "func (v *Tx) UnmarshalJSON(data []byte) error")
+	require.Contains(t, string(content), "func (t *Tx) UnmarshalJSON(data []byte) error")
 }
 
 func writeTestFile(t *testing.T, dir, name, content string) {

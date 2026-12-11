@@ -17,4 +17,6 @@ var (
 	errMixedPackages = errors.New("multiple package names found in target directory")
 	// errNoMatchingStructs is returned when no eligible structs have CurrencyAmount fields.
 	errNoMatchingStructs = errors.New("no structs with types.CurrencyAmount fields found")
+	// errUnsupportedEmbeddedType is returned when a generated struct embeds a type that may promote UnmarshalJSON.
+	errUnsupportedEmbeddedType = errors.New("unsupported embedded type on generated struct")
 )
