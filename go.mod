@@ -1,6 +1,6 @@
 module github.com/XRPLF/xrpl-go
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/bsv-blockchain/go-sdk v1.2.9
