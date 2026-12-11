@@ -178,6 +178,7 @@ func testIntegrationLendingProtocolSingleSigning(t *testing.T, client integratio
 	counterparty := types.Address(borrower.GetAddress())
 	paymentTotal := types.PaymentTotal(3)
 	paymentInterval := types.PaymentInterval(60)
+	overpaymentFee := uint32(300)
 	loanSetTx := &transaction.LoanSet{
 		BaseTx: transaction.BaseTx{
 			Account: loanBroker.GetAddress(),
@@ -185,9 +186,11 @@ func testIntegrationLendingProtocolSingleSigning(t *testing.T, client integratio
 		LoanBrokerID:       loanBrokerObjectID,
 		PrincipalRequested: types.XRPLNumber("5000000"),
 		Counterparty:       &counterparty,
+		OverpaymentFee:     &overpaymentFee,
 		PaymentInterval:    &paymentInterval,
 		PaymentTotal:       &paymentTotal,
 	}
+	loanSetTx.SetLoanOverpaymentFlag()
 
 	flatLoanSetTx := loanSetTx.Flatten()
 	err = client.Autofill(&flatLoanSetTx)
@@ -237,6 +240,12 @@ func testIntegrationLendingProtocolSingleSigning(t *testing.T, client integratio
 
 	loanPaymentRemaining := integration.TxFieldUint32(t, loanObj, "PaymentRemaining")
 	require.Equal(t, uint32(paymentTotal), loanPaymentRemaining)
+
+	typedLoan := integration.DecodeLedgerObject[ledger.Loan](t, loanObj)
+	require.Equal(t, ledger.LoanEntry, typedLoan.LedgerEntryType)
+	require.Equal(t, types.Hash256(loanObjectID), typedLoan.Index)
+	require.NotNil(t, typedLoan.OverpaymentFee)
+	require.Equal(t, overpaymentFee, *typedLoan.OverpaymentFee)
 
 	// ========== STEP 5: Make Partial Loan Payment ==========
 	loanPayTx := &transaction.LoanPay{

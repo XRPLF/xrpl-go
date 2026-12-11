@@ -59,6 +59,8 @@ type SignerList struct {
 	PreviousTxnID string
 	// The index of the ledger that contains the transaction that most recently modified this object.
 	PreviousTxnLgrSeq uint32
+	// The account that owns this SignerList. (Added by the fixIncludeKeyletFields amendment.)
+	Owner types.Address `json:",omitempty"`
 	// A hint indicating which page of the owner directory links to this object, in case the directory consists of multiple pages.
 	OwnerNode string
 	// An array of Signer Entry objects representing the parties who are part of this signer list.

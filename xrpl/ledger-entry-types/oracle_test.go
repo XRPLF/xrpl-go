@@ -152,6 +152,7 @@ func TestOracle_JSONRoundTrip(t *testing.T) {
 	"LedgerEntryType": "Oracle",
 	"Flags": 0,
 	"Owner": "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+	"OracleDocumentID": 34,
 	"Provider": "70726F7669646572",
 	"AssetClass": "63757272656E6379",
 	"PriceDataSeries": [
@@ -170,6 +171,8 @@ func TestOracle_JSONRoundTrip(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(raw), &oracle))
 	require.Equal(t, OracleEntry, oracle.EntryType())
 	require.Equal(t, EntryType("Oracle"), oracle.LedgerEntryType)
+	require.NotNil(t, oracle.OracleDocumentID)
+	require.Equal(t, uint32(34), *oracle.OracleDocumentID)
 	require.Equal(t, "1f", oracle.OwnerNode)
 	require.Len(t, oracle.PriceDataSeries, 4)
 	require.Equal(t, AssetPrice(740), oracle.PriceDataSeries[0].PriceData.AssetPrice)
@@ -185,6 +188,51 @@ func TestOracle_JSONRoundTrip(t *testing.T) {
 	var decoded Oracle
 	require.NoError(t, json.Unmarshal(encoded, &decoded))
 	require.Equal(t, oracle, decoded)
+}
+
+func TestOracle_OracleDocumentIDJSON(t *testing.T) {
+	tests := []struct {
+		name         string
+		raw          string
+		want         *uint32
+		shouldEncode bool
+	}{
+		{
+			name: "absent pre-amendment",
+			raw:  `{"LedgerEntryType":"Oracle"}`,
+		},
+		{
+			name:         "explicit zero ID",
+			raw:          `{"LedgerEntryType":"Oracle","OracleDocumentID":0}`,
+			want:         new(uint32(0)),
+			shouldEncode: true,
+		},
+		{
+			name:         "nonzero ID",
+			raw:          `{"LedgerEntryType":"Oracle","OracleDocumentID":34}`,
+			want:         new(uint32(34)),
+			shouldEncode: true,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var oracle Oracle
+			require.NoError(t, json.Unmarshal([]byte(test.raw), &oracle))
+			require.Equal(t, test.want, oracle.OracleDocumentID)
+
+			encoded, err := json.Marshal(&oracle)
+			require.NoError(t, err)
+			var fields map[string]json.RawMessage
+			require.NoError(t, json.Unmarshal(encoded, &fields))
+			_, hasField := fields["OracleDocumentID"]
+			require.Equal(t, test.shouldEncode, hasField)
+
+			var roundTripped Oracle
+			require.NoError(t, json.Unmarshal(encoded, &roundTripped))
+			require.Equal(t, oracle, roundTripped)
+		})
+	}
 }
 
 func TestPriceData_AssetPriceJSON(t *testing.T) {

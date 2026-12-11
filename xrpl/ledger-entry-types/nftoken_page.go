@@ -46,13 +46,24 @@ type NFTokenPage struct {
 	// The locator of the previous page, if any. Details about this field and how it should be used are outlined below.
 	PreviousPageMin types.Hash256 `json:",omitempty"`
 	// Identifies the transaction ID of the transaction that most recently modified this NFTokenPage object.
-	PreviousTxnID types.Hash256 `json:",omitempty"`
+	PreviousTxnID types.Hash256
 	// The sequence of the ledger that contains the transaction that most recently modified this NFTokenPage object.
-	PreviousTxnLgrSeq uint32 `json:",omitempty"`
+	PreviousTxnLgrSeq uint32
 	// The collection of NFToken objects contained in this NFTokenPage object. This
 	// specification places an upper bound of 32 NFToken objects per page. Objects are
 	// sorted from low to high with the NFTokenID used as the sorting parameter.
-	NFTokens []types.NFToken
+	NFTokens []NFTokenWrapper
+}
+
+// NFTokenWrapper wraps an NFToken entry in an NFTokenPage's NFTokens array.
+type NFTokenWrapper struct {
+	NFToken NFToken
+}
+
+// NFToken represents a non-fungible token entry with its ID and optional URI.
+type NFToken struct {
+	NFTokenID  types.NFTokenID
+	NFTokenURI types.NFTokenURI `json:"URI,omitempty"`
 }
 
 // EntryType returns the type of the ledger entry.

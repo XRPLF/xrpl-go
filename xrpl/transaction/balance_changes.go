@@ -10,9 +10,9 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
-// Balance represents a balance change with its amount, currency, and optional issuer.
+// Balance represents a balance change with its value, currency, and optional issuer.
 type Balance struct {
-	Value    string `json:"amount"`
+	Value    string `json:"value"`
 	Currency string `json:"currency"`
 	Issuer   string `json:"issuer,omitempty"`
 }

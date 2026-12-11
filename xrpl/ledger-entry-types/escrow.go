@@ -47,6 +47,8 @@ type Escrow struct {
 	LedgerEntryType EntryType
 	// A set of boolean flags.
 	Flags uint32
+	// The Sequence (or TicketSequence if created with a ticket) of the transaction that created this escrow. (Added by the fixIncludeKeyletFields amendment.)
+	Sequence uint32 `json:",omitempty"`
 	// The address of the owner (sender) of this escrow. This is the account that provided the XRP,
 	// and gets it back if the escrow is canceled.
 	Account types.Address

@@ -979,3 +979,51 @@ func TestGetBalanceChangesReturnsInvalidFieldErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestBalance_JSON(t *testing.T) {
+	tests := []struct {
+		name     string
+		changes  AccountBalanceChanges
+		expected string
+	}{
+		{
+			name: "XRP balance change uses value tag and omits issuer",
+			changes: AccountBalanceChanges{
+				Account: "rAccount",
+				Balances: []Balance{
+					{
+						Currency: "XRP",
+						Value:    "-10.000012",
+					},
+				},
+			},
+			expected: `{"account":"rAccount","balances":[{"currency":"XRP","value":"-10.000012"}]}`,
+		},
+		{
+			name: "issued currency balance change uses value tag and includes issuer",
+			changes: AccountBalanceChanges{
+				Account: "rLow",
+				Balances: []Balance{
+					{
+						Currency: "USD",
+						Issuer:   "rHigh",
+						Value:    "25.5",
+					},
+				},
+			},
+			expected: `{"account":"rLow","balances":[{"currency":"USD","issuer":"rHigh","value":"25.5"}]}`,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			encoded, err := json.Marshal(tc.changes)
+			require.NoError(t, err)
+			require.JSONEq(t, tc.expected, string(encoded))
+
+			var decoded AccountBalanceChanges
+			require.NoError(t, json.Unmarshal(encoded, &decoded))
+			require.Equal(t, tc.changes, decoded)
+		})
+	}
+}

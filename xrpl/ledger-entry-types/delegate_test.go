@@ -40,6 +40,7 @@ func TestDelegate_Serialization(t *testing.T) {
 					},
 				},
 				OwnerNode:         "0000000000000000",
+				DestinationNode:   "1",
 				PreviousTxnID:     types.Hash256("F19AD4577212D3BEACA0F75FE1BA1644F2E854D46E8D62E9C95D18E9708CBFB1"),
 				PreviousTxnLgrSeq: 4,
 			},
@@ -62,6 +63,7 @@ func TestDelegate_Serialization(t *testing.T) {
 		}
 	],
 	"OwnerNode": "0000000000000000",
+	"DestinationNode": "1",
 	"PreviousTxnID": "F19AD4577212D3BEACA0F75FE1BA1644F2E854D46E8D62E9C95D18E9708CBFB1",
 	"PreviousTxnLgrSeq": 4
 }`,
