@@ -5,11 +5,26 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/XRPLF/xrpl-go/xrpl/currency"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+const (
+	testPaymentChannelAccount     = types.Address("rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD")
+	testPaymentChannelDestination = types.Address("rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW")
+	testPaymentChannelID          = types.Hash256("C1AE6DDDEEC05CF2978C0BAD6FE302948E9533691DC749DCDD3B9E5992CA6198")
+	testPaymentChannelPublicKey   = "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A"
+)
+
+func paymentChannelBaseTx(txType TxType) BaseTx {
+	return BaseTx{
+		Account:         testPaymentChannelAccount,
+		TransactionType: txType,
+	}
+}
 
 func TestPaymentChannelCreate_TxType(t *testing.T) {
 	tx := &PaymentChannelCreate{}
@@ -116,14 +131,11 @@ func TestPaymentChannelCreate_Validate(t *testing.T) {
 		{
 			name: "pass - All fields valid",
 			tx: &PaymentChannelCreate{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelCreateTx,
-				},
+				BaseTx:         paymentChannelBaseTx(PaymentChannelCreateTx),
 				Amount:         types.XRPCurrencyAmount(10000),
-				Destination:    types.Address("rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW"),
+				Destination:    testPaymentChannelDestination,
 				SettleDelay:    86400,
-				PublicKey:      "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A",
+				PublicKey:      testPaymentChannelPublicKey,
 				CancelAfter:    533171558,
 				DestinationTag: types.DestinationTag(23480),
 			},
@@ -134,12 +146,12 @@ func TestPaymentChannelCreate_Validate(t *testing.T) {
 			name: "fail - Invalid BaseTx, missing TransactionType",
 			tx: &PaymentChannelCreate{
 				BaseTx: BaseTx{
-					Account: "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					Account: testPaymentChannelAccount,
 				},
 				Amount:         types.XRPCurrencyAmount(10000),
-				Destination:    types.Address("rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD"),
+				Destination:    testPaymentChannelAccount,
 				SettleDelay:    86400,
-				PublicKey:      "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A",
+				PublicKey:      testPaymentChannelPublicKey,
 				CancelAfter:    533171558,
 				DestinationTag: types.DestinationTag(23480),
 			},
@@ -150,14 +162,11 @@ func TestPaymentChannelCreate_Validate(t *testing.T) {
 		{
 			name: "fail - Invalid destination address",
 			tx: &PaymentChannelCreate{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelCreateTx,
-				},
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
 				Amount:      types.XRPCurrencyAmount(10000),
 				Destination: "invalidAddress",
 				SettleDelay: 86400,
-				PublicKey:   "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A",
+				PublicKey:   testPaymentChannelPublicKey,
 			},
 			wantValid:   false,
 			wantErr:     true,
@@ -166,14 +175,11 @@ func TestPaymentChannelCreate_Validate(t *testing.T) {
 		{
 			name: "fail - Empty destination address",
 			tx: &PaymentChannelCreate{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelCreateTx,
-				},
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
 				Amount:      types.XRPCurrencyAmount(10000),
 				Destination: "",
 				SettleDelay: 86400,
-				PublicKey:   "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A",
+				PublicKey:   testPaymentChannelPublicKey,
 			},
 			wantValid:   false,
 			wantErr:     true,
@@ -182,12 +188,9 @@ func TestPaymentChannelCreate_Validate(t *testing.T) {
 		{
 			name: "fail - Invalid public key",
 			tx: &PaymentChannelCreate{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelCreateTx,
-				},
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
 				Amount:      types.XRPCurrencyAmount(10000),
-				Destination: types.Address("rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW"),
+				Destination: testPaymentChannelDestination,
 				SettleDelay: 86400,
 				PublicKey:   "invalidPublicKey",
 			},
@@ -198,14 +201,11 @@ func TestPaymentChannelCreate_Validate(t *testing.T) {
 		{
 			name: "fail - Destination matches Account",
 			tx: &PaymentChannelCreate{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelCreateTx,
-				},
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
 				Amount:      types.XRPCurrencyAmount(10000),
-				Destination: types.Address("rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD"),
+				Destination: testPaymentChannelAccount,
 				SettleDelay: 86400,
-				PublicKey:   "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A",
+				PublicKey:   testPaymentChannelPublicKey,
 			},
 			wantValid:   false,
 			wantErr:     true,
@@ -217,13 +217,10 @@ func TestPaymentChannelCreate_Validate(t *testing.T) {
 		{
 			name: "fail - zero Amount",
 			tx: &PaymentChannelCreate{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelCreateTx,
-				},
-				Destination: types.Address("rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW"),
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
+				Destination: testPaymentChannelDestination,
 				SettleDelay: 86400,
-				PublicKey:   "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A",
+				PublicKey:   testPaymentChannelPublicKey,
 			},
 			wantValid:   false,
 			wantErr:     true,
@@ -232,14 +229,11 @@ func TestPaymentChannelCreate_Validate(t *testing.T) {
 		{
 			name: "pass - Amount of one drop",
 			tx: &PaymentChannelCreate{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelCreateTx,
-				},
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
 				Amount:      types.XRPCurrencyAmount(1),
-				Destination: types.Address("rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW"),
+				Destination: testPaymentChannelDestination,
 				SettleDelay: 86400,
-				PublicKey:   "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A",
+				PublicKey:   testPaymentChannelPublicKey,
 			},
 			wantValid: true,
 			wantErr:   false,
@@ -247,14 +241,11 @@ func TestPaymentChannelCreate_Validate(t *testing.T) {
 		{
 			name: "pass - Amount at the native XRP limit",
 			tx: &PaymentChannelCreate{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelCreateTx,
-				},
-				Amount:      types.XRPCurrencyAmount(100_000_000_000_000_000),
-				Destination: types.Address("rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW"),
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
+				Amount:      types.XRPCurrencyAmount(currency.MaxNativeDrops),
+				Destination: testPaymentChannelDestination,
 				SettleDelay: 86400,
-				PublicKey:   "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A",
+				PublicKey:   testPaymentChannelPublicKey,
 			},
 			wantValid: true,
 			wantErr:   false,
@@ -262,14 +253,11 @@ func TestPaymentChannelCreate_Validate(t *testing.T) {
 		{
 			name: "fail - Amount above the native XRP limit",
 			tx: &PaymentChannelCreate{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelCreateTx,
-				},
-				Amount:      types.XRPCurrencyAmount(100_000_000_000_000_001),
-				Destination: types.Address("rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW"),
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
+				Amount:      types.XRPCurrencyAmount(currency.MaxNativeDrops) + 1,
+				Destination: testPaymentChannelDestination,
 				SettleDelay: 86400,
-				PublicKey:   "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A",
+				PublicKey:   testPaymentChannelPublicKey,
 			},
 			wantValid:   false,
 			wantErr:     true,

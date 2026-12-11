@@ -40,6 +40,7 @@ type PaymentChannelCreate struct {
 	// (Optional) The time, in seconds since the Ripple Epoch, when this channel expires.
 	// Any transaction that would modify the channel after this time closes the channel without otherwise affecting it.
 	// This value is immutable; the channel can be closed earlier than this time but cannot remain open after this time.
+	// A zero value is omitted. Expiry is checked against the ledger close time when fixPayChanCancelAfter is enabled.
 	CancelAfter uint32 `json:",omitempty"`
 	// (Optional) Arbitrary tag to further specify the destination for this payment channel, such as a hosted recipient at the destination address.
 	DestinationTag *uint32 `json:",omitempty"`
@@ -72,8 +73,6 @@ func (p *PaymentChannelCreate) Flatten() FlatTransaction {
 }
 
 // Validate validates the PaymentChannelCreate fields.
-// SettleDelay accepts the full uint32 range. A zero CancelAfter is omitted.
-// CancelAfter expiry is checked against the ledger close time when fixPayChanCancelAfter is enabled.
 func (p *PaymentChannelCreate) Validate() (bool, error) {
 	ok, err := p.BaseTx.Validate()
 	if (err != nil) || !ok {

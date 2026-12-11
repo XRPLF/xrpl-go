@@ -141,6 +141,7 @@ func (a XRPCurrencyAmount) IsZero() bool {
 }
 
 // IsValid reports whether the XRP amount does not exceed the native XRP limit.
+// Zero is accepted; callers requiring a positive amount must also check IsZero.
 func (a XRPCurrencyAmount) IsValid() bool {
 	return a.Uint64() <= currency.MaxNativeDrops
 }

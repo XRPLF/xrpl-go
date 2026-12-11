@@ -67,10 +67,11 @@ type PaymentChannelClaim struct {
 	CredentialIDs types.CredentialIDs `json:",omitempty"`
 	// (Optional) Total amount of XRP, in drops, delivered by this channel after processing this claim. Required to deliver XRP.
 	// Required when Signature is present. It must exceed the balance already delivered and cannot exceed Amount when Amount is present.
+	// A zero value is omitted.
 	Balance types.XRPCurrencyAmount `json:",omitempty"`
 	// (Optional) The amount of XRP, in drops, authorized by the Signature. This must match the amount in the signed message.
 	// This is the cumulative amount of XRP that can be dispensed by the channel, including XRP previously redeemed.
-	// If Amount is omitted, the signature authorizes Balance.
+	// If Amount is omitted, the signature authorizes Balance. A zero value is omitted.
 	Amount types.XRPCurrencyAmount `json:",omitempty"`
 	// (Optional) The signature of this claim, as hexadecimal. The signed message contains the channel ID and the amount of the claim.
 	// Required unless the sender of the transaction is the source address of the channel.
@@ -139,7 +140,7 @@ func (p *PaymentChannelClaim) SetCloseFlag() {
 	p.Flags |= TfClose
 }
 
-// Validate validates the PaymentChannelClaim fields. Zero Balance and Amount are omitted.
+// Validate validates the PaymentChannelClaim fields.
 func (p *PaymentChannelClaim) Validate() (bool, error) {
 	ok, err := p.BaseTx.Validate()
 	if err != nil || !ok {
@@ -168,11 +169,11 @@ func (p *PaymentChannelClaim) Validate() (bool, error) {
 	if !p.Amount.IsValid() {
 		return false, ErrPaymentChannelClaimInvalidAmount
 	}
-	if p.Amount != 0 && p.Balance > p.Amount {
+	if !p.Amount.IsZero() && p.Balance > p.Amount {
 		return false, ErrPaymentChannelClaimBalanceExceedsAmount
 	}
 	if p.Signature != "" {
-		if p.Balance == 0 {
+		if p.Balance.IsZero() {
 			return false, ErrPaymentChannelClaimSignatureRequiresBalance
 		}
 		if p.PublicKey == "" {
