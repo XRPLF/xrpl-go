@@ -129,6 +129,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `Payment.Validate()` and `CheckCreate.Validate()` to reject malformed non-empty `InvoiceID` values with `ErrInvalidInvoiceID`.
 - Fixed `Payment.Flatten()` path serialization so payments with non-empty `Paths` can be encoded and signed without an `invalid path set` error.
 - Standardized concrete transaction `Flatten()` methods on `TxType().String()`, fixing `XChainClaim` to store `TransactionType` as a plain string.
+- Fixed `LoanSet.Flatten()` to keep explicit zero values for `PaymentInterval` and `GracePeriod`, instead of omitting them and causing xrpld to apply its default of 60, and fixed `LoanSet.Validate()` to reject an explicit zero `PaymentInterval` with `ErrLoanSetPaymentIntervalInvalid` and a `GracePeriod` below 60 or above `PaymentInterval` (60 when omitted) with `ErrLoanSetGracePeriodInvalid`.
+- Fixed `LoanSet.Validate()` to reject an inner Batch `LoanSet` that omits `Counterparty` with `ErrLoanSetInnerBatchCounterpartyRequired`.
 
 #### xrpl/websocket
 

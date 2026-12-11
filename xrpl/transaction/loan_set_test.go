@@ -57,6 +57,22 @@ func TestLoanSet_Flatten(t *testing.T) {
 				"PaymentInterval":    uint32(2592000),
 			},
 		},
+		{
+			name: "pass - explicit zero PaymentInterval and GracePeriod",
+			tx: &LoanSet{
+				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				PrincipalRequested: types.XRPLNumber("100000"),
+				PaymentInterval:    new(types.PaymentInterval(0)),
+				GracePeriod:        new(types.GracePeriod(0)),
+			},
+			expected: FlatTransaction{
+				"TransactionType":    LoanSetTx.String(),
+				"LoanBrokerID":       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				"PrincipalRequested": "100000",
+				"PaymentInterval":    uint32(0),
+				"GracePeriod":        uint32(0),
+			},
+		},
 	}
 
 	for _, testcase := range testcases {
@@ -154,19 +170,6 @@ func TestLoanSet_Validate(t *testing.T) {
 			expected: ErrLoanSetOverpaymentFeeInvalid,
 		},
 		{
-			name: "fail - PaymentInterval too low",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				PaymentInterval:    func() *types.PaymentInterval { v := types.PaymentInterval(59); return &v }(),
-			},
-			expected: ErrLoanSetPaymentIntervalInvalid,
-		},
-		{
 			name: "pass - complete",
 			tx: &LoanSet{
 				BaseTx: BaseTx{
@@ -185,12 +188,84 @@ func TestLoanSet_Validate(t *testing.T) {
 	for _, testcase := range testcases {
 		t.Run(testcase.name, func(t *testing.T) {
 			ok, err := testcase.tx.Validate()
-			assert.Equal(t, ok, testcase.expected == nil)
-			if testcase.expected != nil {
-				assert.Contains(t, err.Error(), testcase.expected.Error())
-			} else {
-				require.NoError(t, err)
+			require.Equal(t, testcase.expected == nil, ok)
+			require.ErrorIs(t, err, testcase.expected)
+		})
+	}
+}
+
+func TestLoanSet_ValidatePaymentSchedule(t *testing.T) {
+	tests := []struct {
+		name            string
+		paymentInterval *types.PaymentInterval
+		gracePeriod     *types.GracePeriod
+		wantErr         error
+	}{
+		{name: "both omitted"},
+		{name: "PaymentInterval zero", paymentInterval: new(types.PaymentInterval(0)), wantErr: ErrLoanSetPaymentIntervalInvalid},
+		{name: "PaymentInterval 59", paymentInterval: new(types.PaymentInterval(59)), wantErr: ErrLoanSetPaymentIntervalInvalid},
+		{name: "PaymentInterval 60", paymentInterval: new(types.PaymentInterval(60))},
+		{name: "PaymentInterval zero with valid GracePeriod", paymentInterval: new(types.PaymentInterval(0)), gracePeriod: new(types.GracePeriod(60)), wantErr: ErrLoanSetPaymentIntervalInvalid},
+		{name: "GracePeriod zero without PaymentInterval", gracePeriod: new(types.GracePeriod(0)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod 59 without PaymentInterval", gracePeriod: new(types.GracePeriod(59)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod 60 without PaymentInterval", gracePeriod: new(types.GracePeriod(60))},
+		{name: "GracePeriod 61 without PaymentInterval", gracePeriod: new(types.GracePeriod(61)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod zero with PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(0)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod 59 with PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(59)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod 60 with PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(60))},
+		{name: "GracePeriod equal to 61s PaymentInterval", paymentInterval: new(types.PaymentInterval(61)), gracePeriod: new(types.GracePeriod(61))},
+		{name: "GracePeriod equal to PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(120))},
+		{name: "GracePeriod above PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(121)), wantErr: ErrLoanSetGracePeriodInvalid},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tx := LoanSet{
+				BaseTx: BaseTx{
+					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
+					TransactionType: LoanSetTx,
+				},
+				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				PrincipalRequested: "100000",
+				PaymentInterval:    tt.paymentInterval,
+				GracePeriod:        tt.gracePeriod,
 			}
+			ok, err := tx.Validate()
+			require.Equal(t, tt.wantErr == nil, ok)
+			require.ErrorIs(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestLoanSet_ValidateInnerBatchCounterparty(t *testing.T) {
+	tests := []struct {
+		name         string
+		flags        uint32
+		counterparty *types.Address
+		wantErr      error
+	}{
+		{name: "inner Batch without Counterparty", flags: types.TfInnerBatchTxn, wantErr: ErrLoanSetInnerBatchCounterpartyRequired},
+		{name: "inner Batch with combined flags and no Counterparty", flags: types.TfInnerBatchTxn | TfLoanOverpayment, wantErr: ErrLoanSetInnerBatchCounterpartyRequired},
+		{name: "inner Batch with empty Counterparty", flags: types.TfInnerBatchTxn, counterparty: new(types.Address("")), wantErr: ErrInvalidAccount},
+		{name: "inner Batch with invalid Counterparty", flags: types.TfInnerBatchTxn, counterparty: new(types.Address("invalid")), wantErr: ErrInvalidAccount},
+		{name: "inner Batch with valid Counterparty", flags: types.TfInnerBatchTxn | TfLoanOverpayment, counterparty: new(types.Address("rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds"))},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tx := LoanSet{
+				BaseTx: BaseTx{
+					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
+					TransactionType: LoanSetTx,
+					Flags:           tt.flags,
+				},
+				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				PrincipalRequested: "100000",
+				Counterparty:       tt.counterparty,
+			}
+			ok, err := tx.Validate()
+			require.Equal(t, tt.wantErr == nil, ok)
+			require.ErrorIs(t, err, tt.wantErr)
 		})
 	}
 }
