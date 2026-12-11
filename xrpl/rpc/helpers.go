@@ -206,13 +206,6 @@ func (c *Client) checkAccountDeleteBlockers(ctx context.Context, address types.A
 	return clientinternal.CheckAccountDeleteBlockers(ctx, c.requestResultFunc(), address, destination)
 }
 
-func (c *Client) checkPaymentAmounts(tx *transaction.FlatTransaction) error {
-	if tx.TxType() != transaction.PaymentTx {
-		return nil
-	}
-	return clientinternal.NormalizeDeliverMax(*tx)
-}
-
 func (c *Client) submitMultisignedRequest(req *requests.SubmitMultisignedRequest) (*requests.SubmitMultisignedResponse, error) {
 	res, err := c.Request(req)
 	if err != nil {
@@ -292,7 +285,7 @@ func (c *Client) getSignedTx(
 	if working == nil {
 		return "", ErrNilTransaction
 	}
-	if err := c.checkPaymentAmounts(&working); err != nil {
+	if err := clientinternal.NormalizePaymentDeliverMax(working); err != nil {
 		return "", err
 	}
 

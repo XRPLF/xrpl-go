@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### xrpl/wallet
 
 - `FromMnemonic` now normalizes input with NFKD before validation and derivation, matching xrpl.js. Compatibility spaces now derive the same address as the same words separated by single ASCII spaces, instead of the previous address; other noncanonical whitespace is rejected. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#wallet-mnemonics) for recovery steps.
-- `Wallet.Sign` and `Wallet.Multisign` now perform offline preflight on the transaction copy before signing: they normalize `Payment` `DeliverMax` to `Amount` (including numeric `TransactionType` `0`, returning `ErrAmountAndDeliverMaxMustBeIdentical` when both are provided with different values), reject transactions that already carry a non-empty `TxnSignature` or non-nil `Signers` (returning `ErrTransactionAlreadySigned`), and reject standalone inner Batch transactions carrying `TfInnerBatchTxn` (returning `ErrInvalidSignedTransaction`).
+- `Wallet.Sign` and `Wallet.Multisign` now reject transactions that already carry a non-empty `TxnSignature` or non-nil `Signers` with `ErrTransactionAlreadySigned`, matching xrpl.js. Empty or nil `TxnSignature` and nil `Signers` (including typed nil slices) are stripped on the signing copy. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#offline-re-signing) for migration steps.
 
 ### Added
 
@@ -71,7 +71,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/wallet
 
-- Added `ErrInvalidSignedTransaction`, returned by `Wallet.Sign` and `Wallet.Multisign` for standalone inner Batch transactions and wrapped alongside `ErrTransactionAlreadySigned` for malformed signature fields.
+- Added `ErrInvalidSignedTransaction`, returned by `Wallet.Sign` and `Wallet.Multisign` before signing when a standalone inner Batch transaction carries `TfInnerBatchTxn`.
 - Added `ErrNonCanonicalMnemonic`, returned by `FromMnemonic` when the words are not separated by single ASCII spaces after NFKD normalization. It wraps `bip39.ErrInvalidMnemonic`.
 - Added the deprecated `FromMnemonicLegacy`, which derives a wallet with the `FromMnemonic` behavior of v0.1.13 through v0.3.1, so applications can move funds from the previous address. It is kept in all v0.4.x releases and can be removed in v0.5.0 or any later release.
 
@@ -131,6 +131,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `Payment.Validate()` and `CheckCreate.Validate()` to reject malformed non-empty `InvoiceID` values with `ErrInvalidInvoiceID`.
 - Fixed `Payment.Flatten()` path serialization so payments with non-empty `Paths` can be encoded and signed without an `invalid path set` error.
 - Standardized concrete transaction `Flatten()` methods on `TxType().String()`, fixing `XChainClaim` to store `TransactionType` as a plain string.
+
+#### xrpl/wallet
+
+- Fixed `Wallet.Sign` and `Wallet.Multisign` so `Payment` transactions carrying `DeliverMax` normalize `DeliverMax` to `Amount` on the signing copy before encoding (including numeric `TransactionType` `0`, returning `ErrAmountAndDeliverMaxMustBeIdentical` when both differ), instead of signing a blob without an `Amount` field. Payment `DeliverMax` normalization is now shared across `Sign`, `Multisign`, `SignAsSponsor`, `xrpl/rpc`, and `xrpl/websocket`.
 
 #### xrpl/websocket
 

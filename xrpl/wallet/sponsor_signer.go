@@ -69,10 +69,8 @@ func SignAsSponsor(w Wallet, tx transaction.FlatTransaction, opts *SignAsSponsor
 	}
 
 	working := transaction.FlatTransaction(clientinternal.CloneTransaction(tx))
-	if working.TxType() == transaction.PaymentTx {
-		if err := clientinternal.NormalizeDeliverMax(working); err != nil {
-			return nil, "", "", err
-		}
+	if err := clientinternal.NormalizePaymentDeliverMax(working); err != nil {
+		return nil, "", "", err
 	}
 	var payload string
 	if multisign {

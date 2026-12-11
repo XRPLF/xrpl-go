@@ -726,8 +726,24 @@ func TestSignAndMultisignIgnoreEmptyOrNilSignatureFields(t *testing.T) {
 			extra: map[string]any{"TxnSignature": nil},
 		},
 		{
+			name:  "pass - typed nil *string TxnSignature",
+			extra: map[string]any{"TxnSignature": (*string)(nil)},
+		},
+		{
 			name:  "pass - nil Signers",
 			extra: map[string]any{"Signers": nil},
+		},
+		{
+			name:  "pass - typed nil []any Signers",
+			extra: map[string]any{"Signers": ([]any)(nil)},
+		},
+		{
+			name:  "pass - typed nil []map[string]any Signers",
+			extra: map[string]any{"Signers": ([]map[string]any)(nil)},
+		},
+		{
+			name:  "pass - typed nil []types.Signer Signers",
+			extra: map[string]any{"Signers": ([]types.Signer)(nil)},
 		},
 		{
 			name:  "pass - empty TxnSignature and nil Signers with SigningPubKey",
@@ -750,7 +766,7 @@ func TestSignAndMultisignIgnoreEmptyOrNilSignatureFields(t *testing.T) {
 				t.Run(tc.name, func(t *testing.T) {
 					tx := baseTx()
 					maps.Copy(tx, tc.extra)
-					original := clientinternal.CloneTransaction(tx)
+					original := maps.Clone(tx)
 
 					blob, txHash, err := method.sign(tx)
 					require.NoError(t, err)
@@ -833,29 +849,40 @@ func TestSignAndMultisignPreflightRejections(t *testing.T) {
 			unexpectedErrs: []error{ErrInvalidSignedTransaction},
 		},
 		{
-			name:         "fail - TxnSignature set without SigningPubKey",
-			tx:           withFields(map[string]any{"TxnSignature": "AABBCC"}),
-			expectedErrs: []error{ErrTransactionAlreadySigned, ErrInvalidSignedTransaction},
+			name:           "fail - TxnSignature set without SigningPubKey",
+			tx:             withFields(map[string]any{"TxnSignature": "AABBCC"}),
+			expectedErrs:   []error{ErrTransactionAlreadySigned},
+			unexpectedErrs: []error{ErrInvalidSignedTransaction},
 		},
 		{
-			name:         "fail - Signers set without SigningPubKey",
-			tx:           withFields(map[string]any{"Signers": validSigners}),
-			expectedErrs: []error{ErrTransactionAlreadySigned, ErrInvalidSignedTransaction},
+			name:           "fail - Signers set without SigningPubKey",
+			tx:             withFields(map[string]any{"Signers": validSigners}),
+			expectedErrs:   []error{ErrTransactionAlreadySigned},
+			unexpectedErrs: []error{ErrInvalidSignedTransaction},
 		},
 		{
-			name:         "fail - mixed TxnSignature and Signers",
-			tx:           withFields(map[string]any{"SigningPubKey": w.PublicKey, "TxnSignature": "AABBCC", "Signers": validSigners}),
-			expectedErrs: []error{ErrTransactionAlreadySigned, ErrInvalidSignedTransaction},
+			name:           "fail - mixed TxnSignature and Signers",
+			tx:             withFields(map[string]any{"SigningPubKey": w.PublicKey, "TxnSignature": "AABBCC", "Signers": validSigners}),
+			expectedErrs:   []error{ErrTransactionAlreadySigned},
+			unexpectedErrs: []error{ErrInvalidSignedTransaction},
 		},
 		{
-			name:         "fail - non-string TxnSignature",
-			tx:           withFields(map[string]any{"TxnSignature": 42}),
-			expectedErrs: []error{ErrTransactionAlreadySigned, ErrInvalidSignedTransaction},
+			name:           "fail - non-string TxnSignature",
+			tx:             withFields(map[string]any{"TxnSignature": 42}),
+			expectedErrs:   []error{ErrTransactionAlreadySigned},
+			unexpectedErrs: []error{ErrInvalidSignedTransaction},
 		},
 		{
-			name:         "fail - empty Signers slice",
-			tx:           withFields(map[string]any{"SigningPubKey": "", "Signers": []any{}}),
-			expectedErrs: []error{ErrTransactionAlreadySigned, ErrInvalidSignedTransaction},
+			name:           "fail - empty Signers []any slice",
+			tx:             withFields(map[string]any{"SigningPubKey": "", "Signers": []any{}}),
+			expectedErrs:   []error{ErrTransactionAlreadySigned},
+			unexpectedErrs: []error{ErrInvalidSignedTransaction},
+		},
+		{
+			name:           "fail - empty Signers []map[string]any slice",
+			tx:             withFields(map[string]any{"SigningPubKey": "", "Signers": []map[string]any{}}),
+			expectedErrs:   []error{ErrTransactionAlreadySigned},
+			unexpectedErrs: []error{ErrInvalidSignedTransaction},
 		},
 		{
 			name:           "fail - standalone TfInnerBatchTxn as uint32",
@@ -878,6 +905,12 @@ func TestSignAndMultisignPreflightRejections(t *testing.T) {
 		{
 			name:           "fail - standalone TfInnerBatchTxn with empty SigningPubKey",
 			tx:             withFields(map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": ""}),
+			expectedErrs:   []error{ErrInvalidSignedTransaction},
+			unexpectedErrs: []error{ErrTransactionAlreadySigned},
+		},
+		{
+			name:           "fail - standalone TfInnerBatchTxn with TxnSignature",
+			tx:             withFields(map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "TxnSignature": "AABBCC"}),
 			expectedErrs:   []error{ErrInvalidSignedTransaction},
 			unexpectedErrs: []error{ErrTransactionAlreadySigned},
 		},
@@ -906,6 +939,7 @@ func TestSignAndMultisignPreflightRejections(t *testing.T) {
 					for _, unexpected := range tc.unexpectedErrs {
 						require.NotErrorIs(t, err, unexpected)
 					}
+					assert.NotContains(t, err.Error(), "submitted", "%s offline preflight error must not reference submission", method.name)
 					assert.Empty(t, blob)
 					assert.Empty(t, txHash)
 					assert.Equal(t, original, tx, "%s must not mutate input transaction on error", method.name)
