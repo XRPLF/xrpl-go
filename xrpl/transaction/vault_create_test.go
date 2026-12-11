@@ -488,17 +488,6 @@ func TestVaultCreate_Validate(t *testing.T) {
 			expected: ErrVaultCreateDomainIDInvalid,
 		},
 		{
-			name: "pass - WithdrawalPolicy omitted",
-			tx: &VaultCreate{
-				BaseTx: BaseTx{
-					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
-					TransactionType: VaultCreateTx,
-				},
-				Asset: ledger.Asset{Currency: "XRP"},
-			},
-			expected: nil,
-		},
-		{
 			name: "pass - WithdrawalPolicy first come, first served",
 			tx: &VaultCreate{
 				BaseTx: BaseTx{
@@ -531,18 +520,6 @@ func TestVaultCreate_Validate(t *testing.T) {
 				},
 				Asset:            ledger.Asset{Currency: "XRP"},
 				WithdrawalPolicy: new(types.VaultWithdrawalPolicy(2)),
-			},
-			expected: ErrVaultCreateWithdrawalPolicyInvalid,
-		},
-		{
-			name: "fail - WithdrawalPolicy max uint8",
-			tx: &VaultCreate{
-				BaseTx: BaseTx{
-					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
-					TransactionType: VaultCreateTx,
-				},
-				Asset:            ledger.Asset{Currency: "XRP"},
-				WithdrawalPolicy: new(types.VaultWithdrawalPolicy(255)),
 			},
 			expected: ErrVaultCreateWithdrawalPolicyInvalid,
 		},

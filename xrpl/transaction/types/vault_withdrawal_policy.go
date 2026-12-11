@@ -13,3 +13,8 @@ const (
 func (v VaultWithdrawalPolicy) Value() uint8 {
 	return uint8(v)
 }
+
+// IsValid reports whether v is a supported vault withdrawal policy.
+func (v VaultWithdrawalPolicy) IsValid() bool {
+	return v == VaultStrategyFirstComeFirstServe
+}

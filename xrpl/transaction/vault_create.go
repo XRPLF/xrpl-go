@@ -47,8 +47,9 @@ type VaultCreate struct {
 	// While adherence to the XLS-89 format is not mandatory, non-compliant metadata
 	// may not be discoverable by ecosystem tools such as explorers and indexers.
 	MPTokenMetadata *string `json:",omitempty"`
-	// Indicates the withdrawal strategy used by the Vault.
-	// Omit this field to use the default. First come, first served is the only supported policy.
+	// WithdrawalPolicy indicates the withdrawal strategy used by the Vault.
+	// Omit this field to use the default. First come, first served is the only supported policy;
+	// any other value fails Validate with ErrVaultCreateWithdrawalPolicyInvalid.
 	WithdrawalPolicy *types.VaultWithdrawalPolicy `json:",omitempty"`
 	// The PermissionedDomain object ID associated with the shares of this Vault.
 	DomainID *string `json:",omitempty"`
@@ -156,7 +157,7 @@ func (tx *VaultCreate) Validate() (bool, error) {
 		}
 	}
 
-	if tx.WithdrawalPolicy != nil && *tx.WithdrawalPolicy != types.VaultStrategyFirstComeFirstServe {
+	if tx.WithdrawalPolicy != nil && !tx.WithdrawalPolicy.IsValid() {
 		return false, ErrVaultCreateWithdrawalPolicyInvalid
 	}
 
