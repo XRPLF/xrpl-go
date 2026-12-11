@@ -3,6 +3,7 @@ package transaction
 import (
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -21,6 +22,10 @@ const (
 	LoanSetMaxOverPaymentInterestRate = 100_000
 	// LoanSetMinPaymentInterval is the minimum value for PaymentInterval in seconds.
 	LoanSetMinPaymentInterval = 60
+	// LoanSetDefaultPaymentInterval is the default PaymentInterval in seconds applied by xrpld when omitted.
+	LoanSetDefaultPaymentInterval = 60
+	// LoanSetMinGracePeriod is the minimum and default value for GracePeriod in seconds.
+	LoanSetMinGracePeriod = 60
 )
 
 // LoanSetFlags represents flags for LoanSet transactions.
@@ -185,11 +190,12 @@ func (tx *LoanSet) Flatten() FlatTransaction {
 		flattened["PaymentTotal"] = uint32(*tx.PaymentTotal)
 	}
 
-	if tx.PaymentInterval != nil && *tx.PaymentInterval != 0 {
+	// Keep explicit zero so Flatten does not drop it to xrpld's default of 60.
+	if tx.PaymentInterval != nil {
 		flattened["PaymentInterval"] = uint32(*tx.PaymentInterval)
 	}
 
-	if tx.GracePeriod != nil && *tx.GracePeriod != 0 {
+	if tx.GracePeriod != nil {
 		flattened["GracePeriod"] = uint32(*tx.GracePeriod)
 	}
 
@@ -224,10 +230,12 @@ func (tx *LoanSet) Validate() (bool, error) {
 		}
 	}
 
-	if tx.Counterparty != nil {
-		if !addresscodec.IsValidAddress(tx.Counterparty.String()) {
-			return false, ErrInvalidAccount
+	if tx.Counterparty == nil {
+		if flag.Contains(tx.Flags, types.TfInnerBatchTxn) {
+			return false, ErrLoanSetInnerBatchCounterpartyRequired
 		}
+	} else if !addresscodec.IsValidAddress(tx.Counterparty.String()) {
+		return false, ErrInvalidAccount
 	}
 
 	if tx.OverpaymentFee != nil && *tx.OverpaymentFee > LoanSetMaxOverPaymentFeeRate {
@@ -250,12 +258,19 @@ func (tx *LoanSet) Validate() (bool, error) {
 		return false, ErrLoanSetOverpaymentInterestRateInvalid
 	}
 
-	if tx.PaymentInterval != nil && *tx.PaymentInterval != 0 && *tx.PaymentInterval < LoanSetMinPaymentInterval {
-		return false, ErrLoanSetPaymentIntervalInvalid
+	paymentInterval := uint32(LoanSetDefaultPaymentInterval)
+	if tx.PaymentInterval != nil {
+		paymentInterval = tx.PaymentInterval.Value()
+		if paymentInterval < LoanSetMinPaymentInterval {
+			return false, ErrLoanSetPaymentIntervalInvalid
+		}
 	}
 
-	if tx.PaymentInterval != nil && tx.GracePeriod != nil && *tx.PaymentInterval != 0 && *tx.GracePeriod != 0 && tx.GracePeriod.Value() > tx.PaymentInterval.Value() {
-		return false, ErrLoanSetGracePeriodInvalid
+	if tx.GracePeriod != nil {
+		gracePeriod := tx.GracePeriod.Value()
+		if gracePeriod < LoanSetMinGracePeriod || gracePeriod > paymentInterval {
+			return false, ErrLoanSetGracePeriodInvalid
+		}
 	}
 
 	// Validate optional XRPLNumber fields

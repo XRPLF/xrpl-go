@@ -49,6 +49,17 @@ func CalculateFee(
 		return currency.Drops{}, err
 	}
 
+	// A standalone LoanSet carries a CounterpartySignature, and xrpld charges
+	// one base fee per counterparty signature like any other signer. An inner
+	// Batch LoanSet carries none, so batchFees never adds them.
+	if tx.TxType() == transaction.LoanSetTx {
+		counterpartySigners, err := counterPartySignersCount(ctx, request, *tx)
+		if err != nil {
+			return currency.Drops{}, err
+		}
+		nSigners += counterpartySigners
+	}
+
 	totalFee, err := calculateFeeExact(ctx, request, tx, nSigners, netFee, maxFee)
 	if err != nil {
 		return currency.Drops{}, err
@@ -110,12 +121,6 @@ func calculateFeeExact(
 		}
 		baseFeeFactor = 2 + nSigners
 		extraFee = rawTxFees
-	case transaction.LoanSetTx:
-		counterPartySignersCount, signerErr := counterPartySignersCount(ctx, request, *tx)
-		if signerErr != nil {
-			return currency.Drops{}, signerErr
-		}
-		baseFeeFactor = 1 + counterPartySignersCount + nSigners
 	}
 
 	totalFee := netFee.Mul(baseFeeFactor).Add(extraFee)
