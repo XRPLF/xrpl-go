@@ -126,6 +126,20 @@ func TestMPTokenAuthorize_Validate(t *testing.T) {
 			errMessage: ErrInvalidMPTokenIssuanceIDAuthorize,
 		},
 		{
+			name: "fail - invalid Holder",
+			tx: &MPTokenAuthorize{
+				BaseTx: BaseTx{
+					Account:         accountHolder,
+					TransactionType: MPTokenAuthorizeTx,
+				},
+				MPTokenIssuanceID: "000004C463C52827307480341125DA0577DEFC38405B0E3E",
+				Holder:            new(types.Address("invalid")),
+			},
+			wantValid:  false,
+			wantErr:    true,
+			errMessage: ErrInvalidHolder,
+		},
+		{
 			name: "fail - holder account conflict",
 			tx: &MPTokenAuthorize{
 				BaseTx: BaseTx{

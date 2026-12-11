@@ -68,7 +68,7 @@ func (m *MPTokenAuthorize) Validate() (bool, error) {
 
 	// If a Holder is specified, validate it as a proper XRPL address.
 	if m.Holder != nil && !addresscodec.IsValidAddress(m.Holder.String()) {
-		return false, ErrInvalidAccount
+		return false, ErrInvalidHolder
 	}
 
 	// check account is not the same as the holder

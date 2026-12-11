@@ -259,7 +259,7 @@ func TestSignerListSet_Validate(t *testing.T) {
 				newSignerListSetEntry("invalid", 2),
 				newSignerListSetEntry("rUpy3eEg8rqjqfUoLeBnZkscbKbFsKXC3v", 1),
 			),
-			expectedErr: ErrInvalidAccount,
+			expectedErr: ErrInvalidSignerAccount,
 		},
 		{
 			name:  "pass - valid SignerListSet with SignerQuorum 0",
@@ -284,7 +284,7 @@ func TestSignerListSet_Validate(t *testing.T) {
 				// Valid X-address corrupted in the checksum region.
 				newSignerListSetEntry("XVYRdEocC28DRx94ZFGP3qNJ1D5Ln7ecXFMd3vREB5Pesjz", 1),
 			),
-			expectedErr: ErrInvalidAccount,
+			expectedErr: ErrInvalidSignerAccount,
 		},
 		{
 			name: "fail - X-address with tag matches classic signer account",

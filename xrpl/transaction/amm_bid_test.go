@@ -7,6 +7,7 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAMMBidFlatten(t *testing.T) {
@@ -81,9 +82,10 @@ func TestAMMBidFlatten(t *testing.T) {
 
 func TestAMMBid_Validate(t *testing.T) {
 	tests := []struct {
-		name    string
-		ammBid  AMMBid
-		wantErr bool
+		name        string
+		ammBid      AMMBid
+		wantErr     bool
+		expectedErr error
 	}{
 		{
 			name: "pass - valid AMMBid",
@@ -227,7 +229,8 @@ func TestAMMBid_Validate(t *testing.T) {
 					},
 				},
 			},
-			wantErr: true,
+			wantErr:     true,
+			expectedErr: ErrAMMInvalidAuthAccount,
 		},
 		{
 			name: "fail - invalid AMMBid with invalid Asset, currency empty",
@@ -390,6 +393,9 @@ func TestAMMBid_Validate(t *testing.T) {
 			}
 			if valid != !tt.wantErr {
 				t.Errorf("AMMBid.Validate() = %v, want %v", valid, !tt.wantErr)
+			}
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
 			}
 		})
 	}

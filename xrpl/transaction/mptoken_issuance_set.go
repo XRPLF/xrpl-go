@@ -215,7 +215,7 @@ func (m *MPTokenIssuanceSet) Validate() (bool, error) {
 		return false, ErrInvalidMPTokenIssuanceIDSet
 	}
 	if m.Holder != nil && !addresscodec.IsValidAddress(m.Holder.String()) {
-		return false, ErrInvalidAccount
+		return false, ErrInvalidHolder
 	}
 	if m.Holder != nil && sameAccountAddress(m.Account, *m.Holder) {
 		return false, ErrHolderAccountConflict

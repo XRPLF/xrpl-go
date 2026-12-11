@@ -78,4 +78,13 @@ In that program, call `wallet.FromMnemonic(string(original))` with the same exac
 
 ### Transaction validation errors
 
-`LoanSet.Validate()` now returns `ErrLoanSetCounterpartyInvalid` instead of `ErrInvalidAccount` when `Counterparty` is not a valid XRPL address. Update any `errors.Is(err, ErrInvalidAccount)` check for `LoanSet.Counterparty` to match `ErrLoanSetCounterpartyInvalid`.
+`ErrInvalidAccount` is now returned only for `BaseTx.Account`. Update any `errors.Is(err, ErrInvalidAccount)` check for these fields to match the field-specific sentinel instead:
+
+| Transaction field | New error |
+| --- | --- |
+| `LoanSet.Counterparty` | `ErrLoanSetCounterpartyInvalid` |
+| `MPTokenAuthorize.Holder`, `MPTokenIssuanceSet.Holder` | `ErrInvalidHolder` |
+| `AMMBid.AuthAccounts[].Account` | `ErrAMMInvalidAuthAccount` |
+| `SignerListSet.SignerEntries[].Account` | `ErrInvalidSignerAccount` |
+| `XChainAccountCreateCommit.Destination` | `ErrInvalidDestination` |
+| `XChainCreateClaimID.OtherChainSource` | `ErrInvalidOtherChainSource` |

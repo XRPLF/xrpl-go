@@ -228,6 +228,8 @@ var (
 	ErrInvalidSignerEntries = errors.New("invalid number of signer entries")
 	// ErrInvalidWalletLocator is returned when a SignerEntry's WalletLocator is not a valid hexadecimal string.
 	ErrInvalidWalletLocator = errors.New("invalid WalletLocator in SignerEntry, must be a hexadecimal string")
+	// ErrInvalidSignerAccount is returned when a SignerEntry's Account is not a valid XRPL address.
+	ErrInvalidSignerAccount = errors.New("invalid Account in SignerEntry")
 	// ErrDuplicateSignerAccount is returned when a signer account appears more than once.
 	ErrDuplicateSignerAccount = errors.New("duplicate signer account in SignerEntries")
 	// ErrSignerAccountMatchesAccount is returned when a signer account matches the transaction account.
@@ -487,6 +489,8 @@ var (
 	ErrAMMAtLeastOneAssetMustBeNonXRP = errors.New("at least one of the assets must be non-XRP")
 	// ErrAMMAuthAccountsTooMany is returned when more than four AuthAccount objects are provided.
 	ErrAMMAuthAccountsTooMany = errors.New("authAccounts should have at most 4 AuthAccount objects")
+	// ErrAMMInvalidAuthAccount is returned when an AuthAccount entry contains an invalid XRPL address.
+	ErrAMMInvalidAuthAccount = errors.New("invalid xrpl address for AuthAccount")
 
 	// account
 
