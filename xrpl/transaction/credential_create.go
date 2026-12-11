@@ -29,6 +29,9 @@ type CredentialCreate struct {
 	// Time after which this credential expires, in seconds since the Ripple Epoch.
 	// The Ripple Epoch is January 1, 2000 (00:00 UTC), represented as Unix time 946684800.
 	// https://xrpl.org/docs/references/protocol/data-types/basic-data-types#specifying-time
+	//
+	// A zero Go value omits this field. An explicit 0 is rejected by rippled with tecEXPIRED
+	// whenever the parent ledger's close time is nonzero.
 	Expiration uint32 `json:",omitempty"`
 
 	// Arbitrary additional data about the credential, such as the URL where users can look up an associated Verifiable Credential document. If present, the minimum length is 1 byte and the maximum is 256 bytes.
@@ -65,8 +68,8 @@ func (c *CredentialCreate) Flatten() FlatTransaction {
 	return flattened
 }
 
-// Validate checks the credential fields. A zero Expiration is omitted.
-// The server compares a nonzero Expiration with the ledger close time.
+// Validate checks the validity of the CredentialCreate fields.
+// The server compares a nonzero Expiration with the parent ledger's close time.
 func (c *CredentialCreate) Validate() (bool, error) {
 	// validate the base transaction
 	_, err := c.BaseTx.Validate()

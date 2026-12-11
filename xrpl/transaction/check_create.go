@@ -34,6 +34,8 @@ type CheckCreate struct {
 	// (Optional) Arbitrary tag that identifies the reason for the Check, or a hosted recipient to pay.
 	DestinationTag *uint32 `json:",omitempty"`
 	// (Optional) Time after which the Check is no longer valid, in seconds since the Ripple Epoch.
+	//
+	// A zero Go value omits this field. An explicit 0 is rejected by rippled with temBAD_EXPIRATION.
 	Expiration uint32 `json:",omitempty"`
 	// (Optional) Arbitrary 256-bit hash representing a specific reason or identifier for this Check.
 	InvoiceID types.Hash256 `json:",omitempty"`
@@ -67,8 +69,8 @@ func (c *CheckCreate) Flatten() FlatTransaction {
 	return flattened
 }
 
-// Validate checks the Check fields. A zero Expiration is omitted.
-// The server compares a nonzero Expiration with the ledger close time.
+// Validate checks the validity of the CheckCreate fields.
+// The server compares a nonzero Expiration with the parent ledger's close time.
 func (c *CheckCreate) Validate() (bool, error) {
 	ok, err := c.BaseTx.Validate()
 	if err != nil || !ok {

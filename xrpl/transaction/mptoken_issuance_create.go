@@ -90,6 +90,8 @@ type MPTokenIssuanceCreate struct {
 	// (0, 1, 2, …) such that one standard unit equals 10^(-scale) of a corresponding
 	// fractional unit. If the fractional unit equals the standard unit, then the asset scale is 0.
 	// Note that this value is optional, and will default to 0 if not supplied.
+	//
+	// A nil pointer omits this field; a pointer to zero encodes 0.
 	AssetScale *uint8 `json:",omitempty"`
 	// Specifies the fee to charged by the issuer for secondary sales of the Token,
 	// if such sales are allowed. Valid values for this field are between 0 and 50,000 inclusive,
@@ -236,7 +238,7 @@ func (m *MPTokenIssuanceCreate) SetMPTTransferFeeImmutableFlag() {
 }
 
 // Validate validates the MPTokenIssuanceCreate transaction ensuring all fields are correct.
-// AssetScale accepts the full uint8 range. A nil pointer omits it; a pointer to zero encodes zero.
+// AssetScale accepts the full uint8 range.
 func (m *MPTokenIssuanceCreate) Validate() (bool, error) {
 	ok, err := m.BaseTx.Validate()
 	if err != nil || !ok {
