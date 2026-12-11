@@ -292,6 +292,9 @@ func (c *Client) getSignedTx(
 	if working == nil {
 		return "", ErrNilTransaction
 	}
+	if err := clientinternal.RejectPseudoTransaction(working); err != nil {
+		return "", err
+	}
 	if err := c.checkPaymentAmounts(&working); err != nil {
 		return "", err
 	}

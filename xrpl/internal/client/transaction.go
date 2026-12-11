@@ -8,6 +8,8 @@ import (
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
+	"github.com/XRPLF/xrpl-go/xrpl/internal/txtype"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -26,6 +28,43 @@ const (
 	// InnerBatchTransaction is intentionally unsigned and has an empty SigningPubKey.
 	InnerBatchTransaction
 )
+
+const batchTxTypeCode uint32 = 71
+
+func pseudoTransactionType(value any) (transaction.TxType, bool) {
+	name, ok := txtype.PseudoName(value)
+	if !ok {
+		return "", false
+	}
+	return transaction.TxType(name), true
+}
+
+func isBatchTransactionType(value any) bool {
+	if code, ok := typecheck.ToUint32(value); ok {
+		return code == batchTxTypeCode
+	}
+	txType, ok := typecheck.ToString(value)
+	return ok && txType == transaction.BatchTx.String()
+}
+
+// RejectPseudoTransaction returns ErrPseudoTransactionNotSubmittable when tx is
+// a consensus-generated pseudo-transaction (by name or numeric transaction type code)
+// or a Batch carrying a pseudo-transaction inner transaction.
+func RejectPseudoTransaction(tx map[string]any) error {
+	if txType, ok := pseudoTransactionType(tx["TransactionType"]); ok {
+		return fmt.Errorf("%w: %s", ErrPseudoTransactionNotSubmittable, txType)
+	}
+	if isBatchTransactionType(tx["TransactionType"]) {
+		if inners, err := rawTransactionObjects(tx["RawTransactions"]); err == nil {
+			for _, inner := range inners {
+				if innerType, ok := pseudoTransactionType(inner["TransactionType"]); ok {
+					return fmt.Errorf("%w: %s", ErrPseudoTransactionNotSubmittable, innerType)
+				}
+			}
+		}
+	}
+	return nil
+}
 
 // InspectSignedTransaction returns the transaction's structural signing form.
 // It checks field presence, types, and nonempty values only. rippled remains
@@ -96,6 +135,9 @@ func InspectSignedBatchInners(tx map[string]any) error {
 		return fmt.Errorf("%w: got %d", ErrBatchRawTransactionsCount, len(inners))
 	}
 	for _, inner := range inners {
+		if err := RejectPseudoTransaction(inner); err != nil {
+			return err
+		}
 		signingType, err := InspectSignedTransaction(inner, true)
 		if err != nil {
 			return err
@@ -212,6 +254,9 @@ func AutofillBatchRawTransactions(
 		inner, ok := wrapper["RawTransaction"].(map[string]any)
 		if !ok {
 			return ErrRawTransactionFieldIsNotAnObject
+		}
+		if err := RejectPseudoTransaction(inner); err != nil {
+			return err
 		}
 
 		account, ok := inner["Account"].(string)

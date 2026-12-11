@@ -176,6 +176,99 @@ const (
 	// Offer creation failed due to lack of the TakerGets currency.
 	TecUNFUNDED_OFFER TxResult = "tecUNFUNDED_OFFER"
 
+	// Array is empty.
+	TecARRAY_EMPTY TxResult = "tecARRAY_EMPTY"
+
+	// Array is too large.
+	TecARRAY_TOO_LARGE TxResult = "tecARRAY_TOO_LARGE"
+
+	// Bad credentials.
+	TecBAD_CREDENTIALS TxResult = "tecBAD_CREDENTIALS"
+
+	// Proof cannot be verified.
+	TecBAD_PROOF TxResult = "tecBAD_PROOF"
+
+	// Some work was completed, but more submissions are required to finish.
+	TecINCOMPLETE TxResult = "tecINCOMPLETE"
+
+	// The Oracle object has an invalid LastUpdateTime field.
+	TecINVALID_UPDATE_TIME TxResult = "tecINVALID_UPDATE_TIME"
+
+	// Limit exceeded.
+	TecLIMIT_EXCEEDED TxResult = "tecLIMIT_EXCEEDED"
+
+	// Fund is locked.
+	TecLOCKED TxResult = "tecLOCKED"
+
+	// Sponsor has not authorized this transaction.
+	TecNO_SPONSOR_PERMISSION TxResult = "tecNO_SPONSOR_PERMISSION"
+
+	// The amounts used by the transaction cannot interact without precision loss.
+	TecPRECISION_LOSS TxResult = "tecPRECISION_LOSS"
+
+	// This operation is not allowed against a pseudo-account.
+	TecPSEUDO_ACCOUNT TxResult = "tecPSEUDO_ACCOUNT"
+
+	// Token pair is not found in Oracle object.
+	TecTOKEN_PAIR_NOT_FOUND TxResult = "tecTOKEN_PAIR_NOT_FOUND"
+
+	// Insufficient balance to fund AMM.
+	TecUNFUNDED_AMM TxResult = "tecUNFUNDED_AMM"
+
+	// Wrong asset given.
+	TecWRONG_ASSET TxResult = "tecWRONG_ASSET"
+
+	// The account create count has already passed.
+	TecXCHAIN_ACCOUNT_CREATE_PAST TxResult = "tecXCHAIN_ACCOUNT_CREATE_PAST"
+
+	// Too many pending account create transactions to submit a new one.
+	TecXCHAIN_ACCOUNT_CREATE_TOO_MANY TxResult = "tecXCHAIN_ACCOUNT_CREATE_TOO_MANY"
+
+	// Bad cross-chain claim ID.
+	TecXCHAIN_BAD_CLAIM_ID TxResult = "tecXCHAIN_BAD_CLAIM_ID"
+
+	// Bad public key and account pair in a cross-chain transaction.
+	TecXCHAIN_BAD_PUBLIC_KEY_ACCOUNT_PAIR TxResult = "tecXCHAIN_BAD_PUBLIC_KEY_ACCOUNT_PAIR"
+
+	// Bad cross-chain transfer issue.
+	TecXCHAIN_BAD_TRANSFER_ISSUE TxResult = "tecXCHAIN_BAD_TRANSFER_ISSUE"
+
+	// Quorum was not reached on the cross-chain claim.
+	TecXCHAIN_CLAIM_NO_QUORUM TxResult = "tecXCHAIN_CLAIM_NO_QUORUM"
+
+	// This bridge does not support account creation.
+	TecXCHAIN_CREATE_ACCOUNT_DISABLED TxResult = "tecXCHAIN_CREATE_ACCOUNT_DISABLED"
+
+	// Only XRP may be used for cross-chain account creation.
+	TecXCHAIN_CREATE_ACCOUNT_NONXRP_ISSUE TxResult = "tecXCHAIN_CREATE_ACCOUNT_NONXRP_ISSUE"
+
+	// Insufficient amount to create an account.
+	TecXCHAIN_INSUFF_CREATE_AMOUNT TxResult = "tecXCHAIN_INSUFF_CREATE_AMOUNT"
+
+	// No such cross-chain claim ID.
+	TecXCHAIN_NO_CLAIM_ID TxResult = "tecXCHAIN_NO_CLAIM_ID"
+
+	// The account did not have a signers list.
+	TecXCHAIN_NO_SIGNERS_LIST TxResult = "tecXCHAIN_NO_SIGNERS_LIST"
+
+	// Failed to transfer funds in a cross-chain transaction.
+	TecXCHAIN_PAYMENT_FAILED TxResult = "tecXCHAIN_PAYMENT_FAILED"
+
+	// Unknown key for the cross-chain proof.
+	TecXCHAIN_PROOF_UNKNOWN_KEY TxResult = "tecXCHAIN_PROOF_UNKNOWN_KEY"
+
+	// The reward amount does not match the reward specified in the cross-chain bridge.
+	TecXCHAIN_REWARD_MISMATCH TxResult = "tecXCHAIN_REWARD_MISMATCH"
+
+	// Account cannot commit funds to itself.
+	TecXCHAIN_SELF_COMMIT TxResult = "tecXCHAIN_SELF_COMMIT"
+
+	// The sending account did not match the expected sending account.
+	TecXCHAIN_SENDING_ACCOUNT_MISMATCH TxResult = "tecXCHAIN_SENDING_ACCOUNT_MISMATCH"
+
+	// Cross-chain transaction was submitted to the wrong chain.
+	TecXCHAIN_WRONG_CHAIN TxResult = "tecXCHAIN_WRONG_CHAIN"
+
 	// ------------------------------------------------------------------------------------------------
 	// tef codes ⬇️ - https://xrpl.org/docs/references/protocol/transactions/transaction-results/tef-codes
 	//
@@ -248,6 +341,15 @@ const (
 	// AccountTxnID does not match the account's previous transaction.
 	TefWRONG_PRIOR TxResult = "tefWRONG_PRIOR"
 
+	// Too many paths in transaction.
+	TefBAD_PATH_COUNT TxResult = "tefBAD_PATH_COUNT"
+
+	// The LedgerFixType field has an invalid value.
+	TefINVALID_LEDGER_FIX_TYPE TxResult = "tefINVALID_LEDGER_FIX_TYPE"
+
+	// Partial payment to create an account is not allowed.
+	TefNO_DST_PARTIAL TxResult = "tefNO_DST_PARTIAL"
+
 	// ------------------------------------------------------------------------------------------------
 	// tel codes ⬇️ - https://xrpl.org/docs/references/protocol/transactions/transaction-results/tel-codes
 	// These codes indicate an error in the local server processing the transaction; it is possible that another server with a different configuration or load level could process the transaction successfully.
@@ -301,6 +403,9 @@ const (
 
 	// Transaction specifies incorrect NetworkID value for the current network.
 	TelWRONG_NETWORK TxResult = "telWRONG_NETWORK"
+
+	// Unit test RPC failure.
+	TelENV_RPC_FAILED TxResult = "telENV_RPC_FAILED"
 
 	// ------------------------------------------------------------------------------------------------
 	// tem codes ⬇️ - https://xrpl.org/docs/references/protocol/transactions/transaction-results/tem-codes
@@ -420,6 +525,57 @@ const (
 	// Transaction requires disabled logic or amendment.
 	TemDISABLED TxResult = "temDISABLED"
 
+	// Malformed: array is empty.
+	TemARRAY_EMPTY TxResult = "temARRAY_EMPTY"
+
+	// Malformed: array is too large.
+	TemARRAY_TOO_LARGE TxResult = "temARRAY_TOO_LARGE"
+
+	// Malformed: invalid ciphertext.
+	TemBAD_CIPHERTEXT TxResult = "temBAD_CIPHERTEXT"
+
+	// Malformed: bad MPT.
+	TemBAD_MPT TxResult = "temBAD_MPT"
+
+	// Malformed: regular key cannot be the same as master key.
+	TemBAD_REGKEY TxResult = "temBAD_REGKEY"
+
+	// Malformed: tick size out of range.
+	TemBAD_TICK_SIZE TxResult = "temBAD_TICK_SIZE"
+
+	// Malformed: transfer fee is outside valid range.
+	TemBAD_TRANSFER_FEE TxResult = "temBAD_TRANSFER_FEE"
+
+	// Malformed: no DID data provided.
+	TemEMPTY_DID TxResult = "temEMPTY_DID"
+
+	// Malformed: a field contains an invalid account ID.
+	TemINVALID_ACCOUNT_ID TxResult = "temINVALID_ACCOUNT_ID"
+
+	// Malformed: invalid inner batch transaction.
+	TemINVALID_INNER_BATCH TxResult = "temINVALID_INNER_BATCH"
+
+	// Transaction contains both TicketSequence and a non-zero Sequence.
+	TemSEQ_AND_TICKET TxResult = "temSEQ_AND_TICKET"
+
+	// Malformed: bad cross-chain claim proof.
+	TemXCHAIN_BAD_PROOF TxResult = "temXCHAIN_BAD_PROOF"
+
+	// Malformed: bad cross-chain bridge issues.
+	TemXCHAIN_BRIDGE_BAD_ISSUES TxResult = "temXCHAIN_BRIDGE_BAD_ISSUES"
+
+	// Malformed: bad minimum account create amount.
+	TemXCHAIN_BRIDGE_BAD_MIN_ACCOUNT_CREATE_AMOUNT TxResult = "temXCHAIN_BRIDGE_BAD_MIN_ACCOUNT_CREATE_AMOUNT"
+
+	// Malformed: bad cross-chain reward amount.
+	TemXCHAIN_BRIDGE_BAD_REWARD_AMOUNT TxResult = "temXCHAIN_BRIDGE_BAD_REWARD_AMOUNT"
+
+	// Malformed: bridge owner must be one of the door accounts.
+	TemXCHAIN_BRIDGE_NONDOOR_OWNER TxResult = "temXCHAIN_BRIDGE_NONDOOR_OWNER"
+
+	// Malformed: bridge must have unique door accounts.
+	TemXCHAIN_EQUAL_DOOR_ACCOUNTS TxResult = "temXCHAIN_EQUAL_DOOR_ACCOUNTS"
+
 	// ------------------------------------------------------------------------------------------------
 	// ter codes ⬇️ - https://xrpl.org/docs/references/protocol/transactions/transaction-results/ter-codes
 	//
@@ -468,6 +624,18 @@ const (
 
 	// Transaction submitted but not yet applied.
 	TerSUBMITTED TxResult = "terSUBMITTED"
+
+	// Failed to allocate a unique account address.
+	TerADDRESS_COLLISION TxResult = "terADDRESS_COLLISION"
+
+	// Fund is locked.
+	TerLOCKED TxResult = "terLOCKED"
+
+	// Delegated account lacks permission to perform this transaction.
+	TerNO_DELEGATE_PERMISSION TxResult = "terNO_DELEGATE_PERMISSION"
+
+	// No permission to perform requested operation.
+	TerNO_PERMISSION TxResult = "terNO_PERMISSION"
 
 	// ------------------------------------------------------------------------------------------------
 	// Success results - https://xrpl.org/docs/references/protocol/transactions/transaction-results/tes-success

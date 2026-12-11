@@ -4,6 +4,7 @@ package types
 import (
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
+	"github.com/XRPLF/xrpl-go/xrpl/internal/txtype"
 )
 
 // RawTransaction represents the wrapper structure for a transaction within a Batch.
@@ -36,6 +37,11 @@ func validateRawTransaction(rawTx map[string]any) (bool, error) {
 	// Check that TransactionType is not "Batch" (no nesting)
 	if txType, ok := typecheck.ToString(rawTx["TransactionType"]); ok && txType == "Batch" {
 		return false, ErrBatchNestedTransaction
+	}
+
+	// Reject consensus-generated pseudo-transactions inside Batch.
+	if _, ok := txtype.PseudoName(rawTx["TransactionType"]); ok {
+		return false, ErrBatchPseudoTransaction
 	}
 
 	// Check for the TfInnerBatchTxn flag in the inner transactions

@@ -748,6 +748,34 @@ var (
 	ErrConfidentialSendInvalidCommitment = errors.New("confidential MPT send: commitments must be valid 33-byte compressed secp256k1 points")
 	// ErrConfidentialSendInvalidProof is returned when ZKProof does not match the required send proof length.
 	ErrConfidentialSendInvalidProof = errors.New("confidential MPT send: ZKProof must be 1892 hex characters (946-byte proof bundle)")
+
+	// pseudo-transactions
+
+	// ErrPseudoTransactionNonZeroAccount is returned when a pseudo-transaction Account is not the canonical classic ACCOUNT_ZERO address (or empty for UNLModify).
+	// It wraps ErrInvalidAccount so callers can match either the field or the condition.
+	ErrPseudoTransactionNonZeroAccount = fmt.Errorf("%w: pseudo-transaction Account must be ACCOUNT_ZERO", ErrInvalidAccount)
+	// ErrPseudoTransactionNonZeroFee is returned when a pseudo-transaction has a non-zero Fee.
+	ErrPseudoTransactionNonZeroFee = errors.New("pseudo-transaction Fee must be 0")
+	// ErrPseudoTransactionNonZeroSequence is returned when a pseudo-transaction has a non-zero Sequence.
+	ErrPseudoTransactionNonZeroSequence = errors.New("pseudo-transaction Sequence must be 0")
+	// ErrPseudoTransactionSigned is returned when a pseudo-transaction carries SigningPubKey, TxnSignature, or Signers.
+	ErrPseudoTransactionSigned = errors.New("pseudo-transaction must not carry signing fields")
+	// ErrInvalidAmendment is returned when Amendment is not a valid 64-character hexadecimal string.
+	ErrInvalidAmendment = errors.New("invalid Amendment, must be a valid 64-character hexadecimal string")
+	// ErrMissingLedgerSequence is returned when a required LedgerSequence field is zero.
+	ErrMissingLedgerSequence = errors.New("missing required field: LedgerSequence")
+	// ErrSetFeeMixedFields is returned when a SetFee transaction mixes legacy fee fields with XRPFees drops fields.
+	ErrSetFeeMixedFields = errors.New("set fee: legacy fee fields and XRPFees drops fields cannot be mixed")
+	// ErrSetFeeMissingFields is returned when a SetFee transaction lacks either all legacy fee fields or all XRPFees drops fields.
+	ErrSetFeeMissingFields = errors.New("set fee: must set either all legacy fee fields (BaseFee, ReferenceFeeUnits, ReserveBase, ReserveIncrement) or all XRPFees drops fields (BaseFeeDrops, ReserveBaseDrops, ReserveIncrementDrops)")
+	// ErrSetFeeInvalidBaseFee is returned when BaseFee is not a valid hexadecimal UInt64 string.
+	ErrSetFeeInvalidBaseFee = errors.New("set fee: BaseFee must be a valid hexadecimal UInt64 string")
+	// ErrSetFeeDropsExceedsMax is returned when a SetFee drops field exceeds the native XRP limit.
+	ErrSetFeeDropsExceedsMax = errors.New("set fee: drops field exceeds the native XRP limit")
+	// ErrInvalidUNLModifyDisabling is returned when UNLModifyDisabling is neither 0 nor 1.
+	ErrInvalidUNLModifyDisabling = errors.New("unl modify: UNLModifyDisabling must be 0 or 1")
+	// ErrInvalidUNLModifyValidator is returned when UNLModifyValidator is not a valid 33-byte hex-encoded public key (02, 03, or ED prefix).
+	ErrInvalidUNLModifyValidator = errors.New("unl modify: UNLModifyValidator must be a valid 33-byte hex-encoded public key")
 )
 
 // ErrAMMTradingFeeTooHigh is returned when the AMM trading fee exceeds the maximum allowed.

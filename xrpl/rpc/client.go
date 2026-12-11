@@ -210,6 +210,9 @@ func (c *Client) submitTxBlob(
 	tx map[string]any,
 	failHard bool,
 ) (*requests.SubmitResponse, error) {
+	if err := clientinternal.RejectPseudoTransaction(tx); err != nil {
+		return nil, err
+	}
 	signingType, err := clientinternal.InspectSignedTransaction(tx, false)
 	if err != nil {
 		return nil, err
@@ -258,6 +261,9 @@ func (c *Client) submitTxBlobAndWait(
 ) (*requests.TxResponse, error) {
 	tx, err := clientinternal.DecodeTransactionBlob(txBlob)
 	if err != nil {
+		return nil, err
+	}
+	if err := clientinternal.RejectPseudoTransaction(tx); err != nil {
 		return nil, err
 	}
 
@@ -348,6 +354,9 @@ func (c *Client) SubmitMultisigned(txBlob string, failHard bool) (*requests.Subm
 	if err != nil {
 		return nil, err
 	}
+	if err := clientinternal.RejectPseudoTransaction(tx); err != nil {
+		return nil, err
+	}
 	signingType, err := clientinternal.InspectSignedTransaction(tx, false)
 	if err != nil {
 		return nil, err
@@ -382,6 +391,9 @@ func (c *Client) Autofill(tx *transaction.FlatTransaction) error {
 
 func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, nSigners uint64) error {
 	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := clientinternal.RejectPseudoTransaction(*tx); err != nil {
 		return err
 	}
 	if err := tx.RequireTransactionType(); err != nil {

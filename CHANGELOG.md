@@ -37,6 +37,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
+- Added `definitions.LoadDefinitions`, `definitions.DefaultDefinitionsJSON`, and `definitions.ErrInvalidDefinitions` to load standalone binary codec definitions without mutating the package singleton.
+- Added `Codec` (`NewCodec`), per-call `*WithDefinitions` functions (`EncodeWithDefinitions`, `DecodeWithDefinitions`, `EncodeForSigningWithDefinitions`, `EncodeForMultisigningWithDefinitions`, `EncodeForSigningCounterpartyWithDefinitions`, `EncodeForMultisigningCounterpartyWithDefinitions`, `EncodeForSigningSponsorWithDefinitions`, and `EncodeForMultisigningSponsorWithDefinitions`), `types.NewSTObjectWithDefinitions`, and `types.GetSerializedTypeWithDefinitions` for concurrency-safe encoding and decoding with custom definitions.
 - Added `types.ErrAccountIDNotString`, returned when an `AccountID` field receives a non-string JSON value.
 - Added `types.ErrBlobNotString`, returned when a `Blob` field receives a non-string JSON value.
 - Added the `types.ErrInvalidVector256Length` error type, returned when a `Vector256` byte length is not a multiple of 32. Match it with `errors.As`; its `Got` field holds the byte length.
@@ -67,6 +69,12 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc, xrpl/websocket
 
 - Added `RequestContext`, a `Request` variant with caller cancellation and deadlines.
+- Added `ErrPseudoTransactionNotSubmittable`, returned when attempting to submit a consensus-generated pseudo-transaction (`EnableAmendment`, `SetFee`, or `UNLModify`).
+
+#### xrpl/transaction
+
+- Added 56 missing `TxResult` constants matching `binary-codec/definitions/definitions.json`, while preserving existing legacy Go-only constants.
+- Added typed pseudo-transaction models `EnableAmendment` (including `TfGotMajority` and `TfLostMajority`), `SetFee` (legacy and post-`XRPFees` fields), and `UNLModify`, along with their validation sentinel errors, and `types.ErrBatchPseudoTransaction` for pseudo-transactions inside `Batch.RawTransactions`.
 
 #### xrpl/wallet
 
@@ -77,6 +85,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
+- Field-aware `UInt16` and `UInt8` encoding now resolve `TransactionType` only against `TRANSACTION_TYPES`, `LedgerEntryType` only against `LEDGER_ENTRY_TYPES`, and `TransactionResult` only against `TRANSACTION_RESULTS` (accepting plain and named string types such as `transaction.TxResult`), preventing collisions and rejecting enum strings on non-enum integer fields.
 - A `PathSet` step that is not an object now returns an error wrapping `types.ErrInvalidPathSet`. Its text gains the `invalid path set: ` prefix.
 - A non-string `AccountID` value now returns `account ID must be a string: got <type>` instead of `expected a string but got <type>`.
 - An unknown field type now returns `unknown field type: type "<type>", field "<field>"` instead of `unknown type "<type>" for field "<field>"`.
@@ -101,6 +110,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc, xrpl/websocket
 
 - `ErrMissingTxSignatureOrSigningPubKey`, `ErrNilTransaction`, `ErrMissingLastLedgerSequenceInTransaction`, `ErrMissingWallet`, `ErrMissingAccountInTransaction`, `ErrInvalidFulfillmentLength`, `ErrFeeFieldMissing`, `ErrCannotFundWalletWithoutClassicAddress`, `ErrFundWalletBalanceNotUpdated`, `ErrCouldNotFetchLoanBroker`, and `ErrCounterpartyRequired` now share values across both clients, so `errors.Is` matches an error raised by either client. `websocket.ErrCannotFundWalletWithoutClassicAddress` now returns `cannot fund wallet without a classic address` instead of `cannot fund a wallet without a classic address`, matching `rpc`.
+- `SubmitTx`, `SubmitTxAndWait`, `SubmitTxBlob`, `SubmitTxBlobAndWait`, `SubmitMultisigned`, `Autofill`, and `AutofillMultisigned` now explicitly reject consensus-generated pseudo-transactions (by name or numeric type code `100`/`101`/`102`, including inside `Batch` inner transactions) locally with `ErrPseudoTransactionNotSubmittable`. Previously, unsigned pseudo-transactions with an empty `SigningPubKey` failed with `ErrInvalidSignedTransaction` and signed or autofilled pseudo-transactions were not blocked locally. Binary decoding and hashing of historical pseudo-transactions are unaffected.
+
+#### xrpl/transaction
+
+- `BaseTx.Validate` now accepts an empty `Account` string for `UNLModify`, matching rippled's JSON representation of a default `STAccount`. `Batch.Validate` and `types.RawTransaction.Validate` now reject pseudo-transaction inner transactions with `types.ErrBatchPseudoTransaction`.
 
 ### Fixed
 
@@ -110,6 +124,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
+- Fixed `definitions.Definitions.GetFieldNameByFieldHeader` to look up field headers on the receiver's `FieldIDNameMap` instead of the package singleton.
 - Encode and Decode return an error for fields nested deeper than xrpld's limit of 10.
 - Blob fields return an error for non-string JSON values.
 - Empty Vector256 fields decode to JSON arrays and can be encoded again after a JSON round trip.

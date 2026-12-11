@@ -31,6 +31,8 @@ var (
 	ErrBatchMissingInnerFlag = errors.New("batch RawTransaction must contain the TfInnerBatchTxn flag")
 	// ErrBatchInnerTransactionInvalid is returned when an inner transaction fails its own validation.
 	ErrBatchInnerTransactionInvalid = errors.New("batch inner transaction validation failed")
+	// ErrBatchPseudoTransaction is returned when a Batch contains a consensus-generated pseudo-transaction.
+	ErrBatchPseudoTransaction = fmt.Errorf("%w: batch cannot contain pseudo-transactions", ErrBatchInnerTransactionInvalid)
 
 	// permission
 

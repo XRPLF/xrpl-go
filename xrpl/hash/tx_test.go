@@ -183,10 +183,16 @@ func TestSignTxPseudoTransactions(t *testing.T) {
 	// EnableAmendment: https://livenet.xrpl.org/transactions/CA4562711E4679FE9317DD767871E90A404C7A8B84FAFD35EC2CF0231F1F6DAF
 	// SetFee: https://livenet.xrpl.org/transactions/1C15FEA3E1D50F96B6598607FC773FF1F6E0125F30160144BE0C5CBC52F5151B
 	// UNLModify: https://livenet.xrpl.org/transactions/80CDD04AC3C26F02C678881C546280C116648C9B116F87320B1CE68490F13907
+	refFeeUnits := uint32(10)
+	reserveBase := uint32(20000000)
+	reserveInc := uint32(5000000)
 	tests := []struct {
-		name     string
-		txType   transaction.TxType
-		tx       map[string]any
+		name   string
+		txType transaction.TxType
+		tx     map[string]any
+		typed  interface {
+			Flatten() transaction.FlatTransaction
+		}
 		expected string
 	}{
 		{
@@ -200,6 +206,11 @@ func TestSignTxPseudoTransactions(t *testing.T) {
 				"Sequence":        uint32(0),
 				"SigningPubKey":   "",
 				"TransactionType": transaction.EnableAmendmentTx.String(),
+			},
+			typed: &transaction.EnableAmendment{
+				BaseTx:         transaction.BaseTx{Account: "rrrrrrrrrrrrrrrrrrrrrhoLvTp", TransactionType: transaction.EnableAmendmentTx},
+				Amendment:      "AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E",
+				LedgerSequence: 84206081,
 			},
 			expected: "CA4562711E4679FE9317DD767871E90A404C7A8B84FAFD35EC2CF0231F1F6DAF",
 		},
@@ -217,6 +228,13 @@ func TestSignTxPseudoTransactions(t *testing.T) {
 				"SigningPubKey":     "",
 				"TransactionType":   transaction.SetFeeTx.String(),
 			},
+			typed: &transaction.SetFee{
+				BaseTx:            transaction.BaseTx{Account: "rrrrrrrrrrrrrrrrrrrrrhoLvTp", TransactionType: transaction.SetFeeTx},
+				BaseFee:           "000000000000000A",
+				ReferenceFeeUnits: &refFeeUnits,
+				ReserveBase:       &reserveBase,
+				ReserveIncrement:  &reserveInc,
+			},
 			expected: "1C15FEA3E1D50F96B6598607FC773FF1F6E0125F30160144BE0C5CBC52F5151B",
 		},
 		{
@@ -232,6 +250,12 @@ func TestSignTxPseudoTransactions(t *testing.T) {
 				"UNLModifyDisabling": uint8(1),
 				"UNLModifyValidator": "EDB6FC8E803EE8EDC2793F1EC917B2EE41D35255618DEB91D3F9B1FC89B75D4539",
 			},
+			typed: &transaction.UNLModify{
+				BaseTx:             transaction.BaseTx{Account: "", TransactionType: transaction.UNLModifyTx},
+				LedgerSequence:     67850752,
+				UNLModifyDisabling: 1,
+				UNLModifyValidator: "EDB6FC8E803EE8EDC2793F1EC917B2EE41D35255618DEB91D3F9B1FC89B75D4539",
+			},
 			expected: "80CDD04AC3C26F02C678881C546280C116648C9B116F87320B1CE68490F13907",
 		},
 	}
@@ -241,6 +265,10 @@ func TestSignTxPseudoTransactions(t *testing.T) {
 			actual, err := SignTx(tt.tx)
 			require.NoError(t, err)
 			require.Equal(t, tt.expected, actual)
+
+			actualTyped, err := SignTx(tt.typed.Flatten())
+			require.NoError(t, err)
+			require.Equal(t, tt.expected, actualTyped)
 
 			namedTx := maps.Clone(tt.tx)
 			namedTx["TransactionType"] = tt.txType

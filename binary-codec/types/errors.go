@@ -11,6 +11,9 @@ var (
 	// Invariant failures are not part of the caller's errors.Is contract.
 	// Export a sentinel when callers are expected to branch on it.
 	errUnknownFieldType = errors.New("unknown field type")
+	// errUnexpectedEnumValueType is returned when an enumerated field decodes to a value
+	// whose Go type does not match the enum's wire representation (for example under custom definitions).
+	errUnexpectedEnumValueType = errors.New("unexpected enum value type")
 	// ErrMaxNestingDepth is returned when a serialized field exceeds the maximum nesting depth.
 	ErrMaxNestingDepth = errors.New("maximum nesting depth exceeded")
 	// ErrDuplicateXAddressTag is returned when an X-address contains a tag and the transaction also defines the matching tag field.

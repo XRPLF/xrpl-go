@@ -12,6 +12,8 @@ import (
 )
 
 func TestUint8_FromJson(t *testing.T) {
+	type namedString string
+
 	tt := []struct {
 		name        string
 		input       any
@@ -39,6 +41,12 @@ func TestUint8_FromJson(t *testing.T) {
 		{
 			name:        "Valid uint8 from string",
 			input:       "tesSUCCESS",
+			expected:    []byte{0},
+			expectedErr: nil,
+		},
+		{
+			name:        "Valid uint8 from named string",
+			input:       namedString("tesSUCCESS"),
 			expected:    []byte{0},
 			expectedErr: nil,
 		},

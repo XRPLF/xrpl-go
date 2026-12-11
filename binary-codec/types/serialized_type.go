@@ -25,17 +25,30 @@ type SerializedType interface {
 	ToJSON(parser interfaces.BinaryParser, ctx DecodeContext) (any, error)
 }
 
+func resolveDefinitions(defs *definitions.Definitions) *definitions.Definitions {
+	if defs != nil {
+		return defs
+	}
+	return definitions.Get()
+}
+
 // GetSerializedType is a function that returns the correct SerializedType instance
 // based on the string parameter.
 // It creates a new instance of the type described by the parameter, allowing
 // the appropriate methods of that type to be called.
 // If the input string does not match a known type, the function returns nil.
 func GetSerializedType(t string) SerializedType {
+	return GetSerializedTypeWithDefinitions(t, nil)
+}
+
+// GetSerializedTypeWithDefinitions returns the SerializedType instance for t bound to defs.
+// When defs is nil, the returned type uses the default singleton definitions.
+func GetSerializedTypeWithDefinitions(t string, defs *definitions.Definitions) SerializedType {
 	switch t {
 	case "UInt8":
-		return &UInt8{}
+		return &UInt8{definitions: defs}
 	case "UInt16":
-		return &UInt16{}
+		return &UInt16{definitions: defs}
 	case "UInt32":
 		return &UInt32{}
 	case "Int32":
@@ -59,9 +72,9 @@ func GetSerializedType(t string) SerializedType {
 	case "Blob":
 		return &Blob{}
 	case "STObject":
-		return NewSTObject(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get())))
+		return NewSTObjectWithDefinitions(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(resolveDefinitions(defs))), defs)
 	case "STArray":
-		return &STArray{}
+		return &STArray{definitions: defs}
 	case "PathSet":
 		return &PathSet{}
 	case "XChainBridge":
