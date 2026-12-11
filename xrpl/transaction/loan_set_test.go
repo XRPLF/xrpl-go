@@ -10,6 +10,30 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const (
+	loanSetTestAccount       = types.Address("rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5")
+	loanSetTestBrokerID      = "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"
+	loanSetTestPrincipal     = types.XRPLNumber("100000")
+	loanSetTestSignerAccount = types.Address("rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD")
+	loanSetTestSecpKey       = "0330E7FC9D56BB25D6893BA3F317AE5BCF33B3291BD63DB32654A313222F7FD020"
+	loanSetTestEdKey         = "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A"
+	loanSetTestSig           = "3045022100D184EB4AE5956FF600E7536EE459345C7BBCF097A84CC61A93B9AF7197EDB98702201CEA8009B7BEEBAA2AACC0359B41C427C1C5B550A4CA4B80CF2174AF2D6D5DCE"
+)
+
+// countersignedLoanSet returns an otherwise valid LoanSet with the given flags and CounterpartySignature.
+func countersignedLoanSet(flags uint32, signature *CounterpartySignature) *LoanSet {
+	return &LoanSet{
+		BaseTx: BaseTx{
+			Account:         loanSetTestAccount,
+			TransactionType: LoanSetTx,
+			Flags:           flags,
+		},
+		LoanBrokerID:          loanSetTestBrokerID,
+		PrincipalRequested:    loanSetTestPrincipal,
+		CounterpartySignature: signature,
+	}
+}
+
 func TestLoanSet_TxType(t *testing.T) {
 	tx := &LoanSet{}
 	assert.Equal(t, LoanSetTx, tx.TxType())
@@ -74,8 +98,8 @@ func TestLoanSet_Flatten(t *testing.T) {
 			name: "pass - single CounterpartySignature",
 			tx: &LoanSet{
 				CounterpartySignature: &CounterpartySignature{
-					SigningPubKey: "0330E7FC9D56BB25D6893BA3F317AE5BCF33B3291BD63DB32654A313222F7FD020",
-					TxnSignature:  "3045022100D184EB4AE5956FF600E7536EE459345C7BBCF097A84CC61A93B9AF7197EDB98702201CEA8009B7BEEBAA2AACC0359B41C427C1C5B550A4CA4B80CF2174AF2D6D5DCE",
+					SigningPubKey: loanSetTestSecpKey,
+					TxnSignature:  loanSetTestSig,
 				},
 			},
 			expected: FlatTransaction{
@@ -83,8 +107,8 @@ func TestLoanSet_Flatten(t *testing.T) {
 				"LoanBrokerID":       "",
 				"PrincipalRequested": "",
 				"CounterpartySignature": map[string]any{
-					"SigningPubKey": "0330E7FC9D56BB25D6893BA3F317AE5BCF33B3291BD63DB32654A313222F7FD020",
-					"TxnSignature":  "3045022100D184EB4AE5956FF600E7536EE459345C7BBCF097A84CC61A93B9AF7197EDB98702201CEA8009B7BEEBAA2AACC0359B41C427C1C5B550A4CA4B80CF2174AF2D6D5DCE",
+					"SigningPubKey": loanSetTestSecpKey,
+					"TxnSignature":  loanSetTestSig,
 				},
 			},
 		},
@@ -108,35 +132,16 @@ func TestLoanSet_Flatten(t *testing.T) {
 }
 
 func TestLoanSet_Validate(t *testing.T) {
-	const (
-		secpKey       = "0330E7FC9D56BB25D6893BA3F317AE5BCF33B3291BD63DB32654A313222F7FD020"
-		edKey         = "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A"
-		sig           = "3045022100D184EB4AE5956FF600E7536EE459345C7BBCF097A84CC61A93B9AF7197EDB98702201CEA8009B7BEEBAA2AACC0359B41C427C1C5B550A4CA4B80CF2174AF2D6D5DCE"
-		signerAccount = types.Address("rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD")
-	)
 	signerFor := func(account types.Address, pubKey, signature string) []types.Signer {
 		return []types.Signer{{SignerData: types.SignerData{Account: account, SigningPubKey: pubKey, TxnSignature: signature}}}
 	}
 	signers := func(pubKey, signature string) []types.Signer {
-		return signerFor(signerAccount, pubKey, signature)
+		return signerFor(loanSetTestSignerAccount, pubKey, signature)
 	}
 	maxSimulatedSigners := orderedTransactionSigners(t, maxTransactionSigners)
 	for i := range maxSimulatedSigners {
 		maxSimulatedSigners[i].SignerData.SigningPubKey = ""
 		maxSimulatedSigners[i].SignerData.TxnSignature = ""
-	}
-	// countersigned returns an otherwise valid LoanSet with the given flags and CounterpartySignature.
-	countersigned := func(flags uint32, signature *CounterpartySignature) *LoanSet {
-		return &LoanSet{
-			BaseTx: BaseTx{
-				Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-				TransactionType: LoanSetTx,
-				Flags:           flags,
-			},
-			LoanBrokerID:          "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-			PrincipalRequested:    "100000",
-			CounterpartySignature: signature,
-		}
 	}
 
 	testcases := []struct {
@@ -286,38 +291,41 @@ func TestLoanSet_Validate(t *testing.T) {
 
 		// CounterpartySignature: unsigned and single signature
 
-		{name: "pass - empty for simulation", tx: countersigned(0, &CounterpartySignature{})},
-		{name: "pass - SigningPubKey without TxnSignature for simulation", tx: countersigned(0, &CounterpartySignature{SigningPubKey: secpKey})},
-		{name: "pass - secp256k1 single signature", tx: countersigned(0, &CounterpartySignature{SigningPubKey: secpKey, TxnSignature: sig})},
-		{name: "pass - secp256k1 02 single signature", tx: countersigned(0, &CounterpartySignature{SigningPubKey: "02" + secpKey[2:], TxnSignature: sig})},
-		{name: "pass - ed25519 single signature", tx: countersigned(0, &CounterpartySignature{SigningPubKey: edKey, TxnSignature: sig})},
-		{name: "pass - lowercase ed25519 prefix", tx: countersigned(0, &CounterpartySignature{SigningPubKey: "ed" + edKey[2:], TxnSignature: sig})},
-		{name: "fail - uncompressed key prefix", tx: countersigned(0, &CounterpartySignature{SigningPubKey: "04" + secpKey[2:], TxnSignature: sig}), expected: ErrInvalidCounterpartySignature},
-		{name: "fail - 32-byte key", tx: countersigned(0, &CounterpartySignature{SigningPubKey: secpKey[:64], TxnSignature: sig}), expected: ErrInvalidCounterpartySignature},
-		{name: "fail - 34-byte key", tx: countersigned(0, &CounterpartySignature{SigningPubKey: secpKey + "00", TxnSignature: sig}), expected: ErrInvalidCounterpartySignature},
-		{name: "fail - non-hex key", tx: countersigned(0, &CounterpartySignature{SigningPubKey: secpKey[:64] + "ZZ", TxnSignature: sig}), expected: ErrInvalidCounterpartySignature},
-		{name: "fail - odd-length TxnSignature", tx: countersigned(0, &CounterpartySignature{SigningPubKey: secpKey, TxnSignature: sig[1:]}), expected: ErrInvalidCounterpartySignature},
-		{name: "fail - non-hex TxnSignature", tx: countersigned(0, &CounterpartySignature{SigningPubKey: secpKey, TxnSignature: "ZZ" + sig[2:]}), expected: ErrInvalidCounterpartySignature},
-		{name: "fail - TxnSignature without SigningPubKey", tx: countersigned(0, &CounterpartySignature{TxnSignature: sig}), expected: ErrInvalidCounterpartySignature},
+		{name: "pass - empty for simulation", tx: countersignedLoanSet(0, &CounterpartySignature{})},
+		{name: "pass - SigningPubKey without TxnSignature for simulation", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey})},
+		{name: "pass - secp256k1 single signature", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey, TxnSignature: loanSetTestSig})},
+		{name: "pass - secp256k1 02 single signature", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: "02" + loanSetTestSecpKey[2:], TxnSignature: loanSetTestSig})},
+		{name: "pass - ed25519 single signature", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestEdKey, TxnSignature: loanSetTestSig})},
+		{name: "pass - lowercase ed25519 prefix", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: "ed" + loanSetTestEdKey[2:], TxnSignature: loanSetTestSig})},
+		{name: "fail - uncompressed key prefix", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: "04" + loanSetTestSecpKey[2:], TxnSignature: loanSetTestSig}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - 32-byte key", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey[:64], TxnSignature: loanSetTestSig}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - 34-byte key", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey + "00", TxnSignature: loanSetTestSig}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - non-hex key", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey[:64] + "ZZ", TxnSignature: loanSetTestSig}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - odd-length TxnSignature", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey, TxnSignature: loanSetTestSig[1:]}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - non-hex TxnSignature", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey, TxnSignature: "ZZ" + loanSetTestSig[2:]}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - TxnSignature without SigningPubKey", tx: countersignedLoanSet(0, &CounterpartySignature{TxnSignature: loanSetTestSig}), expected: ErrInvalidCounterpartySignature},
 
 		// CounterpartySignature: Signers
 
-		{name: "pass - multisignature", tx: countersigned(0, &CounterpartySignature{Signers: signers(secpKey, sig)})},
-		{name: "pass - simulated multisignature without signer signatures", tx: countersigned(0, &CounterpartySignature{Signers: signers(secpKey, "")})},
-		{name: "pass - simulated multisignature without signer key or signature", tx: countersigned(0, &CounterpartySignature{Signers: signers("", "")})},
-		{name: "pass - untagged X-address Signer Account", tx: countersigned(0, &CounterpartySignature{Signers: signerFor(xAddr(t, string(signerAccount), 0, false), secpKey, "")})},
-		{name: "pass - simulated multisignature at maximum signers", tx: countersigned(0, &CounterpartySignature{Signers: maxSimulatedSigners})},
-		{name: "fail - odd-length Signer TxnSignature", tx: countersigned(0, &CounterpartySignature{Signers: signers(secpKey, sig[1:])}), expected: ErrInvalidCounterpartySignature},
-		{name: "fail - non-hex Signer SigningPubKey", tx: countersigned(0, &CounterpartySignature{Signers: signers("ZZ"+secpKey[2:], sig)}), expected: ErrInvalidCounterpartySignature},
-		{name: "fail - unsupported nonempty Signer SigningPubKey", tx: countersigned(0, &CounterpartySignature{Signers: signers("00", "AB")}), expected: ErrInvalidCounterpartySignature},
-		{name: "fail - Signer TxnSignature without SigningPubKey", tx: countersigned(0, &CounterpartySignature{Signers: signers("", sig)}), expected: ErrInvalidCounterpartySignature},
+		{name: "pass - multisignature", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signers(loanSetTestSecpKey, loanSetTestSig)})},
+		{name: "pass - simulated multisignature without signer signatures", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signers(loanSetTestSecpKey, "")})},
+		{name: "pass - simulated multisignature without signer key or signature", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signers("", "")})},
+		{name: "pass - untagged X-address Signer Account", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signerFor(xAddr(t, string(loanSetTestSignerAccount), 0, false), loanSetTestSecpKey, "")})},
+		{name: "pass - simulated multisignature at maximum signers", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: maxSimulatedSigners})},
+		{name: "fail - SigningPubKey with Signers", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey, Signers: signers(loanSetTestSecpKey, loanSetTestSig)}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - TxnSignature with Signers", tx: countersignedLoanSet(0, &CounterpartySignature{TxnSignature: loanSetTestSig, Signers: signers(loanSetTestSecpKey, loanSetTestSig)}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - SigningPubKey and TxnSignature with Signers", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey, TxnSignature: loanSetTestSig, Signers: signers(loanSetTestSecpKey, loanSetTestSig)}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - odd-length Signer TxnSignature", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signers(loanSetTestSecpKey, loanSetTestSig[1:])}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - non-hex Signer SigningPubKey", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signers("ZZ"+loanSetTestSecpKey[2:], loanSetTestSig)}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - unsupported nonempty Signer SigningPubKey", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signers("00", "AB")}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - Signer TxnSignature without SigningPubKey", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signers("", loanSetTestSig)}), expected: ErrInvalidCounterpartySignature},
 
 		// CounterpartySignature: inner Batch transaction
 
-		{name: "pass - empty on an inner Batch transaction", tx: countersigned(types.TfInnerBatchTxn, &CounterpartySignature{})},
-		{name: "fail - SigningPubKey on an inner Batch transaction", tx: countersigned(types.TfInnerBatchTxn, &CounterpartySignature{SigningPubKey: secpKey}), expected: ErrInvalidCounterpartySignature},
-		{name: "fail - TxnSignature on an inner Batch transaction", tx: countersigned(types.TfInnerBatchTxn, &CounterpartySignature{TxnSignature: sig}), expected: ErrInvalidCounterpartySignature},
-		{name: "fail - Signers on an inner Batch transaction", tx: countersigned(types.TfInnerBatchTxn, &CounterpartySignature{Signers: signers(secpKey, "")}), expected: ErrInvalidCounterpartySignature},
+		{name: "pass - empty on an inner Batch transaction", tx: countersignedLoanSet(types.TfInnerBatchTxn, &CounterpartySignature{})},
+		{name: "fail - SigningPubKey on an inner Batch transaction", tx: countersignedLoanSet(types.TfInnerBatchTxn, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - TxnSignature on an inner Batch transaction", tx: countersignedLoanSet(types.TfInnerBatchTxn, &CounterpartySignature{TxnSignature: loanSetTestSig}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - Signers on an inner Batch transaction", tx: countersignedLoanSet(types.TfInnerBatchTxn, &CounterpartySignature{Signers: signers(loanSetTestSecpKey, "")}), expected: ErrInvalidCounterpartySignature},
 	}
 
 	for _, testcase := range testcases {
@@ -330,12 +338,8 @@ func TestLoanSet_Validate(t *testing.T) {
 }
 
 func TestLoanSet_ValidateCounterpartySignerList(t *testing.T) {
-	const (
-		secpKey       = "0330E7FC9D56BB25D6893BA3F317AE5BCF33B3291BD63DB32654A313222F7FD020"
-		signerAccount = "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD"
-	)
 	signerFor := func(account types.Address) []types.Signer {
-		return []types.Signer{{SignerData: types.SignerData{Account: account, SigningPubKey: secpKey}}}
+		return []types.Signer{{SignerData: types.SignerData{Account: account, SigningPubKey: loanSetTestSecpKey}}}
 	}
 
 	sorted := orderedTransactionSigners(t, maxTransactionSigners+1)
@@ -354,64 +358,17 @@ func TestLoanSet_ValidateCounterpartySignerList(t *testing.T) {
 		{name: "duplicate", signers: []types.Signer{sorted[0], sorted[0]}, wantErr: errDuplicateTransactionSigner},
 		{name: "missing Signer Account", signers: signerFor(""), wantErr: ErrSignerAccountShouldBeString},
 		{name: "malformed Signer Account", signers: signerFor("rInvalid"), wantErr: ErrSignerAccountShouldBeString},
-		{name: "tagged X-address Signer Account", signers: signerFor(xAddr(t, signerAccount, 1, true)), wantErr: ErrSignerAccountTagNotAllowed},
+		{name: "tagged X-address Signer Account", signers: signerFor(xAddr(t, string(loanSetTestSignerAccount), 1, true)), wantErr: ErrSignerAccountTagNotAllowed},
 		{name: "ACCOUNT_ZERO Signer Account", signers: signerFor("rrrrrrrrrrrrrrrrrrrrrhoLvTp"), wantErr: ErrSignerAccountZero},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tx := &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:          "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested:    "100000",
-				CounterpartySignature: &CounterpartySignature{Signers: tt.signers},
-			}
+			tx := countersignedLoanSet(0, &CounterpartySignature{Signers: tt.signers})
 			ok, err := tx.Validate()
 			require.False(t, ok)
 			require.ErrorIs(t, err, ErrInvalidCounterpartySignature)
 			require.ErrorIs(t, err, tt.wantErr)
-		})
-	}
-}
-
-func TestLoanSet_ValidateCounterpartySignatureSignersConflict(t *testing.T) {
-	const (
-		secpKey = "0330E7FC9D56BB25D6893BA3F317AE5BCF33B3291BD63DB32654A313222F7FD020"
-		sig     = "3045022100D184EB4AE5956FF600E7536EE459345C7BBCF097A84CC61A93B9AF7197EDB98702201CEA8009B7BEEBAA2AACC0359B41C427C1C5B550A4CA4B80CF2174AF2D6D5DCE"
-	)
-	signers := []types.Signer{{SignerData: types.SignerData{
-		Account:       "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-		SigningPubKey: secpKey,
-		TxnSignature:  sig,
-	}}}
-
-	tests := []struct {
-		name      string
-		signature *CounterpartySignature
-	}{
-		{name: "SigningPubKey with Signers", signature: &CounterpartySignature{SigningPubKey: secpKey, Signers: signers}},
-		{name: "TxnSignature with Signers", signature: &CounterpartySignature{TxnSignature: sig, Signers: signers}},
-		{name: "SigningPubKey and TxnSignature with Signers", signature: &CounterpartySignature{SigningPubKey: secpKey, TxnSignature: sig, Signers: signers}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			tx := &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:          "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested:    "100000",
-				CounterpartySignature: tt.signature,
-			}
-			ok, err := tx.Validate()
-			require.False(t, ok)
-			require.ErrorIs(t, err, ErrInvalidCounterpartySignature)
-			require.ErrorContains(t, err, "Signers cannot be combined with SigningPubKey or TxnSignature")
 		})
 	}
 }
@@ -479,38 +436,24 @@ func TestLoanSet_Flags(t *testing.T) {
 }
 
 func TestLoanSet_CounterpartySignersEncoding(t *testing.T) {
-	const (
-		secpKey = "0330E7FC9D56BB25D6893BA3F317AE5BCF33B3291BD63DB32654A313222F7FD020"
-		sig     = "3045022100D184EB4AE5956FF600E7536EE459345C7BBCF097A84CC61A93B9AF7197EDB98702201CEA8009B7BEEBAA2AACC0359B41C427C1C5B550A4CA4B80CF2174AF2D6D5DCE"
-		account = "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD"
-	)
-
 	tests := []struct {
 		name               string
 		signerAccount      types.Address
 		signingPubKey, txn string
 	}{
-		{name: "signed multisigner", signerAccount: account, signingPubKey: secpKey, txn: sig},
-		{name: "simulated multisigner without signature", signerAccount: account, signingPubKey: secpKey},
-		{name: "simulated multisigner without key or signature", signerAccount: account},
-		{name: "untagged X-address multisigner", signerAccount: xAddr(t, account, 0, false), signingPubKey: secpKey, txn: sig},
+		{name: "signed multisigner", signerAccount: loanSetTestSignerAccount, signingPubKey: loanSetTestSecpKey, txn: loanSetTestSig},
+		{name: "simulated multisigner without signature", signerAccount: loanSetTestSignerAccount, signingPubKey: loanSetTestSecpKey},
+		{name: "simulated multisigner without key or signature", signerAccount: loanSetTestSignerAccount},
+		{name: "untagged X-address multisigner", signerAccount: xAddr(t, string(loanSetTestSignerAccount), 0, false), signingPubKey: loanSetTestSecpKey, txn: loanSetTestSig},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tx := LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-					Fee:             types.XRPCurrencyAmount(10),
-					Sequence:        1,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: "100000",
-				CounterpartySignature: &CounterpartySignature{Signers: []types.Signer{{SignerData: types.SignerData{
-					Account: tt.signerAccount, SigningPubKey: tt.signingPubKey, TxnSignature: tt.txn,
-				}}}},
-			}
+			tx := countersignedLoanSet(0, &CounterpartySignature{Signers: []types.Signer{{SignerData: types.SignerData{
+				Account: tt.signerAccount, SigningPubKey: tt.signingPubKey, TxnSignature: tt.txn,
+			}}}})
+			tx.Fee = types.XRPCurrencyAmount(10)
+			tx.Sequence = 1
 			ok, err := tx.Validate()
 			require.NoError(t, err)
 			require.True(t, ok)
@@ -523,7 +466,7 @@ func TestLoanSet_CounterpartySignersEncoding(t *testing.T) {
 			require.NoError(t, err)
 			decoded, err := binarycodec.Decode(encoded)
 			require.NoError(t, err)
-			decodedSigner := map[string]any{"Account": account, "SigningPubKey": tt.signingPubKey, "TxnSignature": tt.txn}
+			decodedSigner := map[string]any{"Account": string(loanSetTestSignerAccount), "SigningPubKey": tt.signingPubKey, "TxnSignature": tt.txn}
 			require.Equal(t, map[string]any{"Signers": []any{map[string]any{"Signer": decodedSigner}}}, decoded["CounterpartySignature"])
 		})
 	}
@@ -543,7 +486,7 @@ func TestLoanSet_CounterpartySignaturePlaceholderEncoding(t *testing.T) {
 		{
 			name: "simulated multisigner without key or signature",
 			signature: &CounterpartySignature{Signers: []types.Signer{{SignerData: types.SignerData{
-				Account: "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+				Account: loanSetTestSignerAccount,
 			}}}},
 			expected: "E025F3E010730074008114D28B177E48D9A8D057E70F7E464B498367281B98E1F1E1",
 		},

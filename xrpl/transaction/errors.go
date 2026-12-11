@@ -520,6 +520,12 @@ var (
 	// unsupported SigningPubKey, a TxnSignature without SigningPubKey, Signers together with a single signature field,
 	// an invalid, duplicate, unsorted, or oversized Signers list, or any signature field in an inner Batch transaction.
 	ErrInvalidCounterpartySignature = errors.New("loanSet: invalid CounterpartySignature")
+
+	errCounterpartySignatureInnerBatchNotEmpty  = errors.New("an inner Batch transaction allows only an empty object")
+	errCounterpartySignatureSignersConflict     = errors.New("signers cannot be combined with SigningPubKey or TxnSignature")
+	errCounterpartySignatureUnsupportedPubKey   = errors.New("unsupported SigningPubKey")
+	errCounterpartySignatureTxnSigNotHex        = errors.New("TxnSignature must be hex")
+	errCounterpartySignatureTxnSigWithoutPubKey = errors.New("TxnSignature needs a SigningPubKey")
 	// ErrLoanSetLoanBrokerIDRequired is returned when LoanBrokerID is not set on a LoanSet transaction.
 	ErrLoanSetLoanBrokerIDRequired = errors.New("loanSet: LoanBrokerID is required")
 	// ErrLoanSetLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid 64-character hexadecimal string.

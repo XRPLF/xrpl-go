@@ -14,7 +14,9 @@ const (
 	publicKeyType keyType = iota
 	privateKeyType
 
-	noKeyPrefix = -1
+	noKeyPrefix         = -1
+	publicKeyByteLength = 33
+	publicKeyHexLength  = 2 * publicKeyByteLength
 )
 
 type keyFormat struct {

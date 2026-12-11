@@ -1,6 +1,7 @@
 package keypairs
 
 import (
+	"encoding/hex"
 	"errors"
 	"fmt"
 
@@ -127,6 +128,13 @@ func Validate(msg, pubKey, sig string) (bool, error) {
 // or compressed secp256k1 (0x02 or 0x03) public key. It checks key format only
 // and does not verify that a secp256k1 key lies on the curve.
 func IsValidPublicKey(key string) bool {
-	_, _, err := getCryptoImplementationFromKey(key, publicKeyType)
-	return err == nil
+	if len(key) != publicKeyHexLength {
+		return false
+	}
+	var buf [publicKeyByteLength]byte
+	if _, err := hex.Decode(buf[:], []byte(key)); err != nil {
+		return false
+	}
+	_, ok := acceptedKeyFormats[keyFormat{keyType: publicKeyType, prefix: int(buf[0]), length: len(buf)}]
+	return ok
 }
