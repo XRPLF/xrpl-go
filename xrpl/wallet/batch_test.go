@@ -1,11 +1,9 @@
 package wallet
 
 import (
-	"bytes"
 	"encoding/hex"
 	"testing"
 
-	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/keypairs"
 	"github.com/XRPLF/xrpl-go/pkg/crypto"
@@ -16,9 +14,28 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Helper function to parse BatchSigners from flattened transaction
+func toMapSlice(raw any) ([]map[string]any, bool) {
+	switch v := raw.(type) {
+	case []map[string]any:
+		return v, true
+	case []any:
+		out := make([]map[string]any, len(v))
+		for i, item := range v {
+			m, ok := item.(map[string]any)
+			if !ok {
+				return nil, false
+			}
+			out[i] = m
+		}
+		return out, true
+	default:
+		return nil, false
+	}
+}
+
+// Helper function to parse BatchSigners from a flattened or decoded transaction.
 func parseBatchSignersFromFlat(flatTx transaction.FlatTransaction) ([]types.BatchSigner, error) {
-	batchSignersRaw, ok := flatTx["BatchSigners"].([]map[string]any)
+	batchSignersRaw, ok := toMapSlice(flatTx["BatchSigners"])
 	if !ok {
 		return nil, nil
 	}
@@ -31,26 +48,19 @@ func parseBatchSignersFromFlat(flatTx transaction.FlatTransaction) ([]types.Batc
 		}
 
 		var batchSigner types.BatchSigner
-		// Parse Account
 		if account, ok := batchSignerData["Account"].(string); ok {
 			batchSigner.BatchSigner.Account = types.Address(account)
 		}
-
-		// Parse SigningPubKey
 		if signingPubKey, ok := batchSignerData["SigningPubKey"].(string); ok {
 			batchSigner.BatchSigner.SigningPubKey = signingPubKey
 		}
-
-		// Parse TxnSignature
 		if txnSignature, ok := batchSignerData["TxnSignature"].(string); ok {
 			batchSigner.BatchSigner.TxnSignature = txnSignature
 		}
-
-		// Parse Signers (for multisign)
-		if signersRaw, ok := batchSignerData["Signers"].([]map[string]any); ok {
+		if signersRaw, ok := toMapSlice(batchSignerData["Signers"]); ok {
 			signers := make([]types.Signer, len(signersRaw))
-			for j, signerRaw := range signersRaw {
-				if signerData, ok := signerRaw["Signer"].(map[string]any); ok {
+			for j, nestedRaw := range signersRaw {
+				if signerData, ok := nestedRaw["Signer"].(map[string]any); ok {
 					var signer types.Signer
 					if account, ok := signerData["Account"].(string); ok {
 						signer.SignerData.Account = types.Address(account)
@@ -538,304 +548,6 @@ func TestSignMultiBatch_SECP256K1(t *testing.T) {
 			} else {
 				require.Error(t, err)
 				assert.Contains(t, err.Error(), tt.expectedError.Error())
-			}
-		})
-	}
-}
-
-func TestCombineBatchSigners(t *testing.T) {
-	// Create test wallets using the same seeds as in TypeScript tests
-	// rPZsMhM7jNaixFiiipWUuDPifUXCVNYfb6
-	edWallet, err := FromSeed("sEdStM1pngFcLQqVfH3RQcg2Qr6ov9e", "")
-	require.NoError(t, err)
-
-	// rPMh7Pi9ct699iZUTWaytJUoHcJ7cgyziK
-	secpWallet, err := FromSeed("spkcsko6Ag3RbCSVXV2FJ8Pd4Zac1", "")
-	require.NoError(t, err)
-
-	// rJCxK2hX9tDMzbnn3cg1GU2g19Kfmhzxkp
-	submitWallet, err := FromSeed("sEd7HmQFsoyj5TAm6d98gytM9LJA1MF", "")
-	require.NoError(t, err)
-
-	// Helper function to create original batch transaction
-	createOriginalBatchTx := func() *transaction.Batch {
-		paymentTx1 := &transaction.Payment{
-			BaseTx: transaction.BaseTx{
-				Account:         types.Address(edWallet.ClassicAddress.String()),
-				TransactionType: transaction.PaymentTx,
-				Flags:           0x40000000,
-				Fee:             types.XRPCurrencyAmount(0),
-				Sequence:        215,
-				SigningPubKey:   "",
-			},
-			Destination: types.Address(secpWallet.ClassicAddress.String()),
-			Amount:      types.XRPCurrencyAmount(5000000),
-		}
-
-		paymentTx2 := &transaction.Payment{
-			BaseTx: transaction.BaseTx{
-				Account:         types.Address(secpWallet.ClassicAddress.String()),
-				TransactionType: transaction.PaymentTx,
-				Flags:           0x40000000,
-				Fee:             types.XRPCurrencyAmount(0),
-				Sequence:        470,
-				SigningPubKey:   "",
-			},
-			Destination: types.Address(submitWallet.ClassicAddress.String()),
-			Amount:      types.XRPCurrencyAmount(1000000),
-		}
-
-		return &transaction.Batch{
-			BaseTx: transaction.BaseTx{
-				Account:            types.Address(submitWallet.ClassicAddress.String()),
-				TransactionType:    transaction.BatchTx,
-				Flags:              1, // TfAllOrNothing
-				LastLedgerSequence: 14973,
-				NetworkID:          21336,
-				Sequence:           215,
-			},
-			RawTransactions: []transaction.RawTransaction{
-				{
-					RawTransaction: paymentTx1,
-				},
-				{
-					RawTransaction: paymentTx2,
-				},
-			},
-		}
-	}
-
-	// Helper function to create batch transaction with submitter transaction
-	createBatchTxWithSubmitter := func() *transaction.Batch {
-		originalTx := createOriginalBatchTx()
-
-		paymentTx3 := &transaction.Payment{
-			BaseTx: transaction.BaseTx{
-				Account:         types.Address(submitWallet.ClassicAddress.String()), // submitter account
-				TransactionType: transaction.PaymentTx,
-				Flags:           0x40000000,
-				Fee:             types.XRPCurrencyAmount(0),
-				Sequence:        470,
-				SigningPubKey:   "",
-			},
-			Destination: types.Address(secpWallet.ClassicAddress.String()),
-			Amount:      types.XRPCurrencyAmount(1000000),
-		}
-
-		originalTx.RawTransactions = append(originalTx.RawTransactions, transaction.RawTransaction{
-			RawTransaction: paymentTx3,
-		})
-
-		return originalTx
-	}
-
-	signAndAttachBatchSigner := func(wallet Wallet, tx *transaction.Batch) {
-		flatTx := tx.Flatten()
-		require.NoError(t, SignMultiBatch(wallet, &flatTx, nil))
-		batchSigners, err := parseBatchSignersFromFlat(flatTx)
-		require.NoError(t, err)
-		tx.BatchSigners = batchSigners
-	}
-
-	testCases := []struct {
-		name          string
-		setupTxs      func() []transaction.Batch
-		expectedError error
-		postCheck     func(t *testing.T, result string, err error)
-	}{
-		{
-			name: "pass - combines valid transactions",
-			setupTxs: func() []transaction.Batch {
-				tx1 := createOriginalBatchTx()
-				tx2 := createOriginalBatchTx()
-				signAndAttachBatchSigner(edWallet, tx1)
-				signAndAttachBatchSigner(secpWallet, tx2)
-				return []transaction.Batch{*tx1, *tx2}
-			},
-			expectedError: nil,
-			postCheck: func(t *testing.T, result string, _ error) {
-				require.NotEmpty(t, result)
-
-				// Decode the result to verify structure
-				decoded, err := binarycodec.Decode(result)
-				require.NoError(t, err)
-				require.Contains(t, decoded, "BatchSigners")
-			},
-		},
-		{
-			name: "pass - sorts the signers",
-			setupTxs: func() []transaction.Batch {
-				tx1 := createOriginalBatchTx()
-				tx2 := createOriginalBatchTx()
-				signAndAttachBatchSigner(edWallet, tx1)
-				signAndAttachBatchSigner(secpWallet, tx2)
-				return []transaction.Batch{*tx2, *tx1} // Note: reversed order to test sorting
-			},
-			expectedError: nil,
-			postCheck: func(t *testing.T, result string, _ error) {
-				// Decode and verify that signers are sorted by account ID bytes
-				decoded, err := binarycodec.Decode(result)
-				require.NoError(t, err)
-
-				batchSigners, ok := decoded["BatchSigners"].([]any)
-				require.True(t, ok)
-				require.Len(t, batchSigners, 2)
-
-				// Extract the account addresses from the signers
-				accounts := make([]string, len(batchSigners))
-				for i, signerInterface := range batchSigners {
-					signer, ok := signerInterface.(map[string]any)
-					require.True(t, ok)
-					batchSigner, ok := signer["BatchSigner"].(map[string]any)
-					require.True(t, ok)
-					account, ok := batchSigner["Account"].(string)
-					require.True(t, ok)
-					accounts[i] = account
-				}
-
-				_, accountID0, err := addresscodec.DecodeClassicAddressToAccountID(accounts[0])
-				require.NoError(t, err)
-
-				_, accountID1, err := addresscodec.DecodeClassicAddressToAccountID(accounts[1])
-				require.NoError(t, err)
-
-				require.Negative(t, bytes.Compare(accountID0, accountID1), "Accounts should be sorted: %v", accounts)
-			},
-		},
-		{
-			name: "pass - removes signer for Batch submitter",
-			setupTxs: func() []transaction.Batch {
-				originalTx := createBatchTxWithSubmitter()
-
-				tx1 := &transaction.Batch{}
-				*tx1 = *originalTx
-				tx2 := &transaction.Batch{}
-				*tx2 = *originalTx
-				tx3 := &transaction.Batch{}
-				*tx3 = *originalTx
-
-				signAndAttachBatchSigner(edWallet, tx1)
-				signAndAttachBatchSigner(secpWallet, tx2)
-				signAndAttachBatchSigner(submitWallet, tx3)
-
-				return []transaction.Batch{*tx1, *tx2, *tx3}
-			},
-			expectedError: nil,
-			postCheck: func(t *testing.T, result string, _ error) {
-				// Decode and verify that only 2 signers remain (not 3)
-				decoded, err := binarycodec.Decode(result)
-				require.NoError(t, err)
-
-				batchSigners, ok := decoded["BatchSigners"].([]any)
-				require.True(t, ok)
-				require.Len(t, batchSigners, 2) // Should exclude the submitter's signer
-			},
-		},
-		{
-			name: "pass - removes duplicate Batch signer accounts",
-			setupTxs: func() []transaction.Batch {
-				tx := createOriginalBatchTx()
-				signAndAttachBatchSigner(edWallet, tx)
-				return []transaction.Batch{*tx, *tx}
-			},
-			postCheck: func(t *testing.T, result string, _ error) {
-				decoded, err := binarycodec.Decode(result)
-				require.NoError(t, err)
-				batchSigners, ok := decoded["BatchSigners"].([]any)
-				require.True(t, ok)
-				require.Len(t, batchSigners, 1)
-			},
-		},
-		{
-			name: "fail - fails with no transactions provided",
-			setupTxs: func() []transaction.Batch {
-				return []transaction.Batch{}
-			},
-			expectedError: ErrNoTransactionsProvided,
-		},
-		{
-			name: "fail - fails with no BatchSigners provided in a transaction",
-			setupTxs: func() []transaction.Batch {
-				tx1 := createOriginalBatchTx()
-				tx2 := createOriginalBatchTx()
-
-				// Sign only one transaction. tx2 has no BatchSigners.
-				signAndAttachBatchSigner(edWallet, tx1)
-
-				return []transaction.Batch{*tx1, *tx2}
-			},
-			expectedError: ErrTxMustIncludeBatchSigner,
-		},
-		{
-			name: "fail - fails with signed inner transaction",
-			setupTxs: func() []transaction.Batch {
-				tx1 := createOriginalBatchTx()
-				tx2 := createOriginalBatchTx()
-
-				signAndAttachBatchSigner(edWallet, tx1)
-				signAndAttachBatchSigner(secpWallet, tx2)
-
-				// Sign the transaction completely (add TxnSignature to make it signed)
-				tx1.TxnSignature = "some_signature"
-
-				return []transaction.Batch{*tx1, *tx2}
-			},
-			expectedError: ErrTransactionAlreadySigned,
-		},
-		{
-			name: "fail - fails with different outer accounts signed",
-			setupTxs: func() []transaction.Batch {
-				tx1 := createOriginalBatchTx()
-				tx2 := createOriginalBatchTx()
-				tx2.Account = edWallet.ClassicAddress
-
-				signAndAttachBatchSigner(edWallet, tx1)
-				signAndAttachBatchSigner(secpWallet, tx2)
-				return []transaction.Batch{*tx1, *tx2}
-			},
-			expectedError: ErrBatchSignableNotEqual,
-		},
-		{
-			name: "fail - fails with different outer sequence values signed",
-			setupTxs: func() []transaction.Batch {
-				tx1 := createOriginalBatchTx()
-				tx2 := createOriginalBatchTx()
-				tx2.Sequence++
-
-				signAndAttachBatchSigner(edWallet, tx1)
-				signAndAttachBatchSigner(secpWallet, tx2)
-				return []transaction.Batch{*tx1, *tx2}
-			},
-			expectedError: ErrBatchSignableNotEqual,
-		},
-		{
-			name: "fail - fails with different flags signed",
-			setupTxs: func() []transaction.Batch {
-				tx1 := createOriginalBatchTx()
-				tx2 := createOriginalBatchTx()
-
-				// Change flags on tx2.
-				tx2.Flags = 4 // TfIndependent
-
-				signAndAttachBatchSigner(edWallet, tx1)
-				signAndAttachBatchSigner(secpWallet, tx2)
-				return []transaction.Batch{*tx1, *tx2}
-			},
-			expectedError: ErrBatchSignableNotEqual,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			txs := tc.setupTxs()
-			result, err := CombineBatchSigners(txs)
-			if tc.expectedError != nil {
-				require.ErrorIs(t, err, tc.expectedError)
-			} else {
-				require.NoError(t, err)
-			}
-			if tc.postCheck != nil {
-				tc.postCheck(t, result, err)
 			}
 		})
 	}

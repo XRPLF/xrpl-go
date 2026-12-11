@@ -78,6 +78,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/wallet
 
+- Added `ErrIncompatibleBatchSigners`, returned by `CombineBatchSigners` when single-signed and multisigned `BatchSigner` entries are combined for the same `BatchSigner.Account`.
 - Added `ErrNonCanonicalMnemonic`, returned by `FromMnemonic` when the words are not separated by single ASCII spaces after NFKD normalization. It wraps `bip39.ErrInvalidMnemonic`.
 - Added the deprecated `FromMnemonicLegacy`, which derives a wallet with the `FromMnemonic` behavior of v0.1.13 through v0.3.1, so applications can move funds from the previous address. It is kept in all v0.4.x releases and can be removed in v0.5.0 or any later release.
 
@@ -137,6 +138,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `Payment.Validate()` and `CheckCreate.Validate()` to reject malformed non-empty `InvoiceID` values with `ErrInvalidInvoiceID`.
 - Fixed `Payment.Flatten()` path serialization so payments with non-empty `Paths` can be encoded and signed without an `invalid path set` error.
 - Standardized concrete transaction `Flatten()` methods on `TxType().String()`, fixing `XChainClaim` to store `TransactionType` as a plain string.
+
+#### xrpl/wallet
+
+- Fixed `CombineBatchSigners` to merge nested `Signers` across multisigned fragments for the same `BatchSigner.Account`, normalize signer accounts and exclude the outer submitter by decoded AccountID, and reject mixed single-signed and multisigned fragments with `ErrIncompatibleBatchSigners`.
 
 #### xrpl/websocket
 

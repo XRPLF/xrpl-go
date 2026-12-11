@@ -40,6 +40,8 @@ var (
 	ErrTransactionAlreadySigned = errors.New("transaction has already been signed")
 	// ErrBatchSignableNotEqual is returned when the batch signable is not equal.
 	ErrBatchSignableNotEqual = errors.New("batch signable is not equal")
+	// ErrIncompatibleBatchSigners is returned when single-signed and multisigned BatchSigners are combined for the same account.
+	ErrIncompatibleBatchSigners = errors.New("cannot combine single-signed and multisigned batch signers for the same account")
 
 	// sponsor
 
