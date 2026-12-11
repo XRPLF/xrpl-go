@@ -2,6 +2,7 @@
 package types
 
 import (
+	"bytes"
 	"encoding/json"
 	"math/big"
 	"strconv"
@@ -32,7 +33,8 @@ type CurrencyAmount interface {
 
 // UnmarshalCurrencyAmount parses JSON data into the appropriate CurrencyAmount implementation.
 func UnmarshalCurrencyAmount(data []byte) (CurrencyAmount, error) {
-	if len(data) == 0 {
+	data = bytes.Trim(data, " \t\r\n")
+	if len(data) == 0 || bytes.Equal(data, []byte("null")) {
 		return nil, nil
 	}
 	switch data[0] {

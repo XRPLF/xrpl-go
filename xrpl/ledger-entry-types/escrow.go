@@ -1,10 +1,6 @@
 package ledger
 
-import (
-	"encoding/json"
-
-	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
-)
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
 // Escrow represents an escrow ledger entry that holds XRP until specified conditions are met. (Added by the Escrow amendment.)
 //
@@ -93,23 +89,4 @@ type Escrow struct {
 // EntryType returns the ledger entry type for Escrow.
 func (*Escrow) EntryType() EntryType {
 	return EscrowEntry
-}
-
-// UnmarshalJSON implements custom JSON unmarshalling for Escrow.
-func (e *Escrow) UnmarshalJSON(data []byte) error {
-	type escrowFields Escrow
-	var decoded struct {
-		escrowFields
-		Amount json.RawMessage
-	}
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		return err
-	}
-	amount, err := types.UnmarshalCurrencyAmount(decoded.Amount)
-	if err != nil {
-		return err
-	}
-	decoded.escrowFields.Amount = amount
-	*e = Escrow(decoded.escrowFields)
-	return nil
 }

@@ -2,7 +2,6 @@ package transaction
 
 import (
 	"bytes"
-	"encoding/json"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -43,27 +42,6 @@ func (c *Clawback) Flatten() FlatTransaction {
 	}
 
 	return flattened
-}
-
-// UnmarshalJSON implements custom JSON unmarshalling for Clawback currency amounts.
-func (c *Clawback) UnmarshalJSON(data []byte) error {
-	type clawbackFields Clawback
-	var decoded struct {
-		clawbackFields
-		Amount json.RawMessage
-	}
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		return err
-	}
-
-	amount, err := types.UnmarshalCurrencyAmount(decoded.Amount)
-	if err != nil {
-		return err
-	}
-
-	decoded.clawbackFields.Amount = amount
-	*c = Clawback(decoded.clawbackFields)
-	return nil
 }
 
 // Validate implements the Validate method for the Clawback struct.

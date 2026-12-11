@@ -2,6 +2,7 @@ package transaction
 
 import (
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -49,7 +50,7 @@ type AMMClawback struct {
 	Asset types.IssuedCurrency
 	// Specifies the other asset in the AMM's pool. The asset can be XRP, a token,
 	// or an MPT (see: Specifying Without Amounts).
-	Asset2 types.CurrencyAmount `json:",omitempty"`
+	Asset2 ledger.Asset
 	// The maximum amount to claw back from the AMM account. The currency and issuer subfields
 	// should match the Asset subfields. If this field isn't specified, or the value subfield
 	// exceeds the holder's available tokens in the AMM, all of the holder's tokens are clawed back.
@@ -74,9 +75,7 @@ func (a *AMMClawback) Flatten() FlatTransaction {
 		flattened["Asset"] = a.Asset.Flatten()
 	}
 
-	if a.Asset2 != nil {
-		flattened["Asset2"] = a.Asset2.Flatten()
-	}
+	flattened["Asset2"] = a.Asset2.Flatten()
 
 	if a.Amount != (types.IssuedCurrencyAmount{}) {
 		flattened["Amount"] = a.Amount.Flatten()
@@ -99,6 +98,10 @@ func (a *AMMClawback) Validate() (bool, error) {
 	// Enforce that the issuer for Asset matches the Account if that is truly required.
 	if a.Asset != (types.IssuedCurrency{}) && !sameAccountAddress(a.Asset.Issuer, a.Account) {
 		return false, ErrInvalidAssetIssuer
+	}
+
+	if ok, err := IsAsset(a.Asset2); !ok {
+		return false, err
 	}
 
 	if a.Amount != (types.IssuedCurrencyAmount{}) {

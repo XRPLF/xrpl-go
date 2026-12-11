@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
@@ -124,7 +125,7 @@ func TestAMMClawbackAccountIdentity(t *testing.T) {
 				BaseTx: BaseTx{Account: pair.account, TransactionType: AMMClawbackTx, Fee: 12},
 				Holder: "rs8jBmmfpwgmrSPgwMsh7CvKRmRt1JTVSX",
 				Asset:  types.IssuedCurrency{Currency: "USD", Issuer: pair.other},
-				Asset2: types.XRPCurrencyAmount(1),
+				Asset2: ledger.Asset{Currency: "XRP"},
 			}
 			var wantErr error
 			if !pair.same {

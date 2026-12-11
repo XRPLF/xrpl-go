@@ -1,6 +1,8 @@
 // Package amm contains amm-related queries for XRPL.
 package amm
 
+//go:generate go run ../../internal/cmd/currencyamountgen -out=zz_currency_amount_unmarshal_gen.go
+
 import (
 	"encoding/json"
 
@@ -138,35 +140,6 @@ type Info struct {
 	TradingFee uint16 `json:"trading_fee"`
 	// A list of vote objects representing votes on the pool's trading fee.
 	VoteSlots []VoteSlotInfo `json:"vote_slots,omitempty"`
-}
-
-// UnmarshalJSON implements custom JSON decoding for Info to handle the polymorphic Amount and Amount2 fields.
-func (i *Info) UnmarshalJSON(data []byte) error {
-	type Alias Info
-	aux := &struct {
-		Amount  json.RawMessage `json:"amount"`
-		Amount2 json.RawMessage `json:"amount2"`
-		*Alias
-	}{
-		Alias: (*Alias)(i),
-	}
-	if err := json.Unmarshal(data, aux); err != nil {
-		return err
-	}
-	var err error
-	if aux.Amount != nil {
-		i.Amount, err = types.UnmarshalCurrencyAmount(aux.Amount)
-		if err != nil {
-			return err
-		}
-	}
-	if aux.Amount2 != nil {
-		i.Amount2, err = types.UnmarshalCurrencyAmount(aux.Amount2)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // InfoResponse is the response from the amm_info method.

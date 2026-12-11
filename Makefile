@@ -1,4 +1,4 @@
-.PHONY: workspace lint lint-fix lint-confidential
+.PHONY: workspace lint lint-fix lint-confidential generate
 .PHONY: test-all test-binary-codec test-address-codec test-keypairs test-xrpl test-ci
 .PHONY: run-localnet run-localnet-linux/amd64 run-localnet-linux/arm64 stop-localnet integration-localnet
 .PHONY: test-integration-localnet test-integration-localnet-ci test-integration-devnet test-integration-testnet
@@ -219,6 +219,15 @@ test-confidential-nocgo:
 
 update-mpt-crypto:
 	@bash confidential/deps/update.sh
+
+################################################################################
+############################# CODE GENERATION ##################################
+################################################################################
+
+generate:
+	@echo "Generating Go code..."
+	@GOWORK=off go generate ./xrpl/transaction ./xrpl/ledger-entry-types ./xrpl/queries/amm
+	@echo "Code generation complete!"
 
 ################################################################################
 ######################### PROTOCOL DEFINITIONS #################################
