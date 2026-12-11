@@ -204,10 +204,10 @@ func IsPath(path []PathStep) (bool, error) {
 	for i := range path {
 		step := &path[i]
 		if prevWasMPT && !step.canFollowMPT() {
-			return false, ErrInvalidPathStepCombination
+			return false, fmt.Errorf("path step %d: %w", i, ErrInvalidPathStepCombination)
 		}
 		if err := step.validate(); err != nil {
-			return false, err
+			return false, fmt.Errorf("path step %d: %w", i, err)
 		}
 		prevWasMPT = step.MPTIssuanceID != ""
 	}

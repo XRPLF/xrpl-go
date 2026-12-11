@@ -2,6 +2,7 @@ package transaction
 
 import (
 	"bytes"
+	"fmt"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/xrpl/currency"
@@ -98,13 +99,19 @@ func (p *PathStep) validate() error {
 
 func (p *PathStep) validateMPT() error {
 	issuerID, ok := mptIssuerAccountID(p.MPTIssuanceID)
-	if !ok || addresscodec.IsZeroAccountID(issuerID) {
-		return ErrInvalidPathStepCombination
+	if !ok {
+		return fmt.Errorf("%w: invalid MPT issuance ID", ErrInvalidPathStepCombination)
+	}
+	if addresscodec.IsZeroAccountID(issuerID) {
+		return fmt.Errorf("%w: MPT issuance ID has zero issuer", ErrInvalidPathStepCombination)
 	}
 	if p.Issuer != "" {
 		_, classicIssuerID, err := addresscodec.DecodeClassicAddressToAccountID(p.Issuer.String())
-		if err != nil || !bytes.Equal(issuerID, classicIssuerID) {
-			return ErrInvalidPathStepCombination
+		if err != nil {
+			return fmt.Errorf("%w: invalid MPT step issuer: %w", ErrInvalidPathStepCombination, err)
+		}
+		if !bytes.Equal(issuerID, classicIssuerID) {
+			return fmt.Errorf("%w: MPT step issuer does not match embedded issuer", ErrInvalidPathStepCombination)
 		}
 	}
 	return nil

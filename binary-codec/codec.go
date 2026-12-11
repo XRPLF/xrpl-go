@@ -22,7 +22,7 @@ const (
 	sponsorSigPrefix           = "53504E00"
 	sponsorMultiSigPrefix      = "53504D00"
 	txMultiSigPrefix           = "534D5400"
-	paymentChannelClaimPrefix  = "434C4D00"
+	paymentChannelClaimPrefix  = "CLM\x00" // 0x434C4D00
 	txSigPrefix                = "53545800"
 	batchPrefix                = "42434800"
 	unlModifyTransactionType   = "UNLModify"
@@ -178,10 +178,12 @@ func EncodeForSigningClaim(json map[string]any) (string, error) {
 		return "", err
 	}
 
-	var amount [8]byte
-	binary.BigEndian.PutUint64(amount[:], drops)
+	var payload [44]byte
+	copy(payload[0:4], paymentChannelClaimPrefix)
+	copy(payload[4:36], channel)
+	binary.BigEndian.PutUint64(payload[36:44], drops)
 
-	return strings.ToUpper(paymentChannelClaimPrefix + hex.EncodeToString(channel) + hex.EncodeToString(amount[:])), nil
+	return hexutil.EncodeToUpperHex(payload[:]), nil
 }
 
 func parseSigningClaimAmount(value any) (uint64, error) {

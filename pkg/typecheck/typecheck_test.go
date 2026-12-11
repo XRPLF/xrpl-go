@@ -1044,9 +1044,11 @@ func TestToUint64(t *testing.T) {
 		{"negative int64", int64(-1)},
 		{"fractional float32", float32(1.5)},
 		{"negative float32", float32(-1)},
+		{"negative zero float32", float32(math.Copysign(0, -1))},
 		{"float32 above max safe int", float32(1 << 24)},
 		{"fractional float64", 1.5},
 		{"negative float64", float64(-2)},
+		{"negative zero float64", math.Copysign(0, -1)},
 		{"float64 above max safe int", float64(1 << 53)},
 		{"float64 2^64", math.Pow(2, 64)},
 		{"NaN", math.NaN()},
@@ -1103,11 +1105,15 @@ func TestParseDecimalUint64(t *testing.T) {
 	}{
 		{"empty", ""},
 		{"negative", "-1"},
+		{"negative zero", "-0"},
 		{"leading plus", "+1"},
+		{"underscore separator", "1_0"},
+		{"hex prefix", "0x1"},
 		{"whitespace", " 100"},
 		{"fractional", "1.5"},
 		{"exponent", "1e6"},
 		{"above max uint64", "18446744073709551616"},
+		{"non-ASCII digit", "١٢٣"},
 		{"non-digits", "abc"},
 	}
 	for _, tt := range failTests {

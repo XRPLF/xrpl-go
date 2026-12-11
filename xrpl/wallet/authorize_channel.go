@@ -34,7 +34,11 @@ func AuthorizeChannel(channelID, amount string, wallet Wallet) (string, error) {
 // against the channel ID, amount in drops, and hex-encoded public key
 // (Ed25519 or compressed secp256k1).
 //
-// amount must be a whole number of drops between 0 and currency.MaxNativeDrops inclusive.
+// Unlike xrpl.js's verifyPaymentChannelClaim (which takes XRP), amount is in drops
+// to match AuthorizeChannel and xrpld's channel_verify. amount must be a whole number
+// of drops between 0 and currency.MaxNativeDrops inclusive; unlike xrpld's
+// channel_verify (which accepts any uint64 and returns false on mismatch), values
+// above currency.MaxNativeDrops return ErrInvalidPaymentChannelClaimAmount.
 // Returns (true, nil) when the signature is valid, (false, nil) when a non-empty hex
 // signature fails signature decoding or cryptographic verification (matching xrpld's
 // channel_verify), or (false, err) when channelID, amount, signature hex, or publicKey
@@ -59,9 +63,13 @@ func encodePaymentChannelClaim(channelID, amount string) ([]byte, error) {
 		"Amount":  amount,
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("encode payment channel claim: %w", err)
 	}
-	return hex.DecodeString(encodedData)
+	payload, err := hex.DecodeString(encodedData)
+	if err != nil {
+		return nil, fmt.Errorf("decode payment channel claim: %w", err)
+	}
+	return payload, nil
 }
 
 func validateClaimAmountDrops(amount string) error {

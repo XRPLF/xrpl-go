@@ -918,11 +918,29 @@ func TestIsPath(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if ok, err := IsPath(tt.input); ok != tt.expected {
-				t.Errorf("Expected IsPath to return %v, but got %v with error: %v", tt.expected, ok, err)
+			ok, err := IsPath(tt.input)
+			require.Equal(t, tt.expected, ok, "unexpected IsPath result: err=%v", err)
+			if !tt.expected {
+				require.ErrorIs(t, err, ErrInvalidPathStepCombination)
+			} else {
+				require.NoError(t, err)
 			}
 		})
 	}
+
+	t.Run("error context includes failing step index and wrapped classic address error", func(t *testing.T) {
+		ok, err := IsPath([]PathStep{
+			{Account: "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW"},
+			{
+				MPTIssuanceID: "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+				Issuer:        types.Address(taggedIssuerXAddr),
+			},
+		})
+		require.False(t, ok)
+		require.ErrorIs(t, err, ErrInvalidPathStepCombination)
+		require.ErrorIs(t, err, addresscodec.ErrInvalidClassicAddress)
+		require.ErrorContains(t, err, "path step 1")
+	})
 }
 
 func TestIsPaths(t *testing.T) {

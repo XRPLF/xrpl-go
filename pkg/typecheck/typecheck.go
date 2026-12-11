@@ -190,10 +190,10 @@ func int64ToUint64(v int64) (uint64, bool) {
 }
 
 func floatToUint64(v, maxSafe float64) (uint64, bool) {
-	if math.IsNaN(v) || math.IsInf(v, 0) || v != math.Trunc(v) {
+	if math.IsNaN(v) || math.IsInf(v, 0) || math.Signbit(v) || v != math.Trunc(v) {
 		return 0, false
 	}
-	if v < 0 || v > maxSafe {
+	if v > maxSafe {
 		return 0, false
 	}
 	return uint64(v), true
@@ -203,14 +203,6 @@ func floatToUint64(v, maxSafe float64) (uint64, bool) {
 // into a uint64. Signs, whitespace, fractional parts, exponents, and values
 // exceeding math.MaxUint64 return (0, false).
 func ParseDecimalUint64(s string) (uint64, bool) {
-	if s == "" {
-		return 0, false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return 0, false
-		}
-	}
 	parsed, err := strconv.ParseUint(s, 10, 64)
 	if err != nil {
 		return 0, false

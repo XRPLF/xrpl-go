@@ -141,9 +141,13 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Updated `github.com/gorilla/websocket` to the fixed revision for [GO-2026-6278](https://pkg.go.dev/vuln/GO-2026-6278).
 - Upgraded `golang.org/x/crypto` from v0.54.0 to v0.56.0 to include upstream security fixes (GO-2026-6303, GO-2026-6354, GO-2026-6355).
 
-#### keypairs, pkg/crypto
+#### keypairs
 
-- Fixed `ED25519CryptoAlgorithm.Validate` and `keypairs.Validate` (and callers such as `xrpl.Multisign`) to reject weak Ed25519 public keys (small-order points and non-canonical y-coordinates, returning `keypairs.ErrInvalidPublicKeyFormat` from `keypairs.Validate`), matching xrpld's `isWeakEd25519Key` check.
+- Fixed `keypairs.Validate` (and callers such as `xrpl.Multisign`) to reject weak Ed25519 public keys (small-order points and non-canonical y-coordinates) with `ErrInvalidPublicKeyFormat`, matching xrpld's `isWeakEd25519Key` check.
+
+#### pkg/crypto
+
+- Fixed `ED25519CryptoAlgorithm.Validate` to reject weak Ed25519 public keys (small-order points and non-canonical y-coordinates), matching xrpld's `isWeakEd25519Key` check.
 
 #### xrpl/rpc
 
@@ -159,7 +163,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/wallet
 
-- Fixed `AuthorizeChannel` to sign payment channel claims in `[2^56, currency.MaxNativeDrops]` drops accurately (removing the prior `0x40` prefix-mask corruption) while retaining the `[0, currency.MaxNativeDrops]` (`0` to `100000000000000000` drops) cap with `ErrInvalidPaymentChannelClaimAmount` after `EncodeForSigningClaim` widened to full `uint64`.
+- Fixed `AuthorizeChannel` to sign payment channel claims in `[2^56, currency.MaxNativeDrops]` drops accurately (removing the prior `0x40` prefix-mask corruption) while enforcing the `[0, currency.MaxNativeDrops]` (`0` to `100000000000000000` drops) cap with `ErrInvalidPaymentChannelClaimAmount`.
 
 #### xrpl/websocket
 

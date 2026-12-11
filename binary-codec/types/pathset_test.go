@@ -292,12 +292,19 @@ func TestPathSet_ToJson(t *testing.T) {
 			name: "fail - binary parser read byte",
 			malleate: func(t *testing.T) interfaces.BinaryParser {
 				parser := testutil.NewMockBinaryParser(gomock.NewController(t))
-				parser.EXPECT().HasMore().AnyTimes().Return(true)
-				parser.EXPECT().Peek().AnyTimes().Return(uint8(pathSeparatorByte), nil)
+				parser.EXPECT().HasMore().Return(true)
+				parser.EXPECT().Peek().Return(uint8(typeAccount), nil)
 				parser.EXPECT().ReadByte().Return(uint8(0), errors.New("read byte error"))
 				return parser
 			},
 			err: errors.New("read byte error"),
+		},
+		{
+			name: "fail - empty input",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				return serdes.NewBinaryParser([]byte{}, definitions.Get())
+			},
+			err: ErrInvalidPathSet,
 		},
 		{
 			name: "pass - valid MPT path hop",
@@ -684,6 +691,8 @@ func TestParsePathStep(t *testing.T) {
 				"account":  "rDTXLQ7ZKZVKz33zJbHjgVShjsBnqMBhmN",
 				"currency": "USD",
 				"issuer":   "r3Y6vCE8XqfZmYBRngy22uFYkmz3y9eCRA",
+				"type":     49,
+				"type_hex": "0000000000000031",
 			},
 			expectedErr: nil,
 		},
@@ -727,12 +736,20 @@ func TestParsePath(t *testing.T) {
 			malleate: func(t *testing.T) interfaces.BinaryParser {
 				parser := testutil.NewMockBinaryParser(gomock.NewController(t))
 				parser.EXPECT().HasMore().Return(true)
-				parser.EXPECT().Peek().Return(uint8(pathSeparatorByte), nil)
+				parser.EXPECT().Peek().Return(uint8(typeAccount), nil)
 				parser.EXPECT().ReadByte().Return(uint8(0), errors.New("read byte error"))
 				return parser
 			},
 			expected:    nil,
 			expectedErr: errors.New("read byte error"),
+		},
+		{
+			name: "fail - empty path before separator",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				return serdes.NewBinaryParser([]byte{pathSeparatorByte}, definitions.Get())
+			},
+			expected:    nil,
+			expectedErr: ErrInvalidPathSet,
 		},
 		{
 			name: "pass - successfully parse path",
@@ -744,6 +761,8 @@ func TestParsePath(t *testing.T) {
 					"account":  "rDTXLQ7ZKZVKz33zJbHjgVShjsBnqMBhmN",
 					"currency": "USD",
 					"issuer":   "r3Y6vCE8XqfZmYBRngy22uFYkmz3y9eCRA",
+					"type":     49,
+					"type_hex": "0000000000000031",
 				},
 			},
 		},
@@ -752,10 +771,12 @@ func TestParsePath(t *testing.T) {
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			p := tc.malleate(t)
-			got, _, err := parsePathWithSeparator(p)
+			got, err := parsePath(p)
 			if tc.expectedErr != nil {
 				require.Error(t, err)
-				require.Equal(t, tc.expectedErr, err)
+				if !errors.Is(err, tc.expectedErr) {
+					require.Equal(t, tc.expectedErr, err)
+				}
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, tc.expected, got)

@@ -26,6 +26,7 @@ func TestAuthorizeChannel(t *testing.T) {
 		amount      string
 		expectedSig string
 		expectError bool
+		expectedErr error
 	}{
 		{
 			name:        "pass - succeeds with secp256k1 seed",
@@ -74,6 +75,7 @@ func TestAuthorizeChannel(t *testing.T) {
 			amount:      "100000000000000001",
 			expectedSig: "",
 			expectError: true,
+			expectedErr: ErrInvalidPaymentChannelClaimAmount,
 		},
 		{
 			name:        "fail - exceeds uint64 max",
@@ -82,6 +84,7 @@ func TestAuthorizeChannel(t *testing.T) {
 			amount:      "18446744073709551616",
 			expectedSig: "",
 			expectError: true,
+			expectedErr: ErrInvalidPaymentChannelClaimAmount,
 		},
 		{
 			name:        "fail - negative amount",
@@ -90,6 +93,7 @@ func TestAuthorizeChannel(t *testing.T) {
 			amount:      "-1",
 			expectedSig: "",
 			expectError: true,
+			expectedErr: ErrInvalidPaymentChannelClaimAmount,
 		},
 		{
 			name:        "fail - decimal amount",
@@ -98,6 +102,7 @@ func TestAuthorizeChannel(t *testing.T) {
 			amount:      "1.5",
 			expectedSig: "",
 			expectError: true,
+			expectedErr: ErrInvalidPaymentChannelClaimAmount,
 		},
 		{
 			name:        "fail - leading plus",
@@ -106,6 +111,7 @@ func TestAuthorizeChannel(t *testing.T) {
 			amount:      "+1000",
 			expectedSig: "",
 			expectError: true,
+			expectedErr: ErrInvalidPaymentChannelClaimAmount,
 		},
 		{
 			name:        "fail - scientific notation",
@@ -114,6 +120,7 @@ func TestAuthorizeChannel(t *testing.T) {
 			amount:      "1e6",
 			expectedSig: "",
 			expectError: true,
+			expectedErr: ErrInvalidPaymentChannelClaimAmount,
 		},
 		{
 			name:        "fail - fails with invalid channel ID format",
@@ -130,6 +137,7 @@ func TestAuthorizeChannel(t *testing.T) {
 			amount:      "invalid-amount",
 			expectedSig: "",
 			expectError: true,
+			expectedErr: ErrInvalidPaymentChannelClaimAmount,
 		},
 		{
 			name:        "fail - empty channel ID",
@@ -146,6 +154,7 @@ func TestAuthorizeChannel(t *testing.T) {
 			amount:      "",
 			expectedSig: "",
 			expectError: true,
+			expectedErr: ErrInvalidPaymentChannelClaimAmount,
 		},
 		{
 			name:        "fail - channel ID too short",
@@ -178,6 +187,9 @@ func TestAuthorizeChannel(t *testing.T) {
 			signature, err := AuthorizeChannel(tt.channelID, tt.amount, tt.wallet)
 			if tt.expectError {
 				require.Error(t, err)
+				if tt.expectedErr != nil {
+					require.ErrorIs(t, err, tt.expectedErr)
+				}
 				require.Empty(t, signature)
 			} else {
 				require.NoError(t, err)
@@ -440,7 +452,7 @@ func TestVerifyPaymentChannelClaim(t *testing.T) {
 
 	t.Run("error - invalid channel ID", func(t *testing.T) {
 		ok, err := VerifyPaymentChannelClaim("invalid-id", "1000000", secpSig, secpWallet.PublicKey)
-		require.Error(t, err)
+		require.ErrorContains(t, err, "encode payment channel claim")
 		require.False(t, ok)
 	})
 }
