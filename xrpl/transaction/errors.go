@@ -748,6 +748,13 @@ var (
 	ErrConfidentialSendInvalidCommitment = errors.New("confidential MPT send: commitments must be valid 33-byte compressed secp256k1 points")
 	// ErrConfidentialSendInvalidProof is returned when ZKProof does not match the required send proof length.
 	ErrConfidentialSendInvalidProof = errors.New("confidential MPT send: ZKProof must be 1892 hex characters (946-byte proof bundle)")
+
+	// NFT utilities
+
+	// ErrInvalidNFTokenMintMeta is returned when metadata passed to GetNFTokenID is nil, invalid, or lacks AffectedNodes.
+	ErrInvalidNFTokenMintMeta = errors.New("nftoken: metadata must contain AffectedNodes from an NFTokenMint transaction")
+	// ErrNFTokenIDNotFound is returned when no newly minted NFTokenID is found in transaction metadata.
+	ErrNFTokenIDNotFound = errors.New("nftoken: minted NFTokenID not found in transaction metadata")
 )
 
 // ErrAMMTradingFeeTooHigh is returned when the AMM trading fee exceeds the maximum allowed.

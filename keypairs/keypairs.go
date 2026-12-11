@@ -82,6 +82,23 @@ func DeriveClassicAddress(pubKey string) (string, error) {
 	return addresscodec.EncodeAccountIDToClassicAddress(accountID)
 }
 
+// DeriveXAddress derives an X-Address from a supported public key format, optional destination tag,
+// and network flag. When tag is nil, no destination tag is encoded in the X-Address.
+func DeriveXAddress(pubKey string, tag *uint32, isTestnet bool) (string, error) {
+	classicAddress, err := DeriveClassicAddress(pubKey)
+	if err != nil {
+		return "", err
+	}
+
+	var tagValue uint32
+	hasTag := tag != nil
+	if hasTag {
+		tagValue = *tag
+	}
+
+	return addresscodec.ClassicAddressToXAddress(classicAddress, tagValue, hasTag, isTestnet)
+}
+
 // DeriveNodeAddress derives a node address from a given public key.
 // The public key has to be encoded using the addresscodec package. Otherwise, it returns an error.
 func DeriveNodeAddress(pubKey string, alg interfaces.NodeDerivationCryptoAlg) (string, error) {

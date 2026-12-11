@@ -42,7 +42,7 @@ func (s *BinarySerializer) WriteFieldAndValue(fi definitions.FieldInstance, valu
 	s.put(h)
 
 	if fi.IsVLEncoded {
-		vl, err := encodeVariableLength(len(value))
+		vl, err := EncodeVariableLength(len(value))
 		if err != nil {
 			return err
 		}
@@ -57,7 +57,12 @@ func (s *BinarySerializer) WriteFieldAndValue(fi definitions.FieldInstance, valu
 	return nil
 }
 
-func encodeVariableLength(length int) ([]byte, error) {
+// EncodeVariableLength encodes length into the 1-to-3-byte XRPL variable-length prefix.
+// It returns ErrLengthPrefixTooLong when length is negative or exceeds 918744 bytes.
+func EncodeVariableLength(length int) ([]byte, error) {
+	if length < 0 {
+		return nil, ErrLengthPrefixTooLong
+	}
 	//nolint:gosec // G115: length is bounds-checked in each branch before conversion
 	if length <= 192 {
 		return []byte{byte(length)}, nil

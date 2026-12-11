@@ -21,6 +21,7 @@ type Definitions struct {
 	Types                  map[string]int32
 	LedgerEntryTypes       map[string]int32
 	Fields                 fieldInstanceMap
+	TransactionFlags       map[string]map[string]uint32
 	TransactionResults     map[string]int32
 	TransactionTypes       map[string]int32
 	FieldIDNameMap         map[FieldHeader]string
@@ -34,11 +35,12 @@ func Get() *Definitions {
 }
 
 type definitionsDoc struct {
-	Types              map[string]int32 `json:"TYPES"`
-	LedgerEntryTypes   map[string]int32 `json:"LEDGER_ENTRY_TYPES"`
-	Fields             fieldInstanceMap `json:"FIELDS"`
-	TransactionResults map[string]int32 `json:"TRANSACTION_RESULTS"`
-	TransactionTypes   map[string]int32 `json:"TRANSACTION_TYPES"`
+	Types              map[string]int32             `json:"TYPES"`
+	LedgerEntryTypes   map[string]int32             `json:"LEDGER_ENTRY_TYPES"`
+	Fields             fieldInstanceMap             `json:"FIELDS"`
+	TransactionFlags   map[string]map[string]uint32 `json:"TRANSACTION_FLAGS"`
+	TransactionResults map[string]int32             `json:"TRANSACTION_RESULTS"`
+	TransactionTypes   map[string]int32             `json:"TRANSACTION_TYPES"`
 }
 
 // Loads JSON from the definitions file and converts it to a preferred format.
@@ -59,6 +61,7 @@ func loadDefinitions() {
 		Types:              data.Types,
 		Fields:             data.Fields,
 		LedgerEntryTypes:   data.LedgerEntryTypes,
+		TransactionFlags:   data.TransactionFlags,
 		TransactionResults: data.TransactionResults,
 		TransactionTypes:   data.TransactionTypes,
 	}

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -300,9 +299,7 @@ func deserializeCurrencyCode(data []byte) (string, error) {
 		return "", errInvalidCurrencyCode
 	}
 	iso := strings.ToUpper(string(data[12:15]))
-	ok, _ := regexp.MatchString(IOUCodeRegex, iso)
-
-	if !ok {
+	if !isValidStandardCurrencyCode([]byte(iso)) {
 		return hexutil.EncodeToUpperHex(data), nil
 	}
 	return iso, nil
@@ -512,9 +509,9 @@ func SerializeIssuedCurrencyValue(value string) ([]byte, error) {
 	return serialReturn, nil
 }
 
-// serializeIssuedCurrencyCode serializes an issued currency code to its bytes representation.
-// The currency code can be 3 allowed string characters, or 20 bytes of hex.
-func serializeIssuedCurrencyCode(currency string) ([]byte, error) {
+// EncodeIssuedCurrencyCode serializes an issued currency code to its 20-byte XRPL representation.
+// The currency code can be 3 allowed standard ASCII characters or 40 hex characters (optionally prefixed with "0x").
+func EncodeIssuedCurrencyCode(currency string) ([]byte, error) {
 	currency = strings.TrimPrefix(currency, "0x")                                    // remove the 0x prefix if it exists
 	if currency == "XRP" || currency == "0000000000000000000000005852500000000000" { // if the currency code is uppercase XRP, return an error
 		return nil, &InvalidCodeError{Disallowed: "XRP uppercase"}
@@ -536,31 +533,42 @@ func serializeIssuedCurrencyCodeHex(currency string) ([]byte, error) {
 		return nil, err
 	}
 
-	if bytes.HasPrefix(decodedHex, []byte{0x00}) {
-
+	if isISOCurrencyCodeLayout(decodedHex) {
 		if bytes.Equal(decodedHex[12:15], []byte{0x00, 0x00, 0x00}) {
-			return make([]byte, 20), nil
+			return decodedHex, nil
 		}
 
-		if containsInvalidIOUCodeCharactersHex(decodedHex[12:15]) {
+		if !isValidStandardCurrencyCode(decodedHex[12:15]) {
 			return nil, errInvalidCurrencyCode
 		}
-		return decodedHex, nil
-
 	}
 	return decodedHex, nil
 }
 
-func serializeIssuedCurrencyCodeChars(currency string) ([]byte, error) {
-	r := regexp.MustCompile(IOUCodeRegex) // regex to check if the currency code is valid
-	m := r.FindAllString(currency, -1)
+func isISOCurrencyCodeLayout(currencyBytes []byte) bool {
+	if len(currencyBytes) != 20 {
+		return false
+	}
+	for i := range 12 {
+		if currencyBytes[i] != 0x00 {
+			return false
+		}
+	}
+	for i := 15; i < 20; i++ {
+		if currencyBytes[i] != 0x00 {
+			return false
+		}
+	}
+	return true
+}
 
-	if len(m) != 1 {
+func serializeIssuedCurrencyCodeChars(currency string) ([]byte, error) {
+	if !isValidStandardCurrencyCode([]byte(currency)) {
 		return nil, errInvalidCurrencyCode
 	}
 
 	currencyBytes := make([]byte, 20)
-	copy(currencyBytes[12:], []byte(currency))
+	copy(currencyBytes[12:], currency)
 	return currencyBytes, nil
 }
 
@@ -593,7 +601,7 @@ func serializeIssuedCurrencyAmount(value, currency, issuer string) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
-	currencyBytes, err := serializeIssuedCurrencyCode(currency) // serialize the currency code
+	currencyBytes, err := EncodeIssuedCurrencyCode(currency) // serialize the currency code
 	if err != nil {
 		return nil, err
 	}
@@ -675,11 +683,19 @@ func isPositive(value byte) bool {
 	return x
 }
 
-func containsInvalidIOUCodeCharactersHex(currency []byte) bool {
-	r := regexp.MustCompile(IOUCodeRegex) // regex to check if the currency code is valid
-	m := r.FindAll(currency, -1)
+// standardCurrencyChars matches xrpld's kIsoCharSet in src/libxrpl/protocol/UintTypes.cpp.
+const standardCurrencyChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<>(){}[]|?!@#$%^&*"
 
-	return len(m) != 1
+func isValidStandardCurrencyCode(currency []byte) bool {
+	if len(currency) != 3 {
+		return false
+	}
+	for _, b := range currency {
+		if strings.IndexByte(standardCurrencyChars, b) < 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // valueToString converts various JSON‐style value types into their string form.

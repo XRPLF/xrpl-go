@@ -3,12 +3,32 @@ package hash
 import (
 	"encoding/binary"
 	"encoding/hex"
+	"fmt"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
+
+// TxSigning computes the single-signing digest (SHA-512Half of 'STX\0' + signing fields)
+// for a transaction map and returns it as an uppercase hexadecimal string.
+//
+// Non-signing fields such as TxnSignature and Signers are excluded automatically.
+// This digest applies to secp256k1 single-signing; Ed25519 signs the unhashed prefixed
+// payload returned by binarycodec.EncodeForSigning.
+// To compute a signed transaction ID ('TXN\0'), use SignTx or SignTxBlob instead.
+func TxSigning(tx map[string]any) (string, error) {
+	encodedHex, err := binarycodec.EncodeForSigning(tx)
+	if err != nil {
+		return "", err
+	}
+	payload, err := hex.DecodeString(encodedHex)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrInvalidHex, err)
+	}
+	return EncodeToHashString(payload), nil
+}
 
 // SignTxBlob hashes a signed or pseudo-transaction blob.
 // It returns an error if the transaction blob is invalid.
@@ -32,28 +52,32 @@ func SignTx(tx map[string]any) (string, error) {
 		return "", err
 	}
 
-	txBlob, err := binarycodec.Encode(tx)
+	txBytes, err := binarycodec.EncodeBytes(tx)
 	if err != nil {
 		return "", err
 	}
 
-	return encodeSignedTxBlob(txBlob)
+	return encodePrefixedBytes(TransactionPrefix, txBytes), nil
 }
 
 func encodeSignedTxBlob(txBlob string) (string, error) {
-	// Create a byte slice with the correct capacity
-	payload := make([]byte, 4+len(txBlob)/2)
-
-	// Convert TRANSACTION_PREFIX to big-endian bytes
-	binary.BigEndian.PutUint32(payload[:4], TransactionPrefix)
-
-	// Decode the txBlob into the rest of the payload
-	_, err := hex.Decode(payload[4:], []byte(txBlob))
-	if err != nil {
-		return "", err
+	if len(txBlob)%2 != 0 {
+		return "", fmt.Errorf("%w: %w", ErrInvalidHex, hex.ErrLength)
 	}
-
+	payload := make([]byte, 4+hex.DecodedLen(len(txBlob)))
+	binary.BigEndian.PutUint32(payload[:4], TransactionPrefix)
+	if _, err := hex.Decode(payload[4:], []byte(txBlob)); err != nil {
+		return "", fmt.Errorf("%w: %w", ErrInvalidHex, err)
+	}
 	return EncodeToHashString(payload), nil
+}
+
+func encodePrefixedBytes(prefix uint32, blobBytes []byte) string {
+	payload := make([]byte, 4+len(blobBytes))
+	binary.BigEndian.PutUint32(payload[:4], prefix)
+	copy(payload[4:], blobBytes)
+
+	return EncodeToHashString(payload)
 }
 
 func validateHashableTransactionForm(tx map[string]any) error {

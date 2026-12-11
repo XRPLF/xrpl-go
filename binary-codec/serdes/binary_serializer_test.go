@@ -94,9 +94,9 @@ func TestBinarySerializer_EncodeVariableLength(t *testing.T) {
 			s := strings.Repeat("A2", tc.len)
 			b, _ := hex.DecodeString(s)
 			require.Len(t, b, tc.len)
-			actual, err := encodeVariableLength(len(b))
+			actual, err := EncodeVariableLength(len(b))
 			if tc.expectedErr != nil {
-				require.Error(t, err, tc.expectedErr.Error())
+				require.ErrorIs(t, err, tc.expectedErr)
 				require.Nil(t, actual)
 			} else {
 				require.NoError(t, err)
@@ -104,13 +104,19 @@ func TestBinarySerializer_EncodeVariableLength(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("negative length returns error", func(t *testing.T) {
+		actual, err := EncodeVariableLength(-1)
+		require.ErrorIs(t, err, ErrLengthPrefixTooLong)
+		require.Nil(t, actual)
+	})
 }
 
 func TestBinarySerializer_VariableLength_RoundTrip(t *testing.T) {
 	lengths := []int{0, 192, 193, 12480, 12481, 918744}
 	for _, length := range lengths {
 		t.Run(fmt.Sprintf("length %d", length), func(t *testing.T) {
-			prefix, err := encodeVariableLength(length)
+			prefix, err := EncodeVariableLength(length)
 			require.NoError(t, err)
 
 			parser := NewBinaryParser(prefix, definitions.Get())
