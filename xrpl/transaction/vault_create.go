@@ -88,7 +88,7 @@ func (tx *VaultCreate) Flatten() FlatTransaction {
 		flattened["Asset"] = tx.Asset.Flatten()
 	}
 
-	if tx.Data != nil && *tx.Data != "" {
+	if tx.Data != nil {
 		flattened["Data"] = tx.Data.Value()
 	}
 
@@ -139,10 +139,14 @@ func (tx *VaultCreate) Validate() (bool, error) {
 		return false, err
 	}
 
-	if tx.Data != nil && *tx.Data != "" {
-		if !typecheck.IsHexBlob(tx.Data.Value()) || !ValidateHexMetadata(tx.Data.Value(), VaultCreateMaxDataLength) {
+	if tx.Data != nil {
+		if !typecheck.IsHexBlob(tx.Data.Value()) || len(tx.Data.Value()) > VaultCreateMaxDataLength {
 			return false, ErrVaultCreateDataInvalid
 		}
+	}
+
+	if tx.WithdrawalPolicy != nil && *tx.WithdrawalPolicy != types.VaultStrategyFirstComeFirstServe {
+		return false, ErrVaultCreateWithdrawalPolicyInvalid
 	}
 
 	if tx.AssetsMaximum != nil && *tx.AssetsMaximum != "" && !typecheck.IsXRPLNumber(tx.AssetsMaximum.String()) {

@@ -9,8 +9,10 @@ import (
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/keypairs"
+	"github.com/XRPLF/xrpl-go/xrpl"
 	"github.com/XRPLF/xrpl-go/xrpl/hash"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -42,6 +44,36 @@ func buildBrokerSignedLoanSet(t *testing.T) transaction.FlatTransaction {
 	require.NoError(t, err)
 
 	decoded, err := binarycodec.Decode(blob)
+	require.NoError(t, err)
+	return transaction.FlatTransaction(decoded)
+}
+
+// buildMultisignedBrokerLoanSet returns a LoanSet already multisigned by two broker signers.
+func buildMultisignedBrokerLoanSet(t *testing.T) transaction.FlatTransaction {
+	t.Helper()
+	signer1, err := FromSeed(brokerSeed, "")
+	require.NoError(t, err)
+	signer2, err := FromSeed(counterpartySecp256k1Seed, "")
+	require.NoError(t, err)
+
+	base := map[string]any{
+		"TransactionType":    "LoanSet",
+		"Account":            "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+		"LoanBrokerID":       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+		"PrincipalRequested": "5000000",
+		"Fee":                "480",
+		"Sequence":           uint32(1),
+	}
+
+	blob1, _, err := signer1.Multisign(maps.Clone(base))
+	require.NoError(t, err)
+	blob2, _, err := signer2.Multisign(maps.Clone(base))
+	require.NoError(t, err)
+
+	combinedBlob, err := xrpl.Multisign(blob1, blob2)
+	require.NoError(t, err)
+
+	decoded, err := binarycodec.Decode(combinedBlob)
 	require.NoError(t, err)
 	return transaction.FlatTransaction(decoded)
 }
@@ -160,6 +192,58 @@ func TestSignLoanSetByCounterparty(t *testing.T) {
 			},
 			err: ErrBrokerMustSignFirst,
 		},
+		{
+			name: "fail - broker has empty SigningPubKey and no Signers",
+			tx: transaction.FlatTransaction{
+				"TransactionType": "LoanSet",
+				"SigningPubKey":   "",
+			},
+			err: ErrBrokerMustSignFirst,
+		},
+		{
+			name: "fail - broker has empty Signers",
+			tx: transaction.FlatTransaction{
+				"TransactionType": "LoanSet",
+				"SigningPubKey":   "",
+				"Signers":         []any{},
+			},
+			err: ErrBrokerMustSignFirst,
+		},
+		{
+			name: "fail - broker multisign missing empty SigningPubKey",
+			tx: transaction.FlatTransaction{
+				"TransactionType": "LoanSet",
+				"Signers": []any{map[string]any{"Signer": map[string]any{
+					"Account":       "rPZsMhM7jNaixFiiipWUuDPifUXCVNYfb6",
+					"SigningPubKey": "DEADBEEF",
+					"TxnSignature":  "AABBCC",
+				}}},
+			},
+			err: ErrBrokerMustSignFirst,
+		},
+		{
+			name: "fail - broker mixes TxnSignature and Signers",
+			tx: transaction.FlatTransaction{
+				"TransactionType": "LoanSet",
+				"SigningPubKey":   "",
+				"TxnSignature":    "AABBCC",
+				"Signers": []any{map[string]any{"Signer": map[string]any{
+					"Account":       "rPZsMhM7jNaixFiiipWUuDPifUXCVNYfb6",
+					"SigningPubKey": "DEADBEEF",
+					"TxnSignature":  "AABBCC",
+				}}},
+			},
+			err: ErrBrokerMustSignFirst,
+		},
+		{
+			name: "fail - inner Batch LoanSet is not first-party signed",
+			tx: transaction.FlatTransaction{
+				"TransactionType": "LoanSet",
+				"Flags":           uint32(types.TfInnerBatchTxn),
+				"SigningPubKey":   "",
+			},
+			err: ErrBrokerMustSignFirst,
+		},
 	}
 
 	for _, tt := range errorTests {
@@ -168,6 +252,72 @@ func TestSignLoanSetByCounterparty(t *testing.T) {
 			assert.ErrorIs(t, err, tt.err)
 		})
 	}
+
+	t.Run("fail - nil transaction pointer", func(t *testing.T) {
+		_, _, err := SignLoanSetByCounterparty(counterparty, nil, nil)
+		assert.ErrorIs(t, err, ErrNilTransaction)
+	})
+}
+
+func TestSignLoanSetByCounterpartyWithMultisignedAccount(t *testing.T) {
+	cp1, err := FromSeed(counterpartySeed, "")
+	require.NoError(t, err)
+	cp2, err := FromSeed(counterparty2Seed, "")
+	require.NoError(t, err)
+
+	multisignedBrokerTx := buildMultisignedBrokerLoanSet(t)
+	expectedAccountSigners := multisignedBrokerTx["Signers"]
+
+	t.Run("pass - single-sign counterparty on multisigned Account", func(t *testing.T) {
+		flat := maps.Clone(multisignedBrokerTx)
+		blob, txHash, err := SignLoanSetByCounterparty(cp1, &flat, nil)
+		require.NoError(t, err)
+
+		signingPubKey, ok := flat["SigningPubKey"].(string)
+		require.True(t, ok)
+		assert.Empty(t, signingPubKey)
+		assert.Equal(t, expectedAccountSigners, flat["Signers"])
+
+		cs, ok := flat["CounterpartySignature"].(map[string]any)
+		require.True(t, ok)
+		assert.Equal(t, cp1.PublicKey, cs["SigningPubKey"])
+		rolePayload, err := binarycodec.EncodeForSigningCounterparty(flat)
+		require.NoError(t, err)
+		txPayload, err := binarycodec.EncodeForSigning(flat)
+		require.NoError(t, err)
+		requireCounterpartySignatureRole(t, cp1.PublicKey, cs["TxnSignature"].(string), rolePayload, txPayload)
+		requireCounterpartySigningResult(t, multisignedBrokerTx, flat, blob, txHash)
+	})
+
+	t.Run("pass - multisign counterparty on multisigned Account via blobs", func(t *testing.T) {
+		brokerBlob, err := binarycodec.Encode(multisignedBrokerTx)
+		require.NoError(t, err)
+
+		_, blob1, _, err := SignLoanSetByCounterpartyBlob(cp1, brokerBlob, &SignLoanSetByCounterpartyOptions{Multisign: true})
+		require.NoError(t, err)
+		_, blob2, _, err := SignLoanSetByCounterpartyBlob(cp2, brokerBlob, &SignLoanSetByCounterpartyOptions{Multisign: true})
+		require.NoError(t, err)
+
+		combined, combinedBlob, err := CombineLoanSetCounterpartySignersBlob([]string{blob1, blob2})
+		require.NoError(t, err)
+		assert.NotEmpty(t, combinedBlob)
+		signingPubKey, ok := combined["SigningPubKey"].(string)
+		require.True(t, ok)
+		assert.Empty(t, signingPubKey)
+		assert.Equal(t, expectedAccountSigners, combined["Signers"])
+
+		cs := combined["CounterpartySignature"].(map[string]any)
+		signers := cs["Signers"].([]any)
+		require.Len(t, signers, 2)
+		for _, entry := range signers {
+			signer := entry.(map[string]any)["Signer"].(map[string]any)
+			rolePayload, err := binarycodec.EncodeForMultisigningCounterparty(combined, signer["Account"].(string))
+			require.NoError(t, err)
+			txPayload, err := binarycodec.EncodeForMultisigning(combined, signer["Account"].(string))
+			require.NoError(t, err)
+			requireCounterpartySignatureRole(t, signer["SigningPubKey"].(string), signer["TxnSignature"].(string), rolePayload, txPayload)
+		}
+	})
 }
 
 func TestSignLoanSetByCounterpartyBlob(t *testing.T) {
@@ -282,6 +432,23 @@ func TestCombineLoanSetCounterpartySigners(t *testing.T) {
 
 		_, _, err := CombineLoanSetCounterpartySigners([]transaction.FlatTransaction{tx1, tx2})
 		assert.ErrorIs(t, err, ErrLoanSetTxNotEqual)
+	})
+
+	t.Run("fail - missing first-party signature", func(t *testing.T) {
+		tx1, _ := buildCounterpartyMultisigTx(t, cp1, baseTx)
+		delete(tx1, "SigningPubKey")
+		delete(tx1, "TxnSignature")
+
+		_, _, err := CombineLoanSetCounterpartySigners([]transaction.FlatTransaction{tx1})
+		assert.ErrorIs(t, err, ErrBrokerMustSignFirst)
+	})
+
+	t.Run("fail - empty first-party Signers", func(t *testing.T) {
+		tx1, _ := buildCounterpartyMultisigTx(t, cp1, buildMultisignedBrokerLoanSet(t))
+		tx1["Signers"] = []any{}
+
+		_, _, err := CombineLoanSetCounterpartySigners([]transaction.FlatTransaction{tx1})
+		assert.ErrorIs(t, err, ErrBrokerMustSignFirst)
 	})
 }
 

@@ -654,3 +654,111 @@ func TestClientAutofillNormalizesSponsorAddresses(t *testing.T) {
 		})
 	}
 }
+
+func TestClientSubmitLoanSetCounterpartySignatureGuard(t *testing.T) {
+	broker, err := wallet.FromSeed("sEdSuqBPSQaood2DmNYVkwWTn1oQTj2", "")
+	require.NoError(t, err)
+	borrower, err := wallet.FromSeed("sEd7HmQFsoyj5TAm6d98gytM9LJA1MF", "")
+	require.NoError(t, err)
+
+	baseLoanSet := func() transaction.FlatTransaction {
+		return transaction.FlatTransaction{
+			"TransactionType":    "LoanSet",
+			"Account":            broker.ClassicAddress.String(),
+			"Counterparty":       borrower.ClassicAddress.String(),
+			"LoanBrokerID":       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+			"PrincipalRequested": "5000000",
+			"Fee":                "24",
+			"Sequence":           uint32(1),
+			"LastLedgerSequence": uint32(20),
+		}
+	}
+
+	brokerBlob, _, err := broker.Sign(baseLoanSet())
+	require.NoError(t, err)
+	brokerMultisigBlob, _, err := broker.Multisign(baseLoanSet())
+	require.NoError(t, err)
+
+	t.Run("rejects standalone LoanSet without CounterpartySignature across submit paths", func(t *testing.T) {
+		cl, seen, cleanup := setupWSSubmitCapture(t)
+		defer cleanup()
+
+		_, err := cl.SubmitTxBlob(brokerBlob, false)
+		require.ErrorIs(t, err, ErrLoanSetMissingCounterpartySignature)
+
+		_, err = cl.SubmitTx(baseLoanSet(), &wstypes.SubmitOptions{Wallet: &broker})
+		require.ErrorIs(t, err, ErrLoanSetMissingCounterpartySignature)
+
+		_, err = cl.SubmitTxAndWait(baseLoanSet(), &wstypes.SubmitOptions{Wallet: &broker})
+		require.ErrorIs(t, err, ErrLoanSetMissingCounterpartySignature)
+
+		_, err = cl.SubmitTxBlobAndWait(brokerBlob, false)
+		require.ErrorIs(t, err, ErrLoanSetMissingCounterpartySignature)
+
+		_, err = cl.SubmitMultisigned(brokerMultisigBlob, false)
+		require.ErrorIs(t, err, ErrLoanSetMissingCounterpartySignature)
+
+		require.Empty(t, seen)
+	})
+
+	t.Run("accepts standalone LoanSet with CounterpartySignature", func(t *testing.T) {
+		cl, seen, cleanup := setupWSSubmitCapture(t)
+		defer cleanup()
+
+		_, signedBlob, _, err := wallet.SignLoanSetByCounterpartyBlob(borrower, brokerBlob, nil)
+		require.NoError(t, err)
+		resp, err := cl.SubmitTxBlob(signedBlob, false)
+		require.NoError(t, err)
+		require.Equal(t, "tesSUCCESS", resp.EngineResult)
+		<-seen
+
+		_, multisignedBlob, _, err := wallet.SignLoanSetByCounterpartyBlob(borrower, brokerMultisigBlob, &wallet.SignLoanSetByCounterpartyOptions{Multisign: true})
+		require.NoError(t, err)
+		msResp, err := cl.SubmitMultisigned(multisignedBlob, false)
+		require.NoError(t, err)
+		require.Equal(t, "tesSUCCESS", msResp.EngineResult)
+		<-seen
+	})
+
+	t.Run("allows inner Batch LoanSet without CounterpartySignature", func(t *testing.T) {
+		cl, seen, cleanup := setupWSSubmitCapture(t)
+		defer cleanup()
+
+		batchTx := transaction.FlatTransaction{
+			"TransactionType":    "Batch",
+			"Account":            broker.ClassicAddress.String(),
+			"Flags":              uint32(0x00010000),
+			"Fee":                "40",
+			"Sequence":           uint32(1),
+			"LastLedgerSequence": uint32(20),
+			"RawTransactions": []map[string]any{
+				{"RawTransaction": map[string]any{
+					"TransactionType":    "LoanSet",
+					"Account":            broker.ClassicAddress.String(),
+					"Counterparty":       borrower.ClassicAddress.String(),
+					"LoanBrokerID":       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+					"PrincipalRequested": "5000000",
+					"Flags":              uint32(transactiontypes.TfInnerBatchTxn),
+					"Fee":                "0",
+					"SigningPubKey":      "",
+					"Sequence":           uint32(2),
+				}},
+				{"RawTransaction": map[string]any{
+					"TransactionType": "Payment",
+					"Account":         broker.ClassicAddress.String(),
+					"Destination":     borrower.ClassicAddress.String(),
+					"Amount":          "1",
+					"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+					"Fee":             "0",
+					"SigningPubKey":   "",
+					"Sequence":        uint32(3),
+				}},
+			},
+		}
+
+		resp, err := cl.SubmitTx(batchTx, &wstypes.SubmitOptions{Wallet: &broker})
+		require.NoError(t, err)
+		require.Equal(t, "tesSUCCESS", resp.EngineResult)
+		<-seen
+	})
+}

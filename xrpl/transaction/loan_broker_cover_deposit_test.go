@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -121,6 +122,24 @@ func TestLoanBrokerCoverDeposit_Validate(t *testing.T) {
 			},
 			expected: nil,
 		},
+		{
+			name: "fail - zero LoanBrokerID",
+			tx: &LoanBrokerCoverDeposit{
+				BaseTx:       BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerCoverDepositTx},
+				LoanBrokerID: strings.Repeat("0", 64),
+				Amount:       types.XRPCurrencyAmount(10000),
+			},
+			expected: ErrLoanBrokerCoverDepositLoanBrokerIDInvalid,
+		},
+		{
+			name: "fail - Amount zero",
+			tx: &LoanBrokerCoverDeposit{
+				BaseTx:       BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerCoverDepositTx},
+				LoanBrokerID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				Amount:       types.XRPCurrencyAmount(0),
+			},
+			expected: ErrLoanBrokerCoverDepositAmountZero,
+		},
 	}
 
 	for _, testcase := range testcases {
@@ -128,7 +147,7 @@ func TestLoanBrokerCoverDeposit_Validate(t *testing.T) {
 			ok, err := testcase.tx.Validate()
 			assert.Equal(t, ok, testcase.expected == nil)
 			if testcase.expected != nil {
-				assert.Contains(t, err.Error(), testcase.expected.Error())
+				assert.ErrorIs(t, err, testcase.expected)
 			} else {
 				require.NoError(t, err)
 			}

@@ -67,6 +67,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc, xrpl/websocket
 
 - Added `RequestContext`, a `Request` variant with caller cancellation and deadlines.
+- Added `ErrLoanSetMissingCounterpartySignature`, returned when a standalone `LoanSet` transaction is submitted with a missing or structurally incomplete `CounterpartySignature`.
+
+#### xrpl/transaction
+
+- Added `LoanSetDefaultPaymentInterval` and `LoanSetMinGracePeriod` constants and validation sentinels for lending and vault preflight rules (`ErrDestinationZero`, `ErrLoanSetPrincipalRequestedNotPositive`, `ErrLoanSetCounterpartySignatureInvalid`, `ErrLoanSetPaymentTotalInvalid`, `ErrLoanSetLoanOriginationFeeOutOfRange`, `ErrLoanSetLoanServiceFeeNegative`, `ErrLoanSetLatePaymentFeeNegative`, `ErrLoanSetClosePaymentFeeNegative`, `ErrLoanPayAmountZero`, `ErrLoanBrokerSetImmutableFieldsOnUpdate`, `ErrLoanBrokerSetDebtMaximumTooHigh`, `ErrLoanBrokerCoverDepositAmountZero`, `ErrLoanBrokerCoverWithdrawAmountZero`, `ErrLoanBrokerCoverClawbackMPTRequiresLoanBrokerID`, `ErrLoanBrokerCoverClawbackSameAccount`, `ErrLoanBrokerCoverClawbackIssuerZero`, and `ErrVaultCreateWithdrawalPolicyInvalid`).
 
 #### xrpl/wallet
 
@@ -122,6 +127,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc
 
 - Context-aware methods return `ctx.Err()` when the caller cancels while the response body is read.
+- `SubmitTx`, `SubmitTxBlob`, `SubmitTxAndWait`, `SubmitTxBlobAndWait`, and `SubmitMultisigned` now reject a standalone `LoanSet` with a missing or structurally incomplete `CounterpartySignature` (`ErrLoanSetMissingCounterpartySignature`), while still allowing inner `Batch` `LoanSet` transactions.
 
 #### xrpl/transaction
 
@@ -129,12 +135,20 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `Payment.Validate()` and `CheckCreate.Validate()` to reject malformed non-empty `InvoiceID` values with `ErrInvalidInvoiceID`.
 - Fixed `Payment.Flatten()` path serialization so payments with non-empty `Paths` can be encoded and signed without an `invalid path set` error.
 - Standardized concrete transaction `Flatten()` methods on `TxType().String()`, fixing `XChainClaim` to store `TransactionType` as a plain string.
+- Fixed `LoanSet.Flatten()` to preserve explicit non-nil zero numeric and empty string pointer fields, and updated `LoanSet.Validate()` to enforce xrpld preflight bounds on `LoanBrokerID`, `PrincipalRequested`, `LoanOriginationFee`, `LoanServiceFee`, `LatePaymentFee`, `ClosePaymentFee`, `PaymentTotal`, `PaymentInterval`, `GracePeriod`, `Data`, and `CounterpartySignature`.
+- Fixed `LoanBrokerSet.Flatten()` to preserve explicit non-nil zero rate and empty `Data` pointers, and fixed lending preflight validation in `LoanBrokerSet`, `LoanBrokerCoverClawback`, `LoanBrokerCoverWithdraw`, `LoanBrokerCoverDeposit`, `LoanBrokerDelete`, `LoanDelete`, `LoanManage`, and `LoanPay` to reject zero ledger IDs, immutable update fields with `LoanBrokerID`, `DebtMaximum` above `9223372036854775807`, invalid brokerless clawbacks, zero deposit/withdrawal/payment amounts, zero `Destination`, and conflicting `LoanManage` flags.
+- Fixed `VaultCreate.Flatten()` to preserve an explicit empty `Data` pointer, and updated `VaultCreate.Validate()` to reject an explicit empty `Data` field and any `WithdrawalPolicy` other than `VaultStrategyFirstComeFirstServe` (`1`).
+
+#### xrpl/wallet
+
+- Fixed `SignLoanSetByCounterparty`, `SignLoanSetByCounterpartyBlob`, `CombineLoanSetCounterpartySigners`, and `CombineLoanSetCounterpartySignersBlob` to accept a `LoanSet` whose first-party `Account` is multisigned and to require a valid first-party signature before combining counterparty signers.
 
 #### xrpl/websocket
 
 - Canceling a context-aware request no longer closes the shared connection while its write is in progress. The write stays bounded by `WithTimeout`, and a late reply is ignored.
 - Context-aware methods return `ctx.Err()` on cancellation, as documented, instead of a custom cancellation cause.
 - Canceling a context-aware request now stops its wait for a connection that is in progress. The connection attempt continues.
+- `SubmitTx`, `SubmitTxBlob`, `SubmitTxAndWait`, `SubmitTxBlobAndWait`, and `SubmitMultisigned` now reject a standalone `LoanSet` with a missing or structurally incomplete `CounterpartySignature` (`ErrLoanSetMissingCounterpartySignature`), while still allowing inner `Batch` `LoanSet` transactions.
 
 ## [v0.3.1]
 

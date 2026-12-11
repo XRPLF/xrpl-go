@@ -3,9 +3,13 @@ package transaction
 import (
 	"bytes"
 	"encoding/hex"
+	"math/big"
+	"strconv"
+	"strings"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -122,4 +126,79 @@ func validateSigners(signers []types.Signer) error {
 		previous = accountID
 	}
 	return nil
+}
+
+// xrplDecimal represents a normalized base-10 decimal value sign * 0.<digits> * 10^exp
+// for exact comparisons without IEEE-754 precision loss or large-exponent expansion.
+type xrplDecimal struct {
+	sign   int
+	exp    *big.Int
+	digits string
+}
+
+var maxMPTAmountDecimal, _ = parseXRPLDecimal(strconv.FormatUint(uint64(types.MaxMPTAmount), 10))
+
+func parseXRPLDecimal(raw string) (xrplDecimal, bool) {
+	s := strings.TrimSpace(raw)
+	if !typecheck.IsXRPLNumber(s) {
+		return xrplDecimal{}, false
+	}
+
+	neg := false
+	switch s[0] {
+	case '-':
+		neg = true
+		s = s[1:]
+	case '+':
+		s = s[1:]
+	}
+
+	exp := new(big.Int)
+	if idx := strings.IndexAny(s, "eE"); idx >= 0 {
+		expStr := s[idx+1:]
+		s = s[:idx]
+		if _, ok := exp.SetString(expStr, 10); !ok {
+			return xrplDecimal{}, false
+		}
+	}
+
+	intPart, fracPart, _ := strings.Cut(s, ".")
+
+	rawDigits := intPart + fracPart
+	firstNonZero := 0
+	for firstNonZero < len(rawDigits) && rawDigits[firstNonZero] == '0' {
+		firstNonZero++
+	}
+	if firstNonZero == len(rawDigits) {
+		return xrplDecimal{sign: 0}, true
+	}
+
+	digits := strings.TrimRight(rawDigits[firstNonZero:], "0")
+	exp.Add(exp, big.NewInt(int64(len(intPart)-firstNonZero)))
+
+	sign := 1
+	if neg {
+		sign = -1
+	}
+	return xrplDecimal{sign: sign, exp: exp, digits: digits}, true
+}
+
+func (d xrplDecimal) cmp(other xrplDecimal) int {
+	if d.sign != other.sign {
+		if d.sign < other.sign {
+			return -1
+		}
+		return 1
+	}
+	if d.sign == 0 {
+		return 0
+	}
+	magCmp := d.exp.Cmp(other.exp)
+	if magCmp == 0 {
+		magCmp = strings.Compare(d.digits, other.digits)
+	}
+	if d.sign < 0 {
+		return -magCmp
+	}
+	return magCmp
 }

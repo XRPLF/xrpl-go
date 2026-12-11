@@ -602,6 +602,9 @@ func (c *Client) submitTxBlob(
 	if signingType == clientinternal.UnsignedTransaction {
 		return nil, ErrMissingTxSignatureOrSigningPubKey
 	}
+	if err := clientinternal.InspectLoanSetCounterpartySignature(tx); err != nil {
+		return nil, err
+	}
 
 	return c.submitRequest(ctx, &requests.SubmitRequest{
 		TxBlob:   txBlob,
@@ -640,6 +643,9 @@ func (c *Client) SubmitMultisigned(txBlob string, failHard bool) (*requests.Subm
 	}
 	if signingType != clientinternal.MultiSignedTransaction {
 		return nil, ErrTransactionNotMultisigned
+	}
+	if err := clientinternal.InspectLoanSetCounterpartySignature(tx); err != nil {
+		return nil, err
 	}
 
 	return c.submitMultisignedRequest(&requests.SubmitMultisignedRequest{

@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -117,6 +118,30 @@ func TestLoanManage_Validate(t *testing.T) {
 				LoanID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 			},
 			expected: nil,
+		},
+		{
+			name: "fail - zero LoanID",
+			tx: &LoanManage{
+				BaseTx: BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanManageTx},
+				LoanID: strings.Repeat("0", 64),
+			},
+			expected: ErrLoanManageLoanIDInvalid,
+		},
+		{
+			name: "fail - TfLoanDefault and TfLoanImpair both set",
+			tx: &LoanManage{
+				BaseTx: BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanManageTx, Flags: TfLoanDefault | TfLoanImpair},
+				LoanID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+			},
+			expected: ErrLoanManageFlagsConflict,
+		},
+		{
+			name: "fail - TfLoanDefault and TfLoanUnimpair both set",
+			tx: &LoanManage{
+				BaseTx: BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanManageTx, Flags: TfLoanDefault | TfLoanUnimpair},
+				LoanID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+			},
+			expected: ErrLoanManageFlagsConflict,
 		},
 	}
 

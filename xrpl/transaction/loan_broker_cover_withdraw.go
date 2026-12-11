@@ -79,7 +79,7 @@ func (tx *LoanBrokerCoverWithdraw) Validate() (bool, error) {
 		return false, ErrLoanBrokerCoverWithdrawLoanBrokerIDRequired
 	}
 
-	if !IsLedgerEntryID(tx.LoanBrokerID) {
+	if !isNonZeroHex256(tx.LoanBrokerID) {
 		return false, ErrLoanBrokerCoverWithdrawLoanBrokerIDInvalid
 	}
 
@@ -91,9 +91,17 @@ func (tx *LoanBrokerCoverWithdraw) Validate() (bool, error) {
 		return false, err
 	}
 
+	if tx.Amount.IsZero() {
+		return false, ErrLoanBrokerCoverWithdrawAmountZero
+	}
+
 	if tx.Destination != nil {
-		if !addresscodec.IsValidAddress(tx.Destination.String()) {
+		destID, _, err := decodeAddressAccountID(*tx.Destination)
+		if err != nil {
 			return false, ErrInvalidDestination
+		}
+		if addresscodec.IsZeroAccountID(destID) {
+			return false, ErrDestinationZero
 		}
 	}
 

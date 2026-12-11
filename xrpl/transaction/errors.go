@@ -115,6 +115,9 @@ var (
 	ErrInvalidCredentialIDs = errors.New("invalid credential IDs: must contain 1 to 8 distinct, nonzero 256-bit hexadecimal IDs")
 	// ErrInvalidDestination is returned when the Destination field does not meet XRPL address standards.
 	ErrInvalidDestination = errors.New("invalid xrpl address for Destination")
+	// ErrDestinationZero is returned when Destination decodes to ACCOUNT_ZERO. It wraps both
+	// ErrInvalidDestination and ErrZeroAccountID so a caller can match the field or the condition.
+	ErrDestinationZero = fmt.Errorf("%w: %w", ErrInvalidDestination, ErrZeroAccountID)
 	// ErrInvalidIssuer is returned when the issuer address is an invalid xrpl address.
 	ErrInvalidIssuer = errors.New("invalid xrpl address for Issuer")
 	// ErrInvalidOwner is returned when the Owner field does not meet XRPL address standards.
@@ -524,8 +527,12 @@ var (
 	ErrLoanSetPrincipalRequestedRequired = errors.New("loanSet: PrincipalRequested is required")
 	// ErrLoanSetPrincipalRequestedInvalid is returned when PrincipalRequested is not a valid XRPL number.
 	ErrLoanSetPrincipalRequestedInvalid = errors.New("loanSet: PrincipalRequested must be a valid XRPL number")
-	// ErrLoanSetDataInvalid is returned when Data is not a valid non-empty hex string up to 512 characters.
-	ErrLoanSetDataInvalid = errors.New("loanSet: Data must be a valid non-empty hex string up to 512 characters")
+	// ErrLoanSetPrincipalRequestedNotPositive is returned when PrincipalRequested is not greater than 0.
+	ErrLoanSetPrincipalRequestedNotPositive = errors.New("loanSet: PrincipalRequested must be greater than 0")
+	// ErrLoanSetCounterpartySignatureInvalid is returned when CounterpartySignature is malformed or mixes single-sign and multisign fields.
+	ErrLoanSetCounterpartySignatureInvalid = errors.New("loanSet: CounterpartySignature must have either SigningPubKey and TxnSignature or valid Signers")
+	// ErrLoanSetDataInvalid is returned when non-empty Data is not an even-length hex string up to 512 characters.
+	ErrLoanSetDataInvalid = errors.New("loanSet: Data must be a valid even-length hex string up to 512 characters")
 	// ErrLoanSetOverpaymentFeeInvalid is returned when OverpaymentFee is outside the valid range (0 to 100000 inclusive).
 	ErrLoanSetOverpaymentFeeInvalid = errors.New("loanSet: OverpaymentFee must be between 0 and 100000 inclusive")
 	// ErrLoanSetInterestRateInvalid is returned when InterestRate is outside the valid range (0 to 100000 inclusive).
@@ -536,18 +543,28 @@ var (
 	ErrLoanSetCloseInterestRateInvalid = errors.New("loanSet: CloseInterestRate must be between 0 and 100000 inclusive")
 	// ErrLoanSetOverpaymentInterestRateInvalid is returned when OverpaymentInterestRate is outside the valid range (0 to 100000 inclusive).
 	ErrLoanSetOverpaymentInterestRateInvalid = errors.New("loanSet: OverpaymentInterestRate must be between 0 and 100000 inclusive")
+	// ErrLoanSetPaymentTotalInvalid is returned when PaymentTotal is not greater than 0.
+	ErrLoanSetPaymentTotalInvalid = errors.New("loanSet: PaymentTotal must be greater than 0")
 	// ErrLoanSetPaymentIntervalInvalid is returned when PaymentInterval is less than 60.
 	ErrLoanSetPaymentIntervalInvalid = errors.New("loanSet: PaymentInterval must be greater than or equal to 60")
-	// ErrLoanSetGracePeriodInvalid is returned when GracePeriod is greater than PaymentInterval.
-	ErrLoanSetGracePeriodInvalid = errors.New("loanSet: GracePeriod must not be greater than PaymentInterval")
+	// ErrLoanSetGracePeriodInvalid is returned when GracePeriod is outside 60 to PaymentInterval (60 if omitted) inclusive.
+	ErrLoanSetGracePeriodInvalid = errors.New("loanSet: GracePeriod must be between 60 and PaymentInterval (60 if omitted) inclusive")
 	// ErrLoanSetLoanOriginationFeeInvalid is returned when LoanOriginationFee is not a valid XRPL number.
 	ErrLoanSetLoanOriginationFeeInvalid = errors.New("loanSet: LoanOriginationFee must be a valid XRPL number")
+	// ErrLoanSetLoanOriginationFeeOutOfRange is returned when LoanOriginationFee is negative or greater than PrincipalRequested.
+	ErrLoanSetLoanOriginationFeeOutOfRange = errors.New("loanSet: LoanOriginationFee must be between 0 and PrincipalRequested inclusive")
 	// ErrLoanSetLoanServiceFeeInvalid is returned when LoanServiceFee is not a valid XRPL number.
 	ErrLoanSetLoanServiceFeeInvalid = errors.New("loanSet: LoanServiceFee must be a valid XRPL number")
+	// ErrLoanSetLoanServiceFeeNegative is returned when LoanServiceFee is negative.
+	ErrLoanSetLoanServiceFeeNegative = errors.New("loanSet: LoanServiceFee must be greater than or equal to 0")
 	// ErrLoanSetLatePaymentFeeInvalid is returned when LatePaymentFee is not a valid XRPL number.
 	ErrLoanSetLatePaymentFeeInvalid = errors.New("loanSet: LatePaymentFee must be a valid XRPL number")
+	// ErrLoanSetLatePaymentFeeNegative is returned when LatePaymentFee is negative.
+	ErrLoanSetLatePaymentFeeNegative = errors.New("loanSet: LatePaymentFee must be greater than or equal to 0")
 	// ErrLoanSetClosePaymentFeeInvalid is returned when ClosePaymentFee is not a valid XRPL number.
 	ErrLoanSetClosePaymentFeeInvalid = errors.New("loanSet: ClosePaymentFee must be a valid XRPL number")
+	// ErrLoanSetClosePaymentFeeNegative is returned when ClosePaymentFee is negative.
+	ErrLoanSetClosePaymentFeeNegative = errors.New("loanSet: ClosePaymentFee must be greater than or equal to 0")
 
 	// ErrLoanDeleteLoanIDRequired is returned when LoanID is not set on a LoanDelete transaction.
 	ErrLoanDeleteLoanIDRequired = errors.New("loanDelete: LoanID is required")
@@ -558,8 +575,8 @@ var (
 	ErrLoanManageLoanIDRequired = errors.New("loanManage: LoanID is required")
 	// ErrLoanManageLoanIDInvalid is returned when LoanID is not a valid 64-character hexadecimal string.
 	ErrLoanManageLoanIDInvalid = errors.New("loanManage: LoanID must be 64 characters hexadecimal string")
-	// ErrLoanManageFlagsConflict is returned when TfLoanImpair and TfLoanUnimpair flags are both set.
-	ErrLoanManageFlagsConflict = errors.New("loanManage: TfLoanImpair and TfLoanUnimpair cannot both be present")
+	// ErrLoanManageFlagsConflict is returned when more than one mutually exclusive LoanManage flag is set.
+	ErrLoanManageFlagsConflict = errors.New("loanManage: at most one of TfLoanDefault, TfLoanImpair, TfLoanUnimpair flags can be set")
 
 	// ErrLoanPayLoanIDRequired is returned when LoanID is not set on a LoanPay transaction.
 	ErrLoanPayLoanIDRequired = errors.New("loanPay: LoanID is required")
@@ -567,6 +584,8 @@ var (
 	ErrLoanPayLoanIDInvalid = errors.New("loanPay: LoanID must be 64 characters hexadecimal string")
 	// ErrLoanPayAmountRequired is returned when Amount is not set on a LoanPay transaction.
 	ErrLoanPayAmountRequired = errors.New("loanPay: Amount is required")
+	// ErrLoanPayAmountZero is returned when Amount is zero on a LoanPay transaction.
+	ErrLoanPayAmountZero = errors.New("loanPay: Amount must be greater than 0")
 	// ErrLoanPayMutuallyExclusiveFlags is returned when more than one mutually exclusive LoanPay flag is set.
 	ErrLoanPayMutuallyExclusiveFlags = errors.New("loanPay: at most one of TfLoanOverpayment, TfLoanFullPayment, TfLoanLatePayment flags can be set")
 
@@ -576,6 +595,8 @@ var (
 	ErrLoanBrokerSetVaultIDInvalid = errors.New("loanBrokerSet: VaultID must be 64 characters hexadecimal string")
 	// ErrLoanBrokerSetLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid 64-character hexadecimal string.
 	ErrLoanBrokerSetLoanBrokerIDInvalid = errors.New("loanBrokerSet: LoanBrokerID must be 64 characters hexadecimal string")
+	// ErrLoanBrokerSetImmutableFieldsOnUpdate is returned when fixed fields are specified together with LoanBrokerID.
+	ErrLoanBrokerSetImmutableFieldsOnUpdate = errors.New("loanBrokerSet: ManagementFeeRate, CoverRateMinimum, and CoverRateLiquidation cannot be set when LoanBrokerID is provided")
 	// ErrLoanBrokerSetDataInvalid is returned when Data is not a valid non-empty hex string up to 512 characters.
 	ErrLoanBrokerSetDataInvalid = errors.New("loanBrokerSet: Data must be a valid non-empty hex string up to 512 characters")
 	// ErrLoanBrokerSetManagementFeeRateInvalid is returned when ManagementFeeRate is outside the valid range (0 to 10000 inclusive).
@@ -584,6 +605,8 @@ var (
 	ErrLoanBrokerSetDebtMaximumInvalid = errors.New("loanBrokerSet: DebtMaximum must be a valid XRPL number")
 	// ErrLoanBrokerSetDebtMaximumNegative is returned when DebtMaximum is negative.
 	ErrLoanBrokerSetDebtMaximumNegative = errors.New("loanBrokerSet: DebtMaximum must be a non-negative value")
+	// ErrLoanBrokerSetDebtMaximumTooHigh is returned when DebtMaximum exceeds the maximum MPT amount.
+	ErrLoanBrokerSetDebtMaximumTooHigh = errors.New("loanBrokerSet: DebtMaximum must not exceed 9223372036854775807")
 	// ErrLoanBrokerSetCoverRateMinimumInvalid is returned when CoverRateMinimum is outside the valid range (0 to 100000 inclusive).
 	ErrLoanBrokerSetCoverRateMinimumInvalid = errors.New("loanBrokerSet: CoverRateMinimum must be between 0 and 100000 inclusive")
 	// ErrLoanBrokerSetCoverRateLiquidationInvalid is returned when CoverRateLiquidation is outside the valid range (0 to 100000 inclusive).
@@ -602,6 +625,8 @@ var (
 	ErrLoanBrokerCoverDepositLoanBrokerIDInvalid = errors.New("loanBrokerCoverDeposit: LoanBrokerID must be 64 characters hexadecimal string")
 	// ErrLoanBrokerCoverDepositAmountRequired is returned when Amount is not set on a LoanBrokerCoverDeposit transaction.
 	ErrLoanBrokerCoverDepositAmountRequired = errors.New("loanBrokerCoverDeposit: Amount is required")
+	// ErrLoanBrokerCoverDepositAmountZero is returned when Amount is zero on a LoanBrokerCoverDeposit transaction.
+	ErrLoanBrokerCoverDepositAmountZero = errors.New("loanBrokerCoverDeposit: Amount must be greater than 0")
 
 	// ErrLoanBrokerCoverWithdrawLoanBrokerIDRequired is returned when LoanBrokerID is not set on a LoanBrokerCoverWithdraw transaction.
 	ErrLoanBrokerCoverWithdrawLoanBrokerIDRequired = errors.New("loanBrokerCoverWithdraw: LoanBrokerID is required")
@@ -609,6 +634,8 @@ var (
 	ErrLoanBrokerCoverWithdrawLoanBrokerIDInvalid = errors.New("loanBrokerCoverWithdraw: LoanBrokerID must be 64 characters hexadecimal string")
 	// ErrLoanBrokerCoverWithdrawAmountRequired is returned when Amount is not set on a LoanBrokerCoverWithdraw transaction.
 	ErrLoanBrokerCoverWithdrawAmountRequired = errors.New("loanBrokerCoverWithdraw: Amount is required")
+	// ErrLoanBrokerCoverWithdrawAmountZero is returned when Amount is zero on a LoanBrokerCoverWithdraw transaction.
+	ErrLoanBrokerCoverWithdrawAmountZero = errors.New("loanBrokerCoverWithdraw: Amount must be greater than 0")
 
 	// ErrLoanBrokerCoverClawbackLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid 64-character hexadecimal string.
 	ErrLoanBrokerCoverClawbackLoanBrokerIDInvalid = errors.New("loanBrokerCoverClawback: LoanBrokerID must be 64 characters hexadecimal string")
@@ -618,8 +645,18 @@ var (
 	ErrLoanBrokerCoverClawbackAmountNegative = errors.New("loanBrokerCoverClawback: Amount must be >= 0")
 	// ErrLoanBrokerCoverClawbackLoanBrokerIDOrAmountRequired is returned when neither LoanBrokerID nor Amount is provided.
 	ErrLoanBrokerCoverClawbackLoanBrokerIDOrAmountRequired = errors.New("loanBrokerCoverClawback: Either LoanBrokerID or Amount is required")
+	// ErrLoanBrokerCoverClawbackMPTRequiresLoanBrokerID is returned when an MPT Amount is specified without LoanBrokerID.
+	ErrLoanBrokerCoverClawbackMPTRequiresLoanBrokerID = errors.New("loanBrokerCoverClawback: LoanBrokerID is required when Amount is an MPT")
+	// ErrLoanBrokerCoverClawbackSameAccount is returned when Amount.issuer equals Account and LoanBrokerID is omitted.
+	ErrLoanBrokerCoverClawbackSameAccount = errors.New("loanBrokerCoverClawback: Amount.issuer cannot be the same as Account when LoanBrokerID is omitted")
+	// ErrLoanBrokerCoverClawbackIssuerZero is returned when Amount.issuer is ACCOUNT_ZERO and LoanBrokerID is omitted.
+	// It wraps ErrZeroAccountID so callers can match either the field or the condition.
+	ErrLoanBrokerCoverClawbackIssuerZero = fmt.Errorf("loanBrokerCoverClawback: Amount.issuer cannot be ACCOUNT_ZERO when LoanBrokerID is omitted: %w", ErrZeroAccountID)
 
 	// vault
+
+	// ErrVaultCreateWithdrawalPolicyInvalid is returned when WithdrawalPolicy is not VaultStrategyFirstComeFirstServe (1).
+	ErrVaultCreateWithdrawalPolicyInvalid = errors.New("vaultCreate: WithdrawalPolicy must be 1 (VaultStrategyFirstComeFirstServe)")
 
 	// ErrVaultCreateKindInvalid is returned for an unsupported vault kind.
 	ErrVaultCreateKindInvalid = errors.New("vaultCreate: VaultKind must be 0 (open) or 1 (closed)")

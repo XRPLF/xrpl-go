@@ -1,9 +1,6 @@
 package transaction
 
 import (
-	"strconv"
-
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -70,11 +67,11 @@ func (tx *LoanBrokerSet) Flatten() FlatTransaction {
 		flattened["LoanBrokerID"] = string(*tx.LoanBrokerID)
 	}
 
-	if tx.Data != nil && *tx.Data != "" {
+	if tx.Data != nil {
 		flattened["Data"] = string(*tx.Data)
 	}
 
-	if tx.ManagementFeeRate != nil && *tx.ManagementFeeRate != 0 {
+	if tx.ManagementFeeRate != nil {
 		flattened["ManagementFeeRate"] = uint32(*tx.ManagementFeeRate)
 	}
 
@@ -82,11 +79,11 @@ func (tx *LoanBrokerSet) Flatten() FlatTransaction {
 		flattened["DebtMaximum"] = tx.DebtMaximum.String()
 	}
 
-	if tx.CoverRateMinimum != nil && *tx.CoverRateMinimum != 0 {
+	if tx.CoverRateMinimum != nil {
 		flattened["CoverRateMinimum"] = uint32(*tx.CoverRateMinimum)
 	}
 
-	if tx.CoverRateLiquidation != nil && *tx.CoverRateLiquidation != 0 {
+	if tx.CoverRateLiquidation != nil {
 		flattened["CoverRateLiquidation"] = uint32(*tx.CoverRateLiquidation)
 	}
 
@@ -103,13 +100,16 @@ func (tx *LoanBrokerSet) Validate() (bool, error) {
 		return false, ErrLoanBrokerSetVaultIDRequired
 	}
 
-	if !IsLedgerEntryID(tx.VaultID) {
+	if !isNonZeroHex256(tx.VaultID) {
 		return false, ErrLoanBrokerSetVaultIDInvalid
 	}
 
 	if tx.LoanBrokerID != nil && *tx.LoanBrokerID != "" {
-		if !IsLedgerEntryID(tx.LoanBrokerID.Value()) {
+		if !isNonZeroHex256(tx.LoanBrokerID.Value()) {
 			return false, ErrLoanBrokerSetLoanBrokerIDInvalid
+		}
+		if tx.ManagementFeeRate != nil || tx.CoverRateMinimum != nil || tx.CoverRateLiquidation != nil {
+			return false, ErrLoanBrokerSetImmutableFieldsOnUpdate
 		}
 	}
 
@@ -124,13 +124,15 @@ func (tx *LoanBrokerSet) Validate() (bool, error) {
 	}
 
 	if tx.DebtMaximum != nil && *tx.DebtMaximum != "" {
-		if !typecheck.IsXRPLNumber(tx.DebtMaximum.String()) {
+		debtMax, ok := parseXRPLDecimal(tx.DebtMaximum.String())
+		if !ok {
 			return false, ErrLoanBrokerSetDebtMaximumInvalid
 		}
-		// Check that DebtMaximum is non-negative
-		val, err := strconv.ParseFloat(tx.DebtMaximum.String(), 64)
-		if err != nil || val < 0 {
+		if debtMax.sign < 0 {
 			return false, ErrLoanBrokerSetDebtMaximumNegative
+		}
+		if debtMax.cmp(maxMPTAmountDecimal) > 0 {
+			return false, ErrLoanBrokerSetDebtMaximumTooHigh
 		}
 	}
 

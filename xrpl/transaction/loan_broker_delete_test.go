@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -102,6 +103,14 @@ func TestLoanBrokerDelete_Validate(t *testing.T) {
 				LoanBrokerID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 			},
 			expected: nil,
+		},
+		{
+			name: "fail - zero LoanBrokerID",
+			tx: &LoanBrokerDelete{
+				BaseTx:       BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerDeleteTx},
+				LoanBrokerID: strings.Repeat("0", 64),
+			},
+			expected: ErrLoanBrokerDeleteLoanBrokerIDInvalid,
 		},
 	}
 
