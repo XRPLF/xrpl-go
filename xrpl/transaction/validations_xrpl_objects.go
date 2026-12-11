@@ -90,8 +90,7 @@ func validateSignerAccount(account types.Address) ([]byte, error) {
 // validateSignerData preserves the per-entry checks and returns the validated
 // AccountID so list validation can compare identities without decoding twice.
 func validateSignerData(signerData types.SignerData) ([]byte, error) {
-	size := len(maputils.GetKeys(signerData.Flatten()))
-	if size != SignerSize {
+	if signerData.Account == "" || signerData.TxnSignature == "" || signerData.SigningPubKey == "" {
 		return nil, ErrSignerShouldHaveThreeFields
 	}
 

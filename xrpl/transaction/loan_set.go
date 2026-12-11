@@ -47,8 +47,6 @@ func (cs *CounterpartySignature) isEmpty() bool {
 }
 
 // Flatten returns a map representation of the CounterpartySignature for JSON-RPC submission.
-// Each Signer keeps Account, SigningPubKey, and TxnSignature, which xrpld requires, even
-// when a simulated signer leaves its blobs empty.
 func (cs *CounterpartySignature) Flatten() map[string]any {
 	flattened := make(map[string]any)
 	if cs.SigningPubKey != "" {
@@ -60,13 +58,7 @@ func (cs *CounterpartySignature) Flatten() map[string]any {
 	if len(cs.Signers) > 0 {
 		flattenedSigners := make([]map[string]any, len(cs.Signers))
 		for i := range cs.Signers {
-			signer := &cs.Signers[i].SignerData
-			// Emit all three required Signer keys directly because signer.Flatten omits empty strings.
-			flattenedSigners[i] = map[string]any{"Signer": map[string]any{
-				"Account":       signer.Account.String(),
-				"SigningPubKey": signer.SigningPubKey,
-				"TxnSignature":  signer.TxnSignature,
-			}}
+			flattenedSigners[i] = cs.Signers[i].Flatten()
 		}
 		flattened["Signers"] = flattenedSigners
 	}
