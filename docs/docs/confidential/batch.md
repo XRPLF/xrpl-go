@@ -70,7 +70,7 @@ The assembler owns five things:
 client's own autofill, which prices a `Batch` by summing its inners and charges each
 confidential inner the multiplier the network applies. Autofill cannot disturb a proof: every
 nonce the proofs bind is already set, and autofill assigns only nonces that are missing.
-Signing stays with the caller. Each participating account signs with
+Signing stays with the caller. Each participating account other than the outer account signs with
 `wallet.SignMultiBatch`, several signatures are merged with `wallet.CombineBatchSigners`, and
 the outer account signs the `Batch` itself:
 

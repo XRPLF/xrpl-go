@@ -325,15 +325,7 @@ func (c *Client) FaucetProvider() commonconstants.FaucetProvider {
 // caller's map only after autofill succeeds. If autofill returns an error, the
 // caller's map is unchanged.
 func (c *Client) Autofill(tx *transaction.FlatTransaction) error {
-	if tx == nil || *tx == nil {
-		return ErrNilTransaction
-	}
-	working := transaction.FlatTransaction(clientinternal.CloneTransaction(*tx))
-	if err := c.autofill(context.Background(), &working, 0); err != nil {
-		return err
-	}
-	clientinternal.ReplaceTransactionContents(*tx, working)
-	return nil
+	return c.AutofillMultisigned(tx, 0)
 }
 
 func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, nSigners uint64) error {
@@ -395,9 +387,16 @@ func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, 
 	return nil
 }
 
-// AutofillMultisigned fills in the missing fields in a multisigned transaction.
-// This function is used to fill in the missing fields in a multisigned transaction.
-// It fills in the missing fields in the transaction and calculates the fee per number of signers.
+// AutofillMultisigned fills missing fields in a transaction and, when Fee is
+// absent, includes one extra base fee per expected additional signer in
+// nSigners. Pass the combined count of account multisigners, multisigned outer
+// sponsor signers (SponsorSignature.Signers), and BatchSigners signatures (1
+// per single-signed BatchSigner and each nested Signer in a multisigned
+// BatchSigner, including co-signed inner sponsors). A single-signed or
+// pre-funded outer SponsorSignature adds no signer fee; co-signed inner
+// sponsors authorize through BatchSigners and are counted like any other
+// BatchSigner. It commits all changes to the caller's map only after autofill
+// succeeds. If autofill returns an error, the caller's map is unchanged.
 func (c *Client) AutofillMultisigned(tx *transaction.FlatTransaction, nSigners uint64) error {
 	if tx == nil || *tx == nil {
 		return ErrNilTransaction
@@ -874,7 +873,8 @@ func (c *Client) feeSettings() clientinternal.FeeSettings {
 
 // calculateFeePerTransactionType calculates the fee for a transaction,
 // including special costs for EscrowFinish, owner-reserve transactions, Batch,
-// confidential MPT transactions, LoanSet, and multisigning.
+// confidential MPT transactions, LoanSet, multisigning, and multisigned
+// sponsor signatures.
 func (c *Client) calculateFeePerTransactionType(
 	ctx context.Context,
 	tx *transaction.FlatTransaction,
