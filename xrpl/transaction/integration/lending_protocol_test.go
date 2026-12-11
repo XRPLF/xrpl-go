@@ -1,7 +1,6 @@
 package integration
 
 import (
-	"encoding/json"
 	"math"
 	"strconv"
 	"testing"
@@ -242,10 +241,7 @@ func testIntegrationLendingProtocolSingleSigning(t *testing.T, client integratio
 	loanPaymentRemaining := integration.TxFieldUint32(t, loanObj, "PaymentRemaining")
 	require.Equal(t, uint32(paymentTotal), loanPaymentRemaining)
 
-	rawLoan, err := json.Marshal(loanObj)
-	require.NoError(t, err)
-	var typedLoan ledger.Loan
-	require.NoError(t, json.Unmarshal(rawLoan, &typedLoan))
+	typedLoan := integration.DecodeLedgerObject[ledger.Loan](t, loanObj)
 	require.Equal(t, ledger.LoanEntry, typedLoan.LedgerEntryType)
 	require.Equal(t, types.Hash256(loanObjectID), typedLoan.Index)
 	require.NotNil(t, typedLoan.OverpaymentFee)

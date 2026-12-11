@@ -42,12 +42,15 @@ type FeeSettings struct {
 	ReserveIncrement uint32 `json:",omitempty"`
 	// The transaction cost of the "reference transaction" in drops of XRP.
 	// Present after the XRPFees amendment.
+	// Pointer distinguishes absent (pre-amendment) from explicit "0".
 	BaseFeeDrops *types.XRPCurrencyAmount `json:",omitempty"`
 	// The base reserve for an account in the XRP Ledger, in drops of XRP.
 	// Present after the XRPFees amendment.
+	// Pointer distinguishes absent (pre-amendment) from explicit "0".
 	ReserveBaseDrops *types.XRPCurrencyAmount `json:",omitempty"`
 	// The incremental owner reserve for owning objects, in drops of XRP.
 	// Present after the XRPFees amendment.
+	// Pointer distinguishes absent (pre-amendment) from explicit "0".
 	ReserveIncrementDrops *types.XRPCurrencyAmount `json:",omitempty"`
 	// The identifying hash of the transaction that most recently modified this entry.
 	// (Added by the fixPreviousTxnID amendment.)

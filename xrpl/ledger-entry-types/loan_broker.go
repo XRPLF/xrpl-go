@@ -57,7 +57,7 @@ type LoanBroker struct {
 	// The total asset amount the protocol owes the Vault, including interest.
 	DebtTotal *types.XRPLNumber `json:",omitempty"`
 	// The maximum amount the protocol can owe the Vault. The default value of 0 means there is no limit to the debt,
-	// and is omitted on the ledger.
+	// and is omitted on the ledger. In Go, an empty string ("") is omitted while an explicit "0" is encoded.
 	DebtMaximum types.XRPLNumber `json:",omitempty"`
 	// The total amount of first-loss capital deposited into the Lending Protocol.
 	CoverAvailable *types.XRPLNumber `json:",omitempty"`

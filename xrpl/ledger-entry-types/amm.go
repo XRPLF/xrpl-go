@@ -78,7 +78,7 @@ type AMM struct {
 	// The holders of these tokens can vote on the AMM's trading fee in proportion to their holdings, or redeem the tokens for a share of the AMM's assets which grows with the trading fees collected.
 	LPTokenBalance types.CurrencyAmount
 	// A hint indicating which page of the AMM pseudo-account's owner directory links to this entry, in case the directory consists of multiple pages.
-	OwnerNode string `json:",omitempty"`
+	OwnerNode string
 	// The percentage fee to be charged for trades against this AMM instance, in units of 1/100,000. The maximum value is 1000, for a 1% fee.
 	// Omitted on the ledger when 0.
 	TradingFee uint16 `json:",omitempty"`

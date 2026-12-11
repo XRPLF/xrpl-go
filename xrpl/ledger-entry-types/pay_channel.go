@@ -51,13 +51,13 @@ type PayChannel struct {
 	PreviousTxnID types.Hash256
 	// The index of the ledger that contains the transaction that most recently modified this entry.
 	PreviousTxnLgrSeq uint32
+	// The Sequence (or TicketSequence if created with a ticket) of the transaction that created this payment channel. (Added by the fixIncludeKeyletFields amendment.)
+	Sequence uint32 `json:",omitempty"`
 	// Public key, in hexadecimal, of the key pair that can be used to sign claims against this channel.
 	// This can be any valid secp256k1 or Ed25519 public key. This is set by the transaction that created
 	// the channel and must match the public key used in claims against the channel.
 	// The channel source address can also send XRP from this channel to the destination without signed claims.
 	PublicKey string
-	// The Sequence (or TicketSequence if created with a ticket) of the transaction that created this payment channel. (Added by the fixIncludeKeyletFields amendment.)
-	Sequence uint32 `json:",omitempty"`
 	// 	Number of seconds the source address must wait to close the channel if it still has
 	// any XRP in it. Smaller values mean that the destination address has less time to redeem any
 	// outstanding claims after the source address requests to close the channel. Can be any value

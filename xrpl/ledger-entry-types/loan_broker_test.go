@@ -9,22 +9,35 @@ import (
 )
 
 func TestLoanBroker(t *testing.T) {
-	var s Object = &LoanBroker{
-		LedgerEntryType:   LoanBrokerEntry,
-		Flags:             0,
-		Sequence:          3606,
-		LoanSequence:      1,
-		OwnerNode:         "0000000000000000",
-		VaultNode:         "0000000000000000",
-		VaultID:           "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-		Account:           "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-		Owner:             "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-		DebtMaximum:       types.XRPLNumber("1000000"),
-		PreviousTxnID:     "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
-		PreviousTxnLgrSeq: 28991004,
-	}
+	ownerCount := types.OwnerCount(5)
+	debtTotal := types.XRPLNumber("500000")
+	coverAvailable := types.XRPLNumber("100000")
+	coverRateMinimum := types.CoverRate(5000)
+	coverRateLiquidation := types.CoverRate(1000)
+	managementFeeRate := uint16(100)
 
-	j := `{
+	tests := []struct {
+		name       string
+		loanBroker Object
+		expected   string
+	}{
+		{
+			name: "pass - standard loan broker",
+			loanBroker: &LoanBroker{
+				LedgerEntryType:   LoanBrokerEntry,
+				Flags:             0,
+				Sequence:          3606,
+				LoanSequence:      1,
+				OwnerNode:         "0000000000000000",
+				VaultNode:         "0000000000000000",
+				VaultID:           "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				Account:           "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
+				Owner:             "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+				DebtMaximum:       types.XRPLNumber("1000000"),
+				PreviousTxnID:     "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
+				PreviousTxnLgrSeq: 28991004,
+			},
+			expected: `{
 	"LedgerEntryType": "LoanBroker",
 	"Flags": 0,
 	"Sequence": 3606,
@@ -37,49 +50,32 @@ func TestLoanBroker(t *testing.T) {
 	"DebtMaximum": "1000000",
 	"PreviousTxnID": "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
 	"PreviousTxnLgrSeq": 28991004
-}`
-
-	if err := testutil.SerializeAndDeserialize(t, s, j); err != nil {
-		t.Error(err)
-	}
-}
-
-func TestLoanBroker_EntryType(t *testing.T) {
-	s := &LoanBroker{}
-	require.Equal(t, LoanBrokerEntry, s.EntryType())
-}
-
-func TestLoanBroker_WithOptionalFields(t *testing.T) {
-	ownerCount := types.OwnerCount(5)
-	debtTotal := types.XRPLNumber("500000")
-	coverAvailable := types.XRPLNumber("100000")
-	coverRateMinimum := types.CoverRate(5000)
-	coverRateLiquidation := types.CoverRate(1000)
-	managementFeeRate := uint16(100)
-
-	var s Object = &LoanBroker{
-		LedgerEntryType:      LoanBrokerEntry,
-		Flags:                0,
-		Sequence:             3606,
-		LoanSequence:         1,
-		OwnerNode:            "0000000000000000",
-		VaultNode:            "0000000000000000",
-		VaultID:              "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-		Account:              "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-		Owner:                "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-		OwnerCount:           &ownerCount,
-		Data:                 "DEADBEEF",
-		ManagementFeeRate:    &managementFeeRate,
-		DebtTotal:            &debtTotal,
-		DebtMaximum:          types.XRPLNumber("1000000"),
-		CoverAvailable:       &coverAvailable,
-		CoverRateMinimum:     &coverRateMinimum,
-		CoverRateLiquidation: &coverRateLiquidation,
-		PreviousTxnID:        "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
-		PreviousTxnLgrSeq:    28991004,
-	}
-
-	j := `{
+}`,
+		},
+		{
+			name: "pass - with optional fields",
+			loanBroker: &LoanBroker{
+				LedgerEntryType:      LoanBrokerEntry,
+				Flags:                0,
+				Sequence:             3606,
+				LoanSequence:         1,
+				OwnerNode:            "0000000000000000",
+				VaultNode:            "0000000000000000",
+				VaultID:              "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				Account:              "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
+				Owner:                "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+				OwnerCount:           &ownerCount,
+				Data:                 "DEADBEEF",
+				ManagementFeeRate:    &managementFeeRate,
+				DebtTotal:            &debtTotal,
+				DebtMaximum:          types.XRPLNumber("1000000"),
+				CoverAvailable:       &coverAvailable,
+				CoverRateMinimum:     &coverRateMinimum,
+				CoverRateLiquidation: &coverRateLiquidation,
+				PreviousTxnID:        "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
+				PreviousTxnLgrSeq:    28991004,
+			},
+			expected: `{
 	"LedgerEntryType": "LoanBroker",
 	"Flags": 0,
 	"Sequence": 3606,
@@ -99,30 +95,25 @@ func TestLoanBroker_WithOptionalFields(t *testing.T) {
 	"CoverRateLiquidation": 1000,
 	"PreviousTxnID": "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
 	"PreviousTxnLgrSeq": 28991004
-}`
-
-	if err := testutil.SerializeAndDeserialize(t, s, j); err != nil {
-		t.Error(err)
-	}
-}
-
-func TestLoanBroker_OmitsDefaultZeroDebtMaximum(t *testing.T) {
-	// A DebtMaximum of 0 (no limit) is omitted on the ledger.
-	var s Object = &LoanBroker{
-		LedgerEntryType:   LoanBrokerEntry,
-		Flags:             0,
-		Sequence:          3606,
-		LoanSequence:      1,
-		OwnerNode:         "0000000000000000",
-		VaultNode:         "0000000000000000",
-		VaultID:           "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-		Account:           "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-		Owner:             "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-		PreviousTxnID:     "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
-		PreviousTxnLgrSeq: 28991004,
-	}
-
-	j := `{
+}`,
+		},
+		{
+			// A DebtMaximum of 0 (no limit) is omitted on the ledger.
+			name: "pass - omits default zero DebtMaximum",
+			loanBroker: &LoanBroker{
+				LedgerEntryType:   LoanBrokerEntry,
+				Flags:             0,
+				Sequence:          3606,
+				LoanSequence:      1,
+				OwnerNode:         "0000000000000000",
+				VaultNode:         "0000000000000000",
+				VaultID:           "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				Account:           "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
+				Owner:             "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+				PreviousTxnID:     "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
+				PreviousTxnLgrSeq: 28991004,
+			},
+			expected: `{
 	"LedgerEntryType": "LoanBroker",
 	"Flags": 0,
 	"Sequence": 3606,
@@ -134,9 +125,20 @@ func TestLoanBroker_OmitsDefaultZeroDebtMaximum(t *testing.T) {
 	"Owner": "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
 	"PreviousTxnID": "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
 	"PreviousTxnLgrSeq": 28991004
-}`
-
-	if err := testutil.SerializeAndDeserialize(t, s, j); err != nil {
-		t.Error(err)
+}`,
+		},
 	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := testutil.SerializeAndDeserialize(t, test.loanBroker, test.expected); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func TestLoanBroker_EntryType(t *testing.T) {
+	s := &LoanBroker{}
+	require.Equal(t, LoanBrokerEntry, s.EntryType())
 }
