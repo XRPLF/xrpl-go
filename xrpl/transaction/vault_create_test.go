@@ -131,6 +131,7 @@ func TestVaultCreate_Flatten(t *testing.T) {
 }
 
 func TestVaultCreate_Validate(t *testing.T) {
+	t.Parallel()
 	testcases := []struct {
 		name     string
 		tx       *VaultCreate
@@ -527,6 +528,7 @@ func TestVaultCreate_Validate(t *testing.T) {
 
 	for _, testcase := range testcases {
 		t.Run(testcase.name, func(t *testing.T) {
+			t.Parallel()
 			ok, err := testcase.tx.Validate()
 			assert.Equal(t, testcase.expected == nil, ok)
 			if testcase.expected != nil {
@@ -534,6 +536,112 @@ func TestVaultCreate_Validate(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 			}
+		})
+	}
+}
+
+func TestVaultCreate_ValidateErrorIncludesValue(t *testing.T) {
+	t.Parallel()
+	testcases := []struct {
+		name        string
+		tx          *VaultCreate
+		expectedErr error
+		contains    string
+	}{
+		{
+			name: "WithdrawalPolicy explicit zero",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:            ledger.Asset{Currency: "XRP"},
+				WithdrawalPolicy: new(types.VaultWithdrawalPolicy(0)),
+			},
+			expectedErr: ErrVaultCreateWithdrawalPolicyInvalid,
+			contains:    "got 0",
+		},
+		{
+			name: "WithdrawalPolicy unknown",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:            ledger.Asset{Currency: "XRP"},
+				WithdrawalPolicy: new(types.VaultWithdrawalPolicy(2)),
+			},
+			expectedErr: ErrVaultCreateWithdrawalPolicyInvalid,
+			contains:    "got 2",
+		},
+		{
+			name: "Scale out of range",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset: ledger.Asset{
+					Currency: "USD",
+					Issuer:   "rXJSJiZMxaLuH3kQBUV5DLipnYtrE6iVb",
+				},
+				Scale: new(uint8(19)),
+			},
+			expectedErr: ErrVaultCreateScaleInvalid,
+			contains:    "got 19",
+		},
+		{
+			name: "VaultKind unknown",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:     ledger.Asset{Currency: "XRP"},
+				VaultKind: new(types.VaultKind(2)),
+			},
+			expectedErr: ErrVaultCreateKindInvalid,
+			contains:    "got 2",
+		},
+		{
+			name: "InvestmentPeriod below minimum",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:            ledger.Asset{Currency: "XRP"},
+				VaultKind:        new(types.VaultKindClosed),
+				SubscriptionDate: new(uint32(1000)),
+				RedemptionDate:   new(uint32(1179)),
+			},
+			expectedErr: ErrVaultCreateInvestmentPeriodInvalid,
+			contains:    "got 179 seconds",
+		},
+		{
+			name: "InvestmentPeriod reversed dates",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:            ledger.Asset{Currency: "XRP"},
+				VaultKind:        new(types.VaultKindClosed),
+				SubscriptionDate: new(uint32(1000)),
+				RedemptionDate:   new(uint32(999)),
+			},
+			expectedErr: ErrVaultCreateInvestmentPeriodInvalid,
+			contains:    "redemption date 999 precedes subscription date 1000",
+		},
+	}
+
+	for _, testcase := range testcases {
+		t.Run(testcase.name, func(t *testing.T) {
+			t.Parallel()
+			ok, err := testcase.tx.Validate()
+			assert.False(t, ok)
+			require.ErrorIs(t, err, testcase.expectedErr)
+			assert.ErrorContains(t, err, testcase.contains)
 		})
 	}
 }

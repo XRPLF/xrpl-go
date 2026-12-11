@@ -1,6 +1,8 @@
 package transaction
 
 import (
+	"fmt"
+
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
@@ -158,12 +160,12 @@ func (tx *VaultCreate) Validate() (bool, error) {
 	}
 
 	if tx.WithdrawalPolicy != nil && !tx.WithdrawalPolicy.IsValid() {
-		return false, ErrVaultCreateWithdrawalPolicyInvalid
+		return false, fmt.Errorf("%w: got %d", ErrVaultCreateWithdrawalPolicyInvalid, *tx.WithdrawalPolicy)
 	}
 
 	if tx.Scale != nil {
 		if *tx.Scale > VaultCreateMaxScale {
-			return false, ErrVaultCreateScaleInvalid
+			return false, fmt.Errorf("%w: got %d", ErrVaultCreateScaleInvalid, *tx.Scale)
 		}
 		// Scale is only valid for IOU assets (not XRP or MPT)
 		if tx.Asset.Kind() != ledger.AssetIOU {
@@ -196,14 +198,19 @@ func (tx *VaultCreate) Validate() (bool, error) {
 		}
 		// Check ordering first so subtraction cannot wrap around UInt32.
 		if *tx.RedemptionDate < *tx.SubscriptionDate {
-			return false, ErrVaultCreateInvestmentPeriodInvalid
+			return false, fmt.Errorf(
+				"%w: redemption date %d precedes subscription date %d",
+				ErrVaultCreateInvestmentPeriodInvalid,
+				*tx.RedemptionDate,
+				*tx.SubscriptionDate,
+			)
 		}
 		period := *tx.RedemptionDate - *tx.SubscriptionDate
 		if period < 180 || period >= 946708560 {
-			return false, ErrVaultCreateInvestmentPeriodInvalid
+			return false, fmt.Errorf("%w: got %d seconds", ErrVaultCreateInvestmentPeriodInvalid, period)
 		}
 	default:
-		return false, ErrVaultCreateKindInvalid
+		return false, fmt.Errorf("%w: got %d", ErrVaultCreateKindInvalid, kind)
 	}
 
 	return true, nil
