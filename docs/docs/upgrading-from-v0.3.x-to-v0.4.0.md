@@ -75,3 +75,7 @@ go get github.com/Peersyst/xrpl-go/xrpl/wallet@v0.1.12
 `v0.1.12` is published only at the previous module path, so this program imports `github.com/Peersyst/xrpl-go/xrpl/wallet`.
 
 In that program, call `wallet.FromMnemonic(string(original))` with the same exact original string, confirm the address, and sign the same migration transactions.
+
+### Transaction validation errors
+
+`LoanSet.Validate()` now returns `ErrLoanSetCounterpartyInvalid` instead of `ErrInvalidAccount` when `Counterparty` is not a valid XRPL address. Update any `errors.Is(err, ErrInvalidAccount)` check for `LoanSet.Counterparty` to match `ErrLoanSetCounterpartyInvalid`.

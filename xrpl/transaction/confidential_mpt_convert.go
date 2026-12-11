@@ -91,10 +91,6 @@ func (tx *ConfidentialMPTConvert) Flatten() FlatTransaction {
 
 // Validate validates the ConfidentialMPTConvert transaction.
 func (tx *ConfidentialMPTConvert) Validate() (bool, error) {
-	ok, err := tx.BaseTx.Validate()
-	if err != nil || !ok {
-		return false, err
-	}
 	accountID, err := validateConfidentialMPTBase(&tx.BaseTx)
 	if err != nil {
 		return false, err

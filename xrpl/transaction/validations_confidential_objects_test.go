@@ -94,8 +94,7 @@ func TestConfidentialMPTProtocolLengths(t *testing.T) {
 
 // TestConfidentialMPTAccountValidation pins the Account rules of every confidential MPT
 // transaction, through Validate:
-//   - BaseTx.Validate rejects an undecodable Account. validateConfidentialMPTBase relies
-//     on that and ignores the decode error, so each model has to run BaseTx.Validate first.
+//   - BaseTx validation inside validateConfidentialMPTBase rejects an undecodable Account.
 //   - validateConfidentialMPTBase rejects a tagged X-address paired with an explicit
 //     SourceTag. BaseTx.Validate deliberately allows the pairing, because client autofill
 //     resolves it, so each model has to reach the helper for the rule to apply.

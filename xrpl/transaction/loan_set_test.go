@@ -40,9 +40,9 @@ func TestLoanSet_Flatten(t *testing.T) {
 				},
 				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 				PrincipalRequested: types.XRPLNumber("100000"),
-				Counterparty:       func() *types.Address { v := types.Address("rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds"); return &v }(),
-				InterestRate:       func() *types.InterestRate { v := types.InterestRate(5000); return &v }(),
-				PaymentInterval:    func() *types.PaymentInterval { v := types.PaymentInterval(2592000); return &v }(),
+				Counterparty:       new(types.Address("rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds")),
+				InterestRate:       new(types.InterestRate(5000)),
+				PaymentInterval:    new(types.PaymentInterval(2592000)),
 			},
 			expected: FlatTransaction{
 				"TransactionType":    LoanSetTx.String(),
@@ -66,6 +66,21 @@ func TestLoanSet_Flatten(t *testing.T) {
 	}
 }
 
+func validLoanSet(mods ...func(*LoanSet)) *LoanSet {
+	tx := &LoanSet{
+		BaseTx: BaseTx{
+			Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
+			TransactionType: LoanSetTx,
+		},
+		LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+		PrincipalRequested: types.XRPLNumber("100000"),
+	}
+	for _, mod := range mods {
+		mod(tx)
+	}
+	return tx
+}
+
 func TestLoanSet_Validate(t *testing.T) {
 	testcases := []struct {
 		name     string
@@ -73,258 +88,116 @@ func TestLoanSet_Validate(t *testing.T) {
 		expected error
 	}{
 		{
-			name: "fail - base tx invalid",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					TransactionType: LoanSetTx,
-				},
-			},
+			name:     "fail - base tx invalid",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.Account = "" }),
 			expected: ErrInvalidAccount,
 		},
 		{
-			name: "fail - LoanBrokerID required",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				PrincipalRequested: types.XRPLNumber("100000"),
-			},
+			name:     "fail - LoanBrokerID required",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.LoanBrokerID = "" }),
 			expected: ErrLoanSetLoanBrokerIDRequired,
 		},
 		{
-			name: "fail - PrincipalRequested required",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-			},
+			name:     "fail - PrincipalRequested required",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.PrincipalRequested = "" }),
 			expected: ErrLoanSetPrincipalRequestedRequired,
 		},
 		{
 			name: "fail - LoanBrokerID invalid",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F43",
-				PrincipalRequested: types.XRPLNumber("100000"),
-			},
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.LoanBrokerID = "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F43"
+			}),
 			expected: ErrLoanSetLoanBrokerIDInvalid,
 		},
 		{
-			name: "fail - PrincipalRequested invalid",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("invalid"),
-			},
+			name:     "fail - PrincipalRequested invalid",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.PrincipalRequested = types.XRPLNumber("invalid") }),
 			expected: ErrLoanSetPrincipalRequestedInvalid,
 		},
 		{
-			name: "fail - Data too long",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				Data:               func() *types.Data { v := types.Data("A" + strings.Repeat("B", 512)); return &v }(),
-			},
+			name:     "fail - Data too long",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.Data = new(types.Data("A" + strings.Repeat("B", 512))) }),
 			expected: ErrLoanSetDataInvalid,
 		},
 		{
-			name: "fail - OverpaymentFee too high",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				OverpaymentFee:     func() *uint32 { v := uint32(100001); return &v }(),
-			},
+			name:     "fail - OverpaymentFee too high",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.OverpaymentFee = new(uint32(100001)) }),
 			expected: ErrLoanSetOverpaymentFeeInvalid,
 		},
 		{
-			name: "fail - Counterparty invalid",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				Counterparty:       func() *types.Address { v := types.Address("invalid"); return &v }(),
-			},
+			name:     "fail - Counterparty invalid",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.Counterparty = new(types.Address("invalid")) }),
 			expected: ErrLoanSetCounterpartyInvalid,
 		},
 		{
-			name: "fail - PaymentInterval too low",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				PaymentInterval:    func() *types.PaymentInterval { v := types.PaymentInterval(59); return &v }(),
-			},
+			name:     "fail - PaymentInterval too low",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.PaymentInterval = new(types.PaymentInterval(59)) }),
 			expected: ErrLoanSetPaymentIntervalInvalid,
 		},
 		{
-			name: "fail - InterestRate too high",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				InterestRate:       func() *types.InterestRate { v := types.InterestRate(100001); return &v }(),
-			},
+			name:     "fail - InterestRate too high",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.InterestRate = new(types.InterestRate(100001)) }),
 			expected: ErrLoanSetInterestRateInvalid,
 		},
 		{
-			name: "fail - LateInterestRate too high",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				LateInterestRate:   func() *types.InterestRate { v := types.InterestRate(100001); return &v }(),
-			},
+			name:     "fail - LateInterestRate too high",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.LateInterestRate = new(types.InterestRate(100001)) }),
 			expected: ErrLoanSetLateInterestRateInvalid,
 		},
 		{
-			name: "fail - CloseInterestRate too high",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				CloseInterestRate:  func() *types.InterestRate { v := types.InterestRate(100001); return &v }(),
-			},
+			name:     "fail - CloseInterestRate too high",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.CloseInterestRate = new(types.InterestRate(100001)) }),
 			expected: ErrLoanSetCloseInterestRateInvalid,
 		},
 		{
-			name: "fail - OverpaymentInterestRate too high",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:            "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested:      types.XRPLNumber("100000"),
-				OverpaymentInterestRate: func() *types.InterestRate { v := types.InterestRate(100001); return &v }(),
-			},
+			name:     "fail - OverpaymentInterestRate too high",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.OverpaymentInterestRate = new(types.InterestRate(100001)) }),
 			expected: ErrLoanSetOverpaymentInterestRateInvalid,
 		},
 		{
 			name: "fail - GracePeriod longer than PaymentInterval",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				PaymentInterval:    func() *types.PaymentInterval { v := types.PaymentInterval(60); return &v }(),
-				GracePeriod:        func() *types.GracePeriod { v := types.GracePeriod(61); return &v }(),
-			},
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.PaymentInterval = new(types.PaymentInterval(60))
+				tx.GracePeriod = new(types.GracePeriod(61))
+			}),
 			expected: ErrLoanSetGracePeriodInvalid,
 		},
 		{
-			name: "fail - LoanOriginationFee invalid",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				LoanOriginationFee: func() *types.XRPLNumber { v := types.XRPLNumber("invalid"); return &v }(),
-			},
+			name:     "fail - LoanOriginationFee invalid",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.LoanOriginationFee = new(types.XRPLNumber("invalid")) }),
 			expected: ErrLoanSetLoanOriginationFeeInvalid,
 		},
 		{
-			name: "fail - LoanServiceFee invalid",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				LoanServiceFee:     func() *types.XRPLNumber { v := types.XRPLNumber("invalid"); return &v }(),
-			},
+			name:     "fail - LoanServiceFee invalid",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.LoanServiceFee = new(types.XRPLNumber("invalid")) }),
 			expected: ErrLoanSetLoanServiceFeeInvalid,
 		},
 		{
-			name: "fail - LatePaymentFee invalid",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				LatePaymentFee:     func() *types.XRPLNumber { v := types.XRPLNumber("invalid"); return &v }(),
-			},
+			name:     "fail - LatePaymentFee invalid",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.LatePaymentFee = new(types.XRPLNumber("invalid")) }),
 			expected: ErrLoanSetLatePaymentFeeInvalid,
 		},
 		{
-			name: "fail - ClosePaymentFee invalid",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				ClosePaymentFee:    func() *types.XRPLNumber { v := types.XRPLNumber("invalid"); return &v }(),
-			},
+			name:     "fail - ClosePaymentFee invalid",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.ClosePaymentFee = new(types.XRPLNumber("invalid")) }),
 			expected: ErrLoanSetClosePaymentFeeInvalid,
 		},
 		{
 			name: "pass - interest rates at maximum",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:            "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested:      types.XRPLNumber("100000"),
-				InterestRate:            func() *types.InterestRate { v := types.InterestRate(100000); return &v }(),
-				LateInterestRate:        func() *types.InterestRate { v := types.InterestRate(100000); return &v }(),
-				CloseInterestRate:       func() *types.InterestRate { v := types.InterestRate(100000); return &v }(),
-				OverpaymentInterestRate: func() *types.InterestRate { v := types.InterestRate(100000); return &v }(),
-			},
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.InterestRate = new(types.InterestRate(100000))
+				tx.LateInterestRate = new(types.InterestRate(100000))
+				tx.CloseInterestRate = new(types.InterestRate(100000))
+				tx.OverpaymentInterestRate = new(types.InterestRate(100000))
+			}),
 			expected: nil,
 		},
 		{
 			name: "pass - complete",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				InterestRate:       func() *types.InterestRate { v := types.InterestRate(5000); return &v }(),
-				PaymentInterval:    func() *types.PaymentInterval { v := types.PaymentInterval(2592000); return &v }(),
-			},
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.InterestRate = new(types.InterestRate(5000))
+				tx.PaymentInterval = new(types.PaymentInterval(2592000))
+			}),
 			expected: nil,
 		},
 	}
