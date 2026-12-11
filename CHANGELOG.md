@@ -24,8 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### xrpl/wallet
 
+- `FromMnemonic` now accepts `(mnemonic string, opts *MnemonicOptions)` (supporting custom BIP32 derivation paths and `MasterAddress`) and returns `(Wallet, error)` by value instead of `(*Wallet, error)`, matching every other wallet constructor. `FromMnemonicLegacy` now also returns `(Wallet, error)`. Pass `nil` for default options, and take `&w` where a `*wallet.Wallet` is needed.
 - `FromMnemonic` now normalizes input with NFKD before validation and derivation, matching xrpl.js. Compatibility spaces now derive the same address as the same words separated by single ASCII spaces, instead of the previous address; other noncanonical whitespace is rejected. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#wallet-mnemonics) for recovery steps.
-- `Wallet.Sign` and `Wallet.Multisign` now perform offline preflight on the transaction copy before signing: they normalize `Payment` `DeliverMax` to `Amount` (including numeric `TransactionType` `0`, returning `ErrAmountAndDeliverMaxMustBeIdentical` when both are provided with different values), reject transactions that already carry a non-empty `TxnSignature` or non-nil `Signers` (returning `ErrTransactionAlreadySigned`), and reject standalone inner Batch transactions carrying `TfInnerBatchTxn` (returning `ErrInvalidSignedTransaction`).
+- `Wallet.Sign` and `Wallet.Multisign` now take `transaction.FlatTransaction` (matching `Wallet.MultisignAs` and `SignAsSponsor`) and perform offline preflight on the transaction copy before signing: they normalize `Payment` `DeliverMax` to `Amount` (including numeric `TransactionType` `0`, returning `ErrAmountAndDeliverMaxMustBeIdentical` when both are provided with different values), reject transactions that already carry a non-empty `TxnSignature` or non-nil `Signers` (returning `ErrTransactionAlreadySigned`), and reject standalone inner Batch transactions carrying `TfInnerBatchTxn` (returning `ErrInvalidSignedTransaction`).
+- `FromSeed` (and the new wallet constructors that accept a `MasterAddress` override) now validate `MasterAddress` with `addresscodec.DecodeAddress`, rejecting invalid addresses with `ErrInvalidMasterAddress` (wrapping `addresscodec.ErrInvalidAddressFormat`), tagged X-addresses with `ErrAddressHasTag`, and `ACCOUNT_ZERO` with `ErrMasterAddressZero` (wrapping `ErrInvalidMasterAddress` and `transaction.ErrZeroAccountID`).
 
 ### Added
 
@@ -74,6 +76,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Added `ErrInvalidSignedTransaction`, returned by `Wallet.Sign` and `Wallet.Multisign` for standalone inner Batch transactions and wrapped alongside `ErrTransactionAlreadySigned` for malformed signature fields.
 - Added `ErrNonCanonicalMnemonic`, returned by `FromMnemonic` when the words are not separated by single ASCII spaces after NFKD normalization. It wraps `bip39.ErrInvalidMnemonic`.
 - Added the deprecated `FromMnemonicLegacy`, which derives a wallet with the `FromMnemonic` behavior of v0.1.13 through v0.3.1, so applications can move funds from the previous address. It is kept in all v0.4.x releases and can be removed in v0.5.0 or any later release.
+- Added `VerifySignature` and `Wallet.VerifyTransaction` to verify single-signed transaction blobs offline for both Ed25519 and secp256k1 wallets, along with `ErrMissingTxnSignature` and `ErrMissingSigningPubKey`.
+- Added `Wallet.GetXAddress` to encode the wallet's classic address as a Mainnet or Testnet X-address with an optional 32-bit tag.
+- Added `Wallet.MultisignAs` to multisign a transaction on behalf of a specified classic or untagged X-address signer account (for example, with a regular key).
+- Added `FromEntropy` (with `EntropyOptions`), `FromSecretNumbers` and `FromSecretNumberBlocks` (XLS-12 secret numbers with `SecretNumbersOptions`, `ErrInvalidSecretNumbers`, and `ErrInvalidSecretNumbersChecksum`), `MnemonicOptions` and `ErrInvalidDerivationPath` for `FromMnemonic`, `ErrInvalidMasterAddress` and `ErrMasterAddressZero`, and `IsValidSecret`.
 
 ### Changed
 

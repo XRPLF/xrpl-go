@@ -67,6 +67,71 @@ func TestInspectSignedTransaction(t *testing.T) {
 	}
 }
 
+func TestInspectSingleSignedTransaction(t *testing.T) {
+	const (
+		account   = "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"
+		publicKey = "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A"
+		signature = "AABBCC"
+	)
+	validSigner := map[string]any{"Signer": map[string]any{
+		"Account": account, "SigningPubKey": publicKey, "TxnSignature": signature,
+	}}
+
+	tests := []struct {
+		name    string
+		tx      map[string]any
+		want    SingleSignedFields
+		wantErr error
+	}{
+		{
+			name: "single signed returns typed fields",
+			tx:   map[string]any{"SigningPubKey": publicKey, "TxnSignature": signature},
+			want: SingleSignedFields{SigningPubKey: publicKey, TxnSignature: signature},
+		},
+		{
+			name: "unsigned returns zero fields",
+			tx:   map[string]any{},
+		},
+		{
+			name: "multisigned returns zero fields",
+			tx:   map[string]any{"SigningPubKey": "", "Signers": []any{validSigner}},
+		},
+		{
+			name: "missing signature preserves public key",
+			tx:   map[string]any{"SigningPubKey": publicKey},
+			want: SingleSignedFields{SigningPubKey: publicKey},
+		},
+		{
+			name: "missing public key preserves signature",
+			tx:   map[string]any{"TxnSignature": signature},
+			want: SingleSignedFields{TxnSignature: signature},
+		},
+		{
+			name:    "mixed TxnSignature and Signers rejected",
+			tx:      map[string]any{"SigningPubKey": publicKey, "TxnSignature": signature, "Signers": []any{validSigner}},
+			wantErr: ErrInvalidSignedTransaction,
+		},
+		{
+			name:    "standalone inner Batch rejected",
+			tx:      map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": publicKey, "TxnSignature": signature},
+			wantErr: ErrInvalidSignedTransaction,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := InspectSingleSignedTransaction(tt.tx)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				require.Equal(t, SingleSignedFields{}, got)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestInspectSignedBatchInners(t *testing.T) {
 	type namedTransactionType string
 

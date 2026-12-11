@@ -27,6 +27,13 @@ const (
 	InnerBatchTransaction
 )
 
+// SingleSignedFields holds the SigningPubKey and TxnSignature strings extracted
+// from a transaction that has neither inner-Batch flags nor a Signers array.
+type SingleSignedFields struct {
+	SigningPubKey string
+	TxnSignature  string
+}
+
 // InspectSignedTransaction returns the transaction's structural signing form.
 // It checks field presence, types, and nonempty values only. rippled remains
 // authoritative for whether signatures are cryptographically valid.
@@ -35,35 +42,12 @@ const (
 // only when SigningPubKey is explicitly empty and TxnSignature and Signers are
 // absent. Inner Batch transactions must never be submitted independently.
 func InspectSignedTransaction(tx map[string]any, allowInnerBatch bool) (SignedTransactionForm, error) {
+	if form, handled, err := inspectNonSingleSignedForm(tx, allowInnerBatch); handled {
+		return form, err
+	}
+
 	pubKeyValue, hasPubKey := tx["SigningPubKey"]
 	signatureValue, hasSignature := tx["TxnSignature"]
-	signersValue, hasSigners := tx["Signers"]
-
-	if isInnerBatchTransaction(tx) {
-		if !allowInnerBatch {
-			return UnsignedTransaction, invalidSignedForm("inner Batch transactions cannot be submitted independently")
-		}
-		pubKey, ok := pubKeyValue.(string)
-		if !ok || pubKey != "" || hasSignature || hasSigners {
-			return UnsignedTransaction, invalidSignedForm("inner Batch transactions require an empty SigningPubKey and no TxnSignature or Signers")
-		}
-		return InnerBatchTransaction, nil
-	}
-
-	if hasSigners {
-		if hasSignature {
-			return UnsignedTransaction, invalidSignedForm("TxnSignature and Signers cannot be mixed")
-		}
-		pubKey, ok := pubKeyValue.(string)
-		if !hasPubKey || !ok || pubKey != "" {
-			return UnsignedTransaction, invalidSignedForm("a multisigned transaction's top-level SigningPubKey must be present and empty")
-		}
-		if err := validateSigners(signersValue); err != nil {
-			return UnsignedTransaction, err
-		}
-		return MultiSignedTransaction, nil
-	}
-
 	if !hasPubKey && !hasSignature {
 		return UnsignedTransaction, nil
 	}
@@ -75,6 +59,61 @@ func InspectSignedTransaction(tx map[string]any, allowInnerBatch bool) (SignedTr
 	}
 
 	return SingleSignedTransaction, nil
+}
+
+// InspectSingleSignedTransaction checks that tx does not violate standalone
+// inner-Batch or Signers structural rules and extracts its top-level
+// SigningPubKey and TxnSignature strings. For unsigned, multisigned, or
+// partially single-signed transactions, missing or non-string fields are
+// returned as empty strings with a nil error so callers can apply their own
+// missing-field error policy.
+func InspectSingleSignedTransaction(tx map[string]any) (SingleSignedFields, error) {
+	if _, handled, err := inspectNonSingleSignedForm(tx, false); handled {
+		if err != nil {
+			return SingleSignedFields{}, err
+		}
+		return SingleSignedFields{}, nil
+	}
+
+	pubKey, _ := tx["SigningPubKey"].(string)
+	signature, _ := tx["TxnSignature"].(string)
+	return SingleSignedFields{
+		SigningPubKey: pubKey,
+		TxnSignature:  signature,
+	}, nil
+}
+
+func inspectNonSingleSignedForm(tx map[string]any, allowInnerBatch bool) (SignedTransactionForm, bool, error) {
+	pubKeyValue, hasPubKey := tx["SigningPubKey"]
+	_, hasSignature := tx["TxnSignature"]
+	signersValue, hasSigners := tx["Signers"]
+
+	if isInnerBatchTransaction(tx) {
+		if !allowInnerBatch {
+			return UnsignedTransaction, true, invalidSignedForm("inner Batch transactions cannot be submitted independently")
+		}
+		pubKey, ok := pubKeyValue.(string)
+		if !ok || pubKey != "" || hasSignature || hasSigners {
+			return UnsignedTransaction, true, invalidSignedForm("inner Batch transactions require an empty SigningPubKey and no TxnSignature or Signers")
+		}
+		return InnerBatchTransaction, true, nil
+	}
+
+	if hasSigners {
+		if hasSignature {
+			return UnsignedTransaction, true, invalidSignedForm("TxnSignature and Signers cannot be mixed")
+		}
+		pubKey, ok := pubKeyValue.(string)
+		if !hasPubKey || !ok || pubKey != "" {
+			return UnsignedTransaction, true, invalidSignedForm("a multisigned transaction's top-level SigningPubKey must be present and empty")
+		}
+		if err := validateSigners(signersValue); err != nil {
+			return UnsignedTransaction, true, err
+		}
+		return MultiSignedTransaction, true, nil
+	}
+
+	return UnsignedTransaction, false, nil
 }
 
 // InspectSignedBatchInners requires every inner transaction of a signed outer
