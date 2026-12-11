@@ -144,7 +144,7 @@ func (p *PaymentChannelClaim) Validate() (bool, error) {
 		return false, err
 	}
 
-	if p.Channel == "" {
+	if !isNonZeroHex256(p.Channel.String()) {
 		return false, ErrInvalidChannel
 	}
 

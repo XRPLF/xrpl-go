@@ -7,6 +7,7 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAMMWithdraw_TxType(t *testing.T) {
@@ -210,9 +211,10 @@ func TestAMMWithdraw_Flatten(t *testing.T) {
 
 func TestAMMWithdraw_Validate(t *testing.T) {
 	tests := []struct {
-		name     string
-		input    *AMMWithdraw
-		expected bool
+		name        string
+		input       *AMMWithdraw
+		expected    bool
+		expectedErr error
 	}{
 		{
 			name: "pass - valid AMMWithdraw",
@@ -509,7 +511,101 @@ func TestAMMWithdraw_Validate(t *testing.T) {
 					Issuer: "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd",
 				},
 			},
-			expected: false,
+			expected:    false,
+			expectedErr: ErrInvalidTokenFields,
+		},
+		{
+			name: "pass - valid AMMWithdraw without LPTokenIn (TfWithdrawAll)",
+			input: &AMMWithdraw{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: AMMWithdrawTx,
+					Fee:             types.XRPCurrencyAmount(10),
+					Flags:           TfWithdrawAll,
+					Sequence:        10,
+				},
+				Asset: ledger.Asset{
+					Currency: "TST",
+					Issuer:   "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd",
+				},
+				Asset2: ledger.Asset{
+					Currency: "XRP",
+				},
+			},
+			expected: true,
+		},
+		{
+			name: "pass - valid AMMWithdraw with Amount and no LPTokenIn (TfSingleAsset)",
+			input: &AMMWithdraw{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: AMMWithdrawTx,
+					Fee:             types.XRPCurrencyAmount(10),
+					Flags:           TfSingleAsset,
+					Sequence:        10,
+				},
+				Asset: ledger.Asset{
+					Currency: "TST",
+					Issuer:   "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd",
+				},
+				Asset2: ledger.Asset{
+					Currency: "XRP",
+				},
+				Amount: types.IssuedCurrencyAmount{
+					Value:    "5",
+					Currency: "TST",
+					Issuer:   "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd",
+				},
+			},
+			expected: true,
+		},
+		{
+			name: "fail - zero LPTokenIn",
+			input: &AMMWithdraw{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: AMMWithdrawTx,
+					Flags:           TfLPToken,
+				},
+				Asset: ledger.Asset{
+					Currency: "TST",
+					Issuer:   "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd",
+				},
+				Asset2: ledger.Asset{
+					Currency: "XRP",
+				},
+				LPTokenIn: types.IssuedCurrencyAmount{
+					Value:    "0",
+					Currency: "TST",
+					Issuer:   "rQH2Rhja1YRC3spuVukZBu9WzRiD1R9Dcr",
+				},
+			},
+			expected:    false,
+			expectedErr: ErrInvalidTokenValue,
+		},
+		{
+			name: "fail - negative LPTokenIn",
+			input: &AMMWithdraw{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: AMMWithdrawTx,
+					Flags:           TfLPToken,
+				},
+				Asset: ledger.Asset{
+					Currency: "TST",
+					Issuer:   "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd",
+				},
+				Asset2: ledger.Asset{
+					Currency: "XRP",
+				},
+				LPTokenIn: types.IssuedCurrencyAmount{
+					Value:    "-5",
+					Currency: "TST",
+					Issuer:   "rQH2Rhja1YRC3spuVukZBu9WzRiD1R9Dcr",
+				},
+			},
+			expected:    false,
+			expectedErr: ErrInvalidTokenValue,
 		},
 	}
 
@@ -521,6 +617,9 @@ func TestAMMWithdraw_Validate(t *testing.T) {
 			}
 			if (err != nil) != !tt.expected {
 				t.Errorf("Expected error presence to be %v, got %v", !tt.expected, err != nil)
+			}
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
 			}
 		})
 	}

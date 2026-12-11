@@ -40,9 +40,12 @@ func (p *PermissionedDomainDelete) Validate() (bool, error) {
 	if ok, err := p.BaseTx.Validate(); !ok {
 		return false, err
 	}
-	// Ensure DomainID is provided.
+	// Ensure DomainID is provided and is a valid non-zero 256-bit hex ID.
 	if p.DomainID == "" {
 		return false, ErrMissingDomainID
+	}
+	if !IsNonZeroDomainID(p.DomainID) {
+		return false, ErrInvalidDomainID
 	}
 	return true, nil
 }

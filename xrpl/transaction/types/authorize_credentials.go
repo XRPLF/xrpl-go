@@ -1,10 +1,6 @@
 //revive:disable:var-naming
 package types
 
-import (
-	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
-)
-
 // AuthorizeCredentialsWrapper wraps AuthorizeCredentials for optional inclusion in a transaction.
 type AuthorizeCredentialsWrapper struct {
 	Credential AuthorizeCredentials
@@ -20,7 +16,8 @@ type AuthorizeCredentials struct {
 
 // IsValid returns true if the authorize credentials are valid.
 func (a *AuthorizeCredentials) IsValid() bool {
-	return addresscodec.IsValidAddress(a.Issuer.String()) && a.CredentialType.IsValid()
+	_, err := validateCredential(a.Issuer, a.CredentialType)
+	return err == nil
 }
 
 // Flatten returns a map of the authorize credentials.

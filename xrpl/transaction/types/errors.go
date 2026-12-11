@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 )
 
 var (
@@ -50,8 +52,12 @@ var (
 
 	// ErrInvalidCredentialType is returned when the credential type is invalid; it must be a hexadecimal string between 1 and 64 bytes.
 	ErrInvalidCredentialType = errors.New("invalid credential type, must be a hexadecimal string between 1 and 64 bytes")
-	// ErrInvalidCredentialIssuer is returned when the credential Issuer field is missing.
-	ErrInvalidCredentialIssuer = errors.New("credential type: missing field Issuer")
+	// ErrInvalidCredentialIssuer is returned when the credential Issuer field is missing or not a valid XRPL address.
+	ErrInvalidCredentialIssuer = errors.New("invalid credential issuer")
+	// ErrZeroCredentialIssuer is returned when the credential Issuer decodes to ACCOUNT_ZERO.
+	ErrZeroCredentialIssuer = fmt.Errorf("%w: address decodes to ACCOUNT_ZERO", ErrInvalidCredentialIssuer)
+	// ErrCredentialIssuerTagNotAllowed is returned when the credential Issuer is an X-address with an embedded tag.
+	ErrCredentialIssuerTagNotAllowed = fmt.Errorf("%w: %w", ErrInvalidCredentialIssuer, bctypes.ErrAccountIDTagNotAllowed)
 
 	// ErrEmptyCredentials is returned when the credential list is empty.
 	ErrEmptyCredentials = errors.New("credentials list cannot be empty")

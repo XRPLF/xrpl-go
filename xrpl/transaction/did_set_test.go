@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -112,7 +113,7 @@ func TestDIDSet_Validate(t *testing.T) {
 					Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 					TransactionType: DIDSetTx,
 				},
-				Data: "data",
+				Data: "64617461",
 			},
 			expected: true,
 		},
@@ -123,7 +124,7 @@ func TestDIDSet_Validate(t *testing.T) {
 					Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 					TransactionType: DIDSetTx,
 				},
-				DIDDocument: "did document",
+				DIDDocument: "64696420646F63756D656E74",
 			},
 			expected: true,
 		},
@@ -134,9 +135,130 @@ func TestDIDSet_Validate(t *testing.T) {
 					Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 					TransactionType: DIDSetTx,
 				},
-				URI: "uri",
+				URI: "757269",
 			},
 			expected: true,
+		},
+		{
+			name: "pass - all fields at max 256 bytes",
+			tx: &DIDSet{
+				BaseTx: BaseTx{
+					Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+					TransactionType: DIDSetTx,
+				},
+				Data:        strings.Repeat("ab", DIDSetMaxDataBytes),
+				DIDDocument: strings.Repeat("cd", DIDSetMaxDIDDocumentBytes),
+				URI:         strings.Repeat("ef", DIDSetMaxURIBytes),
+			},
+			expected: true,
+		},
+		{
+			name: "fail - non-hex Data",
+			tx: &DIDSet{
+				BaseTx: BaseTx{
+					Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+					TransactionType: DIDSetTx,
+				},
+				Data: "not-hex",
+			},
+			expected:    false,
+			expectedErr: ErrDIDSetInvalidData,
+		},
+		{
+			name: "fail - odd-length hex Data",
+			tx: &DIDSet{
+				BaseTx: BaseTx{
+					Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+					TransactionType: DIDSetTx,
+				},
+				Data: "abc",
+			},
+			expected:    false,
+			expectedErr: ErrDIDSetInvalidData,
+		},
+		{
+			name: "fail - Data exceeds 256 bytes",
+			tx: &DIDSet{
+				BaseTx: BaseTx{
+					Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+					TransactionType: DIDSetTx,
+				},
+				Data: strings.Repeat("ab", DIDSetMaxDataBytes+1),
+			},
+			expected:    false,
+			expectedErr: ErrDIDSetInvalidData,
+		},
+		{
+			name: "fail - non-hex DIDDocument",
+			tx: &DIDSet{
+				BaseTx: BaseTx{
+					Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+					TransactionType: DIDSetTx,
+				},
+				DIDDocument: "did document",
+			},
+			expected:    false,
+			expectedErr: ErrDIDSetInvalidDIDDocument,
+		},
+		{
+			name: "fail - odd-length hex DIDDocument",
+			tx: &DIDSet{
+				BaseTx: BaseTx{
+					Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+					TransactionType: DIDSetTx,
+				},
+				DIDDocument: "123",
+			},
+			expected:    false,
+			expectedErr: ErrDIDSetInvalidDIDDocument,
+		},
+		{
+			name: "fail - DIDDocument exceeds 256 bytes",
+			tx: &DIDSet{
+				BaseTx: BaseTx{
+					Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+					TransactionType: DIDSetTx,
+				},
+				DIDDocument: strings.Repeat("cd", DIDSetMaxDIDDocumentBytes+1),
+			},
+			expected:    false,
+			expectedErr: ErrDIDSetInvalidDIDDocument,
+		},
+		{
+			name: "fail - non-hex URI",
+			tx: &DIDSet{
+				BaseTx: BaseTx{
+					Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+					TransactionType: DIDSetTx,
+				},
+				URI: "https://example.com",
+			},
+			expected:    false,
+			expectedErr: ErrDIDSetInvalidURI,
+		},
+		{
+			name: "fail - odd-length hex URI",
+			tx: &DIDSet{
+				BaseTx: BaseTx{
+					Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+					TransactionType: DIDSetTx,
+				},
+				URI: "a",
+			},
+			expected:    false,
+			expectedErr: ErrDIDSetInvalidURI,
+		},
+		{
+			name: "fail - URI exceeds 256 bytes",
+			tx: &DIDSet{
+				BaseTx: BaseTx{
+					Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+					TransactionType: DIDSetTx,
+				},
+				URI: strings.Repeat("ef", DIDSetMaxURIBytes+1),
+			},
+			expected:    false,
+			expectedErr: ErrDIDSetInvalidURI,
 		},
 	}
 

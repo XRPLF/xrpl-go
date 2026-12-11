@@ -1,5 +1,14 @@
 package transaction
 
+const (
+	// DIDSetMaxDataBytes is the maximum decoded byte length of the Data field (kMaxDidDataLength in rippled).
+	DIDSetMaxDataBytes = 256
+	// DIDSetMaxDIDDocumentBytes is the maximum decoded byte length of the DIDDocument field (kMaxDidDocumentLength in rippled).
+	DIDSetMaxDIDDocumentBytes = 256
+	// DIDSetMaxURIBytes is the maximum decoded byte length of the URI field (kMaxDidUriLength in rippled).
+	DIDSetMaxURIBytes = 256
+)
+
 // DIDSet creates or updates a DID ledger entry, setting Data, DIDDocument, or URI. (Requires the DID amendment)
 //
 // Example:
@@ -59,6 +68,18 @@ func (tx *DIDSet) Validate() (bool, error) {
 
 	if tx.Data == "" && tx.DIDDocument == "" && tx.URI == "" {
 		return false, ErrDIDSetMustSetEitherDataOrDIDDocumentOrURI
+	}
+
+	if tx.Data != "" && !isHexBlobUpTo(tx.Data, DIDSetMaxDataBytes) {
+		return false, ErrDIDSetInvalidData
+	}
+
+	if tx.DIDDocument != "" && !isHexBlobUpTo(tx.DIDDocument, DIDSetMaxDIDDocumentBytes) {
+		return false, ErrDIDSetInvalidDIDDocument
+	}
+
+	if tx.URI != "" && !isHexBlobUpTo(tx.URI, DIDSetMaxURIBytes) {
+		return false, ErrDIDSetInvalidURI
 	}
 
 	return true, nil

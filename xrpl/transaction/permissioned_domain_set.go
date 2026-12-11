@@ -60,6 +60,10 @@ func (p *PermissionedDomainSet) Validate() (bool, error) {
 		return false, err
 	}
 
+	if p.DomainID != "" && !IsNonZeroDomainID(p.DomainID) {
+		return false, ErrInvalidDomainID
+	}
+
 	if err := p.AcceptedCredentials.Validate(); err != nil {
 		return false, err
 	}

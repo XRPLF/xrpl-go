@@ -159,12 +159,32 @@ func (a *AMMDeposit) Validate() (bool, error) {
 		return false, err
 	}
 
-	if ok, err := IsAmount(a.Amount2, "Amount", false); !ok {
+	if ok, err := IsAmount(a.Amount2, "Amount2", false); !ok {
 		return false, err
 	}
 
 	if ok, err := IsAmount(a.EPrice, "EPrice", false); !ok {
 		return false, err
+	}
+
+	if a.LPTokenOut != nil {
+		if ok, err := IsIssuedCurrency(a.LPTokenOut); !ok {
+			return false, err
+		}
+		if a.LPTokenOut.IsZero() {
+			return false, ErrInvalidTokenValue
+		}
+	}
+
+	if a.TradingFee > AmmMaxTradingFee {
+		return false, ErrAMMTradingFeeTooHigh{
+			Value: a.TradingFee,
+			Limit: AmmMaxTradingFee,
+		}
+	}
+
+	if a.TradingFee != 0 && a.Flags&TfTwoAssetIfEmpty == 0 {
+		return false, ErrAMMDepositTradingFeeRequiresTwoAssetIfEmpty
 	}
 
 	return true, nil

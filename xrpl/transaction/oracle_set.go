@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 )
 
@@ -9,6 +10,10 @@ const (
 	OracleSetMaxPriceDataSeriesItems int = 10
 	// OracleSetProviderMaxLength is the maximum length in bytes for the Provider field.
 	OracleSetProviderMaxLength int = 256
+	// OracleSetURIMaxLength is the maximum length in bytes for the URI field.
+	OracleSetURIMaxLength int = 256
+	// OracleSetAssetClassMaxLength is the maximum length in bytes for the AssetClass field.
+	OracleSetAssetClassMaxLength int = 16
 )
 
 // OracleSet creates a new Oracle ledger entry or updates the fields of an existing one using the Oracle ID.
@@ -47,12 +52,12 @@ type OracleSet struct {
 	// The time the data was last updated, in seconds since the UNIX Epoch.
 	// It is 0 by default.
 	LastUpdateTime uint32
-	// (Variable) An arbitrary value that identifies an oracle provider, such as Chainlink, Band, or DIA. This field is a string, up to 256 ASCII hex encoded characters (0x20-0x7E).
+	// (Variable) An arbitrary value that identifies an oracle provider, such as Chainlink, Band, or DIA. This field is hex-encoded and limited to 256 bytes (512 hex characters).
 	// This field is required when creating a new Oracle ledger entry, but is optional for updates.
 	Provider string `json:",omitempty"`
-	// (Optional) An optional Universal Resource Identifier to reference price data off-chain. This field is limited to 256 bytes.
+	// (Optional) An optional Universal Resource Identifier to reference price data off-chain. This field is hex-encoded and limited to 256 bytes (512 hex characters).
 	URI string `json:",omitempty"`
-	// (Variable) Describes the type of asset, such as "currency", "commodity", or "index". This field is a string, up to 16 ASCII hex encoded characters (0x20-0x7E).
+	// (Variable) Describes the type of asset, such as "currency", "commodity", or "index". This field is hex-encoded and limited to 16 bytes (32 hex characters).
 	// This field is required when creating a new Oracle ledger entry, but is optional for updates.
 	AssetClass string `json:",omitempty"`
 	// An array of up to 10 PriceData objects, each representing the price information for a token pair. More than five PriceData objects require two owner reserves.
@@ -106,11 +111,24 @@ func (tx *OracleSet) Validate() (bool, error) {
 		return false, err
 	}
 
-	if len([]byte(tx.Provider)) > OracleSetProviderMaxLength {
-		return false, ErrOracleProviderLength{
-			Length: len([]byte(tx.Provider)),
-			Limit:  OracleSetProviderMaxLength,
+	if tx.Provider != "" {
+		if !typecheck.IsHexBlob(tx.Provider) {
+			return false, ErrOracleSetInvalidProvider
 		}
+		if byteLen := len(tx.Provider) / 2; byteLen > OracleSetProviderMaxLength {
+			return false, ErrOracleProviderLength{
+				Length: byteLen,
+				Limit:  OracleSetProviderMaxLength,
+			}
+		}
+	}
+
+	if tx.URI != "" && !isHexBlobUpTo(tx.URI, OracleSetURIMaxLength) {
+		return false, ErrOracleSetInvalidURI
+	}
+
+	if tx.AssetClass != "" && !isHexBlobUpTo(tx.AssetClass, OracleSetAssetClassMaxLength) {
+		return false, ErrOracleSetInvalidAssetClass
 	}
 
 	if len(tx.PriceDataSeries) > OracleSetMaxPriceDataSeriesItems {
