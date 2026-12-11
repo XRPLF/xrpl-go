@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
@@ -158,11 +159,9 @@ func signingFieldsOnly(json map[string]any) map[string]any {
 }
 
 // EncodeForSigningClaim encodes a payment channel claim into binary format in preparation for signing.
-// Amount must be a non-negative uint64 integer in drops (as an ASCII base-10 string, json.Number,
-// signed or unsigned integer type such as int64 or uint64, or an exact float32/float64 integer within
-// unit precision: <= 2^24-1 for float32 and <= 2^53-1 for float64).
+// Amount must be an ASCII base-10 string representing a non-negative uint64 integer in drops.
 // Returns ErrSigningClaimFieldNotFound if Channel or Amount is missing, or ErrInvalidSigningClaimAmount
-// if Amount is not a valid drops integer.
+// if Amount is not a valid drops integer string.
 func EncodeForSigningClaim(json map[string]any) (string, error) {
 	if json["Channel"] == nil || json["Amount"] == nil {
 		return "", ErrSigningClaimFieldNotFound
@@ -173,9 +172,13 @@ func EncodeForSigningClaim(json map[string]any) (string, error) {
 		return "", err
 	}
 
-	drops, err := parseSigningClaimAmount(json["Amount"])
+	amountStr, ok := json["Amount"].(string)
+	if !ok {
+		return "", fmt.Errorf("%w: got %T", ErrInvalidSigningClaimAmount, json["Amount"])
+	}
+	drops, err := strconv.ParseUint(amountStr, 10, 64)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: got %q: %w", ErrInvalidSigningClaimAmount, amountStr, err)
 	}
 
 	var payload [44]byte
@@ -184,20 +187,6 @@ func EncodeForSigningClaim(json map[string]any) (string, error) {
 	binary.BigEndian.PutUint64(payload[36:44], drops)
 
 	return hexutil.EncodeToUpperHex(payload[:]), nil
-}
-
-func parseSigningClaimAmount(value any) (uint64, error) {
-	if s, ok := value.(string); ok {
-		drops, ok := typecheck.ParseDecimalUint64(s)
-		if !ok {
-			return 0, fmt.Errorf("%w: got %q", ErrInvalidSigningClaimAmount, s)
-		}
-		return drops, nil
-	}
-	if drops, ok := typecheck.ToUint64(value); ok {
-		return drops, nil
-	}
-	return 0, fmt.Errorf("%w: got %v (%T)", ErrInvalidSigningClaimAmount, value, value)
 }
 
 // EncodeForSigningBatch encodes a BatchV1_1 transaction payload in preparation for signing.

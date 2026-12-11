@@ -3,6 +3,7 @@ package wallet
 import (
 	"encoding/hex"
 	"fmt"
+	"strconv"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/keypairs"
@@ -73,8 +74,8 @@ func encodePaymentChannelClaim(channelID, amount string) ([]byte, error) {
 }
 
 func validateClaimAmountDrops(amount string) error {
-	drops, ok := typecheck.ParseDecimalUint64(amount)
-	if !ok || drops > currency.MaxNativeDrops {
+	drops, err := strconv.ParseUint(amount, 10, 64)
+	if err != nil || drops > currency.MaxNativeDrops {
 		return fmt.Errorf("%w: got %q", ErrInvalidPaymentChannelClaimAmount, amount)
 	}
 	return nil

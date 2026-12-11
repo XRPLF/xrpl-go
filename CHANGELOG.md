@@ -57,10 +57,6 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Added `ErrInvalidHexLength`, returned by `DecodeFixedHex` when the decoded length does not match.
 
-#### pkg/typecheck
-
-- Added `ToUint64` to convert integers, safe whole-number floating-point values, and ASCII-digit `json.Number` values to `uint64`, and `ParseDecimalUint64` to parse ASCII base-10 digit strings to `uint64`.
-
 #### xrpl/currency
 
 - Added `SignedDropsToXrp` to convert a signed drops value, such as a balance difference, into an XRP string.
@@ -133,7 +129,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Encode and Decode return an error for fields nested deeper than xrpld's limit of 10.
 - Blob fields return an error for non-string JSON values.
 - Empty Vector256 fields decode to JSON arrays and can be encoded again after a JSON round trip.
-- Fixed `EncodeForSigningClaim` to serialize claim amounts as raw 8-byte big-endian `uint64` drops (accepting `[0, 2^64-1]`) instead of masking a native `Amount`, fixing corruption for amounts at or above 2^56 drops and rejecting non-integer, negative, overflowing, and non-XRP amount inputs.
+- Fixed `EncodeForSigningClaim` to serialize claim amounts as raw 8-byte big-endian `uint64` drops (accepting `[0, 2^64-1]` as base-10 ASCII strings) instead of masking a native `Amount`, fixing corruption for amounts at or above 2^56 drops and rejecting non-string, non-integer, negative, overflowing, and non-XRP amount inputs.
 - Fixed `PathSet` decoding to reject missing `0x00` terminators, unknown path hop type bits, empty hop type bytes, empty paths after a separator, and hops that set both currency and MPT bits.
 
 #### dependencies
