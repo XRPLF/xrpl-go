@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/rpc"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil/integration"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -11,11 +12,6 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/websocket"
 	"github.com/stretchr/testify/require"
 )
-
-type TrustSetTest struct {
-	Name     string
-	TrustSet *transaction.TrustSet
-}
 
 func testIntegrationTrustSet(t *testing.T, client integration.Client) {
 	runner := integration.NewRunner(t, client, &integration.RunnerConfig{
@@ -29,59 +25,73 @@ func testIntegrationTrustSet(t *testing.T, client integration.Client) {
 	issuer := runner.GetWallet(0)
 	receiver := runner.GetWallet(1)
 
-	tt := []TrustSetTest{
+	// Steps run in order on one trust line; each step depends on the state left by the previous one.
+	steps := []struct {
+		name                          string
+		qualityIn, qualityOut         *uint32
+		wantQualityIn, wantQualityOut uint
+	}{
+		{name: "create line without qualities"},
 		{
-			Name: "pass - base trust set",
-			TrustSet: &transaction.TrustSet{
-				BaseTx: transaction.BaseTx{
-					Account: issuer.GetAddress(),
-				},
-
-				LimitAmount: types.IssuedCurrencyAmount{
-					Currency: "USD",
-					Issuer:   receiver.GetAddress(),
-					Value:    "100000000000000",
-				},
-			},
+			name:           "set qualities < 1",
+			qualityIn:      new(uint32(990000000)),
+			qualityOut:     new(uint32(980000000)),
+			wantQualityIn:  990000000,
+			wantQualityOut: 980000000,
 		},
 		{
-			Name: "pass - trust set - quality < 1",
-			TrustSet: &transaction.TrustSet{
-				BaseTx: transaction.BaseTx{
-					Account: issuer.GetAddress(),
-				},
-				LimitAmount: types.IssuedCurrencyAmount{
-					Currency: "USD",
-					Issuer:   receiver.GetAddress(),
-					Value:    "100000000000000",
-				},
-				QualityIn:  990000000,
-				QualityOut: 990000000,
-			},
+			name:           "set qualities > 1",
+			qualityIn:      new(uint32(1010000000)),
+			qualityOut:     new(uint32(1020000000)),
+			wantQualityIn:  1010000000,
+			wantQualityOut: 1020000000,
 		},
 		{
-			Name: "pass - trust set - quality > 1",
-			TrustSet: &transaction.TrustSet{
-				BaseTx: transaction.BaseTx{
-					Account: issuer.GetAddress(),
-				},
-				LimitAmount: types.IssuedCurrencyAmount{
-					Currency: "USD",
-					Issuer:   receiver.GetAddress(),
-					Value:    "100000000000000",
-				},
-				QualityOut: 1010000000,
-				QualityIn:  1010000000,
-			},
+			name:           "omitted qualities stay unchanged",
+			wantQualityIn:  1010000000,
+			wantQualityOut: 1020000000,
+		},
+		{
+			name:           "explicit zero clears QualityIn only",
+			qualityIn:      new(uint32(0)),
+			wantQualityIn:  0,
+			wantQualityOut: 1020000000,
+		},
+		{
+			name:           "explicit zero clears QualityOut only",
+			qualityOut:     new(uint32(0)),
+			wantQualityIn:  0,
+			wantQualityOut: 0,
 		},
 	}
 
-	for _, tc := range tt {
-		t.Run(tc.Name, func(t *testing.T) {
-			flatSetupTx := tc.TrustSet.Flatten()
-			_, err := runner.TestTransaction(&flatSetupTx, issuer, "tesSUCCESS", nil)
-			require.NoError(t, err)
+	limit := types.IssuedCurrencyAmount{
+		Currency: "USD",
+		Issuer:   receiver.GetAddress(),
+		Value:    "100000000000000",
+	}
+
+	for _, step := range steps {
+		trustSet := transaction.TrustSet{
+			BaseTx: transaction.BaseTx{
+				Account: issuer.GetAddress(),
+			},
+			LimitAmount: limit,
+			QualityIn:   step.qualityIn,
+			QualityOut:  step.qualityOut,
+		}
+		flatTx := trustSet.Flatten()
+		_, err := runner.TestSuccessfulTransactionAndWait(&flatTx, issuer, nil)
+		require.NoError(t, err, step.name)
+
+		accountLines, err := client.GetAccountLines(&account.LinesRequest{
+			Account:     issuer.GetAddress(),
+			LedgerIndex: common.Validated,
 		})
+		require.NoError(t, err, step.name)
+		require.Len(t, accountLines.Lines, 1, step.name)
+		require.Equal(t, step.wantQualityIn, accountLines.Lines[0].QualityIn, step.name)
+		require.Equal(t, step.wantQualityOut, accountLines.Lines[0].QualityOut, step.name)
 	}
 }
 
@@ -97,42 +107,33 @@ func testIntegrationFrozenTrustlineTrustSet(t *testing.T, client integration.Cli
 	issuer := runner.GetWallet(0)
 	receiver := runner.GetWallet(1)
 
-	tt := []TrustSetTest{
-		{
-			Name: "pass - frozen trustline test",
-			TrustSet: &transaction.TrustSet{
-				BaseTx: transaction.BaseTx{
-					Account: issuer.GetAddress(),
-				},
-
-				LimitAmount: types.IssuedCurrencyAmount{
-					Currency: "USD",
-					Issuer:   receiver.GetAddress(),
-					Value:    "100000000000000",
-				},
-			},
-		},
-	}
-
-	for _, tc := range tt {
-		t.Run(tc.Name, func(t *testing.T) {
-			tc.TrustSet.SetSetDeepFreezeFlag()
-			tc.TrustSet.SetSetFreezeFlag()
-			flatSetupTx := tc.TrustSet.Flatten()
-			_, err := runner.TestTransaction(&flatSetupTx, issuer, "tesSUCCESS", nil)
-			require.NoError(t, err)
-
-			accountLines, err := client.GetAccountLines(&account.LinesRequest{
+	t.Run("pass - frozen trustline test", func(t *testing.T) {
+		trustSet := &transaction.TrustSet{
+			BaseTx: transaction.BaseTx{
 				Account: issuer.GetAddress(),
-			})
-			require.NoError(t, err)
-			require.Len(t, accountLines.Lines, 1)
+			},
+			LimitAmount: types.IssuedCurrencyAmount{
+				Currency: "USD",
+				Issuer:   receiver.GetAddress(),
+				Value:    "100000000000000",
+			},
+		}
+		trustSet.SetSetDeepFreezeFlag()
+		trustSet.SetSetFreezeFlag()
+		flatSetupTx := trustSet.Flatten()
+		_, err := runner.TestTransaction(&flatSetupTx, issuer, "tesSUCCESS", nil)
+		require.NoError(t, err)
 
-			rippleState := accountLines.Lines[0]
-
-			require.True(t, rippleState.Freeze)
+		accountLines, err := client.GetAccountLines(&account.LinesRequest{
+			Account: issuer.GetAddress(),
 		})
-	}
+		require.NoError(t, err)
+		require.Len(t, accountLines.Lines, 1)
+
+		rippleState := accountLines.Lines[0]
+
+		require.True(t, rippleState.Freeze)
+	})
 }
 
 func TestIntegrationTrustSet_Websocket(t *testing.T) {

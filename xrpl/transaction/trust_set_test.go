@@ -1,48 +1,79 @@
 package transaction
 
 import (
-	"reflect"
+	"encoding/json"
 	"testing"
 
+	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+	"github.com/stretchr/testify/require"
 )
 
-func TestTrustSetFlatten(t *testing.T) {
-	s := TrustSet{
-		BaseTx: BaseTx{
-			Account:            "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-			TransactionType:    TrustSetTx,
-			Fee:                types.XRPCurrencyAmount(12),
-			Flags:              262144,
-			Sequence:           12,
-			LastLedgerSequence: 8007750,
+func TestTrustSetSerialization(t *testing.T) {
+	limit := types.IssuedCurrencyAmount{
+		Issuer:   "rsP3mgGb2tcYUrxiLFiHJiQXhsziegtwBc",
+		Currency: "USD",
+		Value:    "100",
+	}
+	flatLimit := map[string]any{
+		"issuer":   "rsP3mgGb2tcYUrxiLFiHJiQXhsziegtwBc",
+		"currency": "USD",
+		"value":    "100",
+	}
+	jsonLimit := `"LimitAmount":{"issuer":"rsP3mgGb2tcYUrxiLFiHJiQXhsziegtwBc","currency":"USD","value":"100"}`
+
+	tests := []struct {
+		name     string
+		tx       TrustSet
+		wantJSON string
+		wantFlat FlatTransaction
+	}{
+		{
+			name:     "nil qualities omitted",
+			tx:       TrustSet{LimitAmount: limit},
+			wantJSON: `{"Account":"","TransactionType":"",` + jsonLimit + `}`,
+			wantFlat: FlatTransaction{"TransactionType": "TrustSet", "LimitAmount": flatLimit},
 		},
-		LimitAmount: types.IssuedCurrencyAmount{
-			Issuer:   "rsP3mgGb2tcYUrxiLFiHJiQXhsziegtwBc",
-			Currency: "USD",
-			Value:    "100",
+		{
+			name:     "only QualityIn explicit zero encoded",
+			tx:       TrustSet{LimitAmount: limit, QualityIn: new(uint32(0))},
+			wantJSON: `{"Account":"","TransactionType":"",` + jsonLimit + `,"QualityIn":0}`,
+			wantFlat: FlatTransaction{"TransactionType": "TrustSet", "LimitAmount": flatLimit, "QualityIn": uint32(0)},
+		},
+		{
+			name:     "only QualityOut explicit zero encoded",
+			tx:       TrustSet{LimitAmount: limit, QualityOut: new(uint32(0))},
+			wantJSON: `{"Account":"","TransactionType":"",` + jsonLimit + `,"QualityOut":0}`,
+			wantFlat: FlatTransaction{"TransactionType": "TrustSet", "LimitAmount": flatLimit, "QualityOut": uint32(0)},
+		},
+		{
+			name:     "nonzero qualities encoded",
+			tx:       TrustSet{LimitAmount: limit, QualityIn: new(uint32(100)), QualityOut: new(uint32(200))},
+			wantJSON: `{"Account":"","TransactionType":"",` + jsonLimit + `,"QualityIn":100,"QualityOut":200}`,
+			wantFlat: FlatTransaction{
+				"TransactionType": "TrustSet",
+				"LimitAmount":     flatLimit,
+				"QualityIn":       uint32(100),
+				"QualityOut":      uint32(200),
+			},
 		},
 	}
 
-	flattened := s.Flatten()
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := json.Marshal(tc.tx)
+			require.NoError(t, err)
+			require.JSONEq(t, tc.wantJSON, string(data))
 
-	expected := FlatTransaction{
-		"Account":            "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-		"TransactionType":    "TrustSet",
-		"Fee":                "12",
-		"Flags":              uint32(262144),
-		"Sequence":           uint32(12),
-		"LastLedgerSequence": uint32(8007750),
-		"LimitAmount": map[string]any{
-			"issuer":   "rsP3mgGb2tcYUrxiLFiHJiQXhsziegtwBc",
-			"currency": "USD",
-			"value":    "100",
-		},
-	}
+			flat := tc.tx.Flatten()
+			require.Equal(t, tc.wantFlat, flat)
 
-	// Existing DeepEqual check
-	if !reflect.DeepEqual(flattened, expected) {
-		t.Errorf("Flatten result differs from expected: %v, %v", flattened, expected)
+			blob, err := binarycodec.Encode(flat)
+			require.NoError(t, err)
+			decoded, err := binarycodec.Decode(blob)
+			require.NoError(t, err)
+			require.Equal(t, map[string]any(tc.wantFlat), decoded)
+		})
 	}
 }
 
@@ -152,8 +183,8 @@ func TestTrustSetValidate(t *testing.T) {
 					Currency: "USD",
 					Value:    "100",
 				},
-				QualityIn:  100,
-				QualityOut: 200,
+				QualityIn:  new(uint32(100)),
+				QualityOut: new(uint32(200)),
 			},
 			valid: true,
 		},
@@ -168,8 +199,8 @@ func TestTrustSetValidate(t *testing.T) {
 					Sequence:           12,
 					LastLedgerSequence: 8007750,
 				},
-				QualityIn:  100,
-				QualityOut: 200,
+				QualityIn:  new(uint32(100)),
+				QualityOut: new(uint32(200)),
 			},
 			valid: false,
 		},
@@ -188,8 +219,8 @@ func TestTrustSetValidate(t *testing.T) {
 					Issuer:   "r123",
 					Currency: "USD",
 				},
-				QualityIn:  100,
-				QualityOut: 200,
+				QualityIn:  new(uint32(100)),
+				QualityOut: new(uint32(200)),
 			},
 			valid: false,
 		},
