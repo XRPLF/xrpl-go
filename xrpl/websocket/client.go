@@ -387,14 +387,16 @@ func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, 
 	return nil
 }
 
-// AutofillMultisigned fills missing fields in a transaction and includes one
-// extra base fee per expected additional signer in nSigners. Pass the combined
-// count of account multisigners, multisigned outer sponsor signers
-// (SponsorSignature.Signers), and BatchSigners signatures (1 per single-signed
-// BatchSigner and each nested Signer in a multisigned BatchSigner, including
-// co-signed inner sponsors). A single-signed or pre-funded sponsor adds no fee.
-// It commits all changes to the caller's map only after autofill succeeds. If
-// autofill returns an error, the caller's map is unchanged.
+// AutofillMultisigned fills missing fields in a transaction and, when Fee is
+// absent, includes one extra base fee per expected additional signer in
+// nSigners. Pass the combined count of account multisigners, multisigned outer
+// sponsor signers (SponsorSignature.Signers), and BatchSigners signatures (1
+// per single-signed BatchSigner and each nested Signer in a multisigned
+// BatchSigner, including co-signed inner sponsors). A single-signed or
+// pre-funded outer SponsorSignature adds no signer fee; co-signed inner
+// sponsors authorize through BatchSigners and are counted like any other
+// BatchSigner. It commits all changes to the caller's map only after autofill
+// succeeds. If autofill returns an error, the caller's map is unchanged.
 func (c *Client) AutofillMultisigned(tx *transaction.FlatTransaction, nSigners uint64) error {
 	if tx == nil || *tx == nil {
 		return ErrNilTransaction

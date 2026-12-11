@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### xrpl/wallet
 
 - `FromMnemonic` now normalizes input with NFKD before validation and derivation, matching xrpl.js. Compatibility spaces now derive the same address as the same words separated by single ASCII spaces, instead of the previous address; other noncanonical whitespace is rejected. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#wallet-mnemonics) for recovery steps.
+- `SignMultiBatch` now matches `xrpld` by rejecting the outer `Batch` `Account` in every inner role (`Account`, `Delegate`, `Counterparty`, and `Sponsor`) with `ErrBatchOuterAccountSigner` (wrapping `ErrBatchAccountNotFound`), instead of producing a signer for `CombineBatchSigners` to discard. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#batch-transactions).
 
 ### Added
 
@@ -74,6 +75,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/wallet
 
+- Added `ErrBatchOuterAccountSigner` (wrapping `ErrBatchAccountNotFound`) and `ErrBatchMultisignSelf` for `SignMultiBatch` validation.
 - Added `ErrNonCanonicalMnemonic`, returned by `FromMnemonic` when the words are not separated by single ASCII spaces after NFKD normalization. It wraps `bip39.ErrInvalidMnemonic`.
 - Added the deprecated `FromMnemonicLegacy`, which derives a wallet with the `FromMnemonic` behavior of v0.1.13 through v0.3.1, so applications can move funds from the previous address. It is kept in all v0.4.x releases and can be removed in v0.5.0 or any later release.
 
@@ -129,7 +131,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/rpc, xrpl/websocket
 
-- Allowed `LastLedgerSequence` on inner `Batch` transactions during autofill, preserving supplied values and not autofilling absent inner values, while rejecting non-uint32 values with `types.ErrBatchInnerTransactionInvalid`.
+- Allowed `LastLedgerSequence` on inner `Batch` transactions during autofill, preserving supplied values and not autofilling absent inner values, while rejecting values outside the whole `uint32` numeric range with an error wrapping `types.ErrBatchInnerTransactionInvalid`.
 
 #### xrpl/transaction
 
@@ -140,11 +142,12 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/transaction/types
 
-- Allowed `LastLedgerSequence` on inner `Batch` transactions in `RawTransaction.Validate()`, matching `xrpld`, while rejecting non-uint32 values with `ErrBatchInnerTransactionInvalid`.
+- Allowed `LastLedgerSequence` on inner `Batch` transactions in `RawTransaction.Validate()`, matching `xrpld`, while rejecting values outside the whole `uint32` numeric range with `ErrBatchInnerTransactionInvalid`.
 
 #### xrpl/wallet
 
-- Fixed `SignMultiBatch` to accept the `Sponsor` of a co-signed inner transaction (carrying a `SponsorSignature` placeholder) as a batch signer, to compare batch signer accounts by decoded `AccountID` for classic and X-address equivalence, and to match `xrpld` by rejecting the outer `Batch` `Account` in all roles (`Account`, `Delegate`, `Counterparty`, and `Sponsor`), as well as nil transactions, missing or invalid outer `Account`, missing `TfInnerBatchTxn` flags, invalid inner sponsor fields, and tagged or zero-account `BatchAccount`/`MultisignAccount` values.
+- Fixed `SignMultiBatch` to accept the `Sponsor` of a co-signed inner transaction (carrying a `SponsorSignature` placeholder) as a batch signer, to compare batch signer accounts by decoded `AccountID` for classic and X-address equivalence (including canonical outer `Account` normalization), and to reject nil transactions, self-multisigned `BatchSigner` entries (`ErrBatchMultisignSelf`), missing or invalid outer `Account`, missing `TfInnerBatchTxn` flags, invalid inner sponsor fields, and tagged or zero-account `BatchAccount`/`MultisignAccount` values.
+- Fixed `CombineBatchSigners` to normalize `BatchSigner` accounts to canonical classic addresses and filter the outer submitter and duplicate signers by decoded `AccountID`.
 
 #### xrpl/websocket
 

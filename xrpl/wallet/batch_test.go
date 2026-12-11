@@ -753,6 +753,45 @@ func TestCombineBatchSigners(t *testing.T) {
 			},
 		},
 		{
+			name: "pass - filters submitter and deduplicates signers by decoded AccountID",
+			setupTxs: func() []transaction.Batch {
+				edXAddr, err := addresscodec.ClassicAddressToXAddress(edWallet.ClassicAddress.String(), 0, false, false)
+				require.NoError(t, err)
+				submitXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 0, false, false)
+				require.NoError(t, err)
+
+				tx1 := createOriginalBatchTx()
+				signAndAttachBatchSigner(edWallet, tx1)
+
+				tx2 := createOriginalBatchTx()
+				tx2.BatchSigners = []types.BatchSigner{{
+					BatchSigner: types.BatchSignerData{
+						Account:       types.Address(edXAddr),
+						SigningPubKey: edWallet.PublicKey,
+						TxnSignature:  "AABB",
+					},
+				}}
+
+				tx3 := createOriginalBatchTx()
+				tx3.BatchSigners = []types.BatchSigner{{
+					BatchSigner: types.BatchSignerData{
+						Account:       types.Address(submitXAddr),
+						SigningPubKey: submitWallet.PublicKey,
+						TxnSignature:  "CCDD",
+					},
+				}}
+
+				return []transaction.Batch{*tx1, *tx2, *tx3}
+			},
+			postCheck: func(t *testing.T, result string, _ error) {
+				decoded, err := binarycodec.Decode(result)
+				require.NoError(t, err)
+				batchSigners, ok := decoded["BatchSigners"].([]any)
+				require.True(t, ok)
+				require.Len(t, batchSigners, 1)
+			},
+		},
+		{
 			name: "fail - fails with no transactions provided",
 			setupTxs: func() []transaction.Batch {
 				return []transaction.Batch{}

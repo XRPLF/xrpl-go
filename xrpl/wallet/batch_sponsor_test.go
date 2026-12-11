@@ -21,6 +21,8 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 
 	outerXAddr, err := addresscodec.ClassicAddressToXAddress(outerWallet.ClassicAddress.String(), 0, false, false)
 	require.NoError(t, err)
+	outerTestnetXAddr, err := addresscodec.ClassicAddressToXAddress(outerWallet.ClassicAddress.String(), 0, false, true)
+	require.NoError(t, err)
 	sponsorXAddr, err := addresscodec.ClassicAddressToXAddress(sponsorWallet.ClassicAddress.String(), 0, false, false)
 	require.NoError(t, err)
 	sponsorTaggedXAddr, err := addresscodec.ClassicAddressToXAddress(sponsorWallet.ClassicAddress.String(), 42, true, false)
@@ -186,6 +188,25 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 			wantErr: transaction.ErrSignerAccountZero,
 		},
 		{
+			name:   "self-multisigned BatchSigner with Multisign true is rejected",
+			wallet: innerAccountWallet,
+			opts: &SignMultiBatchOptions{
+				Multisign: true,
+			},
+			setupInner: func(map[string]any) {},
+			wantErr:    ErrBatchMultisignSelf,
+		},
+		{
+			name:   "self-multisigned BatchSigner with equivalent X-address and classic address is rejected",
+			wallet: innerAccountWallet,
+			opts: &SignMultiBatchOptions{
+				BatchAccount:     wallettypes.NewBatchAccount(innerAccountXAddr),
+				MultisignAccount: innerAccountWallet.ClassicAddress.String(),
+			},
+			setupInner: func(map[string]any) {},
+			wantErr:    ErrBatchMultisignSelf,
+		},
+		{
 			name:   "pre-funded sponsor without SponsorSignature is rejected",
 			wallet: sponsorWallet,
 			setupInner: func(inner map[string]any) {
@@ -264,7 +285,7 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 			setupInner: func(inner map[string]any) {
 				inner["Account"] = outerWallet.ClassicAddress.String()
 			},
-			wantErr: ErrBatchAccountNotFound,
+			wantErr: ErrBatchOuterAccountSigner,
 		},
 		{
 			name:   "outer account as X-address inner Account is rejected",
@@ -272,7 +293,7 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 			setupInner: func(inner map[string]any) {
 				inner["Account"] = outerXAddr
 			},
-			wantErr: ErrBatchAccountNotFound,
+			wantErr: ErrBatchOuterAccountSigner,
 		},
 		{
 			name:   "outer account as inner Delegate is rejected",
@@ -280,7 +301,7 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 			setupInner: func(inner map[string]any) {
 				inner["Delegate"] = outerWallet.ClassicAddress.String()
 			},
-			wantErr: ErrBatchAccountNotFound,
+			wantErr: ErrBatchOuterAccountSigner,
 		},
 		{
 			name:   "outer account as inner Counterparty is rejected",
@@ -288,7 +309,7 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 			setupInner: func(inner map[string]any) {
 				inner["Counterparty"] = outerWallet.ClassicAddress.String()
 			},
-			wantErr: ErrBatchAccountNotFound,
+			wantErr: ErrBatchOuterAccountSigner,
 		},
 		{
 			name:   "outer account sponsoring inner transaction is rejected",
@@ -298,7 +319,7 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 				inner["SponsorFlags"] = types.SpfSponsorReserve
 				inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
 			},
-			wantErr: ErrBatchAccountNotFound,
+			wantErr: ErrBatchOuterAccountSigner,
 		},
 		{
 			name:   "outer account as X-address sponsoring inner transaction is rejected",
@@ -308,7 +329,7 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 				inner["SponsorFlags"] = types.SpfSponsorReserve
 				inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
 			},
-			wantErr: ErrBatchAccountNotFound,
+			wantErr: ErrBatchOuterAccountSigner,
 		},
 		{
 			name:   "inner Account as X-address matches classic wallet",
@@ -401,6 +422,17 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 		err = SignMultiBatch(innerAccountWallet, &txMissingFlag, nil)
 		require.ErrorIs(t, err, types.ErrBatchMissingInnerFlag)
 		require.ErrorContains(t, err, "raw transaction 0:")
+	})
+
+	t.Run("outer account as testnet X-address signs cleanly", func(t *testing.T) {
+		tx := baseBatch(baseInner())
+		tx["Account"] = outerTestnetXAddr
+
+		require.NoError(t, SignMultiBatch(innerAccountWallet, &tx, nil))
+		batchSigners, parseErr := parseBatchSignersFromFlat(tx)
+		require.NoError(t, parseErr)
+		require.Len(t, batchSigners, 1)
+		require.Equal(t, innerAccountWallet.ClassicAddress.String(), batchSigners[0].BatchSigner.Account.String())
 	})
 
 	t.Run("untagged X-address BatchAccount combines cleanly via CombineBatchSigners", func(t *testing.T) {
