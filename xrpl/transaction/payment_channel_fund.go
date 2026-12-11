@@ -56,6 +56,10 @@ func (p *PaymentChannelFund) Flatten() FlatTransaction {
 
 // Validate validates the PaymentChannelFund fields.
 func (p *PaymentChannelFund) Validate() (bool, error) {
+	return p.validateAt(time.Now())
+}
+
+func (p *PaymentChannelFund) validateAt(now time.Time) (bool, error) {
 	ok, err := p.BaseTx.Validate()
 	if err != nil || !ok {
 		return false, err
@@ -70,7 +74,7 @@ func (p *PaymentChannelFund) Validate() (bool, error) {
 	}
 
 	// check the expiration time is in the future. /!\ Incomplete as the channel SettleDelay is not taken into account but it's already a good check.
-	currentRippleTime := rippletime.UnixTimeToRippleTime(time.Now().Unix())
+	currentRippleTime := rippletime.UnixTimeToRippleTime(now.Unix())
 	if (p.Expiration != 0) && (int64(p.Expiration) < currentRippleTime) {
 		return false, ErrInvalidExpiration
 	}

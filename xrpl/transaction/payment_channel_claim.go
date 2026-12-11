@@ -151,16 +151,12 @@ func (p *PaymentChannelClaim) Validate() (bool, error) {
 		return false, ErrInvalidChannel
 	}
 
-	if flag.Contains(p.Flags, TfClose|TfRenew) {
+	if !flag.ContainsOnly(p.Flags, types.TfUniversal|TfRenew|TfClose) {
 		return false, ErrInvalidFlags
 	}
 
-	if p.Signature != "" && !typecheck.IsHex(p.Signature) {
-		return false, ErrInvalidSignature
-	}
-
-	if p.PublicKey != "" && !typecheck.IsHex(p.PublicKey) {
-		return false, ErrInvalidHexPublicKey
+	if flag.Contains(p.Flags, TfClose|TfRenew) {
+		return false, ErrPaymentChannelClaimConflictingFlags
 	}
 
 	if !p.Balance.IsValid() {
@@ -171,6 +167,13 @@ func (p *PaymentChannelClaim) Validate() (bool, error) {
 	}
 	if !p.Amount.IsZero() && p.Balance > p.Amount {
 		return false, ErrPaymentChannelClaimBalanceExceedsAmount
+	}
+
+	if p.Signature != "" && !typecheck.IsHex(p.Signature) {
+		return false, ErrInvalidSignature
+	}
+	if p.PublicKey != "" && !typecheck.IsHex(p.PublicKey) {
+		return false, ErrInvalidHexPublicKey
 	}
 	if p.Signature != "" {
 		if p.Balance.IsZero() {

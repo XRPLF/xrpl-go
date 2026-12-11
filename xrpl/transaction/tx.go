@@ -226,6 +226,10 @@ func (tx *BaseTx) Validate() (bool, error) {
 		return false, ErrInvalidTransactionType
 	}
 
+	if !tx.Fee.IsValid() {
+		return false, ErrInvalidFee
+	}
+
 	err = ValidateOptionalField(flattenTx, "Sequence", typecheck.IsUint32)
 	if err != nil {
 		return false, err

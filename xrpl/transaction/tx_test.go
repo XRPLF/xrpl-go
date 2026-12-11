@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/xrpl/currency"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
@@ -98,6 +99,24 @@ func TestTx_Validate(t *testing.T) {
 				Account: "rhbi7TGHknHCsRrVYmW57tQHmHjmFgjEpU",
 			},
 			wantErr: ErrInvalidTransactionType,
+		},
+		{
+			name: "Fee at the native XRP limit",
+			tx: &BaseTx{
+				Account:         testAddrAccount,
+				TransactionType: PaymentTx,
+				Fee:             types.XRPCurrencyAmount(currency.MaxNativeDrops),
+			},
+			wantErr: nil,
+		},
+		{
+			name: "Fee above the native XRP limit",
+			tx: &BaseTx{
+				Account:         testAddrAccount,
+				TransactionType: PaymentTx,
+				Fee:             types.XRPCurrencyAmount(currency.MaxNativeDrops) + 1,
+			},
+			wantErr: ErrInvalidFee,
 		},
 		{
 			name: "Invalid memos",

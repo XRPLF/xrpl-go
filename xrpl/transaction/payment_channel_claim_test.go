@@ -247,6 +247,33 @@ func TestPaymentChannelClaim_Validate(t *testing.T) {
 			wantErr:   false,
 		},
 		{
+			name: "pass - universal flags with TfClose",
+			claim: PaymentChannelClaim{
+				BaseTx: BaseTx{
+					Account:         testPaymentChannelAccount,
+					TransactionType: PaymentChannelClaimTx,
+					Flags:           types.TfUniversal | TfClose,
+				},
+				Channel: testPaymentChannelID,
+			},
+			wantValid: true,
+			wantErr:   false,
+		},
+		{
+			name: "fail - unknown flag bit",
+			claim: PaymentChannelClaim{
+				BaseTx: BaseTx{
+					Account:         testPaymentChannelAccount,
+					TransactionType: PaymentChannelClaimTx,
+					Flags:           1,
+				},
+				Channel: testPaymentChannelID,
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidFlags,
+		},
+		{
 			name: "fail - TfClose and TfRenew combined",
 			claim: PaymentChannelClaim{
 				BaseTx: BaseTx{
@@ -258,7 +285,7 @@ func TestPaymentChannelClaim_Validate(t *testing.T) {
 			},
 			wantValid:   false,
 			wantErr:     true,
-			expectedErr: ErrInvalidFlags,
+			expectedErr: ErrPaymentChannelClaimConflictingFlags,
 		},
 		{
 			name: "fail - invalid Signature",

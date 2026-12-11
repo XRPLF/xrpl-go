@@ -73,27 +73,49 @@ func TestPaymentChannelFund_Flatten(t *testing.T) {
 }
 
 func TestPaymentChannelFund_Validate(t *testing.T) {
+	const fixedRippleNow uint32 = 1_000_000
+	fixedNow := time.Unix(rippletime.RippleTimeToUnixSeconds(int64(fixedRippleNow)), 0)
+
 	tests := []struct {
-		name             string
-		tx               *PaymentChannelFund
-		expirationSetter func(tx *PaymentChannelFund)
-		wantValid        bool
-		wantErr          bool
-		expectedErr      error
+		name        string
+		tx          *PaymentChannelFund
+		wantValid   bool
+		wantErr     bool
+		expectedErr error
 	}{
 		{
-			name: "pass - valid Transaction",
+			name: "pass - valid Transaction with future Expiration",
 			tx: &PaymentChannelFund{
-				BaseTx:  paymentChannelBaseTx(PaymentChannelFundTx),
-				Channel: testPaymentChannelID,
-				Amount:  types.XRPCurrencyAmount(200000),
+				BaseTx:     paymentChannelBaseTx(PaymentChannelFundTx),
+				Channel:    testPaymentChannelID,
+				Amount:     types.XRPCurrencyAmount(200000),
+				Expiration: fixedRippleNow + 1,
 			},
-			expirationSetter: func(tx *PaymentChannelFund) {
-				tx.Expiration = uint32(rippletime.UnixTimeToRippleTime(time.Now().Unix()) + 5000)
+			wantValid: true,
+			wantErr:   false,
+		},
+		{
+			name: "pass - Expiration equal to current time",
+			tx: &PaymentChannelFund{
+				BaseTx:     paymentChannelBaseTx(PaymentChannelFundTx),
+				Channel:    testPaymentChannelID,
+				Amount:     types.XRPCurrencyAmount(200000),
+				Expiration: fixedRippleNow,
 			},
-			wantValid:   true,
-			wantErr:     false,
-			expectedErr: nil,
+			wantValid: true,
+			wantErr:   false,
+		},
+		{
+			name: "fail - Expiration one second before current time",
+			tx: &PaymentChannelFund{
+				BaseTx:     paymentChannelBaseTx(PaymentChannelFundTx),
+				Channel:    testPaymentChannelID,
+				Amount:     types.XRPCurrencyAmount(200000),
+				Expiration: fixedRippleNow - 1,
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidExpiration,
 		},
 		{
 			name: "fail - invalid BaseTx, missing Account",
@@ -101,11 +123,9 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 				BaseTx: BaseTx{
 					TransactionType: PaymentChannelFundTx,
 				},
-				Channel: testPaymentChannelID,
-				Amount:  types.XRPCurrencyAmount(200000),
-			},
-			expirationSetter: func(tx *PaymentChannelFund) {
-				tx.Expiration = uint32(rippletime.UnixTimeToRippleTime(time.Now().Unix()) + 5000)
+				Channel:    testPaymentChannelID,
+				Amount:     types.XRPCurrencyAmount(200000),
+				Expiration: fixedRippleNow + 1,
 			},
 			wantValid:   false,
 			wantErr:     true,
@@ -217,10 +237,7 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if tt.expirationSetter != nil {
-				tt.expirationSetter(tt.tx)
-			}
-			valid, err := tt.tx.Validate()
+			valid, err := tt.tx.validateAt(fixedNow)
 			require.Equal(t, tt.wantValid, valid)
 			require.Equal(t, tt.wantErr, err != nil)
 			if tt.expectedErr != nil {
@@ -230,4 +247,25 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestPaymentChannelFund_ValidateCurrentTime(t *testing.T) {
+	validTx := &PaymentChannelFund{
+		BaseTx:  paymentChannelBaseTx(PaymentChannelFundTx),
+		Channel: testPaymentChannelID,
+		Amount:  types.XRPCurrencyAmount(200000),
+	}
+	valid, err := validTx.Validate()
+	require.True(t, valid)
+	require.NoError(t, err)
+
+	expiredTx := &PaymentChannelFund{
+		BaseTx:     paymentChannelBaseTx(PaymentChannelFundTx),
+		Channel:    testPaymentChannelID,
+		Amount:     types.XRPCurrencyAmount(200000),
+		Expiration: 1,
+	}
+	valid, err = expiredTx.Validate()
+	require.False(t, valid)
+	require.ErrorIs(t, err, ErrInvalidExpiration)
 }
