@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -28,6 +29,16 @@ func TestClientResponse_UnmarshalAndCheckError(t *testing.T) {
 		wantEmbeddedID  uint64
 		wantHasEmbedded bool
 	}{
+		{
+			name:            "rippled-exact jsonInvalid frame with JSON string value",
+			raw:             `{"type":"error","error":"jsonInvalid","value":"{\"id\":7,\"command\":\"submit\"}"}`,
+			wantErrType:     "jsonInvalid",
+			wantErrText:     "jsonInvalid",
+			wantRequestKey:  "command",
+			wantRequestVal:  "submit",
+			wantEmbeddedID:  7,
+			wantHasEmbedded: true,
+		},
 		{
 			name:            "type error with JSON string value keeps Error() equal to Type",
 			raw:             `{"type":"error","status":"error","error":"jsonInvalid","error_code":31,"error_message":"Invalid JSON.","value":"{\"id\":7,\"command\":\"submit\"}"}`,
@@ -91,7 +102,7 @@ func TestClientResponse_UnmarshalAndCheckError(t *testing.T) {
 		{
 			name:            "type error without error field still produces error",
 			raw:             `{"type":"error","value":"{\"id\":5}"}`,
-			wantErrType:     "error",
+			wantErrType:     "",
 			wantErrText:     "error",
 			wantEmbeddedID:  5,
 			wantHasEmbedded: true,
@@ -113,7 +124,7 @@ func TestClientResponse_UnmarshalAndCheckError(t *testing.T) {
 		{
 			name:        "type response with status error and no error or message falls back to generic error",
 			raw:         `{"id":7,"type":"response","status":"error"}`,
-			wantErrType: "error",
+			wantErrType: "",
 			wantErrText: "error",
 		},
 		{
@@ -123,6 +134,12 @@ func TestClientResponse_UnmarshalAndCheckError(t *testing.T) {
 			wantErrMessage: "Invalid JSON.",
 			wantErrText:    "Invalid JSON.",
 		},
+		{
+			name:        "JSON-RPC 2.0 object error field does not fail unmarshal",
+			raw:         `{"id":7,"error":{"code":-32601,"message":"Method not found"}}`,
+			wantErrType: `{"code":-32601,"message":"Method not found"}`,
+			wantErrText: `{"code":-32601,"message":"Method not found"}`,
+		},
 	}
 
 	for _, tt := range tests {
@@ -130,9 +147,8 @@ func TestClientResponse_UnmarshalAndCheckError(t *testing.T) {
 			var res ClientResponse
 			require.NoError(t, json.Unmarshal([]byte(tt.raw), &res))
 
-			gotID, hasID := extractEmbeddedRequestID(res.RawValue)
-			require.Equal(t, tt.wantHasEmbedded, hasID)
-			require.Equal(t, tt.wantEmbeddedID, gotID)
+			require.Equal(t, tt.wantHasEmbedded, res.embeddedRequestID != 0)
+			require.Equal(t, tt.wantEmbeddedID, res.embeddedRequestID)
 
 			err := res.CheckError()
 			require.Error(t, err)
@@ -219,6 +235,20 @@ func TestClient_RequestFailsImmediatelyOnTypeErrorFrame(t *testing.T) {
 			wantErrMessage: "Backend unavailable.",
 			wantErrText:    "Backend unavailable.",
 		},
+		{
+			name: "correlated JSON-RPC 2.0 object error fails request immediately",
+			buildReply: func(reqID uint64) map[string]any {
+				return map[string]any{
+					"id": reqID,
+					"error": map[string]any{
+						"code":    -32601,
+						"message": "Method not found",
+					},
+				}
+			},
+			wantErrType: `{"code":-32601,"message":"Method not found"}`,
+			wantErrText: `{"code":-32601,"message":"Method not found"}`,
+		},
 	}
 
 	for _, tt := range tests {
@@ -229,7 +259,7 @@ func TestClient_RequestFailsImmediatelyOnTypeErrorFrame(t *testing.T) {
 				if err != nil {
 					return
 				}
-				defer conn.Close()
+				defer func() { _ = conn.Close() }()
 
 				_, msg, err := conn.ReadMessage()
 				if err != nil {
@@ -278,6 +308,7 @@ func TestClient_HandleMessageReportsUnmatchedAndTypelessErrors(t *testing.T) {
 		message        string
 		wantErrType    string
 		wantErrMessage string
+		wantErrText    string
 	}{
 		{
 			name:        "type error with no value",
@@ -330,6 +361,26 @@ func TestClient_HandleMessageReportsUnmatchedAndTypelessErrors(t *testing.T) {
 			message:     `{"error":"tooBusy"}`,
 			wantErrType: "tooBusy",
 		},
+		{
+			name:           "uncorrelated status error with error_message only",
+			message:        `{"status":"error","error_message":"overloaded"}`,
+			wantErrType:    "",
+			wantErrMessage: "overloaded",
+			wantErrText:    "overloaded",
+		},
+		{
+			name:           "uncorrelated response status error with error_message only",
+			message:        `{"type":"response","status":"error","error_message":"overloaded"}`,
+			wantErrType:    "",
+			wantErrMessage: "overloaded",
+			wantErrText:    "overloaded",
+		},
+		{
+			name:        "uncorrelated JSON-RPC 2.0 object error",
+			message:     `{"error":{"code":-32000,"message":"overloaded"}}`,
+			wantErrType: `{"code":-32000,"message":"overloaded"}`,
+			wantErrText: `{"code":-32000,"message":"overloaded"}`,
+		},
 	}
 
 	for _, tt := range tests {
@@ -340,11 +391,18 @@ func TestClient_HandleMessageReportsUnmatchedAndTypelessErrors(t *testing.T) {
 
 			receivedErr := make(chan error, 1)
 			client.OnError(func(err error) {
-				receivedErr <- err
+				select {
+				case receivedErr <- err:
+				case <-t.Context().Done():
+				}
 			})
 
 			client.handleMessage(ctx, []byte(tt.message))
 
+			wantText := tt.wantErrText
+			if wantText == "" {
+				wantText = tt.wantErrType
+			}
 			select {
 			case err := <-receivedErr:
 				var unknownErr ErrUnknownStreamType
@@ -354,7 +412,7 @@ func TestClient_HandleMessageReportsUnmatchedAndTypelessErrors(t *testing.T) {
 				require.ErrorAs(t, err, &wsErr)
 				require.Equal(t, tt.wantErrType, wsErr.Type)
 				require.Equal(t, tt.wantErrMessage, wsErr.ErrorMessage)
-				require.EqualError(t, err, tt.wantErrType)
+				require.EqualError(t, err, wantText)
 			case <-time.After(time.Second):
 				t.Fatal("timed out waiting for OnError callback")
 			}
@@ -396,7 +454,10 @@ func TestClient_InvalidEmbeddedIDsDoNotResolveActivePendingRequest(t *testing.T)
 
 			receivedErr := make(chan error, 1)
 			client.OnError(func(err error) {
-				receivedErr <- err
+				select {
+				case receivedErr <- err:
+				case <-t.Context().Done():
+				}
 			})
 
 			client.handleMessage(ctx, []byte(tt.message))
@@ -436,7 +497,10 @@ func TestClient_OuterIDTakesPrecedenceOverEmbeddedID(t *testing.T) {
 
 	receivedErr := make(chan error, 1)
 	client.OnError(func(err error) {
-		receivedErr <- err
+		select {
+		case receivedErr <- err:
+		case <-t.Context().Done():
+		}
 	})
 
 	pending1 := client.registerPendingResponse(1)
@@ -473,6 +537,13 @@ func TestClient_OuterIDTakesPrecedenceOverEmbeddedID(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, res1)
 	require.Equal(t, true, res1.Result["ok"])
+	// Late type:"response" error for a non-pending request ID is ignored (not reported to OnError).
+	client.handleMessage(ctx, []byte(`{"id":777,"type":"response","status":"error","error":"entryNotFound"}`))
+	select {
+	case err := <-receivedErr:
+		t.Fatalf("late response error for unknown id was unexpectedly reported to OnError: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
 }
 
 func TestClient_PathFindEchoedIDDoesNotResolveActivePendingRequest(t *testing.T) {
@@ -482,7 +553,7 @@ func TestClient_PathFindEchoedIDDoesNotResolveActivePendingRequest(t *testing.T)
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 
 		_, msg, err := conn.ReadMessage()
 		if err != nil {
@@ -529,7 +600,10 @@ func TestClient_PathFindEchoedIDDoesNotResolveActivePendingRequest(t *testing.T)
 	client := newPendingRequestTestClient(t, server.URL, 0)
 	pathFindCh := make(chan *streamtypes.PathFindStream, 1)
 	client.OnPathFind(func(pf *streamtypes.PathFindStream) {
-		pathFindCh <- pf
+		select {
+		case pathFindCh <- pf:
+		case <-t.Context().Done():
+		}
 	})
 
 	require.NoError(t, client.Connect())
@@ -543,9 +617,7 @@ func TestClient_PathFindEchoedIDDoesNotResolveActivePendingRequest(t *testing.T)
 	select {
 	case pf := <-pathFindCh:
 		require.Equal(t, streamtypes.PathFindStreamType, pf.Type)
-		pfID, ok := pf.ID.(float64)
-		require.True(t, ok)
-		require.Equal(t, res.ID, uint64(pfID))
+		require.Equal(t, strconv.FormatUint(res.ID, 10), string(pf.ID))
 		require.True(t, pf.FullReply)
 	case <-time.After(time.Second):
 		t.Fatal("timed out waiting for OnPathFind callback")
@@ -558,6 +630,7 @@ func TestClient_ConnectFailsImmediatelyOnHandshakeErrorFrames(t *testing.T) {
 		buildReply     func(reqID uint64) map[string]any
 		wantErrType    string
 		wantErrMessage string
+		wantErrText    string
 	}{
 		{
 			name: "type error with string value containing handshake id",
@@ -580,6 +653,18 @@ func TestClient_ConnectFailsImmediatelyOnHandshakeErrorFrames(t *testing.T) {
 			},
 			wantErrType:    "slowDown",
 			wantErrMessage: "You are placing too much load on the server.",
+		},
+		{
+			name: "uncorrelated status error with error_message only during handshake",
+			buildReply: func(_ uint64) map[string]any {
+				return map[string]any{
+					"status":        "error",
+					"error_message": "overloaded",
+				}
+			},
+			wantErrType:    "",
+			wantErrMessage: "overloaded",
+			wantErrText:    "overloaded",
 		},
 		{
 			name: "type error with truncated value during handshake",
@@ -612,7 +697,7 @@ func TestClient_ConnectFailsImmediatelyOnHandshakeErrorFrames(t *testing.T) {
 				if err != nil {
 					return
 				}
-				defer conn.Close()
+				defer func() { _ = conn.Close() }()
 
 				_, msg, err := conn.ReadMessage()
 				if err != nil {
@@ -624,7 +709,9 @@ func TestClient_ConnectFailsImmediatelyOnHandshakeErrorFrames(t *testing.T) {
 				if err := json.Unmarshal(msg, &req); err != nil {
 					return
 				}
-				_ = conn.WriteJSON(tt.buildReply(req.ID))
+				if err := conn.WriteJSON(tt.buildReply(req.ID)); err != nil {
+					return
+				}
 				for {
 					if _, _, err := conn.ReadMessage(); err != nil {
 						return
@@ -642,13 +729,43 @@ func TestClient_ConnectFailsImmediatelyOnHandshakeErrorFrames(t *testing.T) {
 			err = client.Connect()
 			require.Less(t, time.Since(started), time.Second, "handshake should fail immediately instead of timing out")
 
+			wantText := tt.wantErrText
+			if wantText == "" {
+				wantText = tt.wantErrType
+			}
 			var wsErr *ErrorWebsocketClientXrplResponse
 			require.ErrorAs(t, err, &wsErr)
 			require.Equal(t, tt.wantErrType, wsErr.Type)
 			require.Equal(t, tt.wantErrMessage, wsErr.ErrorMessage)
-			require.EqualError(t, err, tt.wantErrType)
+			require.EqualError(t, err, wantText)
 		})
 	}
+}
+
+func TestClient_DiscoverNetworkIdentityStopsWhenContextCanceledAmidStreamFrames(t *testing.T) {
+	client := NewClient(NewClientConfig().WithTimeout(5 * time.Second))
+	socket := newFakeWebsocketConnection()
+	socket.readResults = make(chan fakeReadResult, 3)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// Queue two stream frames; cancel ctx after the first frame is sent so
+	// discoverNetworkIdentity must exit at the top of the next loop iteration
+	// rather than spinning through remaining traffic until deadline expiry.
+	firstSent := make(chan struct{})
+	socket.readResults <- fakeReadResult{message: []byte(`{"type":"path_find","id":"pf-1","full_reply":false}`)}
+	go func() {
+		<-socket.readStarted
+		cancel()
+		socket.readResults <- fakeReadResult{message: []byte(`{"type":"path_find","id":"pf-2","full_reply":false}`)}
+		close(firstSent)
+	}()
+
+	_, buffered, err := client.discoverNetworkIdentity(ctx, socket)
+	<-firstSent
+	require.ErrorIs(t, err, context.Canceled)
+	require.GreaterOrEqual(t, len(buffered), 1)
 }
 
 func TestClient_ConnectBuffersPathFindFramesDuringHandshake(t *testing.T) {
@@ -659,7 +776,7 @@ func TestClient_ConnectBuffersPathFindFramesDuringHandshake(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 
 		_, msg, err := conn.ReadMessage()
 		if err != nil {
@@ -674,17 +791,21 @@ func TestClient_ConnectBuffersPathFindFramesDuringHandshake(t *testing.T) {
 		handshakeIDCh <- req.ID
 
 		// Send a path_find with a string ID and one with the exact numeric handshake ID before server_info.
-		_ = conn.WriteJSON(map[string]any{
+		if err := conn.WriteJSON(map[string]any{
 			"type":       "path_find",
 			"id":         "pf-str",
 			"full_reply": false,
-		})
-		_ = conn.WriteJSON(map[string]any{
+		}); err != nil {
+			return
+		}
+		if err := conn.WriteJSON(map[string]any{
 			"type":       "path_find",
 			"id":         req.ID,
 			"full_reply": true,
-		})
-		_ = conn.WriteJSON(map[string]any{
+		}); err != nil {
+			return
+		}
+		if err := conn.WriteJSON(map[string]any{
 			"id":     req.ID,
 			"type":   "response",
 			"status": "success",
@@ -694,7 +815,9 @@ func TestClient_ConnectBuffersPathFindFramesDuringHandshake(t *testing.T) {
 					"network_id":    0,
 				},
 			},
-		})
+		}); err != nil {
+			return
+		}
 		for {
 			if _, _, err := conn.ReadMessage(); err != nil {
 				return
@@ -710,22 +833,31 @@ func TestClient_ConnectBuffersPathFindFramesDuringHandshake(t *testing.T) {
 
 	pathFindCh := make(chan *streamtypes.PathFindStream, 2)
 	client.OnPathFind(func(pf *streamtypes.PathFindStream) {
-		pathFindCh <- pf
+		select {
+		case pathFindCh <- pf:
+		case <-t.Context().Done():
+		}
 	})
 
 	require.NoError(t, client.Connect())
 	handshakeID := <-handshakeIDCh
 
-	var seenIDs []any
+	timer := time.NewTimer(time.Second)
+	defer timer.Stop()
+
+	seenIDs := make([]json.RawMessage, 0, 2)
 	for range 2 {
 		select {
 		case pf := <-pathFindCh:
 			seenIDs = append(seenIDs, pf.ID)
-		case <-time.After(time.Second):
+		case <-timer.C:
 			t.Fatal("timed out waiting for buffered path_find frame")
 		}
 	}
-	require.Equal(t, []any{"pf-str", float64(handshakeID)}, seenIDs)
+	require.Equal(t, []json.RawMessage{
+		json.RawMessage(`"pf-str"`),
+		json.RawMessage(strconv.FormatUint(handshakeID, 10)),
+	}, seenIDs)
 }
 
 func TestClient_InvalidUTF8TextFramesDoNotCrashReader(t *testing.T) {
@@ -735,7 +867,7 @@ func TestClient_InvalidUTF8TextFramesDoNotCrashReader(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 
 		// 1. Send a malformed non-JSON frame with invalid UTF-8 bytes; reader must report error and stay alive.
 		badJSONFrame := []byte{0xff, 0xfe, '{'}
@@ -779,11 +911,17 @@ func TestClient_InvalidUTF8TextFramesDoNotCrashReader(t *testing.T) {
 
 	errCh := make(chan error, 1)
 	client.OnError(func(err error) {
-		errCh <- err
+		select {
+		case errCh <- err:
+		case <-t.Context().Done():
+		}
 	})
 	pathFindCh := make(chan *streamtypes.PathFindStream, 1)
 	client.OnPathFind(func(pf *streamtypes.PathFindStream) {
-		pathFindCh <- pf
+		select {
+		case pathFindCh <- pf:
+		case <-t.Context().Done():
+		}
 	})
 
 	require.NoError(t, client.Connect())

@@ -64,7 +64,7 @@ func TestPathFindStreamJSON(t *testing.T) {
 		DestinationAccount: txtypes.Address("rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"),
 		DestinationAmount:  "1000000",
 		FullReply:          true,
-		ID:                 float64(7),
+		ID:                 json.RawMessage(`7`),
 		SendMax:            "2000000",
 		Closed:             true,
 		Status:             "success",
@@ -85,7 +85,7 @@ func TestPathFindStreamJSON(t *testing.T) {
 
 	errRaw := `{
 		"type": "path_find",
-		"id": 8,
+		"id": 9007199254740993,
 		"status": "error",
 		"error": "srcActNotFound",
 		"error_code": 29,
@@ -95,12 +95,17 @@ func TestPathFindStreamJSON(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(errRaw), &errStream))
 	require.Equal(t, PathFindStream{
 		Type:         PathFindStreamType,
-		ID:           float64(8),
+		ID:           json.RawMessage(`9007199254740993`),
 		Status:       "error",
 		Error:        "srcActNotFound",
 		ErrorCode:    29,
 		ErrorMessage: "Source account not found.",
 	}, errStream)
+
+	strIDRaw := `{"type":"path_find","id":"pf-1","full_reply":false,"alternatives":[]}`
+	var strIDStream PathFindStream
+	require.NoError(t, json.Unmarshal([]byte(strIDRaw), &strIDStream))
+	require.Equal(t, `"pf-1"`, string(strIDStream.ID))
 }
 
 func TestServerStatusStreamJSON(t *testing.T) {

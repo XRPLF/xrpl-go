@@ -110,11 +110,7 @@ func checkForError(res *http.Response, maxResponseSize int64) (Response, error) 
 	// A present error field must be a string. Treat null and other values as
 	// malformed responses instead of accepting proxy-modified success payloads.
 	if errorValue, ok := jr.Result["error"]; ok {
-		errorString, ok := errorValue.(string)
-		if !ok {
-			return jr, fmt.Errorf("%w: got %T", ErrResponseErrorFieldIsNotAString, errorValue)
-		}
-		return jr, &ClientError{ErrorString: errorString}
+		return jr, decodeResultErrorField(errorValue)
 	}
 
 	// Some XRPL servers and proxies (for example, rate-limit slowDown or tooBusy
@@ -122,23 +118,28 @@ func checkForError(res *http.Response, maxResponseSize int64) (Response, error) 
 	// it inside "result". JSON-RPC 1.0 proxies may also include "error": null
 	// alongside a valid "result" object on success.
 	if trimmed := bytes.TrimSpace(envelope.Error); len(trimmed) > 0 {
-		if bytes.Equal(trimmed, []byte("null")) && jr.Result != nil {
-			return jr, nil
+		if bytes.Equal(trimmed, []byte("null")) {
+			if jr.Result != nil {
+				return jr, nil
+			}
+			return jr, decodeResultErrorField(nil)
 		}
-		var errorValue any
-		errDec := json.NewDecoder(bytes.NewReader(trimmed))
-		errDec.UseNumber()
-		if err := errDec.Decode(&errorValue); err != nil {
-			return jr, err
-		}
-		errorString, ok := errorValue.(string)
-		if !ok {
-			return jr, fmt.Errorf("%w: got %T", ErrResponseErrorFieldIsNotAString, errorValue)
+		var errorString string
+		if err := json.Unmarshal(trimmed, &errorString); err != nil {
+			return jr, fmt.Errorf("%w: %w", ErrResponseErrorFieldIsNotAString, err)
 		}
 		return jr, &ClientError{ErrorString: errorString}
 	}
 
 	return jr, nil
+}
+
+func decodeResultErrorField(errorValue any) error {
+	errorString, ok := errorValue.(string)
+	if !ok {
+		return fmt.Errorf("%w: got %T", ErrResponseErrorFieldIsNotAString, errorValue)
+	}
+	return &ClientError{ErrorString: errorString}
 }
 
 func readResponseBody(body io.Reader, maxResponseSize int64) ([]byte, error) {

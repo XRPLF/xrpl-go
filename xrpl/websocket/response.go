@@ -3,9 +3,12 @@ package websocket
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"strconv"
+	"strings"
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
+	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
 )
 
 // ResponseWarning represents a warning returned in a WebSocket response.
@@ -24,12 +27,15 @@ type ErrorWebsocketClientXrplResponse struct {
 }
 
 // Error returns the error type string for the WebSocket client XRPL response,
-// falling back to ErrorMessage when Type is empty.
+// falling back to ErrorMessage and then "error" when Type is empty.
 func (e *ErrorWebsocketClientXrplResponse) Error() string {
 	if e.Type != "" {
 		return e.Type
 	}
-	return e.ErrorMessage
+	if e.ErrorMessage != "" {
+		return e.ErrorMessage
+	}
+	return "error"
 }
 
 // ClientResponse represents a generic XRPL WebSocket client response, including status, result, and warnings.
@@ -43,24 +49,27 @@ type ClientResponse struct {
 	Result       map[string]any    `json:"result,omitempty"`
 	Request      map[string]any    `json:"request,omitempty"`
 	Value        map[string]any    `json:"value,omitempty"`
-	RawValue     json.RawMessage   `json:"-"`
 	Warning      string            `json:"warning,omitempty"`
 	Warnings     []ResponseWarning `json:"warnings,omitempty"`
 	Forwarded    bool              `json:"forwarded,omitempty"`
+
+	embeddedRequestID uint64
 }
 
 // UnmarshalJSON implements json.Unmarshaler for ClientResponse.
 // It accepts "value" and "request" as either JSON objects or JSON strings
 // (such as rippled's type:"error" responses where "value" is the stringified
 // request payload, or Clio responses with a raw string "request").
-// Non-object or malformed "value" payloads are preserved in RawValue without
-// failing unmarshaling.
+// Non-string "error" values (such as JSON-RPC 2.0 error objects) are preserved
+// as raw JSON text without failing unmarshaling.
 func (r *ClientResponse) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
 		return nil
 	}
 	type Alias ClientResponse
 	aux := struct {
+		ID      json.RawMessage `json:"id"`
+		Error   json.RawMessage `json:"error,omitempty"`
 		Request json.RawMessage `json:"request,omitempty"`
 		Value   json.RawMessage `json:"value,omitempty"`
 		Alias
@@ -70,12 +79,37 @@ func (r *ClientResponse) UnmarshalJSON(data []byte) error {
 	}
 
 	res := ClientResponse(aux.Alias)
+	if trimmed := bytes.TrimSpace(aux.ID); len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
+		id, err := strconv.ParseUint(string(trimmed), 10, 64)
+		if err != nil {
+			return fmt.Errorf("decode websocket response id: %w", err)
+		}
+		res.ID = id
+	}
+	if trimmed := bytes.TrimSpace(aux.Error); len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
+		if trimmed[0] == '"' {
+			if err := json.Unmarshal(trimmed, &res.Error); err != nil {
+				return fmt.Errorf("decode websocket response error: %w", err)
+			}
+		} else {
+			res.Error = string(trimmed)
+		}
+	}
 	if trimmed := bytes.TrimSpace(aux.Request); len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
 		res.Request = decodeClientResponseValue(trimmed)
 	}
 	if trimmed := bytes.TrimSpace(aux.Value); len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
-		res.RawValue = append(json.RawMessage(nil), trimmed...)
-		res.Value = decodeClientResponseValue(trimmed)
+		if objBytes, ok := unwrapValueObject(trimmed); ok {
+			var m map[string]any
+			if err := json.Unmarshal(objBytes, &m); err == nil {
+				res.Value = m
+				if _, hasID := m["id"]; hasID {
+					if id, ok := extractEmbeddedRequestIDFromObject(objBytes); ok {
+						res.embeddedRequestID = id
+					}
+				}
+			}
+		}
 	}
 	*r = res
 	return nil
@@ -86,38 +120,89 @@ func (r *ClientResponse) GetResult(v any) error {
 	return clientinternal.DecodeResultInto(r.Result, v)
 }
 
+func (r *ClientResponse) isError() bool {
+	return r.Error != "" || r.ErrorMessage != "" || r.Type == "error" || r.Status == "error"
+}
+
 // CheckError checks if the response contains an error and returns an ErrorWebsocketClientXrplResponse if found.
 func (r *ClientResponse) CheckError() error {
-	if r.Error != "" || r.ErrorMessage != "" || r.Type == "error" || r.Status == "error" {
-		errType := r.Error
-		if errType == "" && r.ErrorMessage == "" {
-			errType = "error"
-		}
-		req := r.Value
-		if req == nil {
-			req = r.Request
-		}
-		return &ErrorWebsocketClientXrplResponse{
-			Type:         errType,
-			ErrorCode:    r.ErrorCode,
-			ErrorMessage: r.ErrorMessage,
-			Request:      req,
-		}
+	if !r.isError() {
+		return nil
 	}
-	return nil
+	req := r.Value
+	if req == nil {
+		req = r.Request
+	}
+	return &ErrorWebsocketClientXrplResponse{
+		Type:         r.Error,
+		ErrorCode:    r.ErrorCode,
+		ErrorMessage: r.ErrorMessage,
+		Request:      req,
+	}
 }
 
 // correlatedRequestID returns the request ID associated with an error frame:
-// an explicit outer ID when present, or the embedded uint64 ID inside RawValue
+// an explicit outer ID when present, or the embedded uint64 ID inside "value"
 // for type:"error" frames that carry no outer ID.
 func (r *ClientResponse) correlatedRequestID() (uint64, bool) {
 	if r.ID != 0 {
 		return r.ID, true
 	}
-	if r.Type == "error" {
-		return extractEmbeddedRequestID(r.RawValue)
+	if r.Type == "error" && r.embeddedRequestID != 0 {
+		return r.embeddedRequestID, true
 	}
 	return 0, false
+}
+
+type frameKind uint8
+
+const (
+	frameUnknown frameKind = iota
+	frameResponse
+	frameError
+	frameStream
+)
+
+type decodedFrame struct {
+	kind       frameKind
+	streamType streamtypes.Type
+	response   *ClientResponse
+}
+
+func decodeFrame(data []byte) (decodedFrame, error) {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return decodedFrame{}, nil
+	}
+	var header struct {
+		Type streamtypes.Type `json:"type"`
+	}
+	if err := json.Unmarshal(data, &header); err != nil {
+		return decodedFrame{}, fmt.Errorf("decode websocket frame: %w", err)
+	}
+	if header.Type != "" && header.Type != "response" && header.Type != "error" {
+		return decodedFrame{
+			kind:       frameStream,
+			streamType: header.Type,
+		}, nil
+	}
+
+	var res ClientResponse
+	if err := res.UnmarshalJSON(data); err != nil {
+		return decodedFrame{}, fmt.Errorf("decode websocket response: %w", err)
+	}
+	if res.Type == "error" || (res.isError() && (res.Type == "" || res.ID == 0)) {
+		return decodedFrame{
+			kind:     frameError,
+			response: &res,
+		}, nil
+	}
+	if res.ID != 0 {
+		return decodedFrame{
+			kind:     frameResponse,
+			response: &res,
+		}, nil
+	}
+	return decodedFrame{}, nil
 }
 
 func decodeClientResponseValue(raw json.RawMessage) map[string]any {
@@ -145,21 +230,17 @@ func unwrapValueObject(raw json.RawMessage) ([]byte, bool) {
 		if err := json.Unmarshal(trimmed, &s); err != nil {
 			return nil, false
 		}
-		inner := bytes.TrimSpace([]byte(s))
-		if len(inner) == 0 || inner[0] != '{' {
+		s = strings.TrimSpace(s)
+		if len(s) == 0 || s[0] != '{' {
 			return nil, false
 		}
-		return inner, true
+		return []byte(s), true
 	default:
 		return nil, false
 	}
 }
 
-func extractEmbeddedRequestID(rawValue json.RawMessage) (uint64, bool) {
-	objBytes, ok := unwrapValueObject(rawValue)
-	if !ok {
-		return 0, false
-	}
+func extractEmbeddedRequestIDFromObject(objBytes []byte) (uint64, bool) {
 	var envelope struct {
 		ID json.RawMessage `json:"id"`
 	}

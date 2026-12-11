@@ -993,42 +993,36 @@ func requestContextError(ctx context.Context) error {
 }
 
 func (c *Client) handleMessage(ctx context.Context, message []byte) {
-	var stream wstypes.Message
-	if !c.unmarshalMessage(ctx, message, &stream) {
+	frame, err := decodeFrame(message)
+	if err != nil {
+		c.reportError(ctx, err)
 		return
 	}
-	switch {
-	case stream.IsError():
-		c.handleErrorMessage(ctx, message)
-	case stream.IsRequest():
-		c.handleRequest(ctx, message)
-	case stream.IsStream():
-		c.handleStream(ctx, stream.Type, message)
+	switch frame.kind {
+	case frameError:
+		c.handleErrorResponse(ctx, frame.response)
+	case frameResponse:
+		c.handleResponse(frame.response)
+	case frameStream:
+		c.handleStream(ctx, frame.streamType, message)
+	case frameUnknown:
 	}
 }
 
-func (c *Client) handleRequest(ctx context.Context, message []byte) {
-	var res ClientResponse
-	if !c.unmarshalMessage(ctx, message, &res) {
-		return
-	}
+func (c *Client) handleResponse(res *ClientResponse) {
 	response, ok := c.lookupPendingResponse(res.ID)
 	if !ok {
 		return
 	}
 
-	response.complete(pendingResponseResult{response: &res})
+	response.complete(pendingResponseResult{response: res})
 }
 
-func (c *Client) handleErrorMessage(ctx context.Context, message []byte) {
-	var res ClientResponse
-	if !c.unmarshalMessage(ctx, message, &res) {
-		return
-	}
+func (c *Client) handleErrorResponse(ctx context.Context, res *ClientResponse) {
 	if id, ok := res.correlatedRequestID(); ok {
 		if response, pending := c.lookupPendingResponse(id); pending {
 			res.ID = id
-			response.complete(pendingResponseResult{response: &res})
+			response.complete(pendingResponseResult{response: res})
 			return
 		}
 	}

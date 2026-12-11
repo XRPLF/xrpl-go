@@ -110,7 +110,7 @@ func TestClient_HandleMessageDispatchesExportedStreams(t *testing.T) {
 			register: func(c *Client, received chan<- bool) {
 				c.OnPathFind(func(event *streamtypes.PathFindStream) {
 					received <- event.Type == streamtypes.PathFindStreamType && event.FullReply &&
-						event.ID == float64(5) && event.Status == "success"
+						string(event.ID) == "5" && event.Status == "success"
 				})
 			},
 		},
@@ -120,7 +120,7 @@ func TestClient_HandleMessageDispatchesExportedStreams(t *testing.T) {
 			register: func(c *Client, received chan<- bool) {
 				c.OnPathFind(func(event *streamtypes.PathFindStream) {
 					received <- event.Type == streamtypes.PathFindStreamType && event.Closed &&
-						event.ID == "pf-1"
+						string(event.ID) == `"pf-1"`
 				})
 			},
 		},

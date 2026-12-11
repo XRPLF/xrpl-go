@@ -3,6 +3,7 @@ package rpc
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -109,6 +110,7 @@ func TestCheckForError(t *testing.T) {
 		maxResponseSize   int64
 		expectedClientErr string
 		expectedErr       error
+		wantTypeErr       bool
 		expectedResultErr string
 		expectedStatus    string
 		expectedEmpty     bool
@@ -155,6 +157,7 @@ func TestCheckForError(t *testing.T) {
 			statusCode:      200,
 			maxResponseSize: defaultMaxResponseSize,
 			expectedErr:     ErrResponseErrorFieldIsNotAString,
+			wantTypeErr:     true,
 		},
 		{
 			name:            "fail - top-level HTTP 200 object error field",
@@ -162,6 +165,7 @@ func TestCheckForError(t *testing.T) {
 			statusCode:      200,
 			maxResponseSize: defaultMaxResponseSize,
 			expectedErr:     ErrResponseErrorFieldIsNotAString,
+			wantTypeErr:     true,
 		},
 		{
 			name:            "fail - object error field",
@@ -241,6 +245,10 @@ func TestCheckForError(t *testing.T) {
 			switch {
 			case tt.expectedErr != nil:
 				require.ErrorIs(t, err, tt.expectedErr)
+				if tt.wantTypeErr {
+					var typeErr *json.UnmarshalTypeError
+					require.ErrorAs(t, err, &typeErr)
+				}
 			case tt.expectedClientErr != "":
 				var clientErr *ClientError
 				require.ErrorAs(t, err, &clientErr)

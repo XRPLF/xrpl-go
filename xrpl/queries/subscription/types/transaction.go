@@ -19,6 +19,7 @@ type ResponseWarning struct {
 }
 
 // TransactionStream represents a transaction notification in a subscription stream.
+// It decodes both API v2 ("tx_json") and API v1 ("transaction") wire payloads.
 type TransactionStream struct {
 	// The ledger close time represented in ISO 8601 time format.
 	CloseTimeISO string `json:"close_time_iso"`

@@ -81,7 +81,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/websocket
 
 - Added `Client.OnManifestReceived`, `Client.OnPathFind`, and `Client.OnServerStatus` stream handlers for `manifestReceived`, `path_find`, and `serverStatus` notifications.
-- Added `ErrorCode` and `ErrorMessage` to `ErrorWebsocketClientXrplResponse` and `ClientResponse` (plus `Request` and `RawValue` on `ClientResponse`), and `Message.Error` / `Message.IsError` in `xrpl/websocket/types` (`Message.IsRequest` now excludes `path_find` and error frames, and `Message.IsStream` excludes `type: "error"`). `ErrorWebsocketClientXrplResponse.Error()` continues to return `Type` verbatim and falls back to `ErrorMessage` only when `Type` is empty.
+- Added `ErrorCode` and `ErrorMessage` to `ErrorWebsocketClientXrplResponse` and `ClientResponse`, and `Request` to `ClientResponse`.
 
 ### Changed
 
@@ -112,6 +112,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - `ErrMissingTxSignatureOrSigningPubKey`, `ErrNilTransaction`, `ErrMissingLastLedgerSequenceInTransaction`, `ErrMissingWallet`, `ErrMissingAccountInTransaction`, `ErrInvalidFulfillmentLength`, `ErrFeeFieldMissing`, `ErrCannotFundWalletWithoutClassicAddress`, `ErrFundWalletBalanceNotUpdated`, `ErrCouldNotFetchLoanBroker`, and `ErrCounterpartyRequired` now share values across both clients, so `errors.Is` matches an error raised by either client. `websocket.ErrCannotFundWalletWithoutClassicAddress` now returns `cannot fund wallet without a classic address` instead of `cannot fund a wallet without a classic address`, matching `rpc`.
 
+#### xrpl/websocket
+
+- `ErrorWebsocketClientXrplResponse.Error()` continues to return `Type` verbatim and now falls back to `ErrorMessage` and then `"error"` when `Type` is empty.
+
 ### Fixed
 
 #### address-codec
@@ -132,7 +136,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc
 
 - Context-aware methods return `ctx.Err()` when the caller cancels while the response body is read.
-- Fixed HTTP 200 responses with a top-level `error` field (such as `slowDown` or `tooBusy`) to return `*ClientError` instead of an empty response, rejecting non-string top-level `error` values with `ErrResponseErrorFieldIsNotAString` (while still allowing JSON-RPC 1.0 `{"result":...,"error":null}` responses).
+- Fixed HTTP 200 responses with a top-level `error` field (such as `slowDown` or `tooBusy`) to return `*ClientError` instead of an empty response, rejecting non-string top-level `error` values (including `{"error":null}` without `result`) with `ErrResponseErrorFieldIsNotAString` (while still allowing JSON-RPC 1.0 `{"result":...,"error":null}` responses).
 
 #### xrpl/transaction
 
@@ -147,7 +151,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Context-aware methods return `ctx.Err()` on cancellation, as documented, instead of a custom cancellation cause.
 - Canceling a context-aware request now stops its wait for a connection that is in progress. The connection attempt continues.
 - Fixed `type: "error"` frames (such as `jsonInvalid`) with JSON string or object `value` payloads to fail the matching pending request immediately (including during `Connect`, as well as uncorrelated handshake errors) instead of timing out or reporting `ErrUnknownStreamType`, and to deliver unmatched error frames to `OnError`.
-- Fixed typeless server error frames (such as `{"error":"slowDown"}`) to deliver errors to `OnError` (and fail `Connect` immediately), and widened `ClientResponse.CheckError` to catch `status: "error"`, `type: "error"`, and `error_message`-only responses without losing the message.
+- Fixed typeless and uncorrelated server error frames (including `{"error":"slowDown"}`, `{"status":"error","error_message":"..."}`, and non-string JSON-RPC 2.0 `error` objects) to deliver errors to `OnError` (and fail `Connect` immediately), and unified `ClientResponse.CheckError` with frame routing so `status: "error"`, `type: "error"`, and `error_message`-only responses are never dropped.
 
 ## [v0.3.1]
 
