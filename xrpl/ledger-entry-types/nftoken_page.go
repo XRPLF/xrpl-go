@@ -57,7 +57,13 @@ type NFTokenPage struct {
 
 // NFTokenWrapper wraps an NFToken entry in an NFTokenPage's NFTokens array.
 type NFTokenWrapper struct {
-	NFToken types.NFToken
+	NFToken NFToken
+}
+
+// NFToken represents a non-fungible token entry with its ID and optional URI.
+type NFToken struct {
+	NFTokenID  types.NFTokenID
+	NFTokenURI types.NFTokenURI `json:"URI,omitempty"`
 }
 
 // EntryType returns the type of the ledger entry.
