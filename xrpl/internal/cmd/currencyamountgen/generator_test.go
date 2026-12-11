@@ -95,14 +95,6 @@ type AliasStruct = struct {
 	Amount txtypes.CurrencyAmount
 }
 
-type Bridge struct {
-	Amount txtypes.CurrencyAmount
-}
-
-type XChainCommit struct {
-	Amount txtypes.CurrencyAmount
-}
-
 type unexported struct {
 	Amount txtypes.CurrencyAmount
 }
@@ -119,10 +111,8 @@ func (a *Alpha) UnmarshalJSON(data []byte) error {
 `)
 
 	src, err := generate(config{
-		dir:          dir,
-		outFile:      "zz_currency_amount_unmarshal_gen.go",
-		skipNames:    []string{"Bridge"},
-		skipPrefixes: []string{"XChain"},
+		dir:     dir,
+		outFile: "zz_currency_amount_unmarshal_gen.go",
 	})
 	require.NoError(t, err)
 

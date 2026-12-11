@@ -186,7 +186,7 @@ func TestPayment_CurrencyAmountUnmarshalBehavior(t *testing.T) {
 func TestTransactionCurrencyAmount_CoverageGuard(t *testing.T) {
 	t.Parallel()
 
-	// Every non-XChain transaction struct with a types.CurrencyAmount field must be registered here.
+	// Every transaction struct with a types.CurrencyAmount field must be registered here.
 	registered := []Tx{
 		&AMMBid{},
 		&AMMCreate{},
@@ -209,9 +209,17 @@ func TestTransactionCurrencyAmount_CoverageGuard(t *testing.T) {
 		&VaultClawback{},
 		&VaultDeposit{},
 		&VaultWithdraw{},
+		&XChainAccountCreateCommit{},
+		&XChainAddAccountCreateAttestation{},
+		&XChainAddClaimAttestation{},
+		&XChainClaim{},
+		&XChainCommit{},
+		&XChainCreateBridge{},
+		&XChainCreateClaimID{},
+		&XChainModifyBridge{},
 	}
 
-	discovered := discoverExportedCurrencyAmountStructs(t, ".", "XChain")
+	discovered := discoverExportedCurrencyAmountStructs(t, ".")
 	registeredNames := make([]string, len(registered))
 	for i, tx := range registered {
 		registeredNames[i] = reflect.TypeOf(tx).Elem().Name()
@@ -260,7 +268,7 @@ func TestTransactionCurrencyAmount_CoverageGuard(t *testing.T) {
 	}
 }
 
-func discoverExportedCurrencyAmountStructs(t *testing.T, dir string, skipPrefix string) []string {
+func discoverExportedCurrencyAmountStructs(t *testing.T, dir string) []string {
 	t.Helper()
 
 	entries, err := os.ReadDir(dir)
@@ -313,7 +321,7 @@ func discoverExportedCurrencyAmountStructs(t *testing.T, dir string, skipPrefix 
 					continue
 				}
 				structName := typeSpec.Name.Name
-				if !ast.IsExported(structName) || (skipPrefix != "" && strings.HasPrefix(structName, skipPrefix)) {
+				if !ast.IsExported(structName) {
 					continue
 				}
 				if hasExportedCurrencyAmountField(st, aliases) {

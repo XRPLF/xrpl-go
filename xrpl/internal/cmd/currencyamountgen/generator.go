@@ -25,10 +25,8 @@ const (
 )
 
 type config struct {
-	dir          string
-	outFile      string
-	skipNames    []string
-	skipPrefixes []string
+	dir     string
+	outFile string
 }
 
 type structSpec struct {
@@ -102,14 +100,10 @@ func generate(cfg config) ([]byte, error) {
 	}
 
 	info := collectPackageInfo(files)
-	skipSet := make(map[string]struct{}, len(cfg.skipNames))
-	for _, name := range cfg.skipNames {
-		skipSet[name] = struct{}{}
-	}
 
 	var structs []structSpec
 	for _, file := range files {
-		structs = append(structs, collectFileStructs(file, skipSet, cfg.skipPrefixes, info)...)
+		structs = append(structs, collectFileStructs(file, info)...)
 	}
 	if len(structs) == 0 {
 		return nil, fmt.Errorf("%s: %w", cfg.dir, errNoMatchingStructs)
@@ -230,7 +224,7 @@ func collectPackageInfo(files []*ast.File) packageInfo {
 	return info
 }
 
-func collectFileStructs(file *ast.File, skipSet map[string]struct{}, skipPrefixes []string, info packageInfo) []structSpec {
+func collectFileStructs(file *ast.File, info packageInfo) []structSpec {
 	aliases := typesImportAliases(file)
 	if len(aliases) == 0 {
 		return nil
@@ -252,7 +246,7 @@ func collectFileStructs(file *ast.File, skipSet map[string]struct{}, skipPrefixe
 				continue
 			}
 			name := typeSpec.Name.Name
-			if !ast.IsExported(name) || shouldSkip(name, skipSet, skipPrefixes, info.handwritten) {
+			if _, isHandwritten := info.handwritten[name]; !ast.IsExported(name) || isHandwritten {
 				continue
 			}
 			fields := extractCurrencyAmountFields(structType, aliases)
@@ -361,21 +355,6 @@ func typesImportAliases(file *ast.File) map[string]struct{} {
 		aliases[name] = struct{}{}
 	}
 	return aliases
-}
-
-func shouldSkip(name string, skipSet map[string]struct{}, skipPrefixes []string, handwritten map[string]struct{}) bool {
-	if _, ok := handwritten[name]; ok {
-		return true
-	}
-	if _, ok := skipSet[name]; ok {
-		return true
-	}
-	for _, prefix := range skipPrefixes {
-		if strings.HasPrefix(name, prefix) {
-			return true
-		}
-	}
-	return false
 }
 
 func extractCurrencyAmountFields(structType *ast.StructType, aliases map[string]struct{}) []fieldSpec {
