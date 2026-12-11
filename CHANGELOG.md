@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Raised the minimum Go version from 1.25.13 to 1.26.12 to fix standard-library vulnerabilities in `net/http`, `net/textproto`, and `crypto/tls` (GO-2026-6603, GO-2026-6605, GO-2026-6607, GO-2026-6608, GO-2026-6610, GO-2026-6611, GO-2026-6612, GO-2026-6613, GO-2026-6617, GO-2026-6859). Go 1.25 no longer receives security fixes, and `golang.org/x/crypto` v0.56.0 requires Go 1.26. Modules that build with Go 1.25 must upgrade Go before they use this release.
 
+#### xrpl/transaction
+
+- Added `MPTIssuanceID` (`mpt_issuance_id`) to `PathStep`. Unkeyed positional `PathStep{...}` struct literals must be updated to keyed literals or include the new fourth field.
+
 #### xrpl/wallet
 
 - `FromMnemonic` now normalizes input with NFKD before validation and derivation, matching xrpl.js. Compatibility spaces now derive the same address as the same words separated by single ASCII spaces, instead of the previous address; other noncanonical whitespace is rejected. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#wallet-mnemonics) for recovery steps.
@@ -37,11 +41,17 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
+- Added `ErrInvalidSigningClaimAmount`, returned by `EncodeForSigningClaim` when `Amount` is not a non-negative 64-bit integer in drops.
+- Added MPT path hop support (`mpt_issuance_id`, type bit `0x40`) in `PathSet` encoding and decoding. On encode, hops that combine `currency` with `mpt_issuance_id` or specify an `issuer` that does not match the issuer embedded in `mpt_issuance_id` are rejected.
 - Added `types.ErrAccountIDNotString`, returned when an `AccountID` field receives a non-string JSON value.
 - Added `types.ErrBlobNotString`, returned when a `Blob` field receives a non-string JSON value.
 - Added the `types.ErrInvalidVector256Length` error type, returned when a `Vector256` byte length is not a multiple of 32. Match it with `errors.As`; its `Got` field holds the byte length.
 - Added `types.ErrMaxNestingDepth`, returned when a serialized field exceeds the maximum nesting depth.
 - Added `types.ErrNumberUnderflow`, returned when a `Number` value is too small to represent.
+
+#### pkg/crypto
+
+- Added `IsWeakEd25519PublicKey` to detect XRPL Ed25519 small-order points and non-canonical y-coordinates (`y >= 2^255 - 19`), matching xrpld's `isWeakEd25519Key`.
 
 #### pkg/hexutil
 
@@ -68,8 +78,13 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Added `RequestContext`, a `Request` variant with caller cancellation and deadlines.
 
+#### xrpl/transaction
+
+- Added `PathStep.MPTIssuanceID` (`mpt_issuance_id`) and updated `PathStep.Flatten()` and `IsPath` to support MPT path hops.
+
 #### xrpl/wallet
 
+- Added `VerifyPaymentChannelClaim` to verify payment channel claim signatures offline, along with `ErrInvalidPaymentChannelClaimAmount` and `ErrInvalidPaymentChannelClaimSignature`.
 - Added `ErrNonCanonicalMnemonic`, returned by `FromMnemonic` when the words are not separated by single ASCII spaces after NFKD normalization. It wraps `bip39.ErrInvalidMnemonic`.
 - Added the deprecated `FromMnemonicLegacy`, which derives a wallet with the `FromMnemonic` behavior of v0.1.13 through v0.3.1, so applications can move funds from the previous address. It is kept in all v0.4.x releases and can be removed in v0.5.0 or any later release.
 
@@ -77,6 +92,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
+- `EncodeForSigningClaim` now returns `ErrInvalidSigningClaimAmount` for invalid `Amount` inputs instead of `types.Amount` parser errors.
 - A `PathSet` step that is not an object now returns an error wrapping `types.ErrInvalidPathSet`. Its text gains the `invalid path set: ` prefix.
 - A non-string `AccountID` value now returns `account ID must be a string: got <type>` instead of `expected a string but got <type>`.
 - An unknown field type now returns `unknown field type: type "<type>", field "<field>"` instead of `unknown type "<type>" for field "<field>"`.
@@ -113,11 +129,21 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Encode and Decode return an error for fields nested deeper than xrpld's limit of 10.
 - Blob fields return an error for non-string JSON values.
 - Empty Vector256 fields decode to JSON arrays and can be encoded again after a JSON round trip.
+- Fixed `EncodeForSigningClaim` to serialize claim amounts as raw 8-byte big-endian `uint64` drops (accepting `[0, 2^64-1]` as base-10 ASCII strings) instead of masking a native `Amount`, fixing corruption for amounts at or above 2^56 drops and rejecting non-string, non-integer, negative, overflowing, and non-XRP amount inputs.
+- Fixed `PathSet` decoding to reject missing `0x00` terminators, unknown path hop type bits, empty hop type bytes, empty paths after a separator, and hops that set both currency and MPT bits.
 
 #### dependencies
 
 - Updated `github.com/gorilla/websocket` to the fixed revision for [GO-2026-6278](https://pkg.go.dev/vuln/GO-2026-6278).
 - Upgraded `golang.org/x/crypto` from v0.54.0 to v0.56.0 to include upstream security fixes (GO-2026-6303, GO-2026-6354, GO-2026-6355).
+
+#### keypairs
+
+- Fixed `keypairs.Validate` (and callers such as `xrpl.Multisign`) to reject weak Ed25519 public keys (small-order points and non-canonical y-coordinates) with `ErrInvalidPublicKeyFormat`, matching xrpld's `isWeakEd25519Key` check.
+
+#### pkg/crypto
+
+- Fixed `ED25519CryptoAlgorithm.Validate` to reject weak Ed25519 public keys (small-order points and non-canonical y-coordinates), matching xrpld's `isWeakEd25519Key` check.
 
 #### xrpl/rpc
 
@@ -129,6 +155,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `Payment.Validate()` and `CheckCreate.Validate()` to reject malformed non-empty `InvoiceID` values with `ErrInvalidInvoiceID`.
 - Fixed `Payment.Flatten()` path serialization so payments with non-empty `Paths` can be encoded and signed without an `invalid path set` error.
 - Standardized concrete transaction `Flatten()` methods on `TxType().String()`, fixing `XChainClaim` to store `TransactionType` as a plain string.
+- Fixed `IsPath` to validate every step in a path instead of returning after the first valid step, to reject hops that combine `Account` with `Currency` and `Issuer`, and to reject MPT hops followed by bare `Account` or `Issuer` hops or with zero/non-classic/mismatched issuers.
+
+#### xrpl/wallet
+
+- Fixed `AuthorizeChannel` to sign payment channel claims in `[2^56, currency.MaxNativeDrops]` drops accurately (removing the prior `0x40` prefix-mask corruption) while enforcing the `[0, currency.MaxNativeDrops]` (`0` to `100000000000000000` drops) cap with `ErrInvalidPaymentChannelClaimAmount`.
 
 #### xrpl/websocket
 

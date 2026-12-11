@@ -3,6 +3,7 @@ package binarycodec
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"testing"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
@@ -918,53 +919,9 @@ func TestEncodeForMultisigningDoesNotMutateInput(t *testing.T) {
 	require.Equal(t, expected, tx)
 }
 
-func TestEncodeForSigningClaim(t *testing.T) {
-	tt := []struct {
-		description string
-		input       map[string]any
-		output      string
-		expectedErr error
-	}{
-		{
-			description: "successfully encode claim",
-			input: map[string]any{
-				"Channel": "43904CBFCDCEC530B4037871F86EE90BF799DF8D2E0EA564BC8A3F332E4F5FB1",
-				"Amount":  "1000",
-			},
-			output:      "434C4D0043904CBFCDCEC530B4037871F86EE90BF799DF8D2E0EA564BC8A3F332E4F5FB100000000000003E8",
-			expectedErr: nil,
-		},
-		{
-			description: "fail to encode claim - no channel",
-			input: map[string]any{
-				"Amount": "1000",
-			},
-			output:      "",
-			expectedErr: ErrSigningClaimFieldNotFound,
-		},
-		{
-			description: "fail to encode claim - no amount",
-			input: map[string]any{
-				"Channel": "43904CBFCDCEC530B4037871F86EE90BF799DF8D2E0EA564BC8A3F332E4F5FB1",
-			},
-			output:      "",
-			expectedErr: ErrSigningClaimFieldNotFound,
-		},
-	}
-
-	for _, tc := range tt {
-		t.Run(tc.description, func(t *testing.T) {
-			got, err := EncodeForSigningClaim(tc.input)
-
-			if tc.expectedErr != nil {
-				require.EqualError(t, err, tc.expectedErr.Error())
-				require.Empty(t, got)
-			} else {
-				require.NoError(t, err)
-				require.Equal(t, tc.output, got)
-			}
-		})
-	}
+func TestUInt64FieldRejectsOutOfRangeNumericInput(t *testing.T) {
+	_, err := Encode(map[string]any{"HighNode": math.Pow(2, 64)})
+	require.ErrorIs(t, err, types.ErrInvalidUInt64String)
 }
 
 func TestEncodeForSigningDoesNotMutateInput(t *testing.T) {

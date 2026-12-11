@@ -2,10 +2,11 @@
 package binarycodec
 
 import (
-	"bytes"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
@@ -22,7 +23,7 @@ const (
 	sponsorSigPrefix           = "53504E00"
 	sponsorMultiSigPrefix      = "53504D00"
 	txMultiSigPrefix           = "534D5400"
-	paymentChannelClaimPrefix  = "434C4D00"
+	paymentChannelClaimPrefix  = "CLM\x00" // 0x434C4D00
 	txSigPrefix                = "53545800"
 	batchPrefix                = "42434800"
 	unlModifyTransactionType   = "UNLModify"
@@ -158,6 +159,9 @@ func signingFieldsOnly(json map[string]any) map[string]any {
 }
 
 // EncodeForSigningClaim encodes a payment channel claim into binary format in preparation for signing.
+// Amount must be an ASCII base-10 string representing a non-negative uint64 integer in drops.
+// Returns ErrSigningClaimFieldNotFound if Channel or Amount is missing, or ErrInvalidSigningClaimAmount
+// if Amount is not a valid drops integer string.
 func EncodeForSigningClaim(json map[string]any) (string, error) {
 	if json["Channel"] == nil || json["Amount"] == nil {
 		return "", ErrSigningClaimFieldNotFound
@@ -168,17 +172,21 @@ func EncodeForSigningClaim(json map[string]any) (string, error) {
 		return "", err
 	}
 
-	t := &types.Amount{}
-	amount, err := t.FromJSON(json["Amount"])
+	amountStr, ok := json["Amount"].(string)
+	if !ok {
+		return "", fmt.Errorf("%w: got %T", ErrInvalidSigningClaimAmount, json["Amount"])
+	}
+	drops, err := strconv.ParseUint(amountStr, 10, 64)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: got %q: %w", ErrInvalidSigningClaimAmount, amountStr, err)
 	}
 
-	if bytes.HasPrefix(amount, []byte{0x40}) {
-		amount = bytes.Replace(amount, []byte{0x40}, []byte{0x00}, 1)
-	}
+	var payload [44]byte
+	copy(payload[0:4], paymentChannelClaimPrefix)
+	copy(payload[4:36], channel)
+	binary.BigEndian.PutUint64(payload[36:44], drops)
 
-	return strings.ToUpper(paymentChannelClaimPrefix + hex.EncodeToString(channel) + hex.EncodeToString(amount)), nil
+	return hexutil.EncodeToUpperHex(payload[:]), nil
 }
 
 // EncodeForSigningBatch encodes a BatchV1_1 transaction payload in preparation for signing.

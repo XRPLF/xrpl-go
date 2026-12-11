@@ -200,37 +200,16 @@ func IsMPTCurrency(input types.CurrencyAmount) (bool, error) {
 
 // IsPath checks if the given pathstep is valid.
 func IsPath(path []PathStep) (bool, error) {
-	for _, pathStep := range path {
-
-		hasAccount := pathStep.Account != ""
-		hasCurrency := pathStep.Currency != ""
-		hasIssuer := pathStep.Issuer != ""
-
-		/**
-		In summary, the following combination of fields are valid, optionally with type, type_hex, or both (but these two are deprecated):
-
-		- account by itself
-		- currency by itself
-		- currency and issuer as long as the currency is not XRP
-		- issuer by itself
-
-		Any other use of account, currency, and issuer fields in a path step is invalid.
-
-		https://xrpl.org/docs/concepts/tokens/fungible-tokens/paths#path-specifications
-		*/
-		switch {
-		case hasAccount && !hasCurrency && !hasIssuer:
-			return true, nil
-		case hasCurrency && !hasAccount && !hasIssuer:
-			return true, nil
-		case hasIssuer && !hasAccount && !hasCurrency:
-			return true, nil
-		case hasIssuer && hasCurrency && pathStep.Currency != currency.NativeCurrencySymbol:
-			return true, nil
-		default:
-			return false, ErrInvalidPathStepCombination
+	prevWasMPT := false
+	for i := range path {
+		step := &path[i]
+		if prevWasMPT && !step.canFollowMPT() {
+			return false, fmt.Errorf("path step %d: %w", i, ErrInvalidPathStepCombination)
 		}
-
+		if err := step.validate(); err != nil {
+			return false, fmt.Errorf("path step %d: %w", i, err)
+		}
+		prevWasMPT = step.MPTIssuanceID != ""
 	}
 	return true, nil
 }

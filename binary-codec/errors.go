@@ -5,6 +5,8 @@ import "errors"
 var (
 	// ErrSigningClaimFieldNotFound is returned when the 'Channel' & 'Amount' fields are both required, but were not found.
 	ErrSigningClaimFieldNotFound = errors.New("'Channel' & 'Amount' fields are both required, but were not found")
+	// ErrInvalidSigningClaimAmount is returned when a payment channel claim amount is not a non-negative 64-bit integer in drops.
+	ErrInvalidSigningClaimAmount = errors.New("invalid signing claim amount: must be a non-negative 64-bit integer in drops")
 
 	// ErrBatchAccountFieldNotFound is returned when the outer Batch 'account' field is missing.
 	ErrBatchAccountFieldNotFound = errors.New("no field `account`")

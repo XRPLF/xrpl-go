@@ -726,6 +726,11 @@ func TestIsAsset(t *testing.T) {
 }
 
 func TestIsPath(t *testing.T) {
+	taggedIssuerXAddr, err := addresscodec.ClassicAddressToXAddress("rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh", 123, true, false)
+	require.NoError(t, err)
+	taglessIssuerXAddr, err := addresscodec.ClassicAddressToXAddress("rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh", 0, false, false)
+	require.NoError(t, err)
+
 	tests := []struct {
 		name     string
 		input    []PathStep
@@ -760,6 +765,130 @@ func TestIsPath(t *testing.T) {
 			expected: true,
 		},
 		{
+			name: "pass - valid path with mpt_issuance_id only",
+			input: []PathStep{
+				{MPTIssuanceID: "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8"},
+			},
+			expected: true,
+		},
+		{
+			name: "pass - valid path with mpt_issuance_id and matching issuer",
+			input: []PathStep{
+				{
+					MPTIssuanceID: "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+					Issuer:        "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+				},
+			},
+			expected: true,
+		},
+		{
+			name: "pass - valid path with mpt_issuance_id followed by currency hop",
+			input: []PathStep{
+				{MPTIssuanceID: "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8"},
+				{Currency: "USD", Issuer: "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW"},
+			},
+			expected: true,
+		},
+		{
+			name: "fail - invalid path with mpt_issuance_id having zero embedded issuer",
+			input: []PathStep{
+				{MPTIssuanceID: "000000010000000000000000000000000000000000000000"},
+			},
+			expected: false,
+		},
+		{
+			name: "fail - invalid path with mpt_issuance_id and tagged X-address issuer",
+			input: []PathStep{
+				{
+					MPTIssuanceID: "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+					Issuer:        types.Address(taggedIssuerXAddr),
+				},
+			},
+			expected: false,
+		},
+		{
+			name: "fail - invalid path with mpt_issuance_id and tagless X-address issuer",
+			input: []PathStep{
+				{
+					MPTIssuanceID: "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+					Issuer:        types.Address(taglessIssuerXAddr),
+				},
+			},
+			expected: false,
+		},
+		{
+			name: "fail - invalid path with mpt_issuance_id followed by account hop",
+			input: []PathStep{
+				{MPTIssuanceID: "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8"},
+				{Account: "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW"},
+			},
+			expected: false,
+		},
+		{
+			name: "fail - invalid path with mpt_issuance_id followed by bare issuer hop",
+			input: []PathStep{
+				{MPTIssuanceID: "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8"},
+				{Issuer: "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW"},
+			},
+			expected: false,
+		},
+		{
+			name: "fail - invalid path with mpt_issuance_id and mismatched issuer",
+			input: []PathStep{
+				{
+					MPTIssuanceID: "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+					Issuer:        "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW",
+				},
+			},
+			expected: false,
+		},
+		{
+			name: "fail - invalid path with malformed mpt_issuance_id",
+			input: []PathStep{
+				{MPTIssuanceID: "1234"},
+			},
+			expected: false,
+		},
+		{
+			name: "fail - invalid path with currency and mpt_issuance_id",
+			input: []PathStep{
+				{
+					Currency:      "USD",
+					MPTIssuanceID: "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+				},
+			},
+			expected: false,
+		},
+		{
+			name: "fail - invalid path with account and mpt_issuance_id",
+			input: []PathStep{
+				{
+					Account:       "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW",
+					MPTIssuanceID: "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+				},
+			},
+			expected: false,
+		},
+		{
+			name: "fail - invalid path with account, currency, and issuer",
+			input: []PathStep{
+				{
+					Account:  "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW",
+					Currency: "USD",
+					Issuer:   "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW",
+				},
+			},
+			expected: false,
+		},
+		{
+			name: "fail - invalid second step after valid first step",
+			input: []PathStep{
+				{Account: "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW"},
+				{Currency: "XRP", Issuer: "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW"},
+			},
+			expected: false,
+		},
+		{
 			name: "fail - invalid path with account and currency",
 			input: []PathStep{
 				{Account: "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW", Currency: "USD"},
@@ -789,11 +918,29 @@ func TestIsPath(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if ok, err := IsPath(tt.input); ok != tt.expected {
-				t.Errorf("Expected IsPath to return %v, but got %v with error: %v", tt.expected, ok, err)
+			ok, err := IsPath(tt.input)
+			require.Equal(t, tt.expected, ok, "unexpected IsPath result: err=%v", err)
+			if !tt.expected {
+				require.ErrorIs(t, err, ErrInvalidPathStepCombination)
+			} else {
+				require.NoError(t, err)
 			}
 		})
 	}
+
+	t.Run("error context includes failing step index and wrapped classic address error", func(t *testing.T) {
+		ok, err := IsPath([]PathStep{
+			{Account: "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW"},
+			{
+				MPTIssuanceID: "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+				Issuer:        types.Address(taggedIssuerXAddr),
+			},
+		})
+		require.False(t, ok)
+		require.ErrorIs(t, err, ErrInvalidPathStepCombination)
+		require.ErrorIs(t, err, addresscodec.ErrInvalidClassicAddress)
+		require.ErrorContains(t, err, "path step 1")
+	})
 }
 
 func TestIsPaths(t *testing.T) {

@@ -1,21 +1,35 @@
 package types
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 )
+
+type pathStepFlags byte
 
 const (
-	typeAccount  = 0x01
-	typeCurrency = 0x10
-	typeIssuer   = 0x20
+	typeAccount  pathStepFlags = 0x01
+	typeCurrency pathStepFlags = 0x10
+	typeIssuer   pathStepFlags = 0x20
+	typeMPT      pathStepFlags = 0x40
+	typeAll                    = typeAccount | typeCurrency | typeIssuer | typeMPT
 
-	pathsetEndByte    = 0x00
-	pathSeparatorByte = 0xFF
+	pathsetEndByte    byte = 0x00
+	pathSeparatorByte byte = 0xFF
 )
+
+func (f pathStepFlags) has(flag pathStepFlags) bool {
+	return f&flag != 0
+}
+
+func (f pathStepFlags) isValid() bool {
+	return f != 0 && f&^typeAll == 0
+}
 
 // serializePathCurrency serializes a currency code for use in path steps.
 // Unlike serializeIssuedCurrencyCode, this allows "XRP" which serializes to 20 zero bytes.
@@ -61,7 +75,7 @@ func (p PathSet) FromJSON(json any) ([]byte, error) {
 			}
 
 			if !isPathStep(step) {
-				return nil, fmt.Errorf("%w: path step has no account/currency/issuer", ErrInvalidPathSet)
+				return nil, fmt.Errorf("%w: path step has no account/currency/issuer/mpt_issuance_id", ErrInvalidPathSet)
 			}
 			steps = append(steps, step)
 		}
@@ -72,9 +86,9 @@ func (p PathSet) FromJSON(json any) ([]byte, error) {
 }
 
 // isPathStep determines if a map represents a valid path step.
-// It checks if any of the keys "account", "currency" or "issuer" are present in the map.
+// It checks if any of the keys "account", "currency", "issuer", or "mpt_issuance_id" are present in the map.
 func isPathStep(v map[string]any) bool {
-	return v["account"] != nil || v["currency"] != nil || v["issuer"] != nil
+	return v["account"] != nil || v["currency"] != nil || v["issuer"] != nil || v["mpt_issuance_id"] != nil
 }
 
 // newPathSet constructs a path set from a non-empty slice of paths.
@@ -112,10 +126,15 @@ func newPath(v []map[string]any) ([]byte, error) {
 }
 
 // newPathStep creates a path step from a map representation.
-// It generates a byte array representation of the path step, encoding account, currency, and issuer information as appropriate.
+// It generates a byte array representation of the path step, encoding account, currency or mpt_issuance_id, and issuer information as appropriate.
 func newPathStep(v map[string]any) ([]byte, error) {
-	dataType := 0x00
-	b := make([]byte, 0)
+	if v["currency"] != nil && v["mpt_issuance_id"] != nil {
+		return nil, fmt.Errorf("%w: currency and mpt_issuance_id are mutually exclusive", ErrInvalidPathSet)
+	}
+
+	var dataType pathStepFlags
+	// Reserve byte 0 for the hop type mask; max payload is account(20) + mpt(24) + issuer(20).
+	b := make([]byte, 1, 1+20+MPTIssuanceIDByteLength+20)
 
 	if v["account"] != nil {
 		accStr, ok := v["account"].(string)
@@ -129,6 +148,8 @@ func newPathStep(v map[string]any) ([]byte, error) {
 		b = append(b, account...)
 		dataType |= typeAccount
 	}
+
+	var mptIssuer []byte
 	if v["currency"] != nil {
 		curStr, ok := v["currency"].(string)
 		if !ok {
@@ -140,7 +161,21 @@ func newPathStep(v map[string]any) ([]byte, error) {
 		}
 		b = append(b, currency...)
 		dataType |= typeCurrency
+	} else if v["mpt_issuance_id"] != nil {
+		mptStr, ok := v["mpt_issuance_id"].(string)
+		if !ok {
+			return nil, fmt.Errorf("%w: mpt_issuance_id is not a string", ErrInvalidPathSet)
+		}
+		mptID, err := NewHash192().FromJSON(mptStr)
+		if err != nil {
+			return nil, fmt.Errorf("%w: invalid mpt_issuance_id path step: %w", ErrInvalidPathSet, err)
+		}
+		// An MPT issuance ID is a 4-byte sequence followed by the 20-byte issuer AccountID.
+		mptIssuer = mptID[4:]
+		b = append(b, mptID...)
+		dataType |= typeMPT
 	}
+
 	if v["issuer"] != nil {
 		issStr, ok := v["issuer"].(string)
 		if !ok {
@@ -150,11 +185,19 @@ func newPathStep(v map[string]any) ([]byte, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%w: invalid issuer path step: %w", ErrInvalidPathSet, err)
 		}
+		if mptIssuer != nil && !bytes.Equal(issuer, mptIssuer) {
+			return nil, fmt.Errorf("%w: path hop issuer must match the issuer in its mpt_issuance_id", ErrInvalidPathSet)
+		}
 		b = append(b, issuer...)
 		dataType |= typeIssuer
 	}
 
-	return append([]byte{byte(dataType)}, b...), nil
+	if dataType == 0 {
+		return nil, fmt.Errorf("%w: path step has no account/currency/issuer/mpt_issuance_id", ErrInvalidPathSet)
+	}
+
+	b[0] = byte(dataType)
+	return b, nil
 }
 
 // ToJSON decodes a path set from a binary representation using a provided binary parser, then translates it to a JSON representation.
@@ -162,55 +205,29 @@ func newPathStep(v map[string]any) ([]byte, error) {
 func (p PathSet) ToJSON(parser interfaces.BinaryParser, _ DecodeContext) (any, error) {
 	var pathSet []any
 
-	for parser.HasMore() {
-		peek, err := parser.Peek()
-		if err != nil {
-			return nil, err
-		}
-
-		if peek == pathsetEndByte {
-			_, err := parser.ReadByte()
-			if err != nil {
-				return nil, err
-			}
-			break
-		}
-
+	for {
 		path, err := parsePath(parser)
 		if err != nil {
 			return nil, err
 		}
+		pathSet = append(pathSet, path)
 
-		if len(path) > 0 {
-			for i, step := range path {
-				stepMap, ok := step.(map[string]any)
-				if !ok {
-					return nil, fmt.Errorf("%w: step is not of type map[string]any", ErrInvalidPathSet)
-				}
-				// Calculate type by combining flags
-				stepType := 0
-				if _, ok := stepMap["account"]; ok {
-					stepType |= typeAccount
-				}
-				if _, ok := stepMap["currency"]; ok {
-					stepType |= typeCurrency
-				}
-				if _, ok := stepMap["issuer"]; ok {
-					stepType |= typeIssuer
-				}
-				stepMap["type"] = stepType
-				stepMap["type_hex"] = fmt.Sprintf("%016X", stepType)
-				path[i] = stepMap
-			}
-			pathSet = append(pathSet, path)
+		if !parser.HasMore() {
+			return nil, fmt.Errorf("%w: missing pathset end byte", ErrInvalidPathSet)
+		}
+		b, err := parser.ReadByte()
+		if err != nil {
+			return nil, err
+		}
+		if b == pathsetEndByte {
+			return pathSet, nil
+		}
+		if b != pathSeparatorByte {
+			return nil, fmt.Errorf("%w: unexpected path delimiter byte: 0x%x", ErrInvalidPathSet, b)
 		}
 	}
-
-	return pathSet, nil
 }
 
-// parsePath decodes a path from a binary representation using a provided binary parser.
-// It returns a slice representing the path, or an error if the path could not be decoded.
 func parsePath(parser interfaces.BinaryParser) ([]any, error) {
 	var path []any
 
@@ -219,16 +236,7 @@ func parsePath(parser interfaces.BinaryParser) ([]any, error) {
 		if err != nil {
 			return nil, err
 		}
-
-		if peek == pathsetEndByte {
-			break
-		}
-
-		if peek == pathSeparatorByte {
-			_, err := parser.ReadByte()
-			if err != nil {
-				return nil, err
-			}
+		if peek == pathsetEndByte || peek == pathSeparatorByte {
 			break
 		}
 
@@ -239,49 +247,80 @@ func parsePath(parser interfaces.BinaryParser) ([]any, error) {
 		path = append(path, step)
 	}
 
+	if len(path) == 0 {
+		return nil, fmt.Errorf("%w: empty path", ErrInvalidPathSet)
+	}
+
 	return path, nil
+}
+
+func readAccountID(parser interfaces.BinaryParser) (string, error) {
+	raw, err := parser.ReadBytes(20)
+	if err != nil {
+		return "", err
+	}
+	return addresscodec.Encode(raw, []byte{addresscodec.AccountAddressPrefix}, addresscodec.AccountAddressLength)
 }
 
 // parsePathStep decodes a path step from a binary representation using a provided binary parser.
 // It returns a map representing the path step, or an error if the path step could not be decoded.
 func parsePathStep(parser interfaces.BinaryParser) (map[string]any, error) {
-	dataType, err := parser.ReadByte()
+	rawType, err := parser.ReadByte()
 	if err != nil {
 		return nil, err
 	}
 
-	step := make(map[string]any)
-
-	operations := []struct {
-		typeKey byte
-		key     string
-	}{
-		{typeAccount, "account"},
-		{typeCurrency, "currency"},
-		{typeIssuer, "issuer"},
+	flags := pathStepFlags(rawType)
+	if !flags.isValid() {
+		return nil, fmt.Errorf("%w: invalid path hop type byte: 0x%x", ErrInvalidPathSet, rawType)
 	}
 
-	for _, op := range operations {
-		if dataType&op.typeKey != 0 {
-			bytes, err := parser.ReadBytes(20) // AccountID or Currency size
-			if err != nil {
-				return nil, err
-			}
+	if flags.has(typeCurrency) && flags.has(typeMPT) {
+		return nil, fmt.Errorf("%w: currency and mpt_issuance_id are mutually exclusive", ErrInvalidPathSet)
+	}
 
-			if op.typeKey == typeCurrency {
-				value, err := deserializeCurrencyCode(bytes)
-				if err != nil {
-					return nil, err
-				}
-				step[op.key] = value
-			} else {
-				value, err := addresscodec.Encode(bytes, []byte{addresscodec.AccountAddressPrefix}, addresscodec.AccountAddressLength)
-				if err != nil {
-					return nil, err
-				}
-				step[op.key] = value
-			}
+	step := map[string]any{
+		"type":     int(flags),
+		"type_hex": fmt.Sprintf("%016X", int(flags)),
+	}
+
+	if flags.has(typeAccount) {
+		var account string
+		account, err = readAccountID(parser)
+		if err != nil {
+			return nil, fmt.Errorf("path step account: %w", err)
 		}
+		step["account"] = account
+	}
+
+	if flags.has(typeCurrency) {
+		var currencyBytes []byte
+		currencyBytes, err = parser.ReadBytes(20)
+		if err != nil {
+			return nil, fmt.Errorf("path step currency: %w", err)
+		}
+		var currency string
+		currency, err = deserializeCurrencyCode(currencyBytes)
+		if err != nil {
+			return nil, fmt.Errorf("path step currency: %w", err)
+		}
+		step["currency"] = currency
+	} else if flags.has(typeMPT) {
+		var mptBytes []byte
+		mptBytes, err = parser.ReadBytes(MPTIssuanceIDByteLength)
+		if err != nil {
+			return nil, fmt.Errorf("path step mpt_issuance_id: %w", err)
+		}
+		step["mpt_issuance_id"] = hexutil.EncodeToUpperHex(mptBytes)
+	}
+
+	if flags.has(typeIssuer) {
+		var issuer string
+		issuer, err = readAccountID(parser)
+		if err != nil {
+			return nil, fmt.Errorf("path step issuer: %w", err)
+		}
+		step["issuer"] = issuer
 	}
 
 	return step, nil
