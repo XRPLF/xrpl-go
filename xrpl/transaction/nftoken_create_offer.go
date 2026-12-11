@@ -53,6 +53,8 @@ type NFTokenCreateOffer struct {
 	// The amount must be non-zero, except where this is an offer to sell and the asset is XRP; then, it is legal to specify an amount of zero, which means that the current owner of the token is giving it away, gratis, either to anyone at all, or to the account identified by the Destination field.
 	Amount types.CurrencyAmount
 	// (Optional) Time after which the offer is no longer active, in seconds since the Ripple Epoch.
+	//
+	// A zero Go value omits this field. An explicit 0 is rejected by rippled with temBAD_EXPIRATION.
 	Expiration uint32 `json:",omitempty"`
 	// (Optional) If present, indicates that this offer may only be accepted by the specified account. Attempts by other accounts to accept this offer MUST fail.
 	Destination types.Address `json:",omitempty"`
@@ -97,6 +99,7 @@ func (n *NFTokenCreateOffer) Flatten() FlatTransaction {
 }
 
 // Validate checks the validity of the NFTokenCreateOffer fields.
+// The server compares a nonzero Expiration with the parent ledger's close time.
 func (n *NFTokenCreateOffer) Validate() (bool, error) {
 	ok, err := n.BaseTx.Validate()
 	if err != nil || !ok {

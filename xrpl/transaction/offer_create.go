@@ -30,8 +30,12 @@ import (
 type OfferCreate struct {
 	BaseTx
 	// (Optional) Time after which the Offer is no longer active, in seconds since the Ripple Epoch.
+	//
+	// A zero Go value omits this field. An explicit 0 is rejected by rippled with temBAD_EXPIRATION.
 	Expiration uint32 `json:",omitempty"`
 	// (Optional) An Offer to delete first, specified in the same way as OfferCancel.
+	//
+	// A zero Go value omits this field. An explicit 0 is rejected by rippled with temBAD_SEQUENCE.
 	OfferSequence uint32 `json:",omitempty"`
 	// The amount and type of currency being sold.
 	TakerGets types.CurrencyAmount
@@ -120,6 +124,8 @@ func (o *OfferCreate) Flatten() FlatTransaction {
 }
 
 // Validate validates the OfferCreate transaction.
+// The server compares a nonzero Expiration with the parent ledger's close time.
+// The server checks a nonzero OfferSequence against the account's ledger sequence.
 func (o *OfferCreate) Validate() (bool, error) {
 	_, err := o.BaseTx.Validate()
 	if err != nil {

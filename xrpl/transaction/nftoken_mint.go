@@ -49,6 +49,8 @@ type NFTokenMintMetadata struct {
 type NFTokenMint struct {
 	BaseTx
 	// An arbitrary taxon, or shared identifier, for a series or collection of related NFTs. To mint a series of NFTs, give them all the same taxon.
+	//
+	// Always serialized, including zero.
 	NFTokenTaxon uint32
 	// (Optional) The issuer of the token, if the sender of the account is issuing it on behalf of another account.
 	// This field must be omitted if the account sending the transaction is the issuer of the NFToken.
@@ -164,6 +166,7 @@ const (
 )
 
 // Validate checks the validity of the NFTokenMint fields.
+// NFTokenTaxon accepts the full uint32 range.
 func (n *NFTokenMint) Validate() (bool, error) {
 	ok, err := n.BaseTx.Validate()
 	if err != nil || !ok {
