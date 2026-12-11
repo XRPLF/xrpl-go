@@ -20,9 +20,9 @@ func TestFeeSettings(t *testing.T) {
 				BaseFee:           "000000000000000A",
 				Flags:             0,
 				LedgerEntryType:   FeeSettingsEntry,
-				ReferenceFeeUnits: 10,
-				ReserveBase:       20000000,
-				ReserveIncrement:  5000000,
+				ReferenceFeeUnits: new(uint32(10)),
+				ReserveBase:       new(uint32(20000000)),
+				ReserveIncrement:  new(uint32(5000000)),
 			},
 			expected: `{
 	"Flags": 0,
@@ -31,6 +31,25 @@ func TestFeeSettings(t *testing.T) {
 	"ReferenceFeeUnits": 10,
 	"ReserveBase": 20000000,
 	"ReserveIncrement": 5000000
+}`,
+		},
+		{
+			name: "pass - pre-XRPFees explicit zero legacy fields",
+			feeSettings: &FeeSettings{
+				BaseFee:           "0000000000000000",
+				Flags:             0,
+				LedgerEntryType:   FeeSettingsEntry,
+				ReferenceFeeUnits: new(uint32(0)),
+				ReserveBase:       new(uint32(0)),
+				ReserveIncrement:  new(uint32(0)),
+			},
+			expected: `{
+	"Flags": 0,
+	"LedgerEntryType": "FeeSettings",
+	"BaseFee": "0000000000000000",
+	"ReferenceFeeUnits": 0,
+	"ReserveBase": 0,
+	"ReserveIncrement": 0
 }`,
 		},
 		{

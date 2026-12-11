@@ -24,7 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### xrpl/ledger-entry-types
 
-- Added `AuthorizeCredentials` (`types.AuthorizeCredentialList`, a slice) to `DepositPreauthObj`, making `DepositPreauthObj` non-comparable in Go (`a == b` no longer compiles and `any(a) == any(b)` panics at runtime). Use `reflect.DeepEqual` or field-by-field comparison instead.
+- Added `AuthorizeCredentials` (`types.AuthorizeCredentialList`, a slice) to `DepositPreauthObj` and marked `Authorize` with `omitempty`; the new slice field makes `DepositPreauthObj` non-comparable in Go (`a == b` no longer compiles and `any(a) == any(b)` panics at runtime). Use `reflect.DeepEqual` or field-by-field comparison instead.
+- Changed `FeeSettings.ReferenceFeeUnits`, `FeeSettings.ReserveBase`, and `FeeSettings.ReserveIncrement` from `uint32` to `*uint32` with `omitempty` so absent post-`XRPFees` fields remain distinct from explicit `0`.
 - Moved `NFToken` from `xrpl/transaction/types` to `xrpl/ledger-entry-types`, changed `NFTokenPage.NFTokens` from `[]types.NFToken` to `[]NFTokenWrapper` to match the xrpld wire format `[{"NFToken": {"NFTokenID": ..., "URI": ...}}]`, and marked `NFToken.NFTokenURI` with `omitempty`.
 - Changed `Loan.OverpaymentFee` from `*types.XRPLNumber` to `*uint32` to match xrpld's `UInt32` JSON number encoding and `LoanSet.OverpaymentFee`.
 - Removed `PermissionedDomain.Fee`, which is a transaction-only field not present on the ledger entry.
@@ -69,8 +70,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/ledger-entry-types
 
-- Added `BaseFeeDrops`, `ReserveBaseDrops`, and `ReserveIncrementDrops` to `FeeSettings` for the `XRPFees` amendment, and marked the mutually exclusive legacy fields with `omitempty`.
-- Added `AuthorizeCredentials` to `DepositPreauthObj` and marked `Authorize` with `omitempty`.
+- Added `BaseFeeDrops`, `ReserveBaseDrops`, and `ReserveIncrementDrops` to `FeeSettings` for the `XRPFees` amendment, and marked `BaseFee` with `omitempty`.
 - Added missing ledger entry fields from xrpld: `AMM.OwnerNode`, `Delegate.DestinationNode`, `DirectoryNode.Index` (`json:"index,omitempty"`), `Escrow.Sequence`, `MPTokenIssuance.IssuerKeyEpoch`, `MPTokenIssuance.AuditorKeyEpoch`, `Oracle.OracleDocumentID`, `PayChannel.Sequence`, and `SignerList.Owner`.
 
 #### xrpl/queries/common

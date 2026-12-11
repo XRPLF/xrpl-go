@@ -33,13 +33,16 @@ type FeeSettings struct {
 	// Present only before the XRPFees amendment.
 	BaseFee string `json:",omitempty"`
 	// The BaseFee translated into "fee units". Present only before the XRPFees amendment.
-	ReferenceFeeUnits uint32 `json:",omitempty"`
+	// Pointer distinguishes absent (post-amendment) from explicit 0.
+	ReferenceFeeUnits *uint32 `json:",omitempty"`
 	// The base reserve for an account in the XRP Ledger, as drops of XRP.
 	// Present only before the XRPFees amendment.
-	ReserveBase uint32 `json:",omitempty"`
+	// Pointer distinguishes absent (post-amendment) from explicit 0.
+	ReserveBase *uint32 `json:",omitempty"`
 	// The incremental owner reserve for owning objects, as drops of XRP.
 	// Present only before the XRPFees amendment.
-	ReserveIncrement uint32 `json:",omitempty"`
+	// Pointer distinguishes absent (post-amendment) from explicit 0.
+	ReserveIncrement *uint32 `json:",omitempty"`
 	// The transaction cost of the "reference transaction" in drops of XRP.
 	// Present after the XRPFees amendment.
 	// Pointer distinguishes absent (pre-amendment) from explicit "0".

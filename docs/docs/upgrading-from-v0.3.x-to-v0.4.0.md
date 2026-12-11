@@ -28,6 +28,7 @@ If your application also uses a library that still imports `github.com/Peersyst/
 Several ledger entry models changed to match the xrpld wire format:
 
 - `NFToken` moved from `xrpl/transaction/types` to `xrpl/ledger-entry-types`, `NFTokenPage.NFTokens` changed from `[]types.NFToken` to `[]ledger.NFTokenWrapper` to match xrpld's `[{"NFToken": {"NFTokenID": ..., "URI": ...}}]` encoding, and `ledger.NFToken.NFTokenURI` now omits empty values.
+- `FeeSettings.ReferenceFeeUnits`, `FeeSettings.ReserveBase`, and `FeeSettings.ReserveIncrement` changed from `uint32` to `*uint32` with `omitempty` so absent post-`XRPFees` fields are distinct from explicit `0`.
 - `Loan.OverpaymentFee` changed from `*types.XRPLNumber` to `*uint32`, matching xrpld's `UInt32` JSON number encoding and `LoanSet.OverpaymentFee`.
 - `PermissionedDomain.Fee` was removed because `Fee` is a transaction-only field not present on the ledger entry.
 - `DepositPreauthObj` now includes the slice-backed `AuthorizeCredentials` field (`types.AuthorizeCredentialList`), so `DepositPreauthObj` is no longer comparable in Go. Direct `==` comparisons fail to compile, and `any(a) == any(b)` panics at runtime.
@@ -43,6 +44,13 @@ page := ledger.NFTokenPage{
 }
 firstID := page.NFTokens[0].NFTokenID
 
+legacyFees := ledger.FeeSettings{
+	BaseFee:           "000000000000000A",
+	ReferenceFeeUnits: 10,
+	ReserveBase:       20000000,
+	ReserveIncrement:  5000000,
+}
+
 fee := types.XRPLNumber("300")
 loan := ledger.Loan{OverpaymentFee: &fee}
 
@@ -55,6 +63,13 @@ page := ledger.NFTokenPage{
 	},
 }
 firstID := page.NFTokens[0].NFToken.NFTokenID
+
+legacyFees := ledger.FeeSettings{
+	BaseFee:           "000000000000000A",
+	ReferenceFeeUnits: new(uint32(10)),
+	ReserveBase:       new(uint32(20000000)),
+	ReserveIncrement:  new(uint32(5000000)),
+}
 
 fee := uint32(300)
 loan := ledger.Loan{OverpaymentFee: &fee}
