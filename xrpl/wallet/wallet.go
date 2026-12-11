@@ -13,8 +13,10 @@ import (
 	"github.com/XRPLF/xrpl-go/keypairs"
 	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 	"github.com/XRPLF/xrpl-go/pkg/random"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/hash"
 	"github.com/XRPLF/xrpl-go/xrpl/interfaces"
+	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	bip32 "github.com/bsv-blockchain/go-sdk/compat/bip32"
 	"github.com/bsv-blockchain/go-sdk/compat/bip39"
@@ -159,14 +161,19 @@ func walletFromMnemonic(mnemonic string) (*Wallet, error) {
 }
 
 // Sign signs a transaction offline, returning the signed transaction blob and its transaction hash.
-// The transaction is signed using an internal copy and the provided map is not mutated.
+// The transaction is signed using a shallow copy of tx; top-level fields on tx are not mutated,
+// but callers must not mutate nested maps or slices concurrently while signing.
+// It returns ErrNilTransaction for a nil map, ErrInvalidSignedTransaction for a standalone inner
+// Batch transaction, ErrTransactionAlreadySigned when tx already carries a non-empty TxnSignature
+// or non-nil Signers, and ErrAmountAndDeliverMaxMustBeIdentical for Payments with conflicting
+// Amount and DeliverMax values (normalizing DeliverMax to Amount on the copy).
 // TODO: Refactor to accept a `Transaction` object instead of a map.
 func (w *Wallet) Sign(tx map[string]any) (string, string, error) {
-	if tx == nil {
-		return "", "", ErrNilTransaction
+	signTx, err := prepareTransactionForSigning(tx)
+	if err != nil {
+		return "", "", err
 	}
 
-	signTx := maps.Clone(tx)
 	signTx["SigningPubKey"] = w.PublicKey
 
 	encodedTx, err := binarycodec.EncodeForSigning(signTx)
@@ -200,13 +207,18 @@ func (w *Wallet) GetAddress() types.Address {
 }
 
 // Multisign signs a multisigned transaction offline, returning the signed transaction blob and its transaction hash.
-// The transaction is signed using an internal copy and the provided map is not mutated.
+// The transaction is signed using a shallow copy of tx; top-level fields on tx are not mutated,
+// but callers must not mutate nested maps or slices concurrently while signing.
+// It returns ErrNilTransaction for a nil map, ErrInvalidSignedTransaction for a standalone inner
+// Batch transaction, ErrTransactionAlreadySigned when tx already carries a non-empty TxnSignature
+// or non-nil Signers, and ErrAmountAndDeliverMaxMustBeIdentical for Payments with conflicting
+// Amount and DeliverMax values (normalizing DeliverMax to Amount on the copy).
 func (w *Wallet) Multisign(tx map[string]any) (string, string, error) {
-	if tx == nil {
-		return "", "", ErrNilTransaction
+	signTx, err := prepareTransactionForSigning(tx)
+	if err != nil {
+		return "", "", err
 	}
 
-	signTx := maps.Clone(tx)
 	// For regular multisigning, SigningPubKey must be empty per XRPL protocol.
 	signTx["SigningPubKey"] = ""
 	encodedTx, err := binarycodec.EncodeForMultisigning(signTx, w.ClassicAddress.String())
@@ -238,6 +250,72 @@ func (w *Wallet) Multisign(tx map[string]any) (string, string, error) {
 	}
 
 	return blob, blobHash, nil
+}
+
+// prepareTransactionForSigning clones tx and runs offline signing preflight:
+// it rejects nil maps, standalone inner Batch transactions, transactions that
+// already carry a non-empty TxnSignature or non-nil Signers, and Payments with
+// conflicting Amount and DeliverMax values. Empty/nil TxnSignature and nil
+// Signers (including typed nil slices) are stripped on the clone (matching
+// xrpl.js). For Payments with DeliverMax, it normalizes DeliverMax to Amount
+// on the returned shallow copy without mutating tx.
+func prepareTransactionForSigning(tx map[string]any) (map[string]any, error) {
+	if tx == nil {
+		return nil, ErrNilTransaction
+	}
+	if clientinternal.IsInnerBatchTransaction(tx) {
+		return nil, fmt.Errorf("%w: inner Batch transactions cannot be signed standalone", ErrInvalidSignedTransaction)
+	}
+	if carriesSignature(tx) {
+		return nil, ErrTransactionAlreadySigned
+	}
+
+	signTx := maps.Clone(tx)
+	delete(signTx, "TxnSignature")
+	delete(signTx, "Signers")
+
+	if err := clientinternal.NormalizePaymentDeliverMax(signTx); err != nil {
+		return nil, err
+	}
+
+	return signTx, nil
+}
+
+func carriesSignature(tx map[string]any) bool {
+	if sig, present := tx["TxnSignature"]; present && !isEmptyOrNilSignature(sig) {
+		return true
+	}
+	if signers, present := tx["Signers"]; present && !isNilSigners(signers) {
+		return true
+	}
+	return false
+}
+
+func isEmptyOrNilSignature(v any) bool {
+	switch s := v.(type) {
+	case nil:
+		return true
+	case *string:
+		return s == nil
+	default:
+		str, ok := typecheck.ToString(v)
+		return ok && str == ""
+	}
+}
+
+func isNilSigners(v any) bool {
+	switch s := v.(type) {
+	case nil:
+		return true
+	case []any:
+		return s == nil
+	case []map[string]any:
+		return s == nil
+	case []types.Signer:
+		return s == nil
+	default:
+		return false
+	}
 }
 
 // Computes the signature of a transaction.

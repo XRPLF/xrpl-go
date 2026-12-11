@@ -390,7 +390,7 @@ func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, 
 	if err := tx.NormalizeFlags(); err != nil {
 		return err
 	}
-	if err := c.checkPaymentAmounts(tx); err != nil {
+	if err := clientinternal.NormalizePaymentDeliverMax(*tx); err != nil {
 		return err
 	}
 

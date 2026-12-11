@@ -39,7 +39,7 @@ func InspectSignedTransaction(tx map[string]any, allowInnerBatch bool) (SignedTr
 	signatureValue, hasSignature := tx["TxnSignature"]
 	signersValue, hasSigners := tx["Signers"]
 
-	if isInnerBatchTransaction(tx) {
+	if IsInnerBatchTransaction(tx) {
 		if !allowInnerBatch {
 			return UnsignedTransaction, invalidSignedForm("inner Batch transactions cannot be submitted independently")
 		}
@@ -141,7 +141,8 @@ func rawTransactionObjects(value any) ([]map[string]any, error) {
 	return inners, nil
 }
 
-func isInnerBatchTransaction(tx map[string]any) bool {
+// IsInnerBatchTransaction reports whether tx carries the TfInnerBatchTxn flag.
+func IsInnerBatchTransaction(tx map[string]any) bool {
 	flags, ok := typecheck.ToUint32(tx["Flags"])
 	return ok && flag.Contains(flags, types.TfInnerBatchTxn)
 }
@@ -348,10 +349,16 @@ func cloneTransactionValue(value any) any {
 	}
 }
 
-// NormalizeDeliverMax converts the API v2 Payment alias DeliverMax to the
-// wire-compatible Amount field and removes DeliverMax. It returns a shared
-// error and leaves tx unchanged when both fields have different values.
-func NormalizeDeliverMax(tx map[string]any) error {
+// NormalizePaymentDeliverMax converts the API v2 Payment alias DeliverMax to
+// the wire-compatible Amount field and removes DeliverMax when tx represents a
+// Payment transaction (in string form or any numeric zero form accepted for
+// TransactionType by binary-codec's UInt16 encoder). It is a no-op for
+// non-Payment transactions and returns ErrAmountAndDeliverMaxMustBeIdentical
+// without mutating tx when Amount and DeliverMax have different values.
+func NormalizePaymentDeliverMax(tx map[string]any) error {
+	if !isPaymentTransaction(tx) {
+		return nil
+	}
 	deliverMax, present := tx["DeliverMax"]
 	if !present {
 		return nil
@@ -365,6 +372,29 @@ func NormalizeDeliverMax(tx map[string]any) error {
 	}
 	delete(tx, "DeliverMax")
 	return nil
+}
+
+// isPaymentTransaction reports whether tx represents a Payment transaction in
+// either string form ("Payment", including named string types) or any numeric
+// zero form accepted for TransactionType by binary-codec's UInt16 encoder.
+func isPaymentTransaction(tx map[string]any) bool {
+	switch v := tx["TransactionType"].(type) {
+	case string:
+		return v == "Payment"
+	case int:
+		return v == 0
+	case int64:
+		return v == 0
+	case uint16:
+		return v == 0
+	case uint32:
+		return v == 0
+	case float64:
+		return v == 0
+	default:
+		txType, ok := typecheck.ToString(v)
+		return ok && txType == "Payment"
+	}
 }
 
 // SubmissionFailHard forces fail_hard for AccountDelete, as recommended by

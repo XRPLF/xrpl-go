@@ -185,17 +185,30 @@ func TestTransactionHelpers(t *testing.T) {
 	})
 
 	t.Run("DeliverMax conversion", func(t *testing.T) {
+		type namedTransactionType string
+
 		deliverMax := map[string]any{"currency": "USD", "issuer": "rIssuer", "value": "1"}
-		tx := map[string]any{"DeliverMax": deliverMax}
-		require.NoError(t, NormalizeDeliverMax(tx))
-		require.Equal(t, deliverMax, tx["Amount"])
-		require.NotContains(t, tx, "DeliverMax")
+		for _, txType := range []any{"Payment", namedTransactionType("Payment"), 0, int64(0), uint16(0), uint32(0), float64(0)} {
+			tx := map[string]any{"TransactionType": txType, "DeliverMax": deliverMax}
+			require.NoError(t, NormalizePaymentDeliverMax(tx))
+			require.Equal(t, deliverMax, tx["Amount"])
+			require.NotContains(t, tx, "DeliverMax")
+		}
+	})
+
+	t.Run("DeliverMax ignored for non-Payment", func(t *testing.T) {
+		for _, txType := range []any{"OfferCreate", 1, uint16(1), nil} {
+			tx := map[string]any{"TransactionType": txType, "DeliverMax": "15"}
+			require.NoError(t, NormalizePaymentDeliverMax(tx))
+			require.Equal(t, "15", tx["DeliverMax"])
+			require.NotContains(t, tx, "Amount")
+		}
 	})
 
 	t.Run("DeliverMax conflict is non-mutating", func(t *testing.T) {
-		tx := map[string]any{"Amount": "1", "DeliverMax": "2"}
-		require.ErrorIs(t, NormalizeDeliverMax(tx), ErrAmountAndDeliverMaxMustBeIdentical)
-		require.Equal(t, map[string]any{"Amount": "1", "DeliverMax": "2"}, tx)
+		tx := map[string]any{"TransactionType": "Payment", "Amount": "1", "DeliverMax": "2"}
+		require.ErrorIs(t, NormalizePaymentDeliverMax(tx), ErrAmountAndDeliverMaxMustBeIdentical)
+		require.Equal(t, map[string]any{"TransactionType": "Payment", "Amount": "1", "DeliverMax": "2"}, tx)
 	})
 
 	t.Run("AccountDelete forces fail hard", func(t *testing.T) {

@@ -346,7 +346,7 @@ func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, 
 	if err := tx.NormalizeFlags(); err != nil {
 		return err
 	}
-	if err := c.checkPaymentAmounts(tx); err != nil {
+	if err := clientinternal.NormalizePaymentDeliverMax(*tx); err != nil {
 		return err
 	}
 
@@ -902,13 +902,6 @@ func (c *Client) checkAccountDeleteBlockers(ctx context.Context, address types.A
 	return clientinternal.CheckAccountDeleteBlockers(ctx, c.requestResultFunc(), address, destination)
 }
 
-func (c *Client) checkPaymentAmounts(tx *transaction.FlatTransaction) error {
-	if tx.TxType() != transaction.PaymentTx {
-		return nil
-	}
-	return clientinternal.NormalizeDeliverMax(*tx)
-}
-
 func (c *Client) registerPendingResponse(id uint64, sockets ...websocketConnection) *pendingResponse {
 	var socket websocketConnection
 	if len(sockets) > 0 {
@@ -1207,7 +1200,7 @@ func (c *Client) getSignedTx(
 	if working == nil {
 		return "", ErrNilTransaction
 	}
-	if err := c.checkPaymentAmounts(&working); err != nil {
+	if err := clientinternal.NormalizePaymentDeliverMax(working); err != nil {
 		return "", err
 	}
 
