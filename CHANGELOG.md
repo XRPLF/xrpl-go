@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### xrpl/transaction
 
-- Changed `AMMClawback.Asset2` from `types.CurrencyAmount` to required `ledger.Asset` (always included in `Flatten()` and validated with `IsAsset` in `Validate()`) to match xrpld's required `Asset2` `Issue` field and the other `AMM*` transaction structs.
+- Changed `AMMClawback.Asset2` from `types.CurrencyAmount` to required `ledger.Asset` (always included in `Flatten()` and validated with `IsAsset` in `Validate()`) to match xrpld's required `Asset2` `Issue` field and the other `AMM*` transaction structs (`AMMClawback.Asset` remains `types.IssuedCurrency`).
 - Changed the JSON tag on `Balance.Value` from `json:"amount"` to `json:"value"`, matching xrpl.js `getBalanceChanges` output.
 
 #### xrpl/wallet
@@ -140,7 +140,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/ledger-entry-types
 
 - Added `omitempty` to ledger entry fields that xrpld omits when 0 or absent so absent fields round-trip without re-emitting zero or empty values: `AMM.TradingFee`, `AuctionSlot.DiscountedFee`, `VoteEntry.TradingFee`, `Loan.TotalValueOutstanding`, `Loan.PrincipalOutstanding`, `Loan.GracePeriod`, `Loan.NextPaymentDueDate`, `Loan.PaymentRemaining`, `LoanBroker.DebtMaximum`, `Credential.SubjectNode`, `RippleState.LowNode`, and `RippleState.HighNode`. (Numeric fields omit `0`; string-backed `XRPLNumber` fields omit `""` rather than explicit `"0"`.)
-- Added `UnmarshalJSON` decoding for `types.CurrencyAmount` fields on `AMM` (`LPTokenBalance`) and `AuctionSlot` (`Price`), and aligned `Check`, `Escrow`, `NFTokenOffer`, and `Offer` on consistent top-level `null` and field-prefixed error handling.
+- Added `UnmarshalJSON` decoding for `types.CurrencyAmount` fields on `AMM` (`LPTokenBalance`) and `AuctionSlot` (`Price`), and aligned `Check`, `Escrow`, `NFTokenOffer`, and `Offer` on consistent top-level `null` and field-prefixed error handling. Deferred `Bridge` and `XChain*` ledger models remain excluded ([#478](https://github.com/XRPLF/xrpl-go/issues/478)).
+
+#### xrpl/queries/amm
+
+- Generated `Info.UnmarshalJSON` via `currencyamountgen`, aligning `Info` on atomic receiver replacement, top-level `null` handling, and `Info.Amount:` / `Info.Amount2:` error prefixes.
 
 #### xrpl/rpc
 
@@ -152,7 +156,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `Payment.Validate()` and `CheckCreate.Validate()` to reject malformed non-empty `InvoiceID` values with `ErrInvalidInvoiceID`.
 - Fixed `Payment.Flatten()` path serialization so payments with non-empty `Paths` can be encoded and signed without an `invalid path set` error.
 - Standardized concrete transaction `Flatten()` methods on `TxType().String()`, fixing `XChainClaim` to store `TransactionType` as a plain string.
-- Added `UnmarshalJSON` decoding for `types.CurrencyAmount` fields on `AMMBid`, `AMMCreate`, `AMMDeposit`, `AMMWithdraw`, `CheckCash`, `CheckCreate`, `LoanBrokerCoverClawback`, `LoanBrokerCoverDeposit`, `LoanBrokerCoverWithdraw`, `LoanPay`, `NFTokenAcceptOffer`, `NFTokenCreateOffer`, `NFTokenMint`, `OfferCreate`, `Payment`, `TrustSet`, `VaultClawback`, `VaultDeposit`, and `VaultWithdraw`, and aligned `Clawback` and `EscrowCreate` on the same top-level `null` and field-prefixed error handling. As with Go `json.Unmarshaler` implementations in general, decoding a JSON object replaces the whole receiver on success (rather than merging omitted fields), does not inherit `json.Decoder.DisallowUnknownFields`, and promotes `UnmarshalJSON` if embedded anonymously in a wrapper struct.
+- Added `UnmarshalJSON` decoding for `types.CurrencyAmount` fields on `AMMBid`, `AMMCreate`, `AMMDeposit`, `AMMWithdraw`, `CheckCash`, `CheckCreate`, `LoanBrokerCoverClawback`, `LoanBrokerCoverDeposit`, `LoanBrokerCoverWithdraw`, `LoanPay`, `NFTokenAcceptOffer`, `NFTokenCreateOffer`, `NFTokenMint`, `OfferCreate`, `Payment`, `TrustSet`, `VaultClawback`, `VaultDeposit`, and `VaultWithdraw`, and aligned `Clawback` and `EscrowCreate` on the same top-level `null` and field-prefixed error handling. Deferred `XChain*` transaction models remain excluded ([#478](https://github.com/XRPLF/xrpl-go/issues/478)). As with Go `json.Unmarshaler` implementations in general, decoding a JSON object replaces the whole receiver on success (rather than merging omitted fields), does not inherit `json.Decoder.DisallowUnknownFields`, and promotes `UnmarshalJSON` if embedded anonymously in a wrapper struct.
 
 #### xrpl/transaction/types
 

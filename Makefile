@@ -226,7 +226,7 @@ update-mpt-crypto:
 
 generate:
 	@echo "Generating Go code..."
-	@GOWORK=off go generate ./xrpl/transaction ./xrpl/ledger-entry-types
+	@GOWORK=off go generate ./xrpl/transaction ./xrpl/ledger-entry-types ./xrpl/queries/amm
 	@echo "Code generation complete!"
 
 ################################################################################

@@ -12,13 +12,13 @@ import (
 
 // UnmarshalJSON decodes BidMin and BidMax into their concrete amount types.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *AMMBid) UnmarshalJSON(data []byte) error {
+func (a *AMMBid) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields AMMBid
+	type amountFields AMMBid
 	var decoded struct {
-		fields
+		amountFields
 		BidMin json.RawMessage `json:",omitempty"`
 		BidMax json.RawMessage `json:",omitempty"`
 	}
@@ -26,25 +26,25 @@ func (v *AMMBid) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	var err error
-	if decoded.fields.BidMin, err = types.UnmarshalCurrencyAmount(decoded.BidMin); err != nil {
+	if decoded.amountFields.BidMin, err = types.UnmarshalCurrencyAmount(decoded.BidMin); err != nil {
 		return fmt.Errorf("AMMBid.BidMin: %w", err)
 	}
-	if decoded.fields.BidMax, err = types.UnmarshalCurrencyAmount(decoded.BidMax); err != nil {
+	if decoded.amountFields.BidMax, err = types.UnmarshalCurrencyAmount(decoded.BidMax); err != nil {
 		return fmt.Errorf("AMMBid.BidMax: %w", err)
 	}
-	*v = AMMBid(decoded.fields)
+	*a = AMMBid(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount and Amount2 into their concrete amount types.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *AMMCreate) UnmarshalJSON(data []byte) error {
+func (a *AMMCreate) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields AMMCreate
+	type amountFields AMMCreate
 	var decoded struct {
-		fields
+		amountFields
 		Amount  json.RawMessage
 		Amount2 json.RawMessage
 	}
@@ -52,25 +52,25 @@ func (v *AMMCreate) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("AMMCreate.Amount: %w", err)
 	}
-	if decoded.fields.Amount2, err = types.UnmarshalCurrencyAmount(decoded.Amount2); err != nil {
+	if decoded.amountFields.Amount2, err = types.UnmarshalCurrencyAmount(decoded.Amount2); err != nil {
 		return fmt.Errorf("AMMCreate.Amount2: %w", err)
 	}
-	*v = AMMCreate(decoded.fields)
+	*a = AMMCreate(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount, Amount2, EPrice, and LPTokenOut into their concrete amount types.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *AMMDeposit) UnmarshalJSON(data []byte) error {
+func (a *AMMDeposit) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields AMMDeposit
+	type amountFields AMMDeposit
 	var decoded struct {
-		fields
+		amountFields
 		Amount     json.RawMessage `json:",omitempty"`
 		Amount2    json.RawMessage `json:",omitempty"`
 		EPrice     json.RawMessage `json:",omitempty"`
@@ -80,31 +80,31 @@ func (v *AMMDeposit) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("AMMDeposit.Amount: %w", err)
 	}
-	if decoded.fields.Amount2, err = types.UnmarshalCurrencyAmount(decoded.Amount2); err != nil {
+	if decoded.amountFields.Amount2, err = types.UnmarshalCurrencyAmount(decoded.Amount2); err != nil {
 		return fmt.Errorf("AMMDeposit.Amount2: %w", err)
 	}
-	if decoded.fields.EPrice, err = types.UnmarshalCurrencyAmount(decoded.EPrice); err != nil {
+	if decoded.amountFields.EPrice, err = types.UnmarshalCurrencyAmount(decoded.EPrice); err != nil {
 		return fmt.Errorf("AMMDeposit.EPrice: %w", err)
 	}
-	if decoded.fields.LPTokenOut, err = types.UnmarshalCurrencyAmount(decoded.LPTokenOut); err != nil {
+	if decoded.amountFields.LPTokenOut, err = types.UnmarshalCurrencyAmount(decoded.LPTokenOut); err != nil {
 		return fmt.Errorf("AMMDeposit.LPTokenOut: %w", err)
 	}
-	*v = AMMDeposit(decoded.fields)
+	*a = AMMDeposit(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount, Amount2, and EPrice into their concrete amount types.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *AMMWithdraw) UnmarshalJSON(data []byte) error {
+func (a *AMMWithdraw) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields AMMWithdraw
+	type amountFields AMMWithdraw
 	var decoded struct {
-		fields
+		amountFields
 		Amount  json.RawMessage `json:",omitempty"`
 		Amount2 json.RawMessage `json:",omitempty"`
 		EPrice  json.RawMessage `json:",omitempty"`
@@ -113,28 +113,28 @@ func (v *AMMWithdraw) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("AMMWithdraw.Amount: %w", err)
 	}
-	if decoded.fields.Amount2, err = types.UnmarshalCurrencyAmount(decoded.Amount2); err != nil {
+	if decoded.amountFields.Amount2, err = types.UnmarshalCurrencyAmount(decoded.Amount2); err != nil {
 		return fmt.Errorf("AMMWithdraw.Amount2: %w", err)
 	}
-	if decoded.fields.EPrice, err = types.UnmarshalCurrencyAmount(decoded.EPrice); err != nil {
+	if decoded.amountFields.EPrice, err = types.UnmarshalCurrencyAmount(decoded.EPrice); err != nil {
 		return fmt.Errorf("AMMWithdraw.EPrice: %w", err)
 	}
-	*v = AMMWithdraw(decoded.fields)
+	*a = AMMWithdraw(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount and DeliverMin into their concrete amount types.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *CheckCash) UnmarshalJSON(data []byte) error {
+func (c *CheckCash) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields CheckCash
+	type amountFields CheckCash
 	var decoded struct {
-		fields
+		amountFields
 		Amount     json.RawMessage `json:",omitempty"`
 		DeliverMin json.RawMessage `json:",omitempty"`
 	}
@@ -142,245 +142,245 @@ func (v *CheckCash) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("CheckCash.Amount: %w", err)
 	}
-	if decoded.fields.DeliverMin, err = types.UnmarshalCurrencyAmount(decoded.DeliverMin); err != nil {
+	if decoded.amountFields.DeliverMin, err = types.UnmarshalCurrencyAmount(decoded.DeliverMin); err != nil {
 		return fmt.Errorf("CheckCash.DeliverMin: %w", err)
 	}
-	*v = CheckCash(decoded.fields)
+	*c = CheckCash(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes SendMax into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *CheckCreate) UnmarshalJSON(data []byte) error {
+func (c *CheckCreate) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields CheckCreate
+	type amountFields CheckCreate
 	var decoded struct {
-		fields
+		amountFields
 		SendMax json.RawMessage
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	var err error
-	if decoded.fields.SendMax, err = types.UnmarshalCurrencyAmount(decoded.SendMax); err != nil {
+	if decoded.amountFields.SendMax, err = types.UnmarshalCurrencyAmount(decoded.SendMax); err != nil {
 		return fmt.Errorf("CheckCreate.SendMax: %w", err)
 	}
-	*v = CheckCreate(decoded.fields)
+	*c = CheckCreate(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *Clawback) UnmarshalJSON(data []byte) error {
+func (c *Clawback) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields Clawback
+	type amountFields Clawback
 	var decoded struct {
-		fields
+		amountFields
 		Amount json.RawMessage
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("Clawback.Amount: %w", err)
 	}
-	*v = Clawback(decoded.fields)
+	*c = Clawback(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *EscrowCreate) UnmarshalJSON(data []byte) error {
+func (e *EscrowCreate) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields EscrowCreate
+	type amountFields EscrowCreate
 	var decoded struct {
-		fields
+		amountFields
 		Amount json.RawMessage
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("EscrowCreate.Amount: %w", err)
 	}
-	*v = EscrowCreate(decoded.fields)
+	*e = EscrowCreate(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *LoanBrokerCoverClawback) UnmarshalJSON(data []byte) error {
+func (tx *LoanBrokerCoverClawback) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields LoanBrokerCoverClawback
+	type amountFields LoanBrokerCoverClawback
 	var decoded struct {
-		fields
+		amountFields
 		Amount json.RawMessage `json:",omitempty"`
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("LoanBrokerCoverClawback.Amount: %w", err)
 	}
-	*v = LoanBrokerCoverClawback(decoded.fields)
+	*tx = LoanBrokerCoverClawback(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *LoanBrokerCoverDeposit) UnmarshalJSON(data []byte) error {
+func (tx *LoanBrokerCoverDeposit) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields LoanBrokerCoverDeposit
+	type amountFields LoanBrokerCoverDeposit
 	var decoded struct {
-		fields
+		amountFields
 		Amount json.RawMessage
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("LoanBrokerCoverDeposit.Amount: %w", err)
 	}
-	*v = LoanBrokerCoverDeposit(decoded.fields)
+	*tx = LoanBrokerCoverDeposit(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *LoanBrokerCoverWithdraw) UnmarshalJSON(data []byte) error {
+func (tx *LoanBrokerCoverWithdraw) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields LoanBrokerCoverWithdraw
+	type amountFields LoanBrokerCoverWithdraw
 	var decoded struct {
-		fields
+		amountFields
 		Amount json.RawMessage
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("LoanBrokerCoverWithdraw.Amount: %w", err)
 	}
-	*v = LoanBrokerCoverWithdraw(decoded.fields)
+	*tx = LoanBrokerCoverWithdraw(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *LoanPay) UnmarshalJSON(data []byte) error {
+func (tx *LoanPay) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields LoanPay
+	type amountFields LoanPay
 	var decoded struct {
-		fields
+		amountFields
 		Amount json.RawMessage
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("LoanPay.Amount: %w", err)
 	}
-	*v = LoanPay(decoded.fields)
+	*tx = LoanPay(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes NFTokenBrokerFee into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *NFTokenAcceptOffer) UnmarshalJSON(data []byte) error {
+func (n *NFTokenAcceptOffer) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields NFTokenAcceptOffer
+	type amountFields NFTokenAcceptOffer
 	var decoded struct {
-		fields
+		amountFields
 		NFTokenBrokerFee json.RawMessage `json:",omitempty"`
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	var err error
-	if decoded.fields.NFTokenBrokerFee, err = types.UnmarshalCurrencyAmount(decoded.NFTokenBrokerFee); err != nil {
+	if decoded.amountFields.NFTokenBrokerFee, err = types.UnmarshalCurrencyAmount(decoded.NFTokenBrokerFee); err != nil {
 		return fmt.Errorf("NFTokenAcceptOffer.NFTokenBrokerFee: %w", err)
 	}
-	*v = NFTokenAcceptOffer(decoded.fields)
+	*n = NFTokenAcceptOffer(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *NFTokenCreateOffer) UnmarshalJSON(data []byte) error {
+func (n *NFTokenCreateOffer) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields NFTokenCreateOffer
+	type amountFields NFTokenCreateOffer
 	var decoded struct {
-		fields
+		amountFields
 		Amount json.RawMessage
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("NFTokenCreateOffer.Amount: %w", err)
 	}
-	*v = NFTokenCreateOffer(decoded.fields)
+	*n = NFTokenCreateOffer(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *NFTokenMint) UnmarshalJSON(data []byte) error {
+func (n *NFTokenMint) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields NFTokenMint
+	type amountFields NFTokenMint
 	var decoded struct {
-		fields
+		amountFields
 		Amount json.RawMessage `json:",omitempty"`
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("NFTokenMint.Amount: %w", err)
 	}
-	*v = NFTokenMint(decoded.fields)
+	*n = NFTokenMint(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes TakerGets and TakerPays into their concrete amount types.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *OfferCreate) UnmarshalJSON(data []byte) error {
+func (o *OfferCreate) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields OfferCreate
+	type amountFields OfferCreate
 	var decoded struct {
-		fields
+		amountFields
 		TakerGets json.RawMessage
 		TakerPays json.RawMessage
 	}
@@ -388,25 +388,25 @@ func (v *OfferCreate) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	var err error
-	if decoded.fields.TakerGets, err = types.UnmarshalCurrencyAmount(decoded.TakerGets); err != nil {
+	if decoded.amountFields.TakerGets, err = types.UnmarshalCurrencyAmount(decoded.TakerGets); err != nil {
 		return fmt.Errorf("OfferCreate.TakerGets: %w", err)
 	}
-	if decoded.fields.TakerPays, err = types.UnmarshalCurrencyAmount(decoded.TakerPays); err != nil {
+	if decoded.amountFields.TakerPays, err = types.UnmarshalCurrencyAmount(decoded.TakerPays); err != nil {
 		return fmt.Errorf("OfferCreate.TakerPays: %w", err)
 	}
-	*v = OfferCreate(decoded.fields)
+	*o = OfferCreate(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount, DeliverMax, DeliverMin, and SendMax into their concrete amount types.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *Payment) UnmarshalJSON(data []byte) error {
+func (p *Payment) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields Payment
+	type amountFields Payment
 	var decoded struct {
-		fields
+		amountFields
 		Amount     json.RawMessage
 		DeliverMax json.RawMessage `json:",omitempty"`
 		DeliverMin json.RawMessage `json:",omitempty"`
@@ -416,106 +416,106 @@ func (v *Payment) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("Payment.Amount: %w", err)
 	}
-	if decoded.fields.DeliverMax, err = types.UnmarshalCurrencyAmount(decoded.DeliverMax); err != nil {
+	if decoded.amountFields.DeliverMax, err = types.UnmarshalCurrencyAmount(decoded.DeliverMax); err != nil {
 		return fmt.Errorf("Payment.DeliverMax: %w", err)
 	}
-	if decoded.fields.DeliverMin, err = types.UnmarshalCurrencyAmount(decoded.DeliverMin); err != nil {
+	if decoded.amountFields.DeliverMin, err = types.UnmarshalCurrencyAmount(decoded.DeliverMin); err != nil {
 		return fmt.Errorf("Payment.DeliverMin: %w", err)
 	}
-	if decoded.fields.SendMax, err = types.UnmarshalCurrencyAmount(decoded.SendMax); err != nil {
+	if decoded.amountFields.SendMax, err = types.UnmarshalCurrencyAmount(decoded.SendMax); err != nil {
 		return fmt.Errorf("Payment.SendMax: %w", err)
 	}
-	*v = Payment(decoded.fields)
+	*p = Payment(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes LimitAmount into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *TrustSet) UnmarshalJSON(data []byte) error {
+func (t *TrustSet) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields TrustSet
+	type amountFields TrustSet
 	var decoded struct {
-		fields
+		amountFields
 		LimitAmount json.RawMessage
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	var err error
-	if decoded.fields.LimitAmount, err = types.UnmarshalCurrencyAmount(decoded.LimitAmount); err != nil {
+	if decoded.amountFields.LimitAmount, err = types.UnmarshalCurrencyAmount(decoded.LimitAmount); err != nil {
 		return fmt.Errorf("TrustSet.LimitAmount: %w", err)
 	}
-	*v = TrustSet(decoded.fields)
+	*t = TrustSet(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *VaultClawback) UnmarshalJSON(data []byte) error {
+func (tx *VaultClawback) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields VaultClawback
+	type amountFields VaultClawback
 	var decoded struct {
-		fields
+		amountFields
 		Amount json.RawMessage `json:",omitempty"`
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("VaultClawback.Amount: %w", err)
 	}
-	*v = VaultClawback(decoded.fields)
+	*tx = VaultClawback(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *VaultDeposit) UnmarshalJSON(data []byte) error {
+func (tx *VaultDeposit) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields VaultDeposit
+	type amountFields VaultDeposit
 	var decoded struct {
-		fields
+		amountFields
 		Amount json.RawMessage
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("VaultDeposit.Amount: %w", err)
 	}
-	*v = VaultDeposit(decoded.fields)
+	*tx = VaultDeposit(decoded.amountFields)
 	return nil
 }
 
 // UnmarshalJSON decodes Amount into its concrete amount type.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *VaultWithdraw) UnmarshalJSON(data []byte) error {
+func (tx *VaultWithdraw) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields VaultWithdraw
+	type amountFields VaultWithdraw
 	var decoded struct {
-		fields
+		amountFields
 		Amount json.RawMessage
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	var err error
-	if decoded.fields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
+	if decoded.amountFields.Amount, err = types.UnmarshalCurrencyAmount(decoded.Amount); err != nil {
 		return fmt.Errorf("VaultWithdraw.Amount: %w", err)
 	}
-	*v = VaultWithdraw(decoded.fields)
+	*tx = VaultWithdraw(decoded.amountFields)
 	return nil
 }

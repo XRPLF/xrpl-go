@@ -2,12 +2,16 @@ package transaction
 
 import (
 	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
-	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
@@ -16,11 +20,11 @@ const (
 	testAmountAccount    = types.Address("rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD")
 	testAmountDest       = types.Address("rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW")
 	testAmountIssuer     = types.Address("rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh")
-	testAmountHash256    = types.Hash256("838766BA2B995C00744175F69A1B11E32C3DBC40E64801A4056FCBD657F57334")
 	testAmountMPTIssueID = "00000001A407AF5856CE97C4D485191ACFDCB37A7DEB3EDC"
 )
 
-func amountForKindAndIndex(kind string, idx int) types.CurrencyAmount {
+func testCurrencyAmount(t *testing.T, kind string, idx int) types.CurrencyAmount {
+	t.Helper()
 	switch kind {
 	case "XRP":
 		return types.XRPCurrencyAmount(9007199254740993 + uint64(idx))
@@ -37,822 +41,317 @@ func amountForKindAndIndex(kind string, idx int) types.CurrencyAmount {
 		}
 	case "mixed":
 		kinds := []string{"XRP", "IOU", "MPT"}
-		return amountForKindAndIndex(kinds[idx%len(kinds)], idx)
+		return testCurrencyAmount(t, kinds[idx%len(kinds)], idx)
 	default:
-		panic("unexpected amount kind: " + kind)
+		t.Fatalf("unexpected amount kind: %s", kind)
+		return nil
 	}
 }
 
-type txAmountSpec struct {
-	name      string
-	fields    []string
-	newEmpty  func() any
-	newSeeded func() any
-	setField  func(dst any, field string, amount types.CurrencyAmount)
-	getField  func(src any, field string) types.CurrencyAmount
-}
+func TestPayment_CurrencyAmountUnmarshalBehavior(t *testing.T) {
+	t.Parallel()
 
-func txAmountSpecs() []txAmountSpec {
-	loanBrokerID := types.LoanBrokerID(testAmountHash256)
-	dest := testAmountDest
-	destTag := uint32(7)
-	domainID := string(testAmountHash256)
-	transferFee := uint16(500)
-	expiration := uint32(700000000)
-
-	base := func(txType TxType) BaseTx {
-		return BaseTx{
-			Account:         testAmountAccount,
-			TransactionType: txType,
-			Fee:             types.XRPCurrencyAmount(12),
-			Sequence:        42,
+	newSeeded := func() *Payment {
+		return &Payment{
+			BaseTx: BaseTx{
+				Account:         testAmountAccount,
+				TransactionType: PaymentTx,
+				Fee:             types.XRPCurrencyAmount(12),
+				Sequence:        42,
+			},
+			Destination: testAmountDest,
+			Amount:      types.XRPCurrencyAmount(10),
+			DeliverMax:  types.XRPCurrencyAmount(20),
+			DeliverMin:  types.XRPCurrencyAmount(30),
+			SendMax:     types.XRPCurrencyAmount(40),
 		}
 	}
 
-	return []txAmountSpec{
-		{
-			name:   "AMMBid",
-			fields: []string{"BidMin", "BidMax"},
-			newEmpty: func() any {
-				return &AMMBid{
-					BaseTx: base(AMMBidTx),
-					Asset:  ledger.Asset{Currency: "XRP"},
-					Asset2: ledger.Asset{Currency: "USD", Issuer: testAmountIssuer},
-				}
-			},
-			newSeeded: func() any {
-				return &AMMBid{
-					BaseTx: base(AMMBidTx),
-					Asset:  ledger.Asset{Currency: "XRP"},
-					Asset2: ledger.Asset{Currency: "USD", Issuer: testAmountIssuer},
-					BidMin: types.XRPCurrencyAmount(10),
-					BidMax: types.XRPCurrencyAmount(20),
-				}
-			},
-			setField: func(dst any, field string, amount types.CurrencyAmount) {
-				tx := dst.(*AMMBid)
-				switch field {
-				case "BidMin":
-					tx.BidMin = amount
-				case "BidMax":
-					tx.BidMax = amount
-				}
-			},
-			getField: func(src any, field string) types.CurrencyAmount {
-				tx := src.(*AMMBid)
-				switch field {
-				case "BidMin":
-					return tx.BidMin
-				case "BidMax":
-					return tx.BidMax
-				default:
-					return nil
-				}
-			},
-		},
-		{
-			name:   "AMMCreate",
-			fields: []string{"Amount", "Amount2"},
-			newEmpty: func() any {
-				return &AMMCreate{
-					BaseTx:     base(AMMCreateTx),
-					TradingFee: 500,
-				}
-			},
-			newSeeded: func() any {
-				return &AMMCreate{
-					BaseTx:     base(AMMCreateTx),
-					Amount:     types.XRPCurrencyAmount(10),
-					Amount2:    types.XRPCurrencyAmount(20),
-					TradingFee: 500,
-				}
-			},
-			setField: func(dst any, field string, amount types.CurrencyAmount) {
-				tx := dst.(*AMMCreate)
-				switch field {
-				case "Amount":
-					tx.Amount = amount
-				case "Amount2":
-					tx.Amount2 = amount
-				}
-			},
-			getField: func(src any, field string) types.CurrencyAmount {
-				tx := src.(*AMMCreate)
-				switch field {
-				case "Amount":
-					return tx.Amount
-				case "Amount2":
-					return tx.Amount2
-				default:
-					return nil
-				}
-			},
-		},
-		{
-			name:   "AMMDeposit",
-			fields: []string{"Amount", "Amount2", "EPrice", "LPTokenOut"},
-			newEmpty: func() any {
-				return &AMMDeposit{
-					BaseTx:     base(AMMDepositTx),
-					Asset:      ledger.Asset{Currency: "XRP"},
-					Asset2:     ledger.Asset{Currency: "USD", Issuer: testAmountIssuer},
-					TradingFee: 250,
-				}
-			},
-			newSeeded: func() any {
-				return &AMMDeposit{
-					BaseTx:     base(AMMDepositTx),
-					Asset:      ledger.Asset{Currency: "XRP"},
-					Asset2:     ledger.Asset{Currency: "USD", Issuer: testAmountIssuer},
-					Amount:     types.XRPCurrencyAmount(10),
-					Amount2:    types.XRPCurrencyAmount(20),
-					EPrice:     types.XRPCurrencyAmount(30),
-					LPTokenOut: types.XRPCurrencyAmount(40),
-					TradingFee: 250,
-				}
-			},
-			setField: func(dst any, field string, amount types.CurrencyAmount) {
-				tx := dst.(*AMMDeposit)
-				switch field {
-				case "Amount":
-					tx.Amount = amount
-				case "Amount2":
-					tx.Amount2 = amount
-				case "EPrice":
-					tx.EPrice = amount
-				case "LPTokenOut":
-					tx.LPTokenOut = amount
-				}
-			},
-			getField: func(src any, field string) types.CurrencyAmount {
-				tx := src.(*AMMDeposit)
-				switch field {
-				case "Amount":
-					return tx.Amount
-				case "Amount2":
-					return tx.Amount2
-				case "EPrice":
-					return tx.EPrice
-				case "LPTokenOut":
-					return tx.LPTokenOut
-				default:
-					return nil
-				}
-			},
-		},
-		{
-			name:   "AMMWithdraw",
-			fields: []string{"Amount", "Amount2", "EPrice"},
-			newEmpty: func() any {
-				return &AMMWithdraw{
-					BaseTx:    base(AMMWithdrawTx),
-					Asset:     ledger.Asset{Currency: "XRP"},
-					Asset2:    ledger.Asset{Currency: "USD", Issuer: testAmountIssuer},
-					LPTokenIn: types.IssuedCurrencyAmount{Currency: "039C99CD9AB0B70B32ECDA51EAAE471625608EA2", Issuer: testAmountIssuer, Value: "10"},
-				}
-			},
-			newSeeded: func() any {
-				return &AMMWithdraw{
-					BaseTx:  base(AMMWithdrawTx),
-					Asset:   ledger.Asset{Currency: "XRP"},
-					Asset2:  ledger.Asset{Currency: "USD", Issuer: testAmountIssuer},
-					Amount:  types.XRPCurrencyAmount(10),
-					Amount2: types.XRPCurrencyAmount(20),
-					EPrice:  types.XRPCurrencyAmount(30),
-				}
-			},
-			setField: func(dst any, field string, amount types.CurrencyAmount) {
-				tx := dst.(*AMMWithdraw)
-				switch field {
-				case "Amount":
-					tx.Amount = amount
-				case "Amount2":
-					tx.Amount2 = amount
-				case "EPrice":
-					tx.EPrice = amount
-				}
-			},
-			getField: func(src any, field string) types.CurrencyAmount {
-				tx := src.(*AMMWithdraw)
-				switch field {
-				case "Amount":
-					return tx.Amount
-				case "Amount2":
-					return tx.Amount2
-				case "EPrice":
-					return tx.EPrice
-				default:
-					return nil
-				}
-			},
-		},
-		{
-			name:   "CheckCash",
-			fields: []string{"Amount", "DeliverMin"},
-			newEmpty: func() any {
-				return &CheckCash{
-					BaseTx:  base(CheckCashTx),
-					CheckID: testAmountHash256,
-				}
-			},
-			newSeeded: func() any {
-				return &CheckCash{
-					BaseTx:     base(CheckCashTx),
-					CheckID:    testAmountHash256,
-					Amount:     types.XRPCurrencyAmount(10),
-					DeliverMin: types.XRPCurrencyAmount(5),
-				}
-			},
-			setField: func(dst any, field string, amount types.CurrencyAmount) {
-				tx := dst.(*CheckCash)
-				switch field {
-				case "Amount":
-					tx.Amount = amount
-				case "DeliverMin":
-					tx.DeliverMin = amount
-				}
-			},
-			getField: func(src any, field string) types.CurrencyAmount {
-				tx := src.(*CheckCash)
-				switch field {
-				case "Amount":
-					return tx.Amount
-				case "DeliverMin":
-					return tx.DeliverMin
-				default:
-					return nil
-				}
-			},
-		},
-		{
-			name:   "CheckCreate",
-			fields: []string{"SendMax"},
-			newEmpty: func() any {
-				return &CheckCreate{
-					BaseTx:         base(CheckCreateTx),
-					Destination:    testAmountDest,
-					DestinationTag: &destTag,
-					Expiration:     expiration,
-					InvoiceID:      testAmountHash256,
-				}
-			},
-			newSeeded: func() any {
-				return &CheckCreate{
-					BaseTx:      base(CheckCreateTx),
+	t.Run("round-trip amounts", func(t *testing.T) {
+		t.Parallel()
+		for _, kind := range []string{"XRP", "IOU", "MPT", "mixed"} {
+			t.Run(kind, func(t *testing.T) {
+				t.Parallel()
+				want := &Payment{
+					BaseTx: BaseTx{
+						Account:         testAmountAccount,
+						TransactionType: PaymentTx,
+						Fee:             types.XRPCurrencyAmount(12),
+						Sequence:        42,
+					},
 					Destination: testAmountDest,
-					SendMax:     types.XRPCurrencyAmount(10),
+					Amount:      testCurrencyAmount(t, kind, 0),
+					DeliverMax:  testCurrencyAmount(t, kind, 1),
+					DeliverMin:  testCurrencyAmount(t, kind, 2),
+					SendMax:     testCurrencyAmount(t, kind, 3),
 				}
-			},
-			setField: func(dst any, _ string, amount types.CurrencyAmount) {
-				dst.(*CheckCreate).SendMax = amount
-			},
-			getField: func(src any, _ string) types.CurrencyAmount {
-				return src.(*CheckCreate).SendMax
-			},
-		},
-		{
-			name:   "Clawback",
-			fields: []string{"Amount"},
-			newEmpty: func() any {
-				return &Clawback{
-					BaseTx: base(ClawbackTx),
-					Holder: testAmountDest,
-				}
-			},
-			newSeeded: func() any {
-				return &Clawback{
-					BaseTx: base(ClawbackTx),
-					Holder: testAmountDest,
-					Amount: types.XRPCurrencyAmount(10),
-				}
-			},
-			setField: func(dst any, _ string, amount types.CurrencyAmount) {
-				dst.(*Clawback).Amount = amount
-			},
-			getField: func(src any, _ string) types.CurrencyAmount {
-				return src.(*Clawback).Amount
-			},
-		},
-		{
-			name:   "EscrowCreate",
-			fields: []string{"Amount"},
-			newEmpty: func() any {
-				return &EscrowCreate{
-					BaseTx:         base(EscrowCreateTx),
-					Destination:    testAmountDest,
-					DestinationTag: &destTag,
-					FinishAfter:    expiration,
-				}
-			},
-			newSeeded: func() any {
-				return &EscrowCreate{
-					BaseTx:      base(EscrowCreateTx),
-					Destination: testAmountDest,
-					Amount:      types.XRPCurrencyAmount(10),
-				}
-			},
-			setField: func(dst any, _ string, amount types.CurrencyAmount) {
-				dst.(*EscrowCreate).Amount = amount
-			},
-			getField: func(src any, _ string) types.CurrencyAmount {
-				return src.(*EscrowCreate).Amount
-			},
-		},
-		{
-			name:   "LoanBrokerCoverClawback",
-			fields: []string{"Amount"},
-			newEmpty: func() any {
-				return &LoanBrokerCoverClawback{
-					BaseTx:       base(LoanBrokerCoverClawbackTx),
-					LoanBrokerID: &loanBrokerID,
-				}
-			},
-			newSeeded: func() any {
-				return &LoanBrokerCoverClawback{
-					BaseTx:       base(LoanBrokerCoverClawbackTx),
-					LoanBrokerID: &loanBrokerID,
-					Amount:       types.XRPCurrencyAmount(10),
-				}
-			},
-			setField: func(dst any, _ string, amount types.CurrencyAmount) {
-				dst.(*LoanBrokerCoverClawback).Amount = amount
-			},
-			getField: func(src any, _ string) types.CurrencyAmount {
-				return src.(*LoanBrokerCoverClawback).Amount
-			},
-		},
-		{
-			name:   "LoanBrokerCoverDeposit",
-			fields: []string{"Amount"},
-			newEmpty: func() any {
-				return &LoanBrokerCoverDeposit{
-					BaseTx:       base(LoanBrokerCoverDepositTx),
-					LoanBrokerID: string(testAmountHash256),
-				}
-			},
-			newSeeded: func() any {
-				return &LoanBrokerCoverDeposit{
-					BaseTx:       base(LoanBrokerCoverDepositTx),
-					LoanBrokerID: string(testAmountHash256),
-					Amount:       types.XRPCurrencyAmount(10),
-				}
-			},
-			setField: func(dst any, _ string, amount types.CurrencyAmount) {
-				dst.(*LoanBrokerCoverDeposit).Amount = amount
-			},
-			getField: func(src any, _ string) types.CurrencyAmount {
-				return src.(*LoanBrokerCoverDeposit).Amount
-			},
-		},
-		{
-			name:   "LoanBrokerCoverWithdraw",
-			fields: []string{"Amount"},
-			newEmpty: func() any {
-				return &LoanBrokerCoverWithdraw{
-					BaseTx:         base(LoanBrokerCoverWithdrawTx),
-					LoanBrokerID:   string(testAmountHash256),
-					Destination:    &dest,
-					DestinationTag: &destTag,
-					CredentialIDs:  types.CredentialIDs{string(testAmountHash256)},
-				}
-			},
-			newSeeded: func() any {
-				return &LoanBrokerCoverWithdraw{
-					BaseTx:       base(LoanBrokerCoverWithdrawTx),
-					LoanBrokerID: string(testAmountHash256),
-					Amount:       types.XRPCurrencyAmount(10),
-				}
-			},
-			setField: func(dst any, _ string, amount types.CurrencyAmount) {
-				dst.(*LoanBrokerCoverWithdraw).Amount = amount
-			},
-			getField: func(src any, _ string) types.CurrencyAmount {
-				return src.(*LoanBrokerCoverWithdraw).Amount
-			},
-		},
-		{
-			name:   "LoanPay",
-			fields: []string{"Amount"},
-			newEmpty: func() any {
-				return &LoanPay{
-					BaseTx: base(LoanPayTx),
-					LoanID: string(testAmountHash256),
-				}
-			},
-			newSeeded: func() any {
-				return &LoanPay{
-					BaseTx: base(LoanPayTx),
-					LoanID: string(testAmountHash256),
-					Amount: types.XRPCurrencyAmount(10),
-				}
-			},
-			setField: func(dst any, _ string, amount types.CurrencyAmount) {
-				dst.(*LoanPay).Amount = amount
-			},
-			getField: func(src any, _ string) types.CurrencyAmount {
-				return src.(*LoanPay).Amount
-			},
-		},
-		{
-			name:   "NFTokenAcceptOffer",
-			fields: []string{"NFTokenBrokerFee"},
-			newEmpty: func() any {
-				return &NFTokenAcceptOffer{
-					BaseTx:           base(NFTokenAcceptOfferTx),
-					NFTokenSellOffer: testAmountHash256,
-					NFTokenBuyOffer:  testAmountHash256,
-				}
-			},
-			newSeeded: func() any {
-				return &NFTokenAcceptOffer{
-					BaseTx:           base(NFTokenAcceptOfferTx),
-					NFTokenSellOffer: testAmountHash256,
-					NFTokenBuyOffer:  testAmountHash256,
-					NFTokenBrokerFee: types.XRPCurrencyAmount(10),
-				}
-			},
-			setField: func(dst any, _ string, amount types.CurrencyAmount) {
-				dst.(*NFTokenAcceptOffer).NFTokenBrokerFee = amount
-			},
-			getField: func(src any, _ string) types.CurrencyAmount {
-				return src.(*NFTokenAcceptOffer).NFTokenBrokerFee
-			},
-		},
-		{
-			name:   "NFTokenCreateOffer",
-			fields: []string{"Amount"},
-			newEmpty: func() any {
-				return &NFTokenCreateOffer{
-					BaseTx:      base(NFTokenCreateOfferTx),
-					Owner:       testAmountIssuer,
-					NFTokenID:   types.NFTokenID(testAmountHash256),
-					Expiration:  expiration,
-					Destination: testAmountDest,
-				}
-			},
-			newSeeded: func() any {
-				return &NFTokenCreateOffer{
-					BaseTx:    base(NFTokenCreateOfferTx),
-					NFTokenID: types.NFTokenID(testAmountHash256),
-					Amount:    types.XRPCurrencyAmount(10),
-				}
-			},
-			setField: func(dst any, _ string, amount types.CurrencyAmount) {
-				dst.(*NFTokenCreateOffer).Amount = amount
-			},
-			getField: func(src any, _ string) types.CurrencyAmount {
-				return src.(*NFTokenCreateOffer).Amount
-			},
-		},
-		{
-			name:   "NFTokenMint",
-			fields: []string{"Amount"},
-			newEmpty: func() any {
-				return &NFTokenMint{
-					BaseTx:       base(NFTokenMintTx),
-					NFTokenTaxon: 3,
-					Issuer:       testAmountIssuer,
-					TransferFee:  &transferFee,
-					URI:          "69706673",
-					Expiration:   &expiration,
-					Destination:  testAmountDest,
-				}
-			},
-			newSeeded: func() any {
-				return &NFTokenMint{
-					BaseTx:       base(NFTokenMintTx),
-					NFTokenTaxon: 3,
-					Amount:       types.XRPCurrencyAmount(10),
-				}
-			},
-			setField: func(dst any, _ string, amount types.CurrencyAmount) {
-				dst.(*NFTokenMint).Amount = amount
-			},
-			getField: func(src any, _ string) types.CurrencyAmount {
-				return src.(*NFTokenMint).Amount
-			},
-		},
-		{
-			name:   "OfferCreate",
-			fields: []string{"TakerGets", "TakerPays"},
-			newEmpty: func() any {
-				return &OfferCreate{
-					BaseTx:        base(OfferCreateTx),
-					Expiration:    expiration,
-					OfferSequence: 9,
-					DomainID:      &domainID,
-				}
-			},
-			newSeeded: func() any {
-				return &OfferCreate{
-					BaseTx:    base(OfferCreateTx),
-					TakerGets: types.XRPCurrencyAmount(10),
-					TakerPays: types.XRPCurrencyAmount(20),
-					DomainID:  &domainID,
-				}
-			},
-			setField: func(dst any, field string, amount types.CurrencyAmount) {
-				tx := dst.(*OfferCreate)
-				switch field {
-				case "TakerGets":
-					tx.TakerGets = amount
-				case "TakerPays":
-					tx.TakerPays = amount
-				}
-			},
-			getField: func(src any, field string) types.CurrencyAmount {
-				tx := src.(*OfferCreate)
-				switch field {
-				case "TakerGets":
-					return tx.TakerGets
-				case "TakerPays":
-					return tx.TakerPays
-				default:
-					return nil
-				}
-			},
-		},
-		{
-			name:   "Payment",
-			fields: []string{"Amount", "DeliverMax", "DeliverMin", "SendMax"},
-			newEmpty: func() any {
-				return &Payment{
-					BaseTx:         base(PaymentTx),
-					CredentialIDs:  types.CredentialIDs{string(testAmountHash256)},
-					Destination:    testAmountDest,
-					DestinationTag: &destTag,
-					InvoiceID:      testAmountHash256,
-					Paths:          [][]PathStep{{{Currency: "USD", Issuer: testAmountIssuer}}},
-					DomainID:       &domainID,
-				}
-			},
-			newSeeded: func() any {
-				return &Payment{
-					BaseTx:      base(PaymentTx),
-					Destination: testAmountDest,
-					Amount:      types.XRPCurrencyAmount(10),
-					DeliverMax:  types.XRPCurrencyAmount(20),
-					DeliverMin:  types.XRPCurrencyAmount(5),
-					SendMax:     types.XRPCurrencyAmount(30),
-				}
-			},
-			setField: func(dst any, field string, amount types.CurrencyAmount) {
-				tx := dst.(*Payment)
-				switch field {
-				case "Amount":
-					tx.Amount = amount
-				case "DeliverMax":
-					tx.DeliverMax = amount
-				case "DeliverMin":
-					tx.DeliverMin = amount
-				case "SendMax":
-					tx.SendMax = amount
-				}
-			},
-			getField: func(src any, field string) types.CurrencyAmount {
-				tx := src.(*Payment)
-				switch field {
-				case "Amount":
-					return tx.Amount
-				case "DeliverMax":
-					return tx.DeliverMax
-				case "DeliverMin":
-					return tx.DeliverMin
-				case "SendMax":
-					return tx.SendMax
-				default:
-					return nil
-				}
-			},
-		},
-		{
-			name:   "TrustSet",
-			fields: []string{"LimitAmount"},
-			newEmpty: func() any {
-				return &TrustSet{
-					BaseTx:     base(TrustSetTx),
-					QualityIn:  100,
-					QualityOut: 200,
-				}
-			},
-			newSeeded: func() any {
-				return &TrustSet{
-					BaseTx:      base(TrustSetTx),
-					LimitAmount: types.XRPCurrencyAmount(10),
-				}
-			},
-			setField: func(dst any, _ string, amount types.CurrencyAmount) {
-				dst.(*TrustSet).LimitAmount = amount
-			},
-			getField: func(src any, _ string) types.CurrencyAmount {
-				return src.(*TrustSet).LimitAmount
-			},
-		},
-		{
-			name:   "VaultClawback",
-			fields: []string{"Amount"},
-			newEmpty: func() any {
-				return &VaultClawback{
-					BaseTx:  base(VaultClawbackTx),
-					VaultID: testAmountHash256,
-					Holder:  testAmountDest,
-				}
-			},
-			newSeeded: func() any {
-				return &VaultClawback{
-					BaseTx:  base(VaultClawbackTx),
-					VaultID: testAmountHash256,
-					Holder:  testAmountDest,
-					Amount:  types.XRPCurrencyAmount(10),
-				}
-			},
-			setField: func(dst any, _ string, amount types.CurrencyAmount) {
-				dst.(*VaultClawback).Amount = amount
-			},
-			getField: func(src any, _ string) types.CurrencyAmount {
-				return src.(*VaultClawback).Amount
-			},
-		},
-		{
-			name:   "VaultDeposit",
-			fields: []string{"Amount"},
-			newEmpty: func() any {
-				return &VaultDeposit{
-					BaseTx:  base(VaultDepositTx),
-					VaultID: testAmountHash256,
-				}
-			},
-			newSeeded: func() any {
-				return &VaultDeposit{
-					BaseTx:  base(VaultDepositTx),
-					VaultID: testAmountHash256,
-					Amount:  types.XRPCurrencyAmount(10),
-				}
-			},
-			setField: func(dst any, _ string, amount types.CurrencyAmount) {
-				dst.(*VaultDeposit).Amount = amount
-			},
-			getField: func(src any, _ string) types.CurrencyAmount {
-				return src.(*VaultDeposit).Amount
-			},
-		},
-		{
-			name:   "VaultWithdraw",
-			fields: []string{"Amount"},
-			newEmpty: func() any {
-				return &VaultWithdraw{
-					BaseTx:         base(VaultWithdrawTx),
-					VaultID:        testAmountHash256,
-					Destination:    &dest,
-					DestinationTag: &destTag,
-					CredentialIDs:  types.CredentialIDs{string(testAmountHash256)},
-				}
-			},
-			newSeeded: func() any {
-				return &VaultWithdraw{
-					BaseTx:  base(VaultWithdrawTx),
-					VaultID: testAmountHash256,
-					Amount:  types.XRPCurrencyAmount(10),
-				}
-			},
-			setField: func(dst any, _ string, amount types.CurrencyAmount) {
-				dst.(*VaultWithdraw).Amount = amount
-			},
-			getField: func(src any, _ string) types.CurrencyAmount {
-				return src.(*VaultWithdraw).Amount
-			},
-		},
-	}
-}
-
-func TestTransactionCurrencyAmount_UnmarshalJSONRoundTrip(t *testing.T) {
-	for _, spec := range txAmountSpecs() {
-		t.Run(spec.name, func(t *testing.T) {
-			kinds := []string{"XRP", "IOU", "MPT"}
-			if len(spec.fields) > 1 {
-				kinds = append(kinds, "mixed")
-			}
-			for _, kind := range kinds {
-				t.Run(kind, func(t *testing.T) {
-					want := spec.newEmpty()
-					for i, field := range spec.fields {
-						spec.setField(want, field, amountForKindAndIndex(kind, i))
-					}
-
-					encoded, err := json.Marshal(want)
-					require.NoError(t, err)
-
-					got := reflect.New(reflect.TypeOf(want).Elem()).Interface()
-					require.NoError(t, json.Unmarshal(encoded, got))
-					require.Equal(t, want, got)
-				})
-			}
-		})
-	}
-}
-
-func TestTransactionCurrencyAmount_UnmarshalJSONOmittedAndNull(t *testing.T) {
-	for _, spec := range txAmountSpecs() {
-		t.Run(spec.name, func(t *testing.T) {
-			t.Run("omitted fields clear receiver", func(t *testing.T) {
-				dst := spec.newSeeded()
-				require.NoError(t, json.Unmarshal([]byte(`{"Sequence":7}`), dst))
-				for _, field := range spec.fields {
-					require.Nil(t, spec.getField(dst, field))
-				}
-			})
-
-			t.Run("explicit null fields decode to nil", func(t *testing.T) {
-				var parts []string
-				for _, field := range spec.fields {
-					parts = append(parts, `"`+field+`": null`)
-				}
-				payload := `{` + strings.Join(parts, ",") + `}`
-
-				dst := spec.newSeeded()
-				require.NoError(t, json.Unmarshal([]byte(payload), dst))
-				for _, field := range spec.fields {
-					require.Nil(t, spec.getField(dst, field))
-				}
-			})
-
-			t.Run("top-level null leaves receiver unchanged", func(t *testing.T) {
-				for _, fixture := range []string{"null", " \n null\t "} {
-					dst := spec.newSeeded()
-					before, err := json.Marshal(dst)
-					require.NoError(t, err)
-
-					unmarshaler, ok := dst.(json.Unmarshaler)
-					require.True(t, ok, "%s must implement json.Unmarshaler", spec.name)
-					require.NoError(t, unmarshaler.UnmarshalJSON([]byte(fixture)))
-					require.NoError(t, json.Unmarshal([]byte(fixture), dst))
-
-					after, err := json.Marshal(dst)
-					require.NoError(t, err)
-					require.Equal(t, string(before), string(after))
-				}
-			})
-		})
-	}
-}
-
-func TestTransactionCurrencyAmount_UnmarshalJSONErrors(t *testing.T) {
-	invalidCases := []struct {
-		name    string
-		raw     string
-		wantErr error
-	}{
-		{name: "invalid XRP", raw: `"bad"`, wantErr: strconv.ErrSyntax},
-		{name: "array amount", raw: `[]`},
-		{name: "invalid IOU value type", raw: `{"currency":"USD","value":1}`},
-		{
-			name:    "mixed amount fields",
-			raw:     `{"currency":"USD","mpt_issuance_id":"00000001A407AF5856CE97C4D485191ACFDCB37A7DEB3EDC"}`,
-			wantErr: types.ErrMixedCurrencyAmountFields,
-		},
-	}
-
-	for _, spec := range txAmountSpecs() {
-		t.Run(spec.name, func(t *testing.T) {
-			for _, field := range spec.fields {
-				for _, ic := range invalidCases {
-					t.Run(field+"/"+ic.name, func(t *testing.T) {
-						dst := spec.newSeeded()
-						before, err := json.Marshal(dst)
-						require.NoError(t, err)
-
-						payload := `{"Sequence":99,"` + field + `":` + ic.raw + `}`
-						err = json.Unmarshal([]byte(payload), dst)
-						require.Error(t, err)
-						require.True(t, strings.HasPrefix(err.Error(), spec.name+"."+field+": "), "unexpected error: %v", err)
-						if ic.wantErr != nil {
-							require.ErrorIs(t, err, ic.wantErr)
-						}
-
-						after, err := json.Marshal(dst)
-						require.NoError(t, err)
-						require.Equal(t, string(before), string(after))
-					})
-				}
-			}
-
-			t.Run("ordinary field error leaves receiver unchanged", func(t *testing.T) {
-				dst := spec.newSeeded()
-				before, err := json.Marshal(dst)
+				encoded, err := json.Marshal(want)
 				require.NoError(t, err)
 
-				err = json.Unmarshal([]byte(`{"Sequence":"bad"}`), dst)
-				require.Error(t, err)
-
-				after, err := json.Marshal(dst)
-				require.NoError(t, err)
-				require.Equal(t, string(before), string(after))
+				var got Payment
+				require.NoError(t, json.Unmarshal(encoded, &got))
+				require.Equal(t, *want, got)
 			})
-		})
-	}
+		}
+	})
+
+	t.Run("omitted fields clear receiver", func(t *testing.T) {
+		t.Parallel()
+		dst := newSeeded()
+		require.NoError(t, json.Unmarshal([]byte(`{"Sequence":7}`), dst))
+		require.Equal(t, uint32(7), dst.Sequence)
+		require.Empty(t, dst.Destination)
+		require.Nil(t, dst.Amount)
+		require.Nil(t, dst.DeliverMax)
+		require.Nil(t, dst.DeliverMin)
+		require.Nil(t, dst.SendMax)
+	})
+
+	t.Run("explicit null fields decode to nil", func(t *testing.T) {
+		t.Parallel()
+		dst := newSeeded()
+		const payload = `{"Amount":null,"DeliverMax":null,"DeliverMin":null,"SendMax":null}`
+		require.NoError(t, json.Unmarshal([]byte(payload), dst))
+		require.Nil(t, dst.Amount)
+		require.Nil(t, dst.DeliverMax)
+		require.Nil(t, dst.DeliverMin)
+		require.Nil(t, dst.SendMax)
+	})
+
+	t.Run("top-level null leaves receiver unchanged", func(t *testing.T) {
+		t.Parallel()
+		for _, fixture := range []string{"null", " \n null\t "} {
+			dst := newSeeded()
+			want := *dst
+
+			require.NoError(t, dst.UnmarshalJSON([]byte(fixture)))
+			require.NoError(t, json.Unmarshal([]byte(fixture), dst))
+			require.Equal(t, want, *dst)
+		}
+	})
 
 	t.Run("direct UnmarshalJSON rejects non-JSON Unicode whitespace around null", func(t *testing.T) {
+		t.Parallel()
 		var p Payment
 		require.Error(t, p.UnmarshalJSON([]byte("\u00a0null")))
 	})
+
+	t.Run("errors prefix field name and preserve receiver", func(t *testing.T) {
+		t.Parallel()
+		invalidCases := []struct {
+			name    string
+			raw     string
+			wantErr error
+		}{
+			{name: "invalid XRP", raw: `"bad"`, wantErr: strconv.ErrSyntax},
+			{name: "array amount", raw: `[]`},
+			{name: "invalid IOU value type", raw: `{"currency":"USD","value":1}`},
+			{
+				name:    "mixed amount fields",
+				raw:     `{"currency":"USD","mpt_issuance_id":"` + testAmountMPTIssueID + `"}`,
+				wantErr: types.ErrMixedCurrencyAmountFields,
+			},
+		}
+
+		for _, field := range []string{"Amount", "DeliverMax", "DeliverMin", "SendMax"} {
+			for _, ic := range invalidCases {
+				t.Run(field+"/"+ic.name, func(t *testing.T) {
+					t.Parallel()
+					dst := newSeeded()
+					want := *dst
+
+					payload := `{"Sequence":99,"` + field + `":` + ic.raw + `}`
+					err := json.Unmarshal([]byte(payload), dst)
+					require.Error(t, err)
+					require.True(t, strings.HasPrefix(err.Error(), "Payment."+field+": "), "unexpected error: %v", err)
+					if ic.wantErr != nil {
+						require.ErrorIs(t, err, ic.wantErr)
+					}
+					require.Equal(t, want, *dst)
+				})
+			}
+		}
+
+		t.Run("ordinary field error leaves receiver unchanged", func(t *testing.T) {
+			t.Parallel()
+			dst := newSeeded()
+			want := *dst
+
+			require.Error(t, json.Unmarshal([]byte(`{"Sequence":"bad"}`), dst))
+			require.Equal(t, want, *dst)
+		})
+	})
+}
+
+func TestTransactionCurrencyAmount_CoverageGuard(t *testing.T) {
+	t.Parallel()
+
+	// Every non-XChain transaction struct with a types.CurrencyAmount field must be registered here.
+	registered := []Tx{
+		&AMMBid{},
+		&AMMCreate{},
+		&AMMDeposit{},
+		&AMMWithdraw{},
+		&CheckCash{},
+		&CheckCreate{},
+		&Clawback{},
+		&EscrowCreate{},
+		&LoanBrokerCoverClawback{},
+		&LoanBrokerCoverDeposit{},
+		&LoanBrokerCoverWithdraw{},
+		&LoanPay{},
+		&NFTokenAcceptOffer{},
+		&NFTokenCreateOffer{},
+		&NFTokenMint{},
+		&OfferCreate{},
+		&Payment{},
+		&TrustSet{},
+		&VaultClawback{},
+		&VaultDeposit{},
+		&VaultWithdraw{},
+	}
+
+	discovered := discoverExportedCurrencyAmountStructs(t, ".", "XChain")
+	registeredNames := make([]string, len(registered))
+	for i, tx := range registered {
+		registeredNames[i] = reflect.TypeOf(tx).Elem().Name()
+	}
+	slices.Sort(registeredNames)
+	require.Equal(t, discovered, registeredNames, "keep registered list in sync with package structs containing types.CurrencyAmount fields")
+
+	amountType := reflect.TypeFor[types.CurrencyAmount]()
+
+	for _, proto := range registered {
+		structType := reflect.TypeOf(proto).Elem()
+		name := structType.Name()
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, ok := proto.(json.Unmarshaler)
+			require.True(t, ok, "%s must implement json.Unmarshaler", name)
+
+			var amountFields []string
+			wantVal := reflect.New(structType)
+			elem := wantVal.Elem()
+			for i := range structType.NumField() {
+				field := structType.Field(i)
+				if !field.IsExported() || field.Type != amountType {
+					continue
+				}
+				elem.Field(i).Set(reflect.ValueOf(testCurrencyAmount(t, "mixed", len(amountFields))))
+				amountFields = append(amountFields, field.Name)
+			}
+			require.NotEmpty(t, amountFields, "%s has no types.CurrencyAmount fields", name)
+
+			encoded, err := json.Marshal(wantVal.Interface())
+			require.NoError(t, err)
+
+			gotVal := reflect.New(structType)
+			require.NoError(t, json.Unmarshal(encoded, gotVal.Interface()))
+			require.Equal(t, wantVal.Interface(), gotVal.Interface())
+
+			for _, field := range amountFields {
+				dst := reflect.New(structType).Interface()
+				err := json.Unmarshal([]byte(`{"`+field+`":"bad"}`), dst)
+				require.Error(t, err)
+				require.True(t, strings.HasPrefix(err.Error(), name+"."+field+": "), "unexpected error: %v", err)
+			}
+		})
+	}
+}
+
+func discoverExportedCurrencyAmountStructs(t *testing.T, dir string, skipPrefix string) []string {
+	t.Helper()
+
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+
+	fset := token.NewFileSet()
+	var names []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		fileName := entry.Name()
+		if !strings.HasSuffix(fileName, ".go") || strings.HasSuffix(fileName, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, fileName, nil, parser.ParseComments)
+		require.NoError(t, err)
+		if ast.IsGenerated(file) {
+			continue
+		}
+
+		aliases := make(map[string]struct{})
+		for _, imp := range file.Imports {
+			importPath, err := strconv.Unquote(imp.Path.Value)
+			if err != nil || importPath != "github.com/XRPLF/xrpl-go/xrpl/transaction/types" {
+				continue
+			}
+			alias := "types"
+			if imp.Name != nil {
+				alias = imp.Name.Name
+			}
+			aliases[alias] = struct{}{}
+		}
+		if len(aliases) == 0 {
+			continue
+		}
+
+		for _, decl := range file.Decls {
+			genDecl, ok := decl.(*ast.GenDecl)
+			if !ok || genDecl.Tok != token.TYPE {
+				continue
+			}
+			for _, spec := range genDecl.Specs {
+				typeSpec, ok := spec.(*ast.TypeSpec)
+				if !ok || typeSpec.Assign.IsValid() {
+					continue
+				}
+				st, ok := typeSpec.Type.(*ast.StructType)
+				if !ok {
+					continue
+				}
+				structName := typeSpec.Name.Name
+				if !ast.IsExported(structName) || (skipPrefix != "" && strings.HasPrefix(structName, skipPrefix)) {
+					continue
+				}
+				if hasExportedCurrencyAmountField(st, aliases) {
+					names = append(names, structName)
+				}
+			}
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+func hasExportedCurrencyAmountField(st *ast.StructType, aliases map[string]struct{}) bool {
+	for _, field := range st.Fields.List {
+		if len(field.Names) == 0 {
+			continue
+		}
+		sel, ok := field.Type.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "CurrencyAmount" {
+			continue
+		}
+		ident, ok := sel.X.(*ast.Ident)
+		if !ok {
+			continue
+		}
+		if _, ok := aliases[ident.Name]; !ok {
+			continue
+		}
+		if field.Tag != nil {
+			if unquoted, err := strconv.Unquote(field.Tag.Value); err == nil && reflect.StructTag(unquoted).Get("json") == "-" {
+				continue
+			}
+		}
+		for _, n := range field.Names {
+			if ast.IsExported(n.Name) {
+				return true
+			}
+		}
+	}
+	return false
 }

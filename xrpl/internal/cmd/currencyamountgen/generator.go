@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"go/ast"
-	"go/build"
-	"go/build/constraint"
 	"go/format"
 	"go/parser"
 	"go/token"
@@ -16,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"text/template"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -32,13 +32,20 @@ type config struct {
 }
 
 type structSpec struct {
-	Name   string
-	Fields []fieldSpec
+	Name     string
+	Receiver string
+	Fields   []fieldSpec
 }
 
 type fieldSpec struct {
 	Name string
 	Tag  string
+}
+
+type packageInfo struct {
+	structs     map[string]*ast.StructType
+	handwritten map[string]struct{}
+	receivers   map[string]string
 }
 
 type templateData struct {
@@ -63,13 +70,13 @@ import (
 {{range $s := .Structs}}
 // UnmarshalJSON decodes {{joinFields $s.Fields}} into {{if eq (len $s.Fields) 1}}its concrete amount type{{else}}their concrete amount types{{end}}.
 // JSON objects replace the receiver only on success. Top-level null leaves it unchanged.
-func (v *{{$s.Name}}) UnmarshalJSON(data []byte) error {
+func ({{$s.Receiver}} *{{$s.Name}}) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
 		return nil
 	}
-	type fields {{$s.Name}}
+	type amountFields {{$s.Name}}
 	var decoded struct {
-		fields
+		amountFields
 		{{- range $f := $s.Fields}}
 		{{$f.Name}} json.RawMessage{{if $f.Tag}} {{$f.Tag}}{{end}}
 		{{- end}}
@@ -79,61 +86,22 @@ func (v *{{$s.Name}}) UnmarshalJSON(data []byte) error {
 	}
 	var err error
 	{{- range $f := $s.Fields}}
-	if decoded.fields.{{$f.Name}}, err = types.UnmarshalCurrencyAmount(decoded.{{$f.Name}}); err != nil {
+	if decoded.amountFields.{{$f.Name}}, err = types.UnmarshalCurrencyAmount(decoded.{{$f.Name}}); err != nil {
 		return fmt.Errorf("{{$s.Name}}.{{$f.Name}}: %w", err)
 	}
 	{{- end}}
-	*v = {{$s.Name}}(decoded.fields)
+	*{{$s.Receiver}} = {{$s.Name}}(decoded.amountFields)
 	return nil
 }
 {{end}}`))
 
 func generate(cfg config) ([]byte, error) {
-	entries, err := os.ReadDir(cfg.dir)
+	pkgName, files, err := parsePackageFiles(cfg.dir, cfg.outFile)
 	if err != nil {
-		return nil, fmt.Errorf("read directory %s: %w", cfg.dir, err)
+		return nil, err
 	}
 
-	fset := token.NewFileSet()
-	var files []*ast.File
-	pkgName := ""
-
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		name := entry.Name()
-		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || name == cfg.outFile {
-			continue
-		}
-		unconditional, err := isUnconditionalSourceFile(cfg.dir, name)
-		if err != nil {
-			return nil, fmt.Errorf("match %s: %w", filepath.Join(cfg.dir, name), err)
-		}
-		if !unconditional {
-			continue
-		}
-		filePath := filepath.Join(cfg.dir, name)
-		parsed, err := parser.ParseFile(fset, filePath, nil, parser.ParseComments)
-		if err != nil {
-			return nil, fmt.Errorf("parse %s: %w", filePath, err)
-		}
-		if ast.IsGenerated(parsed) || hasBuildConstraint(parsed) {
-			continue
-		}
-		if pkgName == "" {
-			pkgName = parsed.Name.Name
-		} else if parsed.Name.Name != pkgName {
-			return nil, fmt.Errorf("%s (%s vs %s): %w", filePath, parsed.Name.Name, pkgName, errMixedPackages)
-		}
-		files = append(files, parsed)
-	}
-
-	if len(files) == 0 {
-		return nil, fmt.Errorf("%s: %w", cfg.dir, errNoSourceFiles)
-	}
-
-	handwritten := collectHandwrittenUnmarshalJSON(files)
+	info := collectPackageInfo(files)
 	skipSet := make(map[string]struct{}, len(cfg.skipNames))
 	for _, name := range cfg.skipNames {
 		skipSet[name] = struct{}{}
@@ -141,39 +109,20 @@ func generate(cfg config) ([]byte, error) {
 
 	var structs []structSpec
 	for _, file := range files {
-		aliases := typesImportAliases(file)
-		if len(aliases) == 0 {
-			continue
-		}
-		for _, decl := range file.Decls {
-			genDecl, ok := decl.(*ast.GenDecl)
-			if !ok || genDecl.Tok != token.TYPE {
-				continue
-			}
-			for _, spec := range genDecl.Specs {
-				typeSpec, ok := spec.(*ast.TypeSpec)
-				if !ok || typeSpec.Assign.IsValid() || hasTypeParams(typeSpec) {
-					continue
-				}
-				structType, ok := typeSpec.Type.(*ast.StructType)
-				if !ok {
-					continue
-				}
-				name := typeSpec.Name.Name
-				if !ast.IsExported(name) || shouldSkip(name, skipSet, cfg.skipPrefixes, handwritten) {
-					continue
-				}
-				fields := extractCurrencyAmountFields(structType, aliases)
-				if len(fields) == 0 {
-					continue
-				}
-				structs = append(structs, structSpec{Name: name, Fields: fields})
-			}
-		}
+		structs = append(structs, collectFileStructs(file, skipSet, cfg.skipPrefixes, info)...)
 	}
-
 	if len(structs) == 0 {
 		return nil, fmt.Errorf("%s: %w", cfg.dir, errNoMatchingStructs)
+	}
+
+	generatedSet := make(map[string]struct{}, len(structs))
+	for _, s := range structs {
+		generatedSet[s.Name] = struct{}{}
+	}
+	for _, s := range structs {
+		if err := validateEmbeddedTypes(s.Name, info.structs[s.Name], info, generatedSet, map[string]bool{s.Name: true}); err != nil {
+			return nil, err
+		}
 	}
 
 	slices.SortFunc(structs, func(a, b structSpec) int {
@@ -196,56 +145,171 @@ func generate(cfg config) ([]byte, error) {
 	return formatted, nil
 }
 
-func isUnconditionalSourceFile(dir, name string) (bool, error) {
-	// Matching against two disjoint GOOS/GOARCH pairs filters out platform-suffixed
-	// files (e.g. *_linux.go, *_arm64.go) as well as go/build-ignored names.
-	for _, pair := range [2][2]string{{"linux", "amd64"}, {"windows", "arm64"}} {
-		ctx := build.Default
-		ctx.GOOS = pair[0]
-		ctx.GOARCH = pair[1]
-		ok, err := ctx.MatchFile(dir, name)
+func parsePackageFiles(dir, outFile string) (string, []*ast.File, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", nil, fmt.Errorf("read directory %s: %w", dir, err)
+	}
+
+	fset := token.NewFileSet()
+	var files []*ast.File
+	pkgName := ""
+
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || name == outFile {
+			continue
+		}
+		filePath := filepath.Join(dir, name)
+		parsed, err := parser.ParseFile(fset, filePath, nil, parser.ParseComments)
 		if err != nil {
-			return false, err
+			return "", nil, fmt.Errorf("parse %s: %w", filePath, err)
 		}
-		if !ok {
-			return false, nil
+		if ast.IsGenerated(parsed) {
+			continue
 		}
+		if pkgName == "" {
+			pkgName = parsed.Name.Name
+		} else if parsed.Name.Name != pkgName {
+			return "", nil, fmt.Errorf("%s (%s vs %s): %w", filePath, parsed.Name.Name, pkgName, errMixedPackages)
+		}
+		files = append(files, parsed)
 	}
-	return true, nil
-}
 
-func hasBuildConstraint(file *ast.File) bool {
-	for _, group := range file.Comments {
-		if group.Pos() >= file.Package {
-			break
-		}
-		for _, comment := range group.List {
-			if constraint.IsGoBuild(comment.Text) || constraint.IsPlusBuild(comment.Text) {
-				return true
-			}
-		}
+	if len(files) == 0 {
+		return "", nil, fmt.Errorf("%s: %w", dir, errNoSourceFiles)
 	}
-	return false
+	return pkgName, files, nil
 }
 
-func hasTypeParams(typeSpec *ast.TypeSpec) bool {
-	return typeSpec.TypeParams != nil && len(typeSpec.TypeParams.List) > 0
-}
-
-func collectHandwrittenUnmarshalJSON(files []*ast.File) map[string]struct{} {
-	handwritten := make(map[string]struct{})
+func collectPackageInfo(files []*ast.File) packageInfo {
+	info := packageInfo{
+		structs:     make(map[string]*ast.StructType),
+		handwritten: make(map[string]struct{}),
+		receivers:   make(map[string]string),
+	}
 	for _, file := range files {
 		for _, decl := range file.Decls {
-			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Recv == nil || len(fn.Recv.List) == 0 || fn.Name.Name != "UnmarshalJSON" {
-				continue
-			}
-			if recvName := receiverTypeName(fn.Recv.List[0].Type); recvName != "" {
-				handwritten[recvName] = struct{}{}
+			switch d := decl.(type) {
+			case *ast.GenDecl:
+				if d.Tok != token.TYPE {
+					continue
+				}
+				for _, spec := range d.Specs {
+					typeSpec, ok := spec.(*ast.TypeSpec)
+					if !ok || typeSpec.Assign.IsValid() {
+						continue
+					}
+					if st, ok := typeSpec.Type.(*ast.StructType); ok {
+						info.structs[typeSpec.Name.Name] = st
+					}
+				}
+			case *ast.FuncDecl:
+				if d.Recv == nil || len(d.Recv.List) == 0 {
+					continue
+				}
+				recvField := d.Recv.List[0]
+				recvType := receiverTypeName(recvField.Type)
+				if recvType == "" {
+					continue
+				}
+				if d.Name.Name == "UnmarshalJSON" {
+					info.handwritten[recvType] = struct{}{}
+				}
+				if _, exists := info.receivers[recvType]; !exists && len(recvField.Names) > 0 {
+					if name := recvField.Names[0].Name; name != "" && name != "_" {
+						info.receivers[recvType] = name
+					}
+				}
 			}
 		}
 	}
-	return handwritten
+	return info
+}
+
+func collectFileStructs(file *ast.File, skipSet map[string]struct{}, skipPrefixes []string, info packageInfo) []structSpec {
+	aliases := typesImportAliases(file)
+	if len(aliases) == 0 {
+		return nil
+	}
+
+	var structs []structSpec
+	for _, decl := range file.Decls {
+		genDecl, ok := decl.(*ast.GenDecl)
+		if !ok || genDecl.Tok != token.TYPE {
+			continue
+		}
+		for _, spec := range genDecl.Specs {
+			typeSpec, ok := spec.(*ast.TypeSpec)
+			if !ok || typeSpec.Assign.IsValid() {
+				continue
+			}
+			structType, ok := typeSpec.Type.(*ast.StructType)
+			if !ok {
+				continue
+			}
+			name := typeSpec.Name.Name
+			if !ast.IsExported(name) || shouldSkip(name, skipSet, skipPrefixes, info.handwritten) {
+				continue
+			}
+			fields := extractCurrencyAmountFields(structType, aliases)
+			if len(fields) == 0 {
+				continue
+			}
+			structs = append(structs, structSpec{
+				Name:     name,
+				Receiver: receiverName(name, info.receivers),
+				Fields:   fields,
+			})
+		}
+	}
+	return structs
+}
+
+func validateEmbeddedTypes(rootName string, structType *ast.StructType, info packageInfo, generated map[string]struct{}, visiting map[string]bool) error {
+	for _, field := range structType.Fields.List {
+		if len(field.Names) != 0 {
+			continue
+		}
+		expr := field.Type
+		if star, ok := expr.(*ast.StarExpr); ok {
+			expr = star.X
+		}
+		ident, ok := expr.(*ast.Ident)
+		if !ok {
+			return fmt.Errorf("%s embeds %s: %w", rootName, formatASTExpr(field.Type), errUnsupportedEmbeddedType)
+		}
+		embeddedStruct, ok := info.structs[ident.Name]
+		if !ok {
+			return fmt.Errorf("%s embeds non-struct %s: %w", rootName, ident.Name, errUnsupportedEmbeddedType)
+		}
+		if _, hasHandwritten := info.handwritten[ident.Name]; hasHandwritten {
+			return fmt.Errorf("%s embeds %s which defines UnmarshalJSON: %w", rootName, ident.Name, errUnsupportedEmbeddedType)
+		}
+		if _, hasGenerated := generated[ident.Name]; hasGenerated {
+			return fmt.Errorf("%s embeds %s which has generated UnmarshalJSON: %w", rootName, ident.Name, errUnsupportedEmbeddedType)
+		}
+		if visiting[ident.Name] {
+			continue
+		}
+		visiting[ident.Name] = true
+		if err := validateEmbeddedTypes(rootName, embeddedStruct, info, generated, visiting); err != nil {
+			return err
+		}
+		delete(visiting, ident.Name)
+	}
+	return nil
+}
+
+func formatASTExpr(expr ast.Expr) string {
+	var buf bytes.Buffer
+	if err := format.Node(&buf, token.NewFileSet(), expr); err != nil {
+		return fmt.Sprintf("%T", expr)
+	}
+	return buf.String()
 }
 
 func receiverTypeName(expr ast.Expr) string {
@@ -260,21 +324,41 @@ func receiverTypeName(expr ast.Expr) string {
 	return ""
 }
 
+func receiverName(structName string, receivers map[string]string) string {
+	if recv := receivers[structName]; recv != "" && !isReservedReceiver(recv) {
+		return recv
+	}
+	r, _ := utf8.DecodeRuneInString(structName)
+	return string(unicode.ToLower(r))
+}
+
+func isReservedReceiver(name string) bool {
+	switch name {
+	case "data", "decoded", "err", "amountFields", "bytes", "json", "fmt", "types":
+		return true
+	default:
+		return false
+	}
+}
+
 func typesImportAliases(file *ast.File) map[string]struct{} {
-	aliases := make(map[string]struct{})
+	var aliases map[string]struct{}
 	for _, imp := range file.Imports {
 		importPath, err := strconv.Unquote(imp.Path.Value)
 		if err != nil || importPath != typesImportPath {
 			continue
 		}
-		if imp.Name == nil {
-			aliases["types"] = struct{}{}
-			continue
+		name := "types"
+		if imp.Name != nil {
+			name = imp.Name.Name
+			if name == "_" || name == "." {
+				continue
+			}
 		}
-		if imp.Name.Name == "_" {
-			continue
+		if aliases == nil {
+			aliases = make(map[string]struct{}, 1)
 		}
-		aliases[imp.Name.Name] = struct{}{}
+		aliases[name] = struct{}{}
 	}
 	return aliases
 }
@@ -321,23 +405,16 @@ func extractCurrencyAmountFields(structType *ast.StructType, aliases map[string]
 }
 
 func isCurrencyAmountExpr(expr ast.Expr, aliases map[string]struct{}) bool {
-	switch t := expr.(type) {
-	case *ast.SelectorExpr:
-		if t.Sel.Name != amountTypeName {
-			return false
-		}
-		ident, ok := t.X.(*ast.Ident)
-		if !ok {
-			return false
-		}
-		_, matched := aliases[ident.Name]
-		return matched
-	case *ast.Ident:
-		_, dotImported := aliases["."]
-		return dotImported && t.Name == amountTypeName
-	default:
+	sel, ok := expr.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != amountTypeName {
 		return false
 	}
+	ident, ok := sel.X.(*ast.Ident)
+	if !ok {
+		return false
+	}
+	_, matched := aliases[ident.Name]
+	return matched
 }
 
 func isJSONIgnored(rawTag string) bool {
