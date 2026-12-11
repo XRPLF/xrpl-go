@@ -198,7 +198,7 @@ func TestLateResponseDoesNotReplaceDisconnectError(t *testing.T) {
 	client := NewClient(*NewClientConfig())
 	responseChan := client.registerPendingResponse(7)
 	client.failPendingResponses(ErrDisconnected)
-	client.handleRequest(context.Background(), []byte(`{"id":7,"type":"response","status":"success","result":{}}`))
+	client.handleMessage(context.Background(), []byte(`{"id":7,"type":"response","status":"success","result":{}}`))
 
 	response, err := client.awaitResponse(context.Background(), responseChan)
 	require.Nil(t, response)

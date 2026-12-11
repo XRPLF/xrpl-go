@@ -2,8 +2,11 @@ package rpc
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	account "github.com/XRPLF/xrpl-go/xrpl/queries/account"
@@ -107,6 +110,7 @@ func TestCheckForError(t *testing.T) {
 		maxResponseSize   int64
 		expectedClientErr string
 		expectedErr       error
+		wantTypeErr       bool
 		expectedResultErr string
 		expectedStatus    string
 		expectedEmpty     bool
@@ -118,6 +122,50 @@ func TestCheckForError(t *testing.T) {
 			maxResponseSize:   defaultMaxResponseSize,
 			expectedClientErr: "ledgerIndexMalformed",
 			expectedResultErr: "ledgerIndexMalformed",
+		},
+		{
+			name:              "fail - top-level HTTP 200 error response with status and error_message",
+			body:              []byte(`{"error":"slowDown","status":"error","error_message":"You are placing too much load on the server."}`),
+			statusCode:        200,
+			maxResponseSize:   defaultMaxResponseSize,
+			expectedClientErr: "slowDown",
+		},
+		{
+			name:              "fail - top-level HTTP 200 error response without status",
+			body:              []byte(`{"error":"tooBusy"}`),
+			statusCode:        200,
+			maxResponseSize:   defaultMaxResponseSize,
+			expectedClientErr: "tooBusy",
+		},
+		{
+			name:            "fail - top-level HTTP 200 null error field without result is malformed",
+			body:            []byte(`{"error":null}`),
+			statusCode:      200,
+			maxResponseSize: defaultMaxResponseSize,
+			expectedErr:     ErrResponseErrorFieldIsNotAString,
+		},
+		{
+			name:            "pass - top-level HTTP 200 null error field alongside result (JSON-RPC 1.0 proxy)",
+			body:            []byte(`{"result":{"status":"success"},"error":null}`),
+			statusCode:      200,
+			maxResponseSize: defaultMaxResponseSize,
+			expectedStatus:  "success",
+		},
+		{
+			name:            "fail - top-level HTTP 200 numeric error field",
+			body:            []byte(`{"error":42}`),
+			statusCode:      200,
+			maxResponseSize: defaultMaxResponseSize,
+			expectedErr:     ErrResponseErrorFieldIsNotAString,
+			wantTypeErr:     true,
+		},
+		{
+			name:            "fail - top-level HTTP 200 object error field",
+			body:            []byte(`{"error":{"code":-32601,"message":"Method not found"}}`),
+			statusCode:      200,
+			maxResponseSize: defaultMaxResponseSize,
+			expectedErr:     ErrResponseErrorFieldIsNotAString,
+			wantTypeErr:     true,
 		},
 		{
 			name:            "fail - object error field",
@@ -197,6 +245,10 @@ func TestCheckForError(t *testing.T) {
 			switch {
 			case tt.expectedErr != nil:
 				require.ErrorIs(t, err, tt.expectedErr)
+				if tt.wantTypeErr {
+					var typeErr *json.UnmarshalTypeError
+					require.ErrorAs(t, err, &typeErr)
+				}
 			case tt.expectedClientErr != "":
 				var clientErr *ClientError
 				require.ErrorAs(t, err, &clientErr)
@@ -217,4 +269,23 @@ func TestCheckForError(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestClient_RequestContextReturnsTopLevelHTTP200Error(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"error":"slowDown","status":"error","error_message":"You are placing too much load on the server."}`))
+	}))
+	t.Cleanup(server.Close)
+
+	cfg, err := NewClientConfig(server.URL)
+	require.NoError(t, err)
+	client := NewClient(cfg)
+
+	res, err := client.RequestContext(context.Background(), &utility.RandomRequest{})
+	require.Nil(t, res)
+	var clientErr *ClientError
+	require.ErrorAs(t, err, &clientErr)
+	require.Equal(t, "slowDown", clientErr.ErrorString)
 }

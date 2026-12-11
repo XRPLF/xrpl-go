@@ -23,6 +23,10 @@ type ValidationStream struct {
 	// usually indicates that multiple servers are incorrectly configured to use the same
 	// validation key pair.
 	Cookie any `json:"cookie,omitempty"`
+	// (May be omitted) The contents of the validation message in its canonical binary form.
+	Data string `json:"data,omitempty"`
+	// (May be omitted) The close time of the ledger being validated, in seconds since the Ripple Epoch.
+	CloseTime uint64 `json:"close_time,omitempty"`
 	// Bit-mask of flags added to this validation message. The flag 0x80000000 indicates
 	// that the validation signature is fully-canonical. The flag 0x00000001 indicates
 	// that this is a full validation; otherwise it's a partial validation. Partial
@@ -43,6 +47,8 @@ type ValidationStream struct {
 	// (May be omitted) The validator's master public key, if the validator is using a validator
 	// token, in the XRP Ledger's base58 format. (See also: Enable Validation on your rippled Server.)
 	MasterKey string `json:"master_key,omitempty"`
+	// (May be omitted) The network ID from which the validations stream is received.
+	NetworkID *uint32 `json:"network_id,omitempty"`
 	// (May be omitted) The minimum reserve requirement (account_reserve value) this validator wants
 	// to set by Fee Voting.
 	ReserveBase int `json:"reserve_base,omitempty"`
