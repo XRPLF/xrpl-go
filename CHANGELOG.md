@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### xrpl/rpc, xrpl/websocket
 
-- Removed `ErrLastLedgerSequenceFieldMustBeAbsent` because inner `Batch` transactions may now include `LastLedgerSequence`, matching `xrpld`.
+- Removed `ErrLastLedgerSequenceFieldMustBeAbsent` because inner `Batch` transactions may now include `LastLedgerSequence`, matching `xrpld`. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#batch-transactions).
 
 #### xrpl/wallet
 
@@ -71,7 +71,6 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc, xrpl/websocket
 
 - Added `RequestContext`, a `Request` variant with caller cancellation and deadlines.
-- Added `AutofillOptions` and `Client.AutofillWithOptions` with `SignersCount` and `SponsorSignersCount` to include multisigned sponsor signature fees when autofilling standalone and `Batch` transactions.
 
 #### xrpl/wallet
 
@@ -145,7 +144,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/wallet
 
-- Fixed `SignMultiBatch` to accept the `Sponsor` of a co-signed inner transaction (carrying a `SponsorSignature` placeholder and differing from the outer `Batch` `Account`) as a batch signer, to compare batch signer accounts by decoded `AccountID` for classic and X-address equivalence, and to reject nil transactions, missing `TfInnerBatchTxn` flags, invalid inner sponsor fields, and tagged or zero-account `BatchAccount`/`MultisignAccount` values.
+- Fixed `SignMultiBatch` to accept the `Sponsor` of a co-signed inner transaction (carrying a `SponsorSignature` placeholder) as a batch signer, to compare batch signer accounts by decoded `AccountID` for classic and X-address equivalence, and to match `xrpld` by rejecting the outer `Batch` `Account` in all roles (`Account`, `Delegate`, `Counterparty`, and `Sponsor`), as well as nil transactions, missing or invalid outer `Account`, missing `TfInnerBatchTxn` flags, invalid inner sponsor fields, and tagged or zero-account `BatchAccount`/`MultisignAccount` values.
 
 #### xrpl/websocket
 

@@ -17,22 +17,6 @@ import (
 // extra multiplier of nine, so the combined factor is ten.
 const confidentialFeeMultiplier uint64 = 10
 
-// AutofillOptions configures optional signer counts for transaction autofill.
-// A nil *AutofillOptions and a zero-value AutofillOptions are equivalent.
-type AutofillOptions struct {
-	// SignersCount is the expected number of multisigners for the transaction.
-	// On a Batch transaction, this is the sum of outer Signers plus all
-	// BatchSigners signatures (1 per single-signed BatchSigner and each nested
-	// Signer in a multisigned BatchSigner, including co-signed inner sponsors).
-	// A single-signed transaction with no BatchSigners uses 0.
-	SignersCount uint64
-	// SponsorSignersCount is the expected number of signers for the
-	// transaction's own outer multisigned SponsorSignature.Signers. A
-	// single-signed or pre-funded sponsor adds no fee and uses 0; inner Batch
-	// sponsors authorize through BatchSigners and are counted in SignersCount.
-	SponsorSignersCount uint64
-}
-
 // FeeSettings carries the client fee configuration that autofill applies.
 type FeeSettings struct {
 	// Cushion multiplies the load-adjusted network fee so a transaction stays
@@ -51,7 +35,7 @@ func CalculateFee(
 	ctx context.Context,
 	request RequestResultFunc,
 	tx *transaction.FlatTransaction,
-	opts AutofillOptions,
+	nSigners uint64,
 	settings FeeSettings,
 ) (currency.Drops, error) {
 	maxFee, err := ParseFeeXRP(settings.MaxFeeXRP)
@@ -66,7 +50,7 @@ func CalculateFee(
 		return currency.Drops{}, err
 	}
 
-	totalFee, err := calculateFeeExact(ctx, request, tx, opts, netFee, maxFee)
+	totalFee, err := calculateFeeExact(ctx, request, tx, nSigners, netFee, maxFee)
 	if err != nil {
 		return currency.Drops{}, err
 	}
@@ -92,7 +76,7 @@ func calculateFeeExact(
 	ctx context.Context,
 	request RequestResultFunc,
 	tx *transaction.FlatTransaction,
-	opts AutofillOptions,
+	nSigners uint64,
 	netFee currency.Drops,
 	maxFee currency.Drops,
 ) (currency.Drops, error) {
@@ -135,10 +119,7 @@ func calculateFeeExact(
 		baseFeeFactor = 1 + counterPartySignersCount
 	}
 
-	totalFee := netFee.Mul(baseFeeFactor).
-		Add(netFee.Mul(opts.SignersCount)).
-		Add(netFee.Mul(opts.SponsorSignersCount)).
-		Add(extraFee)
+	totalFee := netFee.Mul(baseFeeFactor).Add(netFee.Mul(nSigners)).Add(extraFee)
 	if !isSpecialTxCost {
 		totalFee = totalFee.Min(maxFee)
 	}
@@ -231,7 +212,7 @@ func batchFees(
 		if innerTxFlat.TxType() == transaction.BatchTx {
 			return currency.Drops{}, types.ErrBatchNestedTransaction
 		}
-		innerFee, err := calculateFeeExact(ctx, request, &innerTxFlat, AutofillOptions{}, netFee, maxFee)
+		innerFee, err := calculateFeeExact(ctx, request, &innerTxFlat, 0, netFee, maxFee)
 		if err != nil {
 			return currency.Drops{}, err
 		}

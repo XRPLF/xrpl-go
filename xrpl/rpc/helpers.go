@@ -183,9 +183,9 @@ func (c *Client) feeSettings() clientinternal.FeeSettings {
 func (c *Client) calculateFeePerTransactionType(
 	ctx context.Context,
 	tx *transaction.FlatTransaction,
-	opts AutofillOptions,
+	nSigners uint64,
 ) error {
-	_, err := clientinternal.CalculateFee(ctx, c.requestResultFunc(), tx, opts, c.feeSettings())
+	_, err := clientinternal.CalculateFee(ctx, c.requestResultFunc(), tx, nSigners, c.feeSettings())
 	return err
 }
 
@@ -316,7 +316,7 @@ func (c *Client) getSignedTx(
 	if autofill {
 		// working is already a private deep copy, so the unexported worker is
 		// enough. The public Autofill wrapper would clone it a second time.
-		if err := c.autofill(ctx, &working, AutofillOptions{}); err != nil {
+		if err := c.autofill(ctx, &working, 0); err != nil {
 			return "", err
 		}
 	} else {

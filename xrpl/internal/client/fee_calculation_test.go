@@ -111,14 +111,13 @@ func TestCalculateFee(t *testing.T) {
 	const sixteenByteFulfillment = "00000000000000000000000000000000"
 
 	tests := []struct {
-		name           string
-		tx             transaction.FlatTransaction
-		nSigners       uint64
-		sponsorSigners uint64
-		cushion        float64
-		maxFeeXRP      string
-		ledger         feeLedger
-		expectedFee    string
+		name        string
+		tx          transaction.FlatTransaction
+		nSigners    uint64
+		cushion     float64
+		maxFeeXRP   string
+		ledger      feeLedger
+		expectedFee string
 	}{
 		{
 			name:        "ordinary transaction",
@@ -151,10 +150,10 @@ func TestCalculateFee(t *testing.T) {
 				"TransactionType": transaction.PaymentTx,
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
 			},
-			sponsorSigners: 3,
-			cushion:        1,
-			ledger:         feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
-			expectedFee:    "40",
+			nSigners:    3,
+			cushion:     1,
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
+			expectedFee: "40",
 		},
 		{
 			name: "account and sponsor multisigner counts sum together",
@@ -162,11 +161,10 @@ func TestCalculateFee(t *testing.T) {
 				"TransactionType": transaction.PaymentTx,
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
 			},
-			nSigners:       2,
-			sponsorSigners: 3,
-			cushion:        1,
-			ledger:         feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
-			expectedFee:    "60",
+			nSigners:    2 + 3,
+			cushion:     1,
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
+			expectedFee: "60",
 		},
 		{
 			name: "multisigned sponsor on a fractional network fee rounds once",
@@ -174,10 +172,10 @@ func TestCalculateFee(t *testing.T) {
 				"TransactionType": transaction.PaymentTx,
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
 			},
-			sponsorSigners: 2,
-			cushion:        1,
-			ledger:         feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1.24},
-			expectedFee:    "37",
+			nSigners:    2,
+			cushion:     1,
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1.24},
+			expectedFee: "37",
 		},
 		{
 			name: "maximum fee caps multisigned sponsor surcharge on ordinary transaction",
@@ -185,11 +183,11 @@ func TestCalculateFee(t *testing.T) {
 				"TransactionType": transaction.PaymentTx,
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
 			},
-			sponsorSigners: 3,
-			cushion:        1,
-			maxFeeXRP:      "0.000025",
-			ledger:         feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
-			expectedFee:    "25",
+			nSigners:    3,
+			cushion:     1,
+			maxFeeXRP:   "0.000025",
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
+			expectedFee: "25",
 		},
 		{
 			name: "AccountDelete adds multisigned sponsor fee above the maximum fee",
@@ -197,9 +195,8 @@ func TestCalculateFee(t *testing.T) {
 				"TransactionType": transaction.AccountDeleteTx,
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
 			},
-			nSigners:       1,
-			sponsorSigners: 2,
-			cushion:        1,
+			nSigners: 1 + 2,
+			cushion:  1,
 			ledger: feeLedger{
 				baseFeeXRP: new(0.00001),
 				loadFactor: 1,
@@ -217,11 +214,10 @@ func TestCalculateFee(t *testing.T) {
 					{"RawTransaction": map[string]any{"TransactionType": transaction.PaymentTx}},
 				},
 			},
-			nSigners:       1,
-			sponsorSigners: 2,
-			cushion:        1,
-			ledger:         feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
-			expectedFee:    "70",
+			nSigners:    1 + 2,
+			cushion:     1,
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
+			expectedFee: "70",
 		},
 		{
 			name: "Batch with co-signed inner reserve sponsor counts single BatchSigner signature",
@@ -444,10 +440,7 @@ func TestCalculateFee(t *testing.T) {
 				context.Background(),
 				test.ledger.requestFunc(t),
 				&test.tx,
-				AutofillOptions{
-					SignersCount:        test.nSigners,
-					SponsorSignersCount: test.sponsorSigners,
-				},
+				test.nSigners,
 				settings,
 			)
 			require.NoError(t, err)
@@ -475,7 +468,7 @@ func TestCalculateFeeBatch(t *testing.T) {
 	data := feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1}
 	settings := FeeSettings{Cushion: 1, MaxFeeXRP: defaultTestMaxFeeXRP}
 
-	_, err := CalculateFee(context.Background(), data.requestFunc(t), &tx, AutofillOptions{}, settings)
+	_, err := CalculateFee(context.Background(), data.requestFunc(t), &tx, 0, settings)
 	require.NoError(t, err)
 	// Two base fees for the Batch itself, plus the 100 and 10 drop inner fees.
 	require.Equal(t, "130", tx["Fee"])
@@ -509,7 +502,7 @@ func TestCalculateFeeBatchSumsInnerFeesExactly(t *testing.T) {
 	data := feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1.04}
 	settings := FeeSettings{Cushion: 1, MaxFeeXRP: defaultTestMaxFeeXRP}
 
-	_, err := CalculateFee(context.Background(), data.requestFunc(t), &tx, AutofillOptions{}, settings)
+	_, err := CalculateFee(context.Background(), data.requestFunc(t), &tx, 0, settings)
 	require.NoError(t, err)
 	// Ten base fees: two for the Batch itself and one per inner transaction.
 	require.Equal(t, "104", tx["Fee"])
@@ -569,7 +562,7 @@ func TestCalculateFeeRejectsIncompleteData(t *testing.T) {
 				MaxFeeXRP: cmp.Or(test.maxFeeXRP, defaultTestMaxFeeXRP),
 			}
 
-			_, err := CalculateFee(context.Background(), test.ledger.requestFunc(t), &test.tx, AutofillOptions{}, settings)
+			_, err := CalculateFee(context.Background(), test.ledger.requestFunc(t), &test.tx, 0, settings)
 			require.ErrorIs(t, err, test.expectedErr)
 		})
 	}
@@ -626,7 +619,7 @@ func TestCalculateFeePropagatesRequestFailures(t *testing.T) {
 			settings := FeeSettings{Cushion: 1, MaxFeeXRP: defaultTestMaxFeeXRP}
 			request := test.ledger.failingRequestFunc(t, test.failOn)
 
-			_, err := CalculateFee(context.Background(), request, &test.tx, AutofillOptions{}, settings)
+			_, err := CalculateFee(context.Background(), request, &test.tx, 0, settings)
 			require.ErrorIs(t, err, errRequest)
 		})
 	}
