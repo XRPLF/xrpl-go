@@ -929,6 +929,56 @@
       }
     ],
     [
+      "GasLimit",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": false,
+        "nth": 81,
+        "type": "UInt32"
+      }
+    ],
+    [
+      "BytecodeSizeLimit",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": false,
+        "nth": 82,
+        "type": "UInt32"
+      }
+    ],
+    [
+      "GasPrice",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": false,
+        "nth": 83,
+        "type": "UInt32"
+      }
+    ],
+    [
+      "Gas",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": false,
+        "nth": 84,
+        "type": "UInt32"
+      }
+    ],
+    [
+      "GasUsed",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": false,
+        "nth": 85,
+        "type": "UInt32"
+      }
+    ],
+    [
       "IndexNext",
       {
         "isSerialized": true,
@@ -1565,6 +1615,16 @@
         "isSigningField": true,
         "isVLEncoded": false,
         "nth": 41,
+        "type": "Hash256"
+      }
+    ],
+    [
+      "ProposalID",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": false,
+        "nth": 42,
         "type": "Hash256"
       }
     ],
@@ -2299,6 +2359,46 @@
       }
     ],
     [
+      "Bytecode",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": true,
+        "nth": 47,
+        "type": "Blob"
+      }
+    ],
+    [
+      "RecoveryKey",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": true,
+        "nth": 48,
+        "type": "Blob"
+      }
+    ],
+    [
+      "InitialIssuerEncryptionKey",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": true,
+        "nth": 49,
+        "type": "Blob"
+      }
+    ],
+    [
+      "IssuerMirrorEncryptionKey",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": true,
+        "nth": 50,
+        "type": "Blob"
+      }
+    ],
+    [
       "Account",
       {
         "isSerialized": true,
@@ -2549,6 +2649,16 @@
       }
     ],
     [
+      "SigningFor",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": true,
+        "nth": 32,
+        "type": "AccountID"
+      }
+    ],
+    [
       "Number",
       {
         "isSerialized": true,
@@ -2719,6 +2829,26 @@
       }
     ],
     [
+      "YieldUnrealized",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": false,
+        "nth": 18,
+        "type": "Number"
+      }
+    ],
+    [
+      "AssetsDeployed",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": false,
+        "nth": 19,
+        "type": "Number"
+      }
+    ],
+    [
       "LoanScale",
       {
         "isSerialized": true,
@@ -2735,6 +2865,16 @@
         "isSigningField": true,
         "isVLEncoded": false,
         "nth": 2,
+        "type": "Int32"
+      }
+    ],
+    [
+      "VMReturnCode",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": false,
+        "nth": 3,
         "type": "Int32"
       }
     ],
@@ -3035,6 +3175,16 @@
         "isSigningField": false,
         "isVLEncoded": false,
         "nth": 38,
+        "type": "STObject"
+      }
+    ],
+    [
+      "ProposedTransaction",
+      {
+        "isSerialized": true,
+        "isSigningField": true,
+        "isVLEncoded": false,
+        "nth": 39,
         "type": "STObject"
       }
     ],
@@ -3659,6 +3809,9 @@
       "lsfLoanImpaired": 131072,
       "lsfLoanOverpayment": 262144
     },
+    "LoanBroker": {
+      "lsfLoanBrokerPrivate": 65536
+    },
     "MPToken": {
       "lsfMPTAMM": 4,
       "lsfMPTAuthorized": 2,
@@ -4185,6 +4338,14 @@
         "optionality": 1
       },
       {
+        "name": "Bytecode",
+        "optionality": 1
+      },
+      {
+        "name": "Data",
+        "optionality": 1
+      },
+      {
         "name": "SourceTag",
         "optionality": 1
       },
@@ -4244,6 +4405,18 @@
       },
       {
         "name": "ReserveIncrementDrops",
+        "optionality": 1
+      },
+      {
+        "name": "GasLimit",
+        "optionality": 1
+      },
+      {
+        "name": "BytecodeSizeLimit",
+        "optionality": 1
+      },
+      {
+        "name": "GasPrice",
         "optionality": 1
       },
       {
@@ -4447,6 +4620,10 @@
       {
         "name": "CoverRateLiquidation",
         "optionality": 2
+      },
+      {
+        "name": "DomainID",
+        "optionality": 1
       }
     ],
     "MPToken": [
@@ -4499,7 +4676,23 @@
         "optionality": 1
       },
       {
+        "name": "IssuerKeyMirrorEpoch",
+        "optionality": 1
+      },
+      {
+        "name": "AuditorKeyMirrorEpoch",
+        "optionality": 1
+      },
+      {
+        "name": "IssuerMirrorEncryptionKey",
+        "optionality": 1
+      },
+      {
         "name": "HolderEncryptionKey",
+        "optionality": 1
+      },
+      {
+        "name": "RecoveryKey",
         "optionality": 1
       }
     ],
@@ -4574,6 +4767,10 @@
       },
       {
         "name": "AuditorKeyEpoch",
+        "optionality": 1
+      },
+      {
+        "name": "InitialIssuerEncryptionKey",
         "optionality": 1
       },
       {
@@ -4987,6 +5184,32 @@
         "optionality": 0
       }
     ],
+    "TransactionProposal": [
+      {
+        "name": "PreviousTxnID",
+        "optionality": 0
+      },
+      {
+        "name": "PreviousTxnLgrSeq",
+        "optionality": 0
+      },
+      {
+        "name": "Owner",
+        "optionality": 0
+      },
+      {
+        "name": "ProposedTransaction",
+        "optionality": 0
+      },
+      {
+        "name": "Expiration",
+        "optionality": 0
+      },
+      {
+        "name": "OwnerNode",
+        "optionality": 0
+      }
+    ],
     "Vault": [
       {
         "name": "PreviousTxnID",
@@ -5034,6 +5257,14 @@
       },
       {
         "name": "LossUnrealized",
+        "optionality": 2
+      },
+      {
+        "name": "YieldUnrealized",
+        "optionality": 2
+      },
+      {
+        "name": "AssetsDeployed",
         "optionality": 2
       },
       {
@@ -5182,6 +5413,7 @@
     "SignerList": 83,
     "Sponsorship": 144,
     "Ticket": 84,
+    "TransactionProposal": 145,
     "Vault": 132,
     "XChainOwnedClaimID": 113,
     "XChainOwnedCreateAccountClaimID": 116
@@ -5221,9 +5453,17 @@
       "tfOnlyOne": 131072,
       "tfUntilFailure": 262144
     },
+    "ConfidentialMPTHolderKeyUpdate": {
+      "tfCancelRecovery": 262144,
+      "tfHolderKeyRecovery": 131072,
+      "tfHolderKeyRotation": 65536
+    },
     "EnableAmendment": {
       "tfGotMajority": 65536,
       "tfLostMajority": 131072
+    },
+    "LoanBrokerSet": {
+      "tfLoanBrokerPrivate": 65536
     },
     "LoanManage": {
       "tfLoanDefault": 65536,
@@ -5659,9 +5899,53 @@
         "optionality": 0
       }
     ],
+    "ConfidentialMPTHolderKeyUpdate": [
+      {
+        "name": "MPTokenIssuanceID",
+        "optionality": 0
+      },
+      {
+        "name": "HolderEncryptionKey",
+        "optionality": 1
+      },
+      {
+        "name": "ConfidentialBalanceSpending",
+        "optionality": 1
+      },
+      {
+        "name": "ConfidentialBalanceInbox",
+        "optionality": 1
+      },
+      {
+        "name": "ZKProof",
+        "optionality": 1
+      }
+    ],
     "ConfidentialMPTMergeInbox": [
       {
         "name": "MPTokenIssuanceID",
+        "optionality": 0
+      }
+    ],
+    "ConfidentialMPTMirrorUpdate": [
+      {
+        "name": "MPTokenIssuanceID",
+        "optionality": 0
+      },
+      {
+        "name": "Holder",
+        "optionality": 1
+      },
+      {
+        "name": "IssuerEncryptedAmount",
+        "optionality": 1
+      },
+      {
+        "name": "AuditorEncryptedAmount",
+        "optionality": 1
+      },
+      {
+        "name": "ZKProof",
         "optionality": 0
       }
     ],
@@ -5822,6 +6106,10 @@
         "optionality": 0
       },
       {
+        "name": "DestinationTag",
+        "optionality": 1
+      },
+      {
         "name": "Amount",
         "optionality": 0
       },
@@ -5838,7 +6126,11 @@
         "optionality": 1
       },
       {
-        "name": "DestinationTag",
+        "name": "Bytecode",
+        "optionality": 1
+      },
+      {
+        "name": "Data",
         "optionality": 1
       }
     ],
@@ -5861,6 +6153,10 @@
       },
       {
         "name": "CredentialIDs",
+        "optionality": 1
+      },
+      {
+        "name": "Gas",
         "optionality": 1
       }
     ],
@@ -5953,6 +6249,10 @@
       },
       {
         "name": "CoverRateLiquidation",
+        "optionality": 1
+      },
+      {
+        "name": "DomainID",
         "optionality": 1
       }
     ],
@@ -6432,6 +6732,18 @@
       {
         "name": "ReserveIncrementDrops",
         "optionality": 1
+      },
+      {
+        "name": "GasLimit",
+        "optionality": 1
+      },
+      {
+        "name": "BytecodeSizeLimit",
+        "optionality": 1
+      },
+      {
+        "name": "GasPrice",
+        "optionality": 1
       }
     ],
     "SetRegularKey": [
@@ -6485,6 +6797,22 @@
     "TicketCreate": [
       {
         "name": "TicketCount",
+        "optionality": 0
+      }
+    ],
+    "TransactionProposalCancel": [
+      {
+        "name": "ProposalID",
+        "optionality": 0
+      }
+    ],
+    "TransactionProposalCreate": [
+      {
+        "name": "ProposedTransaction",
+        "optionality": 0
+      },
+      {
+        "name": "Expiration",
         "optionality": 0
       }
     ],
@@ -6914,6 +7242,7 @@
     "tecARRAY_TOO_LARGE": 191,
     "tecBAD_CREDENTIALS": 193,
     "tecBAD_PROOF": 199,
+    "tecBYTECODE_REJECTED": 202,
     "tecCANT_ACCEPT_OWN_NFTOKEN_OFFER": 158,
     "tecCLAIM": 100,
     "tecCRYPTOCONDITION_ERROR": 146,
@@ -6957,6 +7286,7 @@
     "tecNO_SUITABLE_NFTOKEN_PAGE": 155,
     "tecNO_TARGET": 138,
     "tecOBJECT_NOT_FOUND": 160,
+    "tecOUT_OF_GAS": 201,
     "tecOVERSIZE": 145,
     "tecOWNERS": 132,
     "tecPATH_DRY": 128,
@@ -6996,7 +7326,9 @@
     "tefBAD_PATH_COUNT": -176,
     "tefBAD_QUORUM": -185,
     "tefBAD_SIGNATURE": -186,
+    "tefBYTECODE_NOT_INCLUDED": -174,
     "tefCREATED": -194,
+    "tefEXCEEDS_LIMIT": -172,
     "tefEXCEPTION": -193,
     "tefFAILURE": -199,
     "tefINTERNAL": -192,
@@ -7007,9 +7339,11 @@
     "tefNFTOKEN_IS_NOT_TRANSFERABLE": -179,
     "tefNOT_MULTI_SIGNING": -184,
     "tefNO_AUTH_REQUIRED": -191,
+    "tefNO_BYTECODE": -175,
     "tefNO_DST_PARTIAL": -177,
     "tefNO_TICKET": -180,
     "tefPAST_SEQ": -190,
+    "tefTEMP_DISABLED": -173,
     "tefTOO_BIG": -181,
     "tefWRONG_PRIOR": -189,
     "telBAD_DOMAIN": -398,
@@ -7066,6 +7400,7 @@
     "temEMPTY_DID": -254,
     "temINVALID": -277,
     "temINVALID_ACCOUNT_ID": -268,
+    "temINVALID_BYTECODE": -247,
     "temINVALID_COUNT": -266,
     "temINVALID_FLAG": -276,
     "temINVALID_INNER_BATCH": -250,
@@ -7098,6 +7433,7 @@
     "terPRE_TICKET": -88,
     "terQUEUED": -89,
     "terRETRY": -99,
+    "terTICKET_RESERVED": -82,
     "tesSUCCESS": 0
   },
   "TRANSACTION_TYPES": {
@@ -7118,7 +7454,9 @@
     "ConfidentialMPTClawback": 89,
     "ConfidentialMPTConvert": 85,
     "ConfidentialMPTConvertBack": 87,
+    "ConfidentialMPTHolderKeyUpdate": 93,
     "ConfidentialMPTMergeInbox": 86,
+    "ConfidentialMPTMirrorUpdate": 92,
     "ConfidentialMPTSend": 88,
     "CredentialAccept": 59,
     "CredentialCreate": 58,
@@ -7168,6 +7506,8 @@
     "SponsorshipSet": 91,
     "SponsorshipTransfer": 90,
     "TicketCreate": 10,
+    "TransactionProposalCancel": 94,
+    "TransactionProposalCreate": 95,
     "TrustSet": 20,
     "UNLModify": 102,
     "VaultClawback": 70,
@@ -7218,5 +7558,5 @@
     "Vector256": 19,
     "XChainBridge": 25
   },
-  "hash": "0F89957938A9185335A2ACD799EDDF3965F349E2E482A0CDD97094A1E4DB9FE7"
+  "hash": "E4538EC5BCAC8A5811C7DB7311A426E108C6545E7481652DE8F2A8FDC7425191"
 }

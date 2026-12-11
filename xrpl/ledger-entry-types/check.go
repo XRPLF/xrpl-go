@@ -24,7 +24,7 @@ type Check struct {
 	Destination types.Address
 	// A hint indicating which page of the destination's owner directory links to this object,
 	// in case the directory consists of multiple pages.
-	DestinationNode string `json:",omitempty"`
+	DestinationNode string
 	// An arbitrary tag to further specify the destination for this Check,
 	// such as a hosted recipient at the destination address.
 	DestinationTag uint32 `json:",omitempty"`
