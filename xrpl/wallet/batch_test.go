@@ -394,6 +394,33 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 			wantErr: ErrAddressHasTag,
 		},
 		{
+			name:   "zero-account BatchAccount is rejected",
+			wallet: innerAccountWallet,
+			opts: &SignMultiBatchOptions{
+				BatchAccount: wallettypes.NewBatchAccount("rrrrrrrrrrrrrrrrrrrrrhoLvTp"),
+			},
+			setupInner: func(inner map[string]any) {
+				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
+				inner["SponsorFlags"] = types.SpfSponsorReserve
+				inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
+			},
+			wantErr: transaction.ErrSignerAccountZero,
+		},
+		{
+			name:   "zero-account MultisignAccount is rejected",
+			wallet: innerAccountWallet,
+			opts: &SignMultiBatchOptions{
+				BatchAccount:     wallettypes.NewBatchAccount(sponsorWallet.ClassicAddress.String()),
+				MultisignAccount: "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+			},
+			setupInner: func(inner map[string]any) {
+				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
+				inner["SponsorFlags"] = types.SpfSponsorReserve
+				inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
+			},
+			wantErr: transaction.ErrSignerAccountZero,
+		},
+		{
 			name:   "pre-funded sponsor without SponsorSignature is rejected",
 			wallet: sponsorWallet,
 			setupInner: func(inner map[string]any) {
@@ -534,13 +561,57 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 		})
 	}
 
-	t.Run("untagged X-address BatchAccount combines cleanly via CombineBatchSigners", func(t *testing.T) {
+	t.Run("nil transaction returns ErrNilTransaction", func(t *testing.T) {
+		require.ErrorIs(t, SignMultiBatch(sponsorWallet, nil, nil), ErrNilTransaction)
+		var nilTx transaction.FlatTransaction
+		require.ErrorIs(t, SignMultiBatch(sponsorWallet, &nilTx, nil), ErrNilTransaction)
+	})
+
+	t.Run("missing or invalid outer Account fails before sponsor matching", func(t *testing.T) {
 		inner := baseInner()
 		inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
 		inner["SponsorFlags"] = types.SpfSponsorReserve
 		inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
+		tx := baseBatch(inner)
+		delete(tx, "Account")
 
+		err := SignMultiBatch(sponsorWallet, &tx, nil)
+		require.ErrorIs(t, err, wallettypes.ErrAccountFieldIsNotAString)
+
+		tx["Account"] = "not-an-address"
+		err = SignMultiBatch(sponsorWallet, &tx, nil)
+		require.ErrorContains(t, err, "outer account:")
+	})
+
+	t.Run("errors wrap failing field and raw transaction index", func(t *testing.T) {
+		tx := baseBatch(baseInner())
+		err := SignMultiBatch(innerAccountWallet, &tx, &SignMultiBatchOptions{
+			BatchAccount: wallettypes.NewBatchAccount(sponsorTaggedXAddr),
+		})
+		require.ErrorIs(t, err, ErrAddressHasTag)
+		require.ErrorContains(t, err, "batch account:")
+
+		err = SignMultiBatch(innerAccountWallet, &tx, &SignMultiBatchOptions{
+			BatchAccount:     wallettypes.NewBatchAccount(innerAccountWallet.ClassicAddress.String()),
+			MultisignAccount: sponsorTaggedXAddr,
+		})
+		require.ErrorIs(t, err, ErrAddressHasTag)
+		require.ErrorContains(t, err, "multisign account:")
+
+		innerMissingFlag := baseInner()
+		delete(innerMissingFlag, "Flags")
+		txMissingFlag := baseBatch(innerMissingFlag)
+		err = SignMultiBatch(innerAccountWallet, &txMissingFlag, nil)
+		require.ErrorIs(t, err, types.ErrBatchMissingInnerFlag)
+		require.ErrorContains(t, err, "raw transaction 0:")
+	})
+
+	t.Run("untagged X-address BatchAccount combines cleanly via CombineBatchSigners", func(t *testing.T) {
 		newBatch := func() *transaction.Batch {
+			inner := baseInner()
+			inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
+			inner["SponsorFlags"] = types.SpfSponsorReserve
+			inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
 			return &transaction.Batch{
 				BaseTx: transaction.BaseTx{
 					Account:         outerWallet.ClassicAddress,

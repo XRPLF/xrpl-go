@@ -40,7 +40,7 @@ func validateRawTransaction(rawTx map[string]any) (bool, error) {
 	}
 
 	// Check for the TfInnerBatchTxn flag in the inner transactions
-	if flags, ok := rawTx["Flags"].(uint32); !ok || !flag.Contains(flags, TfInnerBatchTxn) {
+	if flags, ok := typecheck.ToUint32(rawTx["Flags"]); !ok || !flag.Contains(flags, TfInnerBatchTxn) {
 		return false, ErrBatchMissingInnerFlag
 	}
 

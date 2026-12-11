@@ -2,6 +2,7 @@ package wallet
 
 import (
 	"encoding/hex"
+	"fmt"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
@@ -28,6 +29,10 @@ type SignMultiBatchOptions struct {
 // It takes a wallet, a batch transaction, and a set of options.
 // It returns an error if the transaction is invalid.
 func SignMultiBatch(wallet Wallet, tx *transaction.FlatTransaction, opts *SignMultiBatchOptions) error {
+	if tx == nil || *tx == nil {
+		return ErrNilTransaction
+	}
+
 	batchAccount := wallet.ClassicAddress.String()
 	var multisignAddress string
 
@@ -43,22 +48,16 @@ func SignMultiBatch(wallet Wallet, tx *transaction.FlatTransaction, opts *SignMu
 		}
 	}
 
-	decodedBatchAccount, err := addresscodec.DecodeAddress(batchAccount)
+	decodedBatchAccount, err := sponsorSignerAddress(batchAccount)
 	if err != nil {
-		return err
-	}
-	if decodedBatchAccount.HasTag {
-		return ErrAddressHasTag
+		return fmt.Errorf("batch account: %w", err)
 	}
 	batchAccount = decodedBatchAccount.Classic
 
 	if multisignAddress != "" {
-		decodedMultisign, err := addresscodec.DecodeAddress(multisignAddress)
-		if err != nil {
-			return err
-		}
-		if decodedMultisign.HasTag {
-			return ErrAddressHasTag
+		decodedMultisign, multisignErr := sponsorSignerAddress(multisignAddress)
+		if multisignErr != nil {
+			return fmt.Errorf("multisign account: %w", multisignErr)
 		}
 		multisignAddress = decodedMultisign.Classic
 	}
@@ -70,44 +69,71 @@ func SignMultiBatch(wallet Wallet, tx *transaction.FlatTransaction, opts *SignMu
 	// SponsorSignature and needs no BatchSigners entry; the outer account signs
 	// the Batch itself and is rejected by rippled with temBAD_SIGNER if included
 	// in BatchSigners.
-	outerAccount, _ := typecheck.ToString((*tx)["Account"])
+	outerAccount, ok := typecheck.ToString((*tx)["Account"])
+	if !ok || outerAccount == "" {
+		return wallettypes.ErrAccountFieldIsNotAString
+	}
+	decodedOuterAccount, err := addresscodec.DecodeAddress(outerAccount)
+	if err != nil {
+		return fmt.Errorf("outer account: %w", err)
+	}
+
 	batchAccountExists := false
 	rawTxs, ok := (*tx)["RawTransactions"].([]map[string]any)
 	if !ok {
 		return wallettypes.ErrRawTransactionsFieldIsNotAnArray
 	}
-	for _, rawTx := range rawTxs {
-		innerRawTx, ok := rawTx["RawTransaction"].(map[string]any)
-		if !ok {
-			return wallettypes.ErrRawTransactionFieldIsNotAnObject
+	for i, rawTx := range rawTxs {
+		innerRawTx, innerOK := rawTx["RawTransaction"].(map[string]any)
+		if !innerOK {
+			return fmt.Errorf("raw transaction %d: %w", i, wallettypes.ErrRawTransactionFieldIsNotAnObject)
 		}
 
-		flags, ok := typecheck.ToUint32(innerRawTx["Flags"])
-		if !ok || !flag.Contains(flags, types.TfInnerBatchTxn) {
-			return types.ErrBatchMissingInnerFlag
+		flags, flagsOK := typecheck.ToUint32(innerRawTx["Flags"])
+		if !flagsOK || !flag.Contains(flags, types.TfInnerBatchTxn) {
+			return fmt.Errorf("raw transaction %d: %w", i, types.ErrBatchMissingInnerFlag)
 		}
 
-		sponsorSig, err := transaction.InspectSponsorFields(innerRawTx)
-		if err != nil {
-			return err
+		sponsorSig, sponsorErr := transaction.InspectSponsorFields(innerRawTx)
+		if sponsorErr != nil {
+			return fmt.Errorf("raw transaction %d: %w", i, sponsorErr)
 		}
 
-		authorizer, ok := typecheck.ToString(innerRawTx["Account"])
-		if !ok {
-			return ErrBatchAccountNotFound
+		authorizer, authorizerOK := typecheck.ToString(innerRawTx["Account"])
+		if !authorizerOK {
+			return fmt.Errorf("raw transaction %d: %w", i, ErrBatchAccountNotFound)
 		}
-		if delegate, ok := typecheck.ToString(innerRawTx["Delegate"]); ok {
+		if delegate, delegateOK := typecheck.ToString(innerRawTx["Delegate"]); delegateOK {
 			authorizer = delegate
 		}
-		counterparty, _ := typecheck.ToString(innerRawTx["Counterparty"])
-		if sameAccount(authorizer, batchAccount) || sameAccount(counterparty, batchAccount) {
+		decodedAuthorizer, authorizerErr := addresscodec.DecodeAddress(authorizer)
+		if authorizerErr != nil {
+			return fmt.Errorf("raw transaction %d: %w", i, authorizerErr)
+		}
+		if decodedAuthorizer.AccountID == decodedBatchAccount.AccountID {
 			batchAccountExists = true
 			continue
 		}
 
+		if counterparty, counterpartyOK := typecheck.ToString(innerRawTx["Counterparty"]); counterpartyOK && counterparty != "" {
+			decodedCounterparty, counterpartyErr := addresscodec.DecodeAddress(counterparty)
+			if counterpartyErr != nil {
+				return fmt.Errorf("raw transaction %d: %w", i, counterpartyErr)
+			}
+			if decodedCounterparty.AccountID == decodedBatchAccount.AccountID {
+				batchAccountExists = true
+				continue
+			}
+		}
+
 		if sponsorSig != nil {
 			sponsor, _ := typecheck.ToString(innerRawTx["Sponsor"])
-			if !sameAccount(sponsor, outerAccount) && sameAccount(sponsor, batchAccount) {
+			decodedSponsor, sponsorDecodeErr := addresscodec.DecodeAddress(sponsor)
+			if sponsorDecodeErr != nil {
+				return fmt.Errorf("raw transaction %d: %w", i, sponsorDecodeErr)
+			}
+			if decodedSponsor.AccountID != decodedOuterAccount.AccountID &&
+				decodedSponsor.AccountID == decodedBatchAccount.AccountID {
 				batchAccountExists = true
 			}
 		}
@@ -231,18 +257,4 @@ func CombineBatchSigners(transactions []transaction.Batch) (string, error) {
 	tx.BatchSigners = uniqueSigners
 
 	return binarycodec.Encode(tx.Flatten())
-}
-
-// sameAccount reports whether two XRPL addresses (classic or X-address) name
-// the same 20-byte AccountID.
-func sameAccount(a, b string) bool {
-	if a == "" || b == "" {
-		return false
-	}
-	decodedA, errA := addresscodec.DecodeAddress(a)
-	decodedB, errB := addresscodec.DecodeAddress(b)
-	if errA != nil || errB != nil {
-		return false
-	}
-	return decodedA.AccountID == decodedB.AccountID
 }

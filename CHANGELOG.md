@@ -145,7 +145,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/wallet
 
-- Fixed `SignMultiBatch` to accept the `Sponsor` of a co-signed inner transaction (carrying a `SponsorSignature` placeholder and differing from the outer `Batch` `Account`) as a batch signer, and to compare batch signer accounts by decoded `AccountID` for classic and X-address equivalence.
+- Fixed `SignMultiBatch` to accept the `Sponsor` of a co-signed inner transaction (carrying a `SponsorSignature` placeholder and differing from the outer `Batch` `Account`) as a batch signer, to compare batch signer accounts by decoded `AccountID` for classic and X-address equivalence, and to reject nil transactions, missing `TfInnerBatchTxn` flags, invalid inner sponsor fields, and tagged or zero-account `BatchAccount`/`MultisignAccount` values.
 
 #### xrpl/websocket
 

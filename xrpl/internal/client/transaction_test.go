@@ -266,6 +266,7 @@ func TestAutofillBatchRawTransactions_LastLedgerSequence(t *testing.T) {
 			err := AutofillBatchRawTransactions(tx, fetchSeq)
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
+				require.ErrorContains(t, err, "raw transaction 0 LastLedgerSequence:")
 				return
 			}
 			require.NoError(t, err)
