@@ -23,6 +23,12 @@ If your application also uses a library that still imports `github.com/Peersyst/
 
 ## Review runtime behavior
 
+### Wallet constructors and signing signatures
+
+- **`wallet.FromMnemonic` signature and return value**: `FromMnemonic` now accepts `(mnemonic string, opts *MnemonicOptions)` and returns `(Wallet, error)` by value, matching `New`, `FromSeed`, `FromSecret`, `FromEntropy`, `FromSecretNumbers`, and `FromSecretNumberBlocks`. `FromMnemonicLegacy` also returns `(Wallet, error)`. Pass `nil` as the second argument for the default BIP32 path (`m/44'/144'/0'/0/0`), and pass `&w` to functions or structs that expect `*wallet.Wallet` (such as `FundWallet` or `SubmitOptions.Wallet`).
+- **`Wallet.Sign` and `Wallet.Multisign` parameter type**: both methods now take `transaction.FlatTransaction` (matching `Wallet.MultisignAs` and `SignAsSponsor`). Callers passing a `map[string]any` or `transaction.FlatTransaction` directly do not need changes; update any custom interface or function type that explicitly referenced `func(map[string]any) (string, string, error)`.
+- **Strict `MasterAddress` validation**: `FromSeed`, `FromEntropy`, `FromMnemonic`, `FromSecretNumbers`, and `FromSecretNumberBlocks` now validate `MasterAddress` with `addresscodec.DecodeAddress`. Invalid addresses return `wallet.ErrInvalidMasterAddress` (wrapping `addresscodec.ErrInvalidAddressFormat`), tagged X-addresses return `wallet.ErrAddressHasTag`, and `ACCOUNT_ZERO` returns `wallet.ErrMasterAddressZero` (wrapping `wallet.ErrInvalidMasterAddress` and `transaction.ErrZeroAccountID`).
+
 ### Wallet mnemonics
 
 If your original mnemonic has one space between each word and no surrounding whitespace, and any of those spaces are non-ASCII spaces that Unicode NFKD maps to ASCII spaces, such as non-breaking spaces, `wallet.FromMnemonic` now derives the address of the same words separated by single ASCII spaces, not the original address. It returns no error. Compare the derived address with your funded address before you use the wallet.
@@ -33,7 +39,7 @@ To check whether you are affected, compare your funded address with the address 
 
 ```go
 cleaned := strings.Join(strings.Fields(originalMnemonic), " ")
-cleanedWallet, err := wallet.FromMnemonic(cleaned)
+cleanedWallet, err := wallet.FromMnemonic(cleaned, nil)
 if err != nil {
 	return err
 }
