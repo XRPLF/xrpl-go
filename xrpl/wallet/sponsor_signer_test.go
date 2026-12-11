@@ -311,6 +311,8 @@ func TestSignAsSponsorPreservesCounterparty(t *testing.T) {
 	tx["TransactionType"] = "LoanSet"
 	delete(tx, "Destination")
 	delete(tx, "Amount")
+	delete(tx, "SigningPubKey")
+	delete(tx, "TxnSignature")
 	blob, _, err := account.Sign(tx)
 	require.NoError(t, err)
 
