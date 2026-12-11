@@ -302,7 +302,7 @@ func IsDomainID(id string) bool {
 // IsNonZeroDomainID reports whether id is exactly 64 hexadecimal characters
 // other than zero. It does not check ledger existence or permissions.
 func IsNonZeroDomainID(id string) bool {
-	return IsDomainID(id) && strings.TrimLeft(id, "0") != ""
+	return isNonZeroHex256(id)
 }
 
 // IsLedgerEntryID checks if the input is a valid ledger entry id.
@@ -314,6 +314,11 @@ func IsLedgerEntryID(input string) bool {
 // IsHex256 checks if the input is a 256-bit value encoded as hexadecimal.
 func IsHex256(input string) bool {
 	return isValidFixedHexBlob(input, Hex256Length)
+}
+
+// isNonZeroHex256 reports whether input is a non-zero 64-character hexadecimal string.
+func isNonZeroHex256(input string) bool {
+	return IsHex256(input) && strings.TrimLeft(input, "0") != ""
 }
 
 // IsMPTIssuanceID checks if the given hex string is a valid 24-byte MPT issuance ID (48 hex chars).

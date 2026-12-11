@@ -2,6 +2,7 @@ package transaction
 
 import (
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -65,10 +66,12 @@ type PaymentChannelClaim struct {
 	// For details see https://xrpl.org/docs/references/protocol/transactions/types/payment#credential-ids
 	CredentialIDs types.CredentialIDs `json:",omitempty"`
 	// (Optional) Total amount of XRP, in drops, delivered by this channel after processing this claim. Required to deliver XRP.
-	// Must be more than the total amount delivered by the channel so far, but not greater than the Amount of the signed claim. Must be provided except when closing the channel.
+	// Required when Signature is present. It must exceed the balance already delivered and cannot exceed Amount when Amount is present.
+	// A zero value is omitted.
 	Balance types.XRPCurrencyAmount `json:",omitempty"`
 	// (Optional) The amount of XRP, in drops, authorized by the Signature. This must match the amount in the signed message.
-	// This is the cumulative amount of XRP that can be dispensed by the channel, including XRP previously redeemed. Must be provided except when closing the channel.
+	// This is the cumulative amount of XRP that can be dispensed by the channel, including XRP previously redeemed.
+	// If Amount is omitted, the signature authorizes Balance. A zero value is omitted.
 	Amount types.XRPCurrencyAmount `json:",omitempty"`
 	// (Optional) The signature of this claim, as hexadecimal. The signed message contains the channel ID and the amount of the claim.
 	// Required unless the sender of the transaction is the source address of the channel.
@@ -137,23 +140,48 @@ func (p *PaymentChannelClaim) SetCloseFlag() {
 	p.Flags |= TfClose
 }
 
-// Validate validates the PaymentChannelFund fields.
+// Validate validates the PaymentChannelClaim fields.
 func (p *PaymentChannelClaim) Validate() (bool, error) {
 	ok, err := p.BaseTx.Validate()
 	if err != nil || !ok {
 		return false, err
 	}
 
-	if p.Channel == "" {
+	if !isNonZeroHex256(p.Channel.String()) {
 		return false, ErrInvalidChannel
+	}
+
+	if !flag.ContainsOnly(p.Flags, types.TfUniversal|TfRenew|TfClose) {
+		return false, ErrInvalidFlags
+	}
+
+	if flag.Contains(p.Flags, TfClose|TfRenew) {
+		return false, ErrPaymentChannelClaimConflictingFlags
+	}
+
+	if !p.Balance.IsValid() {
+		return false, ErrPaymentChannelClaimInvalidBalance
+	}
+	if !p.Amount.IsValid() {
+		return false, ErrPaymentChannelClaimInvalidAmount
+	}
+	if !p.Amount.IsZero() && p.Balance > p.Amount {
+		return false, ErrPaymentChannelClaimBalanceExceedsAmount
 	}
 
 	if p.Signature != "" && !typecheck.IsHex(p.Signature) {
 		return false, ErrInvalidSignature
 	}
-
 	if p.PublicKey != "" && !typecheck.IsHex(p.PublicKey) {
 		return false, ErrInvalidHexPublicKey
+	}
+	if p.Signature != "" {
+		if p.Balance.IsZero() {
+			return false, ErrPaymentChannelClaimSignatureRequiresBalance
+		}
+		if p.PublicKey == "" {
+			return false, ErrPaymentChannelClaimSignatureRequiresPublicKey
+		}
 	}
 
 	if p.CredentialIDs != nil && !p.CredentialIDs.IsValid() {
