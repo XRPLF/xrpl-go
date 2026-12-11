@@ -5,6 +5,8 @@ import "errors"
 var (
 	// ErrInvalidKey is returned when a key is not valid hex or has an unexpected byte length.
 	ErrInvalidKey = errors.New("elgamal: invalid key")
+	// ErrInvalidSeed is returned when a seed is not a valid XRPL family seed.
+	ErrInvalidSeed = errors.New("elgamal: invalid seed")
 	// ErrInvalidCiphertext is returned when a ciphertext is not valid hex or has an unexpected byte length.
 	ErrInvalidCiphertext = errors.New("elgamal: invalid ciphertext")
 	// ErrInvalidAddress is returned when an account is not a valid classic or X-address.

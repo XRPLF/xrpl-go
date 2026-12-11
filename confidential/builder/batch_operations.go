@@ -391,14 +391,14 @@ func (op TransactionOp) batchStep() (batchStep, error) {
 	if !ok {
 		return batchStep{}, ErrMissingAccount
 	}
-	for _, field := range []string{"LastLedgerSequence", "TxnSignature", "Signers"} {
+	for _, field := range []string{"TxnSignature", "Signers"} {
 		if _, present := flat[field]; present {
 			return batchStep{}, fmt.Errorf("%w: %s is not allowed on a Batch inner", ErrBatchInnerNotSupported, field)
 		}
 	}
 	// A Flatten built from decoded JSON carries numbers as float64, so every UInt32 the
-	// assembler reads is normalized to uint32 rather than silently read as absent.
-	for _, field := range []string{"Sequence", "TicketSequence", "TicketCount", "Flags"} {
+	// assembler reads or passes through is normalized to uint32 rather than silently read as absent.
+	for _, field := range []string{"Sequence", "TicketSequence", "TicketCount", "Flags", "LastLedgerSequence"} {
 		value, present := flat[field]
 		if !present {
 			continue

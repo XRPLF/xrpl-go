@@ -7,9 +7,11 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math"
+	"strings"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/confidential/mptcrypto"
+	xrplcrypto "github.com/XRPLF/xrpl-go/pkg/crypto"
 	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 	"github.com/XRPLF/xrpl-go/pkg/mptsizes"
 )
@@ -46,6 +48,40 @@ func GenerateKeypair() (Keypair, error) {
 	return Keypair{
 		PrivKeyHex: hex.EncodeToString(priv[:]),
 		PubKeyHex:  hex.EncodeToString(pub[:]),
+	}, nil
+}
+
+// DeriveKeypair deterministically derives a secp256k1 ElGamal keypair from an XRPL family seed,
+// allowing confidential balances to be recovered from a backed-up secret. Any valid family seed
+// is accepted; secp256k1 derivation is forced even for Ed25519 seeds, matching xrpl.js.
+//
+// Prefer a dedicated seed separate from the account's signing seed: for a secp256k1 signing
+// seed at account index 0, reusing the same seed derives the same scalar and shares the trust
+// boundary between transaction signing and confidential decryption and proof generation. Keep
+// signing and encryption seeds separate for Ed25519 accounts as well.
+//
+// Unlike GenerateKeypair, DeriveKeypair runs in pure Go and does not require CGo.
+func DeriveKeypair(seed string) (Keypair, error) {
+	seedBytes, _, err := addresscodec.DecodeSeed(seed)
+	if err != nil {
+		return Keypair{}, fmt.Errorf("%w: %w", ErrInvalidSeed, err)
+	}
+
+	privKeyHex, pubKeyHex, err := xrplcrypto.SECP256K1().DeriveKeypair(seedBytes, false)
+	if err != nil {
+		return Keypair{}, fmt.Errorf("%w: %w", ErrInvalidKey, err)
+	}
+
+	// SECP256K1().DeriveKeypair prefixes the 32-byte scalar with a leading "00" byte;
+	// ElGamal operations expect the bare 32-byte scalar.
+	barePrivKeyHex, ok := strings.CutPrefix(privKeyHex, "00")
+	if !ok || len(barePrivKeyHex) != mptsizes.PrivKeySize*2 {
+		return Keypair{}, fmt.Errorf("%w: unexpected derived private key format", ErrInvalidKey)
+	}
+
+	return Keypair{
+		PrivKeyHex: barePrivKeyHex,
+		PubKeyHex:  pubKeyHex,
 	}, nil
 }
 
