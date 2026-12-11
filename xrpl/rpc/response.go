@@ -2,6 +2,7 @@ package rpc
 
 import (
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
 
@@ -13,12 +14,8 @@ type Response struct {
 	Forwarded bool                  `json:"forwarded,omitempty"`
 }
 
-// XRPLResponseWarning represents a warning returned by the XRPL server.
-type XRPLResponseWarning struct {
-	ID      int    `json:"id"`
-	Message string `json:"message"`
-	Details any    `json:"details,omitempty"`
-}
+// XRPLResponseWarning aliases common.ResponseWarning for warnings returned by the XRPL server.
+type XRPLResponseWarning = common.ResponseWarning
 
 // AnyJSON is an alias for transaction.FlatTransaction used for generic JSON result data.
 type AnyJSON transaction.FlatTransaction

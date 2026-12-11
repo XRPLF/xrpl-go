@@ -8,15 +8,12 @@ import (
 	"strings"
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
 )
 
-// ResponseWarning represents a warning returned in a WebSocket response.
-type ResponseWarning struct {
-	ID      int    `json:"id"`
-	Message string `json:"message"`
-	Details any    `json:"details,omitempty"`
-}
+// ResponseWarning aliases common.ResponseWarning for warnings returned in a WebSocket response.
+type ResponseWarning = common.ResponseWarning
 
 // ErrorWebsocketClientXrplResponse represents an error returned by the XRPL WebSocket client.
 type ErrorWebsocketClientXrplResponse struct {
@@ -103,11 +100,9 @@ func (r *ClientResponse) UnmarshalJSON(data []byte) error {
 			var m map[string]any
 			if err := json.Unmarshal(objBytes, &m); err == nil {
 				res.Value = m
-				if _, hasID := m["id"]; hasID {
-					if id, ok := extractEmbeddedRequestIDFromObject(objBytes); ok {
-						res.embeddedRequestID = id
-					}
-				}
+			}
+			if id, ok := extractEmbeddedRequestIDFromObject(objBytes); ok {
+				res.embeddedRequestID = id
 			}
 		}
 	}

@@ -3,6 +3,7 @@ package websocket
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -30,12 +31,20 @@ func TestClientResponse_UnmarshalAndCheckError(t *testing.T) {
 		wantHasEmbedded bool
 	}{
 		{
-			name:            "rippled-exact jsonInvalid frame with JSON string value",
+			name:            "type error envelope without status/code/message correlates JSON string value",
 			raw:             `{"type":"error","error":"jsonInvalid","value":"{\"id\":7,\"command\":\"submit\"}"}`,
 			wantErrType:     "jsonInvalid",
 			wantErrText:     "jsonInvalid",
 			wantRequestKey:  "command",
 			wantRequestVal:  "submit",
+			wantEmbeddedID:  7,
+			wantHasEmbedded: true,
+		},
+		{
+			name:            "type error correlates embedded id even when another field overflows float64",
+			raw:             `{"type":"error","error":"jsonInvalid","value":"{\"id\":7,\"amount\":1e400}"}`,
+			wantErrType:     "jsonInvalid",
+			wantErrText:     "jsonInvalid",
 			wantEmbeddedID:  7,
 			wantHasEmbedded: true,
 		},
@@ -70,7 +79,7 @@ func TestClientResponse_UnmarshalAndCheckError(t *testing.T) {
 			wantHasEmbedded: true,
 		},
 		{
-			name:            "type error with non-JSON string value does not fail unmarshal",
+			name:            "rippled-exact jsonInvalid frame with malformed string value does not fail unmarshal",
 			raw:             `{"type":"error","error":"jsonInvalid","value":"not valid json"}`,
 			wantErrType:     "jsonInvalid",
 			wantErrText:     "jsonInvalid",
@@ -745,27 +754,29 @@ func TestClient_ConnectFailsImmediatelyOnHandshakeErrorFrames(t *testing.T) {
 func TestClient_DiscoverNetworkIdentityStopsWhenContextCanceledAmidStreamFrames(t *testing.T) {
 	client := NewClient(NewClientConfig().WithTimeout(5 * time.Second))
 	socket := newFakeWebsocketConnection()
-	socket.readResults = make(chan fakeReadResult, 3)
+	socket.readRelease = make(chan struct{})
+	socket.readResults = make(chan fakeReadResult, 2)
+	socket.readResults <- fakeReadResult{message: []byte(`{"type":"path_find","id":"pf-1","full_reply":false}`)}
+	socket.readResults <- fakeReadResult{err: errors.New("read continued after context cancellation")}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// Queue two stream frames; cancel ctx after the first frame is sent so
-	// discoverNetworkIdentity must exit at the top of the next loop iteration
-	// rather than spinning through remaining traffic until deadline expiry.
-	firstSent := make(chan struct{})
-	socket.readResults <- fakeReadResult{message: []byte(`{"type":"path_find","id":"pf-1","full_reply":false}`)}
+	// Cancel ctx while the first read is blocked, then release it. The loop
+	// must check ctx.Err() before starting a second read instead of consuming
+	// the queued sentinel error.
+	released := make(chan struct{})
 	go func() {
 		<-socket.readStarted
 		cancel()
-		socket.readResults <- fakeReadResult{message: []byte(`{"type":"path_find","id":"pf-2","full_reply":false}`)}
-		close(firstSent)
+		close(socket.readRelease)
+		close(released)
 	}()
 
 	_, buffered, err := client.discoverNetworkIdentity(ctx, socket)
-	<-firstSent
+	<-released
 	require.ErrorIs(t, err, context.Canceled)
-	require.GreaterOrEqual(t, len(buffered), 1)
+	require.Len(t, buffered, 1)
 }
 
 func TestClient_ConnectBuffersPathFindFramesDuringHandshake(t *testing.T) {

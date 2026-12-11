@@ -11,12 +11,8 @@ import (
 	transactions "github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
 
-// ResponseWarning represents a warning returned in a stream notification.
-type ResponseWarning struct {
-	ID      int    `json:"id"`
-	Message string `json:"message"`
-	Details any    `json:"details,omitempty"`
-}
+// ResponseWarning aliases common.ResponseWarning for warnings returned in a stream notification.
+type ResponseWarning = common.ResponseWarning
 
 // TransactionStream represents a transaction notification in a subscription stream.
 // It decodes both API v2 ("tx_json") and API v1 ("transaction") wire payloads.

@@ -1039,54 +1039,33 @@ func (c *Client) unmarshalMessage(ctx context.Context, message []byte, v any) bo
 	return true
 }
 
+func dispatchStream[T any](ctx context.Context, c *Client, message []byte, stream *lifecycleStream[*T]) {
+	var v T
+	if c.unmarshalMessage(ctx, message, &v) {
+		stream.Report(ctx, &v)
+	}
+}
+
 func (c *Client) handleStream(ctx context.Context, t streamtypes.Type, message []byte) {
 	switch t {
 	case streamtypes.LedgerStreamType:
-		var ledger streamtypes.LedgerStream
-		if c.unmarshalMessage(ctx, message, &ledger) {
-			c.reportLedgerClosed(ctx, &ledger)
-		}
+		dispatchStream(ctx, c, message, &c.ledgerClosedStream)
 	case streamtypes.TransactionStreamType:
-		var transactionStream streamtypes.TransactionStream
-		if !c.unmarshalMessage(ctx, message, &transactionStream) {
-			return
-		}
-		c.reportTransaction(ctx, &transactionStream)
+		dispatchStream(ctx, c, message, &c.transactionStream)
 	case streamtypes.ValidationStreamType:
-		var validation streamtypes.ValidationStream
-		if c.unmarshalMessage(ctx, message, &validation) {
-			c.reportValidationReceived(ctx, &validation)
-		}
+		dispatchStream(ctx, c, message, &c.validationStream)
 	case streamtypes.PeerStatusStreamType:
-		var peerStatus streamtypes.PeerStatusStream
-		if c.unmarshalMessage(ctx, message, &peerStatus) {
-			c.reportPeerStatusChange(ctx, &peerStatus)
-		}
+		dispatchStream(ctx, c, message, &c.peerStatusStream)
 	case streamtypes.BookChangesStreamType:
-		var bookChanges streamtypes.BookChangesStream
-		if c.unmarshalMessage(ctx, message, &bookChanges) {
-			c.reportBookChanges(ctx, &bookChanges)
-		}
+		dispatchStream(ctx, c, message, &c.bookChangesStream)
 	case streamtypes.ConsensusStreamType:
-		var consensus streamtypes.ConsensusStream
-		if c.unmarshalMessage(ctx, message, &consensus) {
-			c.reportConsensusPhase(ctx, &consensus)
-		}
+		dispatchStream(ctx, c, message, &c.consensusStream)
 	case streamtypes.ManifestStreamType:
-		var manifest streamtypes.ManifestStream
-		if c.unmarshalMessage(ctx, message, &manifest) {
-			c.reportManifestReceived(ctx, &manifest)
-		}
+		dispatchStream(ctx, c, message, &c.manifestStream)
 	case streamtypes.PathFindStreamType:
-		var pathFind streamtypes.PathFindStream
-		if c.unmarshalMessage(ctx, message, &pathFind) {
-			c.reportPathFind(ctx, &pathFind)
-		}
+		dispatchStream(ctx, c, message, &c.pathFindStream)
 	case streamtypes.ServerStatusStreamType:
-		var serverStatus streamtypes.ServerStatusStream
-		if c.unmarshalMessage(ctx, message, &serverStatus) {
-			c.reportServerStatus(ctx, &serverStatus)
-		}
+		dispatchStream(ctx, c, message, &c.serverStatusStream)
 	default:
 		c.reportError(ctx, ErrUnknownStreamType{
 			Type: t,
