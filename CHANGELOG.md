@@ -123,6 +123,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Context-aware methods return `ctx.Err()` when the caller cancels while the response body is read.
 
+#### xrpl/rpc, xrpl/websocket
+
+- Fixed `Batch` autofill fee calculation for inner `LoanSet` transactions so they no longer fetch counterparty signers or add the standalone counterparty signature surcharge already counted in outer `BatchSigners`.
+
 #### xrpl/transaction
 
 - Fixed `GetBalanceChanges` to report exact balance deltas and return errors for malformed balance fields, values longer than 1024 characters, or values with an exponent beyond ±256. `AccountRoot` balances must also be whole, non-negative drops values no greater than `MaxNativeDrops`. Issued currency values use exponential notation below 1e-6 and from 1e21, matching xrpl.js.

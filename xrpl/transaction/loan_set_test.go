@@ -194,6 +194,17 @@ func TestLoanSet_Validate(t *testing.T) {
 	}
 }
 
+func validLoanSet() LoanSet {
+	return LoanSet{
+		BaseTx: BaseTx{
+			Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
+			TransactionType: LoanSetTx,
+		},
+		LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+		PrincipalRequested: "100000",
+	}
+}
+
 func TestLoanSet_ValidatePaymentSchedule(t *testing.T) {
 	tests := []struct {
 		name            string
@@ -220,16 +231,9 @@ func TestLoanSet_ValidatePaymentSchedule(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tx := LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: "100000",
-				PaymentInterval:    tt.paymentInterval,
-				GracePeriod:        tt.gracePeriod,
-			}
+			tx := validLoanSet()
+			tx.PaymentInterval = tt.paymentInterval
+			tx.GracePeriod = tt.gracePeriod
 			ok, err := tx.Validate()
 			require.Equal(t, tt.wantErr == nil, ok)
 			require.ErrorIs(t, err, tt.wantErr)
@@ -253,16 +257,9 @@ func TestLoanSet_ValidateInnerBatchCounterparty(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tx := LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-					Flags:           tt.flags,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: "100000",
-				Counterparty:       tt.counterparty,
-			}
+			tx := validLoanSet()
+			tx.Flags = tt.flags
+			tx.Counterparty = tt.counterparty
 			ok, err := tx.Validate()
 			require.Equal(t, tt.wantErr == nil, ok)
 			require.ErrorIs(t, err, tt.wantErr)
@@ -287,18 +284,11 @@ func TestLoanSet_ValidateInterestRateBounds(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tx := LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:            "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested:      "100000",
-				InterestRate:            tt.interest,
-				LateInterestRate:        tt.late,
-				CloseInterestRate:       tt.closeRate,
-				OverpaymentInterestRate: tt.overpayment,
-			}
+			tx := validLoanSet()
+			tx.InterestRate = tt.interest
+			tx.LateInterestRate = tt.late
+			tx.CloseInterestRate = tt.closeRate
+			tx.OverpaymentInterestRate = tt.overpayment
 			ok, err := tx.Validate()
 			require.Equal(t, tt.wantErr == nil, ok)
 			require.ErrorIs(t, err, tt.wantErr)

@@ -341,32 +341,107 @@ func TestCalculateFee(t *testing.T) {
 	}
 }
 
-// TestCalculateFeeBatch pins the Batch total and the zeroed inner fees that a
-// Batch requires, which no other case observes.
+// TestCalculateFeeBatch pins the Batch total, the zeroed inner fees that a
+// Batch requires, and that inner Batch transactions issue no extra counterparty
+// lookups.
 func TestCalculateFeeBatch(t *testing.T) {
 	t.Parallel()
 
-	tx := transaction.FlatTransaction{
-		"TransactionType": transaction.BatchTx,
-		"RawTransactions": []map[string]any{
-			{"RawTransaction": map[string]any{"TransactionType": transaction.ConfidentialMPTSendTx}},
-			{"RawTransaction": map[string]any{"TransactionType": transaction.PaymentTx}},
+	tests := []struct {
+		name            string
+		rawTransactions []map[string]any
+		nSigners        uint64
+		expectedFee     string
+	}{
+		{
+			name: "confidential MPT and Payment",
+			rawTransactions: []map[string]any{
+				{"RawTransaction": map[string]any{"TransactionType": transaction.ConfidentialMPTSendTx}},
+				{"RawTransaction": map[string]any{"TransactionType": transaction.PaymentTx}},
+			},
+			// Two base fees for the Batch itself, plus the 100 and 10 drop inner fees.
+			expectedFee: "130",
+		},
+		{
+			name: "inner LoanSet with explicit counterparty and Payment",
+			rawTransactions: []map[string]any{
+				{
+					"RawTransaction": map[string]any{
+						"TransactionType": transaction.LoanSetTx,
+						"Counterparty":    testCounterparty,
+						"LoanBrokerID":    "ABC",
+						"Flags":           transactiontypes.TfInnerBatchTxn,
+					},
+				},
+				{
+					"RawTransaction": map[string]any{
+						"TransactionType": transaction.PaymentTx,
+						"Flags":           transactiontypes.TfInnerBatchTxn,
+					},
+				},
+			},
+			// One outer BatchSigner for the LoanSet counterparty: two base fees for the Batch,
+			// one for the outer BatchSigner, and one per inner transaction.
+			nSigners:    1,
+			expectedFee: "50",
+		},
+		{
+			name: "inner LoanSet with LoanBrokerID only and Payment",
+			rawTransactions: []map[string]any{
+				{
+					"RawTransaction": map[string]any{
+						"TransactionType": transaction.LoanSetTx,
+						"LoanBrokerID":    "ABC",
+						"Flags":           transactiontypes.TfInnerBatchTxn,
+					},
+				},
+				{
+					"RawTransaction": map[string]any{
+						"TransactionType": transaction.PaymentTx,
+						"Flags":           transactiontypes.TfInnerBatchTxn,
+					},
+				},
+			},
+			nSigners:    1,
+			expectedFee: "50",
 		},
 	}
-	data := feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1}
-	settings := FeeSettings{Cushion: 1, MaxFeeXRP: defaultTestMaxFeeXRP}
 
-	_, err := CalculateFee(context.Background(), data.requestFunc(t), &tx, 0, settings)
-	require.NoError(t, err)
-	// Two base fees for the Batch itself, plus the 100 and 10 drop inner fees.
-	require.Equal(t, "130", tx["Fee"])
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
 
-	rawTransactions, ok := tx["RawTransactions"].([]map[string]any)
-	require.True(t, ok)
-	for _, rawTx := range rawTransactions {
-		innerTx, ok := rawTx["RawTransaction"].(map[string]any)
-		require.True(t, ok)
-		require.Equal(t, "0", innerTx["Fee"])
+			tx := transaction.FlatTransaction{
+				"TransactionType": transaction.BatchTx,
+				"RawTransactions": test.rawTransactions,
+			}
+			// Only server_info is permitted; any counterparty account_info or ledger_entry query fails the test.
+			request := func(_ context.Context, req Request, result any) error {
+				if _, ok := req.(*server.InfoRequest); !ok {
+					t.Fatalf("unexpected request %T", req)
+				}
+				response, ok := result.(*server.InfoResponse)
+				require.True(t, ok)
+				response.Info.ValidatedLedger.BaseFeeXRP = new(0.00001)
+				response.Info.LoadFactor = 1
+				return nil
+			}
+			settings := FeeSettings{Cushion: 1, MaxFeeXRP: defaultTestMaxFeeXRP}
+
+			fee, err := CalculateFee(context.Background(), request, &tx, test.nSigners, settings)
+			require.NoError(t, err)
+			require.Equal(t, test.expectedFee, tx["Fee"])
+
+			returnedFee, err := fee.WholeString()
+			require.NoError(t, err)
+			require.Equal(t, test.expectedFee, returnedFee)
+
+			for _, rawTx := range test.rawTransactions {
+				innerTx, ok := rawTx["RawTransaction"].(map[string]any)
+				require.True(t, ok)
+				require.Equal(t, "0", innerTx["Fee"])
+			}
+		})
 	}
 }
 

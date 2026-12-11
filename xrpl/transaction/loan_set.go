@@ -24,7 +24,7 @@ const (
 	LoanSetMinPaymentInterval = 60
 	// LoanSetDefaultPaymentInterval is the default PaymentInterval in seconds applied by xrpld when omitted.
 	LoanSetDefaultPaymentInterval = 60
-	// LoanSetMinGracePeriod is the minimum value for GracePeriod in seconds.
+	// LoanSetMinGracePeriod is the minimum and default value for GracePeriod in seconds.
 	LoanSetMinGracePeriod = 60
 )
 
@@ -230,11 +230,11 @@ func (tx *LoanSet) Validate() (bool, error) {
 		}
 	}
 
-	if tx.Counterparty == nil && flag.Contains(tx.Flags, types.TfInnerBatchTxn) {
-		return false, ErrLoanSetInnerBatchCounterpartyRequired
-	}
-
-	if tx.Counterparty != nil && !addresscodec.IsValidAddress(tx.Counterparty.String()) {
+	if tx.Counterparty == nil {
+		if flag.Contains(tx.Flags, types.TfInnerBatchTxn) {
+			return false, ErrLoanSetInnerBatchCounterpartyRequired
+		}
+	} else if !addresscodec.IsValidAddress(tx.Counterparty.String()) {
 		return false, ErrInvalidAccount
 	}
 
