@@ -92,8 +92,8 @@ func TestTransactionAccountIdentity(t *testing.T) {
 				{"DelegateSet", &DelegateSet{BaseTx: delegateBase, Authorize: pair.other, Permissions: []types.Permission{}}, ErrDelegateSetAuthorizeAccountConflict, ErrInvalidDestination},
 				{"NFTokenMint", &NFTokenMint{BaseTx: mintBase, Issuer: pair.other}, ErrIssuerAccountConflict, ErrInvalidIssuer},
 				{"NFTokenModify", &NFTokenModify{BaseTx: modifyBase, NFTokenID: nftID, Owner: pair.other}, ErrOwnerAccountConflict, ErrInvalidOwner},
-				{"MPTokenAuthorize", &MPTokenAuthorize{BaseTx: authorizeBase, MPTokenIssuanceID: issuanceID, Holder: &pair.other}, ErrHolderAccountConflict, ErrInvalidAccount},
-				{"MPTokenIssuanceSet", &MPTokenIssuanceSet{BaseTx: setBase, MPTokenIssuanceID: issuanceID, Holder: &pair.other}, ErrHolderAccountConflict, ErrInvalidAccount},
+				{"MPTokenAuthorize", &MPTokenAuthorize{BaseTx: authorizeBase, MPTokenIssuanceID: issuanceID, Holder: &pair.other}, ErrHolderAccountConflict, ErrInvalidHolder},
+				{"MPTokenIssuanceSet", &MPTokenIssuanceSet{BaseTx: setBase, MPTokenIssuanceID: issuanceID, Holder: &pair.other}, ErrHolderAccountConflict, ErrInvalidHolder},
 			}
 			for _, tc := range cases {
 				t.Run(tc.name, func(t *testing.T) {

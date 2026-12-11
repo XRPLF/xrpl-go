@@ -52,7 +52,8 @@ func (tx *SponsorshipTransfer) Validate() (bool, error) {
 	if tx.TransactionType != tx.TxType() {
 		return false, ErrInvalidTransactionType
 	}
-	if ok, err := tx.BaseTx.Validate(); !ok {
+	accountID, _, err := tx.validateBase()
+	if err != nil {
 		return false, err
 	}
 	const scenarios = TfSponsorshipEnd | TfSponsorshipCreate | TfSponsorshipReassign
@@ -67,7 +68,7 @@ func (tx *SponsorshipTransfer) Validate() (bool, error) {
 			return false, ErrSponsorshipTransferSponsorNotAllowed
 		}
 		if tx.Sponsee != "" {
-			if err := validateSponsorshipCounterparty(tx.Account, tx.Sponsee); err != nil {
+			if err := validateSponsorshipCounterparty(accountID, tx.Sponsee); err != nil {
 				return false, fmt.Errorf("%w: %w", ErrInvalidSponsee, err)
 			}
 		}
