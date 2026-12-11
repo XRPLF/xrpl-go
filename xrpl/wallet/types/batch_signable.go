@@ -86,7 +86,11 @@ func FromBatchTransaction(transaction *transaction.Batch) (*BatchSignable, error
 	}
 
 	for i, rawTx := range rawTxs {
-		txID, err := hash.SignTx(rawTx.RawTransaction)
+		innerRawTx, ok := rawTx.Flatten()["RawTransaction"].(map[string]any)
+		if !ok {
+			return nil, ErrRawTransactionFieldIsNotAnObject
+		}
+		txID, err := hash.SignTx(innerRawTx)
 		if err != nil {
 			return nil, ErrFailedToGetTxIDFromRawTransaction{
 				Err: err,

@@ -19,7 +19,7 @@ var (
 	// ErrInvalidLockingChainIssueAddress is returned when the locking chain issue address is invalid.
 	ErrInvalidLockingChainIssueAddress = errors.New("xchain bridge: invalid locking chain issue address")
 
-	// raw tx
+	// raw tx (shared with transaction.RawTransaction and client Batch validation)
 
 	// ErrBatchRawTransactionMissing is returned when the RawTransaction field is missing from an array element.
 	ErrBatchRawTransactionMissing = errors.New("batch RawTransaction field is missing")

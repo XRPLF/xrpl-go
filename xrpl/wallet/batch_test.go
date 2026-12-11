@@ -301,7 +301,7 @@ func TestSignMultiBatch_ED25519(t *testing.T) {
 				TransactionType: transaction.BatchTx,
 				Sequence:        5,
 			},
-			RawTransactions: []types.RawTransaction{
+			RawTransactions: []transaction.RawTransaction{
 				{
 					RawTransaction: flatPaymentTx1,
 				},
@@ -478,7 +478,7 @@ func TestSignMultiBatch_SECP256K1(t *testing.T) {
 				TransactionType: transaction.BatchTx,
 				Sequence:        5,
 			},
-			RawTransactions: []types.RawTransaction{
+			RawTransactions: []transaction.RawTransaction{
 				{
 					RawTransaction: flatPaymentTx1,
 				},
@@ -594,12 +594,12 @@ func TestCombineBatchSigners(t *testing.T) {
 				NetworkID:          21336,
 				Sequence:           215,
 			},
-			RawTransactions: []types.RawTransaction{
+			RawTransactions: []transaction.RawTransaction{
 				{
-					RawTransaction: paymentTx1.Flatten(),
+					RawTransaction: paymentTx1,
 				},
 				{
-					RawTransaction: paymentTx2.Flatten(),
+					RawTransaction: paymentTx2,
 				},
 			},
 		}
@@ -622,8 +622,8 @@ func TestCombineBatchSigners(t *testing.T) {
 			Amount:      types.XRPCurrencyAmount(1000000),
 		}
 
-		originalTx.RawTransactions = append(originalTx.RawTransactions, types.RawTransaction{
-			RawTransaction: paymentTx3.Flatten(),
+		originalTx.RawTransactions = append(originalTx.RawTransactions, transaction.RawTransaction{
+			RawTransaction: paymentTx3,
 		})
 
 		return originalTx

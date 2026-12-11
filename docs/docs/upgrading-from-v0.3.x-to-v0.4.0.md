@@ -23,6 +23,28 @@ If your application also uses a library that still imports `github.com/Peersyst/
 
 ## Review runtime behavior
 
+### Batch RawTransactions
+
+`RawTransaction` moved from `xrpl/transaction/types` to `xrpl/transaction`, and `Batch.RawTransactions` changed from `[]types.RawTransaction` to `[]transaction.RawTransaction`. Its `RawTransaction` field now holds a `transaction.FlattenableTx` instead of `map[string]any`.
+
+Replace `types.RawTransaction` with `transaction.RawTransaction` and pass concrete transaction pointers directly instead of calling `.Flatten()`:
+
+```go
+batchTx := &transaction.Batch{
+	BaseTx: transaction.BaseTx{
+		Account:         sender,
+		TransactionType: transaction.BatchTx,
+		Flags:           transaction.TfAllOrNothing,
+	},
+	RawTransactions: []transaction.RawTransaction{
+		{RawTransaction: payment1},
+		{RawTransaction: payment2},
+	},
+}
+```
+
+With concrete transaction pointers, `batchTx.Validate()` now runs both the inner Batch envelope and sponsorship rules and each inner transaction's own `Validate()` method. `transaction.FlatTransaction` also implements `FlattenableTx` as an escape hatch for pre-flattened or unmodeled transactions, where `Validate()` checks the inner Batch envelope, a non-empty `TransactionType`, and sponsorship rules only. `Batch.Flatten()` builds a new outer map for `Autofill` and submission; concrete inner structs are not mutated by `Autofill`, whereas `FlatTransaction` inners alias the caller's map.
+
 ### Wallet mnemonics
 
 If your original mnemonic has one space between each word and no surrounding whitespace, and any of those spaces are non-ASCII spaces that Unicode NFKD maps to ASCII spaces, such as non-breaking spaces, `wallet.FromMnemonic` now derives the address of the same words separated by single ASCII spaces, not the original address. It returns no error. Compare the derived address with your funded address before you use the wallet.
