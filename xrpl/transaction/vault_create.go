@@ -140,7 +140,7 @@ func (tx *VaultCreate) Validate() (bool, error) {
 	}
 
 	if tx.Data != nil && *tx.Data != "" {
-		if !isHexBlobUpTo(tx.Data.Value(), VaultCreateMaxDataLength/2) {
+		if !typecheck.IsHexBlob(tx.Data.Value()) || !ValidateHexMetadata(tx.Data.Value(), VaultCreateMaxDataLength) {
 			return false, ErrVaultCreateDataInvalid
 		}
 	}

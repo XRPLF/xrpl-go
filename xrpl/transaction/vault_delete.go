@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -62,7 +63,7 @@ func (tx *VaultDelete) Validate() (bool, error) {
 		return false, ErrVaultDeleteVaultIDInvalid
 	}
 
-	if tx.MemoData != nil && !isHexBlobUpTo(*tx.MemoData, VaultDeleteMaxMemoDataLength/2) {
+	if tx.MemoData != nil && (!typecheck.IsHexBlob(*tx.MemoData) || len(*tx.MemoData) > VaultDeleteMaxMemoDataLength) {
 		return false, ErrVaultDeleteMemoDataInvalid
 	}
 

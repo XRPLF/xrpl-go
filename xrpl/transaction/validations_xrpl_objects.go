@@ -365,5 +365,5 @@ func isValidFixedHexBlob(s string, hexLen int) bool {
 // isHexBlobUpTo reports whether s is a non-empty, even-length hex string encoding 1 to maxBytes bytes.
 // maxBytes is in decoded bytes, not hex characters (divide a hex-character limit by 2).
 func isHexBlobUpTo(s string, maxBytes int) bool {
-	return len(s) <= 2*maxBytes && typecheck.IsHexBlob(s)
+	return len(s) > 0 && len(s)%2 == 0 && len(s)/2 <= maxBytes && typecheck.IsHex(s)
 }

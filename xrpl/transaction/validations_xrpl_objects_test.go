@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -1052,6 +1053,10 @@ func TestIsHexBlobUpTo(t *testing.T) {
 		{name: "non-hex", input: "zzzz", maxBytes: 2},
 		{name: "zero maxBytes", input: "00", maxBytes: 0},
 		{name: "negative maxBytes", input: "00", maxBytes: -1},
+		{name: "maxBytes MaxInt", input: "00", maxBytes: math.MaxInt, want: true},
+		{name: "maxBytes over MaxInt/2", input: "00", maxBytes: math.MaxInt/2 + 1, want: true},
+		{name: "maxBytes below MinInt/2", input: "00", maxBytes: math.MinInt/2 - 1},
+		{name: "maxBytes MinInt", input: "00", maxBytes: math.MinInt},
 	}
 
 	for _, test := range tests {
