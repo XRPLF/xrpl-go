@@ -288,7 +288,7 @@ func innerOf(t *testing.T, batch *transaction.Batch, index int) transaction.Flat
 	t.Helper()
 
 	require.Greater(t, len(batch.RawTransactions), index)
-	return batch.RawTransactions[index].RawTransaction
+	return batch.RawTransactions[index].RawTransaction.Flatten()
 }
 
 // requireInnerShape asserts the XLS-56 shape every inner must carry.

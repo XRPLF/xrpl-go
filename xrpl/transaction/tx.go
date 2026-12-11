@@ -14,6 +14,14 @@ type Tx interface {
 	TxType() TxType
 }
 
+// FlattenableTx defines the interface for transactions that can be flattened
+// into a JSON-RPC field map. All concrete transaction structs and
+// FlatTransaction implement it; hash and binary references (TxHash, Binary) do not.
+type FlattenableTx interface {
+	Tx
+	Flatten() FlatTransaction
+}
+
 // TxHash represents a transaction hash reference.
 type TxHash string
 
@@ -117,6 +125,10 @@ type BaseTx struct {
 
 // TxType returns the transaction type stored in BaseTx.
 func (tx *BaseTx) TxType() TxType {
+	return tx.TransactionType
+}
+
+func (tx *BaseTx) baseTxType() TxType {
 	return tx.TransactionType
 }
 

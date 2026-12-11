@@ -161,3 +161,16 @@ func TestFlatTransaction_RequireTransactionType(t *testing.T) {
 		})
 	}
 }
+
+func TestFlatTransaction_Flatten(t *testing.T) {
+	tx := FlatTransaction{"TransactionType": string(PaymentTx), "Sequence": uint32(1)}
+	flat := tx.Flatten()
+	require.Equal(t, tx, flat)
+
+	// Flatten aliases the receiver without copying.
+	flat["Sequence"] = uint32(2)
+	require.Equal(t, uint32(2), tx["Sequence"])
+
+	var nilTx FlatTransaction
+	require.Nil(t, nilTx.Flatten())
+}

@@ -6,11 +6,17 @@ import (
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 )
 
-var _ Tx = (*FlatTransaction)(nil)
+var _ FlattenableTx = FlatTransaction(nil)
 
 // FlatTransaction is a flattened transaction represented as a map from field names to any values.
-// It satisfies the Tx interface for generic transaction handling.
+// It satisfies the Tx and FlattenableTx interfaces for generic transaction handling.
 type FlatTransaction map[string]any
+
+// Flatten returns the flattened transaction map itself without copying.
+// Mutating the returned map mutates the receiver.
+func (f FlatTransaction) Flatten() FlatTransaction {
+	return f
+}
 
 // NormalizeFlags defaults a missing Flags field to uint32(0). When Flags is
 // present it is coerced to a uint32 from any integer or whole-number floating

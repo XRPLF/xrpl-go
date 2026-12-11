@@ -6,7 +6,6 @@ import (
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
-	"github.com/XRPLF/xrpl-go/xrpl"
 	"github.com/XRPLF/xrpl-go/xrpl/hash"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -52,7 +51,7 @@ func SignAsSponsor(w Wallet, tx transaction.FlatTransaction, opts *SignAsSponsor
 		signerAddress = opts.MultisignAccount
 	}
 
-	signer, err := sponsorSignerAddress(signerAddress)
+	signer, err := decodeSignerAddress(signerAddress)
 	if err != nil {
 		return nil, "", "", err
 	}
@@ -145,8 +144,7 @@ func CombineSponsorSigners(transactions []transaction.FlatTransaction) (transact
 	var combined transaction.FlatTransaction
 	var combinedSignature types.SponsorSignature
 	var reference string
-	var allSigners []types.Signer
-	seen := make(map[[addresscodec.AccountAddressLength]byte]bool)
+	var collected signerSet
 
 	for _, tx := range transactions {
 		signature, err := inspectSponsorTransaction(tx)
@@ -175,27 +173,13 @@ func CombineSponsorSigners(transactions []transaction.FlatTransaction) (transact
 		}
 
 		for _, signer := range signers {
-			address, err := sponsorSignerAddress(signer.SignerData.Account.String())
-			if err != nil {
+			if err := collected.add(signer); err != nil {
 				return nil, "", err
-			}
-
-			// Deduplicate before the unstable sort to preserve first-input wins.
-			if !seen[address.AccountID] {
-				seen[address.AccountID] = true
-				signer.SignerData.Account = types.Address(address.Classic)
-				allSigners = append(allSigners, signer)
 			}
 		}
 	}
 
-	if err := xrpl.SortByAccountID(allSigners, func(signer types.Signer) (string, error) {
-		return signer.SignerData.Account.String(), nil
-	}); err != nil {
-		return nil, "", err
-	}
-
-	combinedSignature.Signers = allSigners
+	combinedSignature.Signers = collected.sorted()
 	combined["SponsorSignature"] = flattenSponsorSignature(combinedSignature)
 	if _, err := transaction.InspectSponsorFields(combined); err != nil {
 		return nil, "", err
@@ -292,21 +276,4 @@ func inspectSponsorTransaction(tx transaction.FlatTransaction) (*types.SponsorSi
 	}
 
 	return transaction.InspectSponsorFields(tx)
-}
-
-func sponsorSignerAddress(address string) (addresscodec.DecodedAddress, error) {
-	decoded, err := addresscodec.DecodeAddress(address)
-	if err != nil {
-		return addresscodec.DecodedAddress{}, fmt.Errorf("%w: %w", xrpl.ErrInvalidSigner, err)
-	}
-
-	if decoded.HasTag {
-		return addresscodec.DecodedAddress{}, ErrAddressHasTag
-	}
-
-	if addresscodec.IsZeroAccountID(decoded.AccountID[:]) {
-		return addresscodec.DecodedAddress{}, transaction.ErrSignerAccountZero
-	}
-
-	return decoded, nil
 }

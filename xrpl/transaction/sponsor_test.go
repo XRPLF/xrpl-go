@@ -715,12 +715,30 @@ func TestInnerSponsorshipValidationTypedAndRaw(t *testing.T) {
 			raw["Sponsor"] = tt.sponsor.String()
 			raw["SponsorFlags"] = tt.flags
 			batch := sponsorTestBatch(raw)
+			typedBatch := Batch{
+				BaseTx: BaseTx{Account: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh", TransactionType: BatchTx, Flags: TfAllOrNothing},
+				RawTransactions: []RawTransaction{
+					{RawTransaction: &Payment{
+						BaseTx:      tx,
+						Amount:      types.XRPCurrencyAmount(1000),
+						Destination: sponsor,
+					}},
+					{RawTransaction: &AccountSet{BaseTx: BaseTx{
+						Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+						TransactionType: AccountSetTx,
+						Flags:           types.TfInnerBatchTxn,
+					}}},
+				},
+			}
 			typedValid, typedErr := tx.Validate()
 			rawValid, rawErr := batch.Validate()
+			typedBatchValid, typedBatchErr := typedBatch.Validate()
 			require.Equal(t, tt.expectedErr == nil, typedValid)
 			require.Equal(t, typedValid, rawValid)
+			require.Equal(t, rawValid, typedBatchValid)
 			require.ErrorIs(t, typedErr, tt.expectedErr)
 			require.ErrorIs(t, rawErr, tt.rawErr)
+			require.ErrorIs(t, typedBatchErr, tt.rawErr)
 		})
 	}
 }
@@ -728,9 +746,9 @@ func TestInnerSponsorshipValidationTypedAndRaw(t *testing.T) {
 func sponsorTestBatch(inner map[string]any) Batch {
 	return Batch{
 		BaseTx: BaseTx{Account: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh", TransactionType: BatchTx, Flags: TfAllOrNothing},
-		RawTransactions: []types.RawTransaction{
-			{RawTransaction: inner},
-			{RawTransaction: map[string]any{
+		RawTransactions: []RawTransaction{
+			{RawTransaction: FlatTransaction(inner)},
+			{RawTransaction: FlatTransaction{
 				"TransactionType": "AccountSet",
 				"Account":         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 				"Flags":           types.TfInnerBatchTxn,

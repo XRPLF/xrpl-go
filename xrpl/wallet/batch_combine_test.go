@@ -1,0 +1,590 @@
+package wallet
+
+import (
+	"bytes"
+	"encoding/hex"
+	"slices"
+	"testing"
+
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/keypairs"
+	"github.com/XRPLF/xrpl-go/xrpl"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+	wallettypes "github.com/XRPLF/xrpl-go/xrpl/wallet/types"
+	"github.com/stretchr/testify/require"
+)
+
+func decodeCombinedBatchSigners(t *testing.T, blob string) []types.BatchSigner {
+	t.Helper()
+
+	decoded, err := binarycodec.Decode(blob)
+	require.NoError(t, err)
+
+	signers, err := parseBatchSignersFromFlat(transaction.FlatTransaction(decoded))
+	require.NoError(t, err)
+	require.NotNil(t, signers, "decoded Batch must contain BatchSigners")
+	return signers
+}
+
+func assertStrictAccountIDOrder(t *testing.T, accounts []types.Address) {
+	t.Helper()
+	for i := 1; i < len(accounts); i++ {
+		_, prevID, err := addresscodec.DecodeClassicAddressToAccountID(accounts[i-1].String())
+		require.NoError(t, err)
+		_, currID, err := addresscodec.DecodeClassicAddressToAccountID(accounts[i].String())
+		require.NoError(t, err)
+		require.Negative(t, bytes.Compare(prevID, currID), "accounts must be strictly sorted by AccountID bytes: %v", accounts)
+	}
+}
+
+func assertValidNestedBatchSigners(t *testing.T, flatBatch transaction.FlatTransaction, bs types.BatchSigner, wantCount int) {
+	t.Helper()
+	require.Empty(t, bs.BatchSigner.SigningPubKey)
+	require.Empty(t, bs.BatchSigner.TxnSignature)
+	require.Len(t, bs.BatchSigner.Signers, wantCount)
+
+	nestedAccounts := make([]types.Address, len(bs.BatchSigner.Signers))
+	for i, s := range bs.BatchSigner.Signers {
+		nestedAccounts[i] = s.SignerData.Account
+		require.True(t, validateBatchV11Signature(
+			t,
+			flatBatch,
+			bs.BatchSigner.Account.String(),
+			s.SignerData.Account.String(),
+			s.SignerData.SigningPubKey,
+			s.SignerData.TxnSignature,
+		))
+	}
+	assertStrictAccountIDOrder(t, nestedAccounts)
+}
+
+func cloneBatchSlice(txs []transaction.Batch) []transaction.Batch {
+	cloned := slices.Clone(txs)
+	for i := range cloned {
+		cloned[i].BatchSigners = slices.Clone(cloned[i].BatchSigners)
+		for j := range cloned[i].BatchSigners {
+			cloned[i].BatchSigners[j].BatchSigner.Signers = slices.Clone(cloned[i].BatchSigners[j].BatchSigner.Signers)
+		}
+	}
+	return cloned
+}
+
+func newTestBatch(submitter, inner1, inner2 types.Address) *transaction.Batch {
+	return &transaction.Batch{
+		BaseTx: transaction.BaseTx{
+			Account:            submitter,
+			TransactionType:    transaction.BatchTx,
+			Flags:              transaction.TfAllOrNothing,
+			LastLedgerSequence: 14973,
+			NetworkID:          21336,
+			Sequence:           215,
+		},
+		RawTransactions: []transaction.RawTransaction{
+			{
+				RawTransaction: &transaction.Payment{
+					BaseTx: transaction.BaseTx{
+						Account:         inner1,
+						TransactionType: transaction.PaymentTx,
+						Flags:           types.TfInnerBatchTxn,
+						Fee:             types.XRPCurrencyAmount(0),
+						Sequence:        215,
+						SigningPubKey:   "",
+					},
+					Destination: inner2,
+					Amount:      types.XRPCurrencyAmount(5000000),
+				},
+			},
+			{
+				RawTransaction: &transaction.Payment{
+					BaseTx: transaction.BaseTx{
+						Account:         inner2,
+						TransactionType: transaction.PaymentTx,
+						Flags:           types.TfInnerBatchTxn,
+						Fee:             types.XRPCurrencyAmount(0),
+						Sequence:        470,
+						SigningPubKey:   "",
+					},
+					Destination: submitter,
+					Amount:      types.XRPCurrencyAmount(1000000),
+				},
+			},
+		},
+	}
+}
+
+func signAndAttachBatchSigner(t *testing.T, w Wallet, tx *transaction.Batch, opts *SignMultiBatchOptions) {
+	t.Helper()
+	flatTx := tx.Flatten()
+	require.NoError(t, SignMultiBatch(w, &flatTx, opts))
+	batchSigners, err := parseBatchSignersFromFlat(flatTx)
+	require.NoError(t, err)
+	tx.BatchSigners = batchSigners
+}
+
+func singleBatchSigner(account types.Address, pubKey, sig string) types.BatchSigner {
+	return types.BatchSigner{
+		BatchSigner: types.BatchSignerData{
+			Account:       account,
+			SigningPubKey: pubKey,
+			TxnSignature:  sig,
+		},
+	}
+}
+
+func multiBatchSigner(account types.Address, signers ...types.Signer) types.BatchSigner {
+	return types.BatchSigner{
+		BatchSigner: types.BatchSignerData{
+			Account: account,
+			Signers: signers,
+		},
+	}
+}
+
+func nestedSigner(account types.Address, pubKey, sig string) types.Signer {
+	return types.Signer{
+		SignerData: types.SignerData{
+			Account:       account,
+			SigningPubKey: pubKey,
+			TxnSignature:  sig,
+		},
+	}
+}
+
+func TestCombineBatchSigners(t *testing.T) {
+	edWallet, err := FromSeed("sEdStM1pngFcLQqVfH3RQcg2Qr6ov9e", "")
+	require.NoError(t, err)
+	secpWallet, err := FromSeed("spkcsko6Ag3RbCSVXV2FJ8Pd4Zac1", "")
+	require.NoError(t, err)
+	submitWallet, err := FromSeed("sEd7HmQFsoyj5TAm6d98gytM9LJA1MF", "")
+	require.NoError(t, err)
+
+	createOriginalBatchTx := func() *transaction.Batch {
+		return newTestBatch(submitWallet.ClassicAddress, edWallet.ClassicAddress, secpWallet.ClassicAddress)
+	}
+
+	t.Run("combines valid transactions", func(t *testing.T) {
+		tx1 := createOriginalBatchTx()
+		tx2 := createOriginalBatchTx()
+		signAndAttachBatchSigner(t, edWallet, tx1, nil)
+		signAndAttachBatchSigner(t, secpWallet, tx2, nil)
+
+		result, err := CombineBatchSigners([]transaction.Batch{*tx1, *tx2})
+		require.NoError(t, err)
+		require.NotEmpty(t, result)
+		require.Len(t, decodeCombinedBatchSigners(t, result), 2)
+	})
+
+	t.Run("sorts signers by decoded AccountID bytes", func(t *testing.T) {
+		tx1 := createOriginalBatchTx()
+		tx2 := createOriginalBatchTx()
+		signAndAttachBatchSigner(t, edWallet, tx1, nil)
+		signAndAttachBatchSigner(t, secpWallet, tx2, nil)
+
+		result, err := CombineBatchSigners([]transaction.Batch{*tx2, *tx1})
+		require.NoError(t, err)
+		batchSigners := decodeCombinedBatchSigners(t, result)
+		require.Len(t, batchSigners, 2)
+		assertStrictAccountIDOrder(t, []types.Address{
+			batchSigners[0].BatchSigner.Account,
+			batchSigners[1].BatchSigner.Account,
+		})
+	})
+
+	t.Run("removes signer for Batch submitter", func(t *testing.T) {
+		withSubmitter := func() *transaction.Batch {
+			tx := createOriginalBatchTx()
+			tx.RawTransactions = append(tx.RawTransactions, transaction.RawTransaction{
+				RawTransaction: &transaction.Payment{
+					BaseTx: transaction.BaseTx{
+						Account:         submitWallet.ClassicAddress,
+						TransactionType: transaction.PaymentTx,
+						Flags:           types.TfInnerBatchTxn,
+						Fee:             types.XRPCurrencyAmount(0),
+						Sequence:        470,
+						SigningPubKey:   "",
+					},
+					Destination: secpWallet.ClassicAddress,
+					Amount:      types.XRPCurrencyAmount(1000000),
+				},
+			})
+			return tx
+		}
+
+		tx1, tx2, tx3 := withSubmitter(), withSubmitter(), withSubmitter()
+		signAndAttachBatchSigner(t, edWallet, tx1, nil)
+		signAndAttachBatchSigner(t, secpWallet, tx2, nil)
+		signAndAttachBatchSigner(t, submitWallet, tx3, nil)
+
+		result, err := CombineBatchSigners([]transaction.Batch{*tx1, *tx2, *tx3})
+		require.NoError(t, err)
+		require.Len(t, decodeCombinedBatchSigners(t, result), 2)
+	})
+
+	t.Run("removes duplicate Batch signer accounts", func(t *testing.T) {
+		tx := createOriginalBatchTx()
+		signAndAttachBatchSigner(t, edWallet, tx, nil)
+
+		result, err := CombineBatchSigners([]transaction.Batch{*tx, *tx})
+		require.NoError(t, err)
+		require.Len(t, decodeCombinedBatchSigners(t, result), 1)
+	})
+
+	t.Run("filters submitter and deduplicates single-signed signers by decoded AccountID", func(t *testing.T) {
+		edXAddr, err := addresscodec.ClassicAddressToXAddress(edWallet.ClassicAddress.String(), 0, false, false)
+		require.NoError(t, err)
+		submitXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 0, false, false)
+		require.NoError(t, err)
+
+		tx1 := createOriginalBatchTx()
+		signAndAttachBatchSigner(t, edWallet, tx1, nil)
+
+		tx2 := createOriginalBatchTx()
+		tx2.BatchSigners = []types.BatchSigner{singleBatchSigner(types.Address(edXAddr), edWallet.PublicKey, "AABB")}
+
+		tx3 := createOriginalBatchTx()
+		tx3.BatchSigners = []types.BatchSigner{singleBatchSigner(types.Address(submitXAddr), submitWallet.PublicKey, "CCDD")}
+
+		result, err := CombineBatchSigners([]transaction.Batch{*tx1, *tx2, *tx3})
+		require.NoError(t, err)
+		batchSigners := decodeCombinedBatchSigners(t, result)
+		require.Len(t, batchSigners, 1)
+		require.Equal(t, edWallet.ClassicAddress, batchSigners[0].BatchSigner.Account)
+		require.NotEqual(t, "AABB", batchSigners[0].BatchSigner.TxnSignature)
+	})
+}
+
+func TestCombineBatchSigners_RejectsInvalidInput(t *testing.T) {
+	edWallet, err := FromSeed("sEdStM1pngFcLQqVfH3RQcg2Qr6ov9e", "")
+	require.NoError(t, err)
+	secpWallet, err := FromSeed("spkcsko6Ag3RbCSVXV2FJ8Pd4Zac1", "")
+	require.NoError(t, err)
+	submitWallet, err := FromSeed("sEd7HmQFsoyj5TAm6d98gytM9LJA1MF", "")
+	require.NoError(t, err)
+
+	edXAddr, err := addresscodec.ClassicAddressToXAddress(edWallet.ClassicAddress.String(), 0, false, false)
+	require.NoError(t, err)
+	taggedEdXAddr, err := addresscodec.ClassicAddressToXAddress(edWallet.ClassicAddress.String(), 0, true, false)
+	require.NoError(t, err)
+
+	withSigners := func(signers ...types.BatchSigner) transaction.Batch {
+		tx := newTestBatch(submitWallet.ClassicAddress, edWallet.ClassicAddress, secpWallet.ClassicAddress)
+		tx.BatchSigners = signers
+		return *tx
+	}
+
+	unsignedTx := *newTestBatch(submitWallet.ClassicAddress, edWallet.ClassicAddress, secpWallet.ClassicAddress)
+
+	signedEd := newTestBatch(submitWallet.ClassicAddress, edWallet.ClassicAddress, secpWallet.ClassicAddress)
+	signAndAttachBatchSigner(t, edWallet, signedEd, nil)
+
+	signedSecp := newTestBatch(submitWallet.ClassicAddress, edWallet.ClassicAddress, secpWallet.ClassicAddress)
+	signAndAttachBatchSigner(t, secpWallet, signedSecp, nil)
+
+	alreadySigned := *signedEd
+	alreadySigned.TxnSignature = "some_signature"
+
+	diffAccount := newTestBatch(submitWallet.ClassicAddress, edWallet.ClassicAddress, secpWallet.ClassicAddress)
+	diffAccount.Account = edWallet.ClassicAddress
+	signAndAttachBatchSigner(t, secpWallet, diffAccount, nil)
+
+	diffSeq := newTestBatch(submitWallet.ClassicAddress, edWallet.ClassicAddress, secpWallet.ClassicAddress)
+	diffSeq.Sequence++
+	signAndAttachBatchSigner(t, secpWallet, diffSeq, nil)
+
+	diffFlags := newTestBatch(submitWallet.ClassicAddress, edWallet.ClassicAddress, secpWallet.ClassicAddress)
+	diffFlags.Flags = 4 // TfIndependent
+	signAndAttachBatchSigner(t, secpWallet, diffFlags, nil)
+
+	mixedSingleAndMulti := singleBatchSigner(edWallet.ClassicAddress, edWallet.PublicKey, "AABB")
+	mixedSingleAndMulti.BatchSigner.Signers = []types.Signer{nestedSigner(secpWallet.ClassicAddress, secpWallet.PublicKey, "CCDD")}
+
+	testCases := []struct {
+		name          string
+		txs           []transaction.Batch
+		expectedError error
+	}{
+		{
+			name: "incompatible single-signed then multisigned fragments for same account",
+			txs: []transaction.Batch{
+				*signedEd,
+				withSigners(multiBatchSigner(edWallet.ClassicAddress, nestedSigner(secpWallet.ClassicAddress, secpWallet.PublicKey, "AABB"))),
+			},
+			expectedError: ErrIncompatibleBatchSigners,
+		},
+		{
+			name: "incompatible multisigned then single-signed fragments across classic and X-address",
+			txs: []transaction.Batch{
+				withSigners(multiBatchSigner(types.Address(edXAddr), nestedSigner(secpWallet.ClassicAddress, secpWallet.PublicKey, "AABB"))),
+				*signedEd,
+			},
+			expectedError: ErrIncompatibleBatchSigners,
+		},
+		{
+			name:          "single BatchSigner mixing single-signed fields and nested Signers",
+			txs:           []transaction.Batch{withSigners(mixedSingleAndMulti)},
+			expectedError: ErrIncompatibleBatchSigners,
+		},
+		{
+			name:          "BatchSigner with neither single-signed fields nor nested Signers",
+			txs:           []transaction.Batch{withSigners(singleBatchSigner(edWallet.ClassicAddress, "", ""))},
+			expectedError: xrpl.ErrInvalidSigner,
+		},
+		{
+			name:          "single-signed BatchSigner missing TxnSignature",
+			txs:           []transaction.Batch{withSigners(singleBatchSigner(edWallet.ClassicAddress, edWallet.PublicKey, ""))},
+			expectedError: xrpl.ErrInvalidSigner,
+		},
+		{
+			name:          "single-signed BatchSigner missing SigningPubKey",
+			txs:           []transaction.Batch{withSigners(singleBatchSigner(edWallet.ClassicAddress, "", "AABB"))},
+			expectedError: xrpl.ErrInvalidSigner,
+		},
+		{
+			name:          "nested Signer missing TxnSignature",
+			txs:           []transaction.Batch{withSigners(multiBatchSigner(edWallet.ClassicAddress, nestedSigner(secpWallet.ClassicAddress, secpWallet.PublicKey, "")))},
+			expectedError: xrpl.ErrInvalidSigner,
+		},
+		{
+			name:          "nested Signer missing SigningPubKey",
+			txs:           []transaction.Batch{withSigners(multiBatchSigner(edWallet.ClassicAddress, nestedSigner(secpWallet.ClassicAddress, "", "AABB")))},
+			expectedError: xrpl.ErrInvalidSigner,
+		},
+		{
+			name:          "tagged X-address on BatchSigner Account",
+			txs:           []transaction.Batch{withSigners(singleBatchSigner(types.Address(taggedEdXAddr), edWallet.PublicKey, "AABB"))},
+			expectedError: ErrAddressHasTag,
+		},
+		{
+			name:          "zero account on nested Signer Account",
+			txs:           []transaction.Batch{withSigners(multiBatchSigner(edWallet.ClassicAddress, nestedSigner("rrrrrrrrrrrrrrrrrrrrrhoLvTp", secpWallet.PublicKey, "AABB")))},
+			expectedError: transaction.ErrSignerAccountZero,
+		},
+		{
+			name:          "invalid nested Signer Account",
+			txs:           []transaction.Batch{withSigners(multiBatchSigner(edWallet.ClassicAddress, nestedSigner("not-an-address", secpWallet.PublicKey, "AABB")))},
+			expectedError: xrpl.ErrInvalidSigner,
+		},
+		{
+			name:          "no transactions provided",
+			txs:           []transaction.Batch{},
+			expectedError: ErrNoTransactionsProvided,
+		},
+		{
+			name:          "no BatchSigners provided in a transaction",
+			txs:           []transaction.Batch{*signedEd, unsignedTx},
+			expectedError: ErrTxMustIncludeBatchSigner,
+		},
+		{
+			name:          "outer transaction already signed",
+			txs:           []transaction.Batch{alreadySigned, *signedSecp},
+			expectedError: ErrTransactionAlreadySigned,
+		},
+		{
+			name:          "different outer accounts signed",
+			txs:           []transaction.Batch{*signedEd, *diffAccount},
+			expectedError: ErrBatchSignableNotEqual,
+		},
+		{
+			name:          "different outer sequence values signed",
+			txs:           []transaction.Batch{*signedEd, *diffSeq},
+			expectedError: ErrBatchSignableNotEqual,
+		},
+		{
+			name:          "different flags signed",
+			txs:           []transaction.Batch{*signedEd, *diffFlags},
+			expectedError: ErrBatchSignableNotEqual,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			result, err := CombineBatchSigners(tc.txs)
+			require.ErrorIs(t, err, tc.expectedError)
+			require.Empty(t, result)
+		})
+	}
+}
+
+func TestCombineBatchSigners_MergesNestedSigners(t *testing.T) {
+	submitWallet, err := FromSeed("sEd7HmQFsoyj5TAm6d98gytM9LJA1MF", "")
+	require.NoError(t, err)
+	innerAccountWallet, err := FromSeed("sEdStM1pngFcLQqVfH3RQcg2Qr6ov9e", "")
+	require.NoError(t, err)
+	otherInnerWallet, err := FromSeed("spkcsko6Ag3RbCSVXV2FJ8Pd4Zac1", "")
+	require.NoError(t, err)
+	multisignerA, err := FromSeed("sEdTCFHBquP36KursdZ17ZiuZenJZHg", "")
+	require.NoError(t, err)
+	multisignerB, err := FromSeed(counterparty2Seed, "")
+	require.NoError(t, err)
+
+	newBatch := func() *transaction.Batch {
+		return newTestBatch(submitWallet.ClassicAddress, innerAccountWallet.ClassicAddress, otherInnerWallet.ClassicAddress)
+	}
+	multisigOpts := &SignMultiBatchOptions{
+		BatchAccount: wallettypes.NewBatchAccount(innerAccountWallet.ClassicAddress.String()),
+		Multisign:    true,
+	}
+
+	t.Run("merges multisigned fragments alongside single-signed account and sorts outer and nested signers", func(t *testing.T) {
+		// Order multisigners descending by AccountID bytes to prove nested sorting.
+		_, idA, err := addresscodec.DecodeClassicAddressToAccountID(multisignerA.ClassicAddress.String())
+		require.NoError(t, err)
+		_, idB, err := addresscodec.DecodeClassicAddressToAccountID(multisignerB.ClassicAddress.String())
+		require.NoError(t, err)
+		firstSigner, secondSigner := multisignerA, multisignerB
+		if bytes.Compare(idA, idB) < 0 {
+			firstSigner, secondSigner = multisignerB, multisignerA
+		}
+
+		frag1 := newBatch()
+		signAndAttachBatchSigner(t, firstSigner, frag1, multisigOpts)
+		frag2 := newBatch()
+		signAndAttachBatchSigner(t, secondSigner, frag2, multisigOpts)
+		frag3 := newBatch()
+		signAndAttachBatchSigner(t, otherInnerWallet, frag3, nil)
+
+		input := []transaction.Batch{*frag1, *frag3, *frag2}
+		before := cloneBatchSlice(input)
+
+		blob, err := CombineBatchSigners(input)
+		require.NoError(t, err)
+		require.Equal(t, before, input, "input slice must not be mutated")
+
+		batchSigners := decodeCombinedBatchSigners(t, blob)
+		require.Len(t, batchSigners, 2)
+		assertStrictAccountIDOrder(t, []types.Address{
+			batchSigners[0].BatchSigner.Account,
+			batchSigners[1].BatchSigner.Account,
+		})
+
+		var multisigEntry *types.BatchSigner
+		for i := range batchSigners {
+			if batchSigners[i].BatchSigner.Account == innerAccountWallet.ClassicAddress {
+				multisigEntry = &batchSigners[i]
+				break
+			}
+		}
+		require.NotNil(t, multisigEntry)
+		assertValidNestedBatchSigners(t, newBatch().Flatten(), *multisigEntry, 2)
+	})
+
+	t.Run("normalizes X-addresses, deduplicates nested signers first-input-wins, and excludes submitter X-address", func(t *testing.T) {
+		innerXAddr, err := addresscodec.ClassicAddressToXAddress(innerAccountWallet.ClassicAddress.String(), 0, false, true)
+		require.NoError(t, err)
+		signerAXAddr, err := addresscodec.ClassicAddressToXAddress(multisignerA.ClassicAddress.String(), 0, false, false)
+		require.NoError(t, err)
+		signerBXAddr, err := addresscodec.ClassicAddressToXAddress(multisignerB.ClassicAddress.String(), 0, false, true)
+		require.NoError(t, err)
+		submitXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 0, false, false)
+		require.NoError(t, err)
+
+		frag1 := newBatch()
+		signAndAttachBatchSigner(t, multisignerA, frag1, multisigOpts)
+
+		frag2 := newBatch()
+		signAndAttachBatchSigner(t, multisignerB, frag2, multisigOpts)
+		sigB := frag2.BatchSigners[0].BatchSigner.Signers[0].SignerData
+		frag2.BatchSigners = []types.BatchSigner{
+			multiBatchSigner(
+				types.Address(innerXAddr),
+				nestedSigner(types.Address(signerAXAddr), multisignerA.PublicKey, "AABB"),
+				nestedSigner(types.Address(signerBXAddr), sigB.SigningPubKey, sigB.TxnSignature),
+			),
+		}
+
+		frag3 := newBatch()
+		frag3.BatchSigners = []types.BatchSigner{
+			multiBatchSigner(types.Address(submitXAddr), nestedSigner(multisignerA.ClassicAddress, multisignerA.PublicKey, "CCDD")),
+		}
+
+		blob, err := CombineBatchSigners([]transaction.Batch{*frag1, *frag2, *frag3})
+		require.NoError(t, err)
+
+		batchSigners := decodeCombinedBatchSigners(t, blob)
+		require.Len(t, batchSigners, 1)
+		require.Equal(t, innerAccountWallet.ClassicAddress, batchSigners[0].BatchSigner.Account)
+		for _, s := range batchSigners[0].BatchSigner.Signers {
+			require.NotEqual(t, "AABB", s.SignerData.TxnSignature, "first-input signature must win on duplicate nested signer")
+		}
+		assertValidNestedBatchSigners(t, newBatch().Flatten(), batchSigners[0], 2)
+	})
+
+	t.Run("merges multisigned fragments for co-signed inner Sponsor", func(t *testing.T) {
+		sponsorAccount := types.Address("r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59")
+		emptyPubKey := ""
+		newSponsoredBatch := func() *transaction.Batch {
+			return &transaction.Batch{
+				BaseTx: transaction.BaseTx{
+					Account:         submitWallet.ClassicAddress,
+					TransactionType: transaction.BatchTx,
+					Flags:           transaction.TfAllOrNothing,
+					Sequence:        5,
+				},
+				RawTransactions: []transaction.RawTransaction{
+					{
+						RawTransaction: &transaction.Payment{
+							BaseTx: transaction.BaseTx{
+								Account:          submitWallet.ClassicAddress,
+								TransactionType:  transaction.PaymentTx,
+								Flags:            types.TfInnerBatchTxn,
+								Fee:              types.XRPCurrencyAmount(0),
+								Sequence:         6,
+								SigningPubKey:    "",
+								Sponsor:          sponsorAccount,
+								SponsorFlags:     types.SpfSponsorReserve,
+								SponsorSignature: &types.SponsorSignature{SigningPubKey: &emptyPubKey},
+							},
+							Destination: otherInnerWallet.ClassicAddress,
+							Amount:      types.XRPCurrencyAmount(1),
+						},
+					},
+					{
+						RawTransaction: &transaction.Payment{
+							BaseTx: transaction.BaseTx{
+								Account:         submitWallet.ClassicAddress,
+								TransactionType: transaction.PaymentTx,
+								Flags:           types.TfInnerBatchTxn,
+								Fee:             types.XRPCurrencyAmount(0),
+								Sequence:        7,
+								SigningPubKey:   "",
+							},
+							Destination: otherInnerWallet.ClassicAddress,
+							Amount:      types.XRPCurrencyAmount(2),
+						},
+					},
+				},
+			}
+		}
+
+		signSponsorBatchFragment := func(signer Wallet, batch *transaction.Batch) {
+			payload, payloadErr := wallettypes.FromBatchTransaction(batch)
+			require.NoError(t, payloadErr)
+			payload.BatchAccount = sponsorAccount.String()
+			payload.SignerAccount = signer.ClassicAddress.String()
+			encoded, encErr := binarycodec.EncodeForSigningBatch(payload.Flatten())
+			require.NoError(t, encErr)
+			msg, decErr := hex.DecodeString(encoded)
+			require.NoError(t, decErr)
+			sig, signErr := keypairs.Sign(string(msg), signer.PrivateKey)
+			require.NoError(t, signErr)
+			batch.BatchSigners = []types.BatchSigner{
+				multiBatchSigner(sponsorAccount, nestedSigner(signer.ClassicAddress, signer.PublicKey, sig)),
+			}
+		}
+
+		frag1 := newSponsoredBatch()
+		signSponsorBatchFragment(multisignerA, frag1)
+		frag2 := newSponsoredBatch()
+		signSponsorBatchFragment(multisignerB, frag2)
+
+		blob, err := CombineBatchSigners([]transaction.Batch{*frag1, *frag2})
+		require.NoError(t, err)
+
+		batchSigners := decodeCombinedBatchSigners(t, blob)
+		require.Len(t, batchSigners, 1)
+		require.Equal(t, sponsorAccount, batchSigners[0].BatchSigner.Account)
+		assertValidNestedBatchSigners(t, newSponsoredBatch().Flatten(), batchSigners[0], 2)
+	})
+}
