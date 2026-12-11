@@ -56,7 +56,7 @@ func TestLoanBroker(t *testing.T) {
 			name: "pass - with optional fields",
 			loanBroker: &LoanBroker{
 				LedgerEntryType:      LoanBrokerEntry,
-				Flags:                0,
+				Flags:                LsfLoanBrokerPrivate,
 				Sequence:             3606,
 				LoanSequence:         1,
 				OwnerNode:            "0000000000000000",
@@ -72,12 +72,13 @@ func TestLoanBroker(t *testing.T) {
 				CoverAvailable:       &coverAvailable,
 				CoverRateMinimum:     &coverRateMinimum,
 				CoverRateLiquidation: &coverRateLiquidation,
+				DomainID:             "A91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 				PreviousTxnID:        "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
 				PreviousTxnLgrSeq:    28991004,
 			},
 			expected: `{
 	"LedgerEntryType": "LoanBroker",
-	"Flags": 0,
+	"Flags": 65536,
 	"Sequence": 3606,
 	"LoanSequence": 1,
 	"OwnerNode": "0000000000000000",
@@ -93,6 +94,7 @@ func TestLoanBroker(t *testing.T) {
 	"CoverAvailable": "100000",
 	"CoverRateMinimum": 5000,
 	"CoverRateLiquidation": 1000,
+	"DomainID": "A91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 	"PreviousTxnID": "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
 	"PreviousTxnLgrSeq": 28991004
 }`,
@@ -141,4 +143,10 @@ func TestLoanBroker(t *testing.T) {
 func TestLoanBroker_EntryType(t *testing.T) {
 	s := &LoanBroker{}
 	require.Equal(t, LoanBrokerEntry, s.EntryType())
+}
+
+func TestLoanBroker_SetLsfLoanBrokerPrivate(t *testing.T) {
+	s := &LoanBroker{}
+	s.SetLsfLoanBrokerPrivate()
+	require.Equal(t, LsfLoanBrokerPrivate, s.Flags)
 }

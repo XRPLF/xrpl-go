@@ -41,6 +41,16 @@ type MPToken struct {
 	OwnerNode string
 	// HolderEncryptionKey is the holder's compressed ElGamal public key.
 	HolderEncryptionKey string `json:",omitempty"`
+	// RecoveryKey is a compressed ElGamal public key authorized by the holder for key loss recovery.
+	RecoveryKey string `json:",omitempty"`
+	// IssuerMirrorEncryptionKey is the issuer ElGamal public key this holder's issuer mirror is encrypted under.
+	IssuerMirrorEncryptionKey string `json:",omitempty"`
+	// IssuerKeyMirrorEpoch is the issuer key epoch under which this holder's issuer mirror is encrypted.
+	// Omitted on the ledger when 0 (unrotated); present values are >= 1.
+	IssuerKeyMirrorEpoch uint32 `json:",omitempty"`
+	// AuditorKeyMirrorEpoch is the auditor key epoch under which this holder's auditor mirror is encrypted.
+	// Omitted on the ledger when 0 (unrotated); present values are >= 1.
+	AuditorKeyMirrorEpoch uint32 `json:",omitempty"`
 	// IssuerEncryptedBalance is the confidential balance encrypted for the issuer.
 	IssuerEncryptedBalance string `json:",omitempty"`
 	// AuditorEncryptedBalance is the confidential balance encrypted for an optional auditor.

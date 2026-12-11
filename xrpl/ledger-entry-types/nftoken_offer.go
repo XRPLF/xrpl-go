@@ -49,14 +49,14 @@ type NFTokenOffer struct {
 	// Internal bookkeeping, indicating the page inside the token buy or sell offer directory,
 	// as appropriate, where this token is being tracked. This field allows the efficient
 	// deletion of offers.
-	NFTokenOfferNode string `json:",omitempty"`
+	NFTokenOfferNode string
 	// Owner of the account that is creating and owns the offer. Only the current Owner of an
 	// NFToken can create an offer to sell an NFToken, but any account can create an offer
 	// to buy an NFToken.
 	Owner types.Address
 	// Internal bookkeeping, indicating the page inside the owner directory where this token is
 	// being tracked. This field allows the efficient deletion of offers.
-	OwnerNode string `json:",omitempty"`
+	OwnerNode string
 	// Identifying hash of the transaction that most recently modified this object.
 	PreviousTxnID types.Hash256
 	// Index of the ledger that contains the transaction that most recently modified this object.
