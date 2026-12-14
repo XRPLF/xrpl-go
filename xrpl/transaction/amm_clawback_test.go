@@ -223,10 +223,17 @@ func TestAMMClawback_ValidateAsset2(t *testing.T) {
 		wantErr error
 	}{
 		{name: "valid XRP", asset2: ledger.Asset{Currency: "XRP"}},
+		{name: "valid hex zero XRP", asset2: ledger.Asset{Currency: "0000000000000000000000000000000000000000"}},
 		{name: "valid IOU", asset2: ledger.Asset{Currency: "BAR", Issuer: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"}},
+		{name: "valid mixed-case xrP IOU", asset2: ledger.Asset{Currency: "xrP", Issuer: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"}},
+		{name: "valid lowercase xrp IOU", asset2: ledger.Asset{Currency: "xrp", Issuer: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"}},
 		{name: "valid MPT", asset2: ledger.Asset{MPTIssuanceID: "00000001A407AF5856CE97C4D485191ACFDCB37A7DEB3EDC"}},
 		{name: "missing Asset2", asset2: ledger.Asset{}, wantErr: ErrInvalidAssetFields},
 		{name: "invalid Asset2 issuer", asset2: ledger.Asset{Currency: "BAR", Issuer: "bad"}, wantErr: ErrInvalidAssetIssuer},
+		{name: "invalid mixed-case xrP without issuer", asset2: ledger.Asset{Currency: "xrP"}, wantErr: ErrInvalidAssetIssuer},
+		{name: "invalid XRP with whitespace issuer", asset2: ledger.Asset{Currency: "XRP", Issuer: " "}, wantErr: ErrInvalidAssetIssuer},
+		{name: "invalid hex zero XRP with issuer", asset2: ledger.Asset{Currency: "0000000000000000000000000000000000000000", Issuer: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"}, wantErr: ErrInvalidAssetIssuer},
+		{name: "invalid hex zero XRP with whitespace issuer", asset2: ledger.Asset{Currency: "0000000000000000000000000000000000000000", Issuer: " "}, wantErr: ErrInvalidAssetIssuer},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ok, err := baseTx(tt.asset2).Validate()

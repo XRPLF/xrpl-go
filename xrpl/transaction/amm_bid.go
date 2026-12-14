@@ -104,16 +104,8 @@ func (a *AMMBid) Validate() (bool, error) {
 		return false, err
 	}
 
-	if ok, err := IsAsset(a.Asset); !ok {
+	if err := validateAMMAssetPair(a.Asset, a.Asset2); err != nil {
 		return false, err
-	}
-
-	if ok, err := IsAsset(a.Asset2); !ok {
-		return false, err
-	}
-
-	if a.Asset.Currency == "XRP" && a.Asset2.Currency == "XRP" {
-		return false, ErrAMMAtLeastOneAssetMustBeNonXRP
 	}
 
 	if ok, err := IsAmount(a.BidMin, "BidMin", false); !ok {

@@ -28,7 +28,17 @@ const (
 	Hex256Length = 64
 	// MPTIssuanceIDLength is the hex-encoded length of an MPT issuance ID (48 hex chars).
 	MPTIssuanceIDLength = 2 * bctypes.MPTIssuanceIDByteLength
+	// nativeXRPCurrencyHex is the 20-byte zero hex representation of native XRP.
+	nativeXRPCurrencyHex = "0000000000000000000000000000000000000000"
+	// currencyCodeByteLength is the encoded byte length of an XRPL currency code.
+	currencyCodeByteLength = 20
 )
+
+// isNativeXRPCurrency reports whether code represents the native XRP currency
+// in XRPL protocol encoding: exact uppercase "XRP" or the 40-zero hex code.
+func isNativeXRPCurrency(code string) bool {
+	return code == currency.NativeCurrencySymbol || code == nativeXRPCurrencyHex
+}
 
 // *************************
 // Validations
@@ -159,7 +169,7 @@ func IsIssuedCurrency(input types.CurrencyAmount) (bool, error) {
 	if strings.TrimSpace(issuedAmount.Currency) == "" {
 		return false, ErrMissingTokenCurrency
 	}
-	if strings.ToUpper(issuedAmount.Currency) == currency.NativeCurrencySymbol {
+	if isNativeXRPCurrency(issuedAmount.Currency) {
 		return false, ErrInvalidTokenCurrency
 	}
 
@@ -265,19 +275,72 @@ func IsAsset(asset ledger.Asset) (bool, error) {
 		return false, ErrMissingAssetCurrency
 	}
 
-	if strings.ToUpper(asset.Currency) == currency.NativeCurrencySymbol && strings.TrimSpace(asset.Issuer.String()) == "" {
+	if isNativeXRPCurrency(asset.Currency) {
+		// Require exact empty Issuer (not TrimSpace): only "" omits the field in
+		// Asset.Flatten(); a whitespace value like " " is emitted verbatim as
+		// "issuer": " ", which binary-codec and xrpld reject for native XRP.
+		if asset.Issuer != "" {
+			return false, fmt.Errorf("%w: native XRP asset must not have an issuer", ErrInvalidAssetIssuer)
+		}
 		return true, nil
 	}
 
-	if strings.ToUpper(asset.Currency) == currency.NativeCurrencySymbol && asset.Issuer != "" {
-		return false, ErrInvalidAssetIssuer
-	}
-
-	if asset.Currency != "" && !addresscodec.IsValidAddress(asset.Issuer.String()) {
-		return false, ErrInvalidAssetIssuer
+	if !addresscodec.IsValidAddress(asset.Issuer.String()) {
+		return false, fmt.Errorf("%w: must be a valid XRPL classic address", ErrInvalidAssetIssuer)
 	}
 
 	return true, nil
+}
+
+// validateAMMAssetPair validates both AMM assets and rejects identical asset pairs.
+func validateAMMAssetPair(asset, asset2 ledger.Asset) error {
+	if ok, err := IsAsset(asset); !ok {
+		return err
+	}
+	if ok, err := IsAsset(asset2); !ok {
+		return err
+	}
+	if isNativeXRPCurrency(asset.Currency) && isNativeXRPCurrency(asset2.Currency) {
+		return ErrAMMAtLeastOneAssetMustBeNonXRP
+	}
+	if sameAMMAsset(asset, asset2) {
+		return ErrAMMDuplicateAssets
+	}
+	return nil
+}
+
+// sameAMMAsset reports whether two validated non-XRP assets encode to the same
+// protocol issue identity (comparing decoded MPT IDs, issuer account IDs, and
+// 20-byte currency codes so equivalent hex/ISO forms match while distinct cases
+// like "xrP" and "xrp" stay distinct).
+func sameAMMAsset(a, b ledger.Asset) bool {
+	if a.MPTIssuanceID != "" || b.MPTIssuanceID != "" {
+		if a.MPTIssuanceID == "" || b.MPTIssuanceID == "" {
+			return false
+		}
+		aID, aOK := decodeMPTIssuanceID(a.MPTIssuanceID)
+		bID, bOK := decodeMPTIssuanceID(b.MPTIssuanceID)
+		if aOK && bOK {
+			return bytes.Equal(aID, bID)
+		}
+		return strings.EqualFold(a.MPTIssuanceID, b.MPTIssuanceID)
+	}
+
+	if isNativeXRPCurrency(a.Currency) || isNativeXRPCurrency(b.Currency) {
+		return false
+	}
+
+	if !sameAccountAddress(a.Issuer, b.Issuer) {
+		return false
+	}
+
+	currencyCodec := &bctypes.Currency{}
+	aCur, errA := currencyCodec.FromJSON(a.Currency)
+	bCur, errB := currencyCodec.FromJSON(b.Currency)
+	if errA == nil && errB == nil && len(aCur) == currencyCodeByteLength && len(bCur) == currencyCodeByteLength {
+		return bytes.Equal(aCur, bCur)
+	}
+	return a.Currency == b.Currency
 }
 
 // IsDomainID reports whether id is exactly 64 hexadecimal characters.
