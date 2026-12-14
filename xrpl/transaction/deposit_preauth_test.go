@@ -237,8 +237,9 @@ func TestDepositPreauth_Validate(t *testing.T) {
 					},
 				},
 			},
-			expected:    false,
-			expectedErr: ErrDepositPreauthInvalidAuthorizeCredentials,
+			expected:      false,
+			expectedErr:   ErrDepositPreauthInvalidAuthorizeCredentials,
+			expectedErrIs: []error{types.ErrInvalidCredentialIssuer},
 		},
 		{
 			name: "fail - invalid UnauthorizeCredentials",
@@ -256,8 +257,9 @@ func TestDepositPreauth_Validate(t *testing.T) {
 					},
 				},
 			},
-			expected:    false,
-			expectedErr: ErrDepositPreauthInvalidUnauthorizeCredentials,
+			expected:      false,
+			expectedErr:   ErrDepositPreauthInvalidUnauthorizeCredentials,
+			expectedErrIs: []error{types.ErrInvalidCredentialType},
 		},
 		{
 			name: "fail - Authorize is the same as Account",
@@ -338,8 +340,9 @@ func TestDepositPreauth_Validate(t *testing.T) {
 				},
 				AuthorizeCredentials: makeCreds(maxCredentialsArraySize + 1),
 			},
-			expected:    false,
-			expectedErr: ErrDepositPreauthAuthorizeCredentialsTooMany,
+			expected:      false,
+			expectedErr:   ErrDepositPreauthInvalidAuthorizeCredentials,
+			expectedErrIs: []error{types.ErrInvalidCredentialCount},
 		},
 		{
 			name: "fail - UnauthorizeCredentials exceeds max length",
@@ -350,8 +353,9 @@ func TestDepositPreauth_Validate(t *testing.T) {
 				},
 				UnauthorizeCredentials: makeCreds(maxCredentialsArraySize + 1),
 			},
-			expected:    false,
-			expectedErr: ErrDepositPreauthUnauthorizeCredentialsTooMany,
+			expected:      false,
+			expectedErr:   ErrDepositPreauthInvalidUnauthorizeCredentials,
+			expectedErrIs: []error{types.ErrInvalidCredentialCount},
 		},
 		{
 			name: "fail - duplicate AuthorizeCredentials",
@@ -375,8 +379,9 @@ func TestDepositPreauth_Validate(t *testing.T) {
 					},
 				},
 			},
-			expected:    false,
-			expectedErr: ErrDepositPreauthDuplicateAuthorizeCredentials,
+			expected:      false,
+			expectedErr:   ErrDepositPreauthInvalidAuthorizeCredentials,
+			expectedErrIs: []error{types.ErrDuplicateCredentials},
 		},
 		{
 			name: "fail - duplicate AuthorizeCredentials across classic and X-address",
@@ -400,8 +405,9 @@ func TestDepositPreauth_Validate(t *testing.T) {
 					},
 				},
 			},
-			expected:    false,
-			expectedErr: ErrDepositPreauthDuplicateAuthorizeCredentials,
+			expected:      false,
+			expectedErr:   ErrDepositPreauthInvalidAuthorizeCredentials,
+			expectedErrIs: []error{types.ErrDuplicateCredentials},
 		},
 		{
 			name: "fail - duplicate AuthorizeCredentials across hex case variants",
@@ -425,8 +431,9 @@ func TestDepositPreauth_Validate(t *testing.T) {
 					},
 				},
 			},
-			expected:    false,
-			expectedErr: ErrDepositPreauthDuplicateAuthorizeCredentials,
+			expected:      false,
+			expectedErr:   ErrDepositPreauthInvalidAuthorizeCredentials,
+			expectedErrIs: []error{types.ErrDuplicateCredentials},
 		},
 		{
 			name: "fail - duplicate UnauthorizeCredentials",
@@ -450,8 +457,9 @@ func TestDepositPreauth_Validate(t *testing.T) {
 					},
 				},
 			},
-			expected:    false,
-			expectedErr: ErrDepositPreauthDuplicateUnauthorizeCredentials,
+			expected:      false,
+			expectedErr:   ErrDepositPreauthInvalidUnauthorizeCredentials,
+			expectedErrIs: []error{types.ErrDuplicateCredentials},
 		},
 		{
 			name: "pass - untagged X-address issuer in AuthorizeCredentials",
@@ -506,8 +514,8 @@ func TestDepositPreauth_Validate(t *testing.T) {
 				},
 			},
 			expected:      false,
-			expectedErr:   ErrDepositPreauthAuthorizeCredentialsZeroIssuer,
-			expectedErrIs: []error{ErrDepositPreauthInvalidAuthorizeCredentials, ErrZeroAccountID},
+			expectedErr:   ErrDepositPreauthInvalidAuthorizeCredentials,
+			expectedErrIs: []error{types.ErrZeroCredentialIssuer, types.ErrInvalidCredentialIssuer, ErrZeroAccountID},
 		},
 		{
 			name: "fail - UnauthorizeCredentials with ACCOUNT_ZERO issuer",
@@ -526,8 +534,8 @@ func TestDepositPreauth_Validate(t *testing.T) {
 				},
 			},
 			expected:      false,
-			expectedErr:   ErrDepositPreauthUnauthorizeCredentialsZeroIssuer,
-			expectedErrIs: []error{ErrDepositPreauthInvalidUnauthorizeCredentials, ErrZeroAccountID},
+			expectedErr:   ErrDepositPreauthInvalidUnauthorizeCredentials,
+			expectedErrIs: []error{types.ErrZeroCredentialIssuer, types.ErrInvalidCredentialIssuer, ErrZeroAccountID},
 		},
 		{
 			name: "fail - AuthorizeCredentials with tagged X-address issuer",
@@ -546,8 +554,8 @@ func TestDepositPreauth_Validate(t *testing.T) {
 				},
 			},
 			expected:      false,
-			expectedErr:   ErrDepositPreauthAuthorizeCredentialsIssuerTagNotAllowed,
-			expectedErrIs: []error{ErrDepositPreauthInvalidAuthorizeCredentials, ErrAccountIDTagNotAllowed},
+			expectedErr:   ErrDepositPreauthInvalidAuthorizeCredentials,
+			expectedErrIs: []error{types.ErrCredentialIssuerTagNotAllowed, types.ErrInvalidCredentialIssuer, ErrAccountIDTagNotAllowed},
 		},
 		{
 			name: "fail - UnauthorizeCredentials with tagged X-address issuer",
@@ -566,8 +574,8 @@ func TestDepositPreauth_Validate(t *testing.T) {
 				},
 			},
 			expected:      false,
-			expectedErr:   ErrDepositPreauthUnauthorizeCredentialsIssuerTagNotAllowed,
-			expectedErrIs: []error{ErrDepositPreauthInvalidUnauthorizeCredentials, ErrAccountIDTagNotAllowed},
+			expectedErr:   ErrDepositPreauthInvalidUnauthorizeCredentials,
+			expectedErrIs: []error{types.ErrCredentialIssuerTagNotAllowed, types.ErrInvalidCredentialIssuer, ErrAccountIDTagNotAllowed},
 		},
 	}
 
@@ -576,8 +584,7 @@ func TestDepositPreauth_Validate(t *testing.T) {
 			valid, err := testcase.tx.Validate()
 			require.Equal(t, testcase.expected, valid)
 			if testcase.expectedErr != nil {
-				require.Error(t, err)
-				require.Equal(t, testcase.expectedErr, err)
+				require.ErrorIs(t, err, testcase.expectedErr)
 				for _, target := range testcase.expectedErrIs {
 					require.ErrorIs(t, err, target)
 				}

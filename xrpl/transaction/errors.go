@@ -25,8 +25,9 @@ var (
 	ErrInvalidAccount = errors.New("invalid xrpl address for Account")
 	// ErrZeroAccountID is wrapped by the field-specific error when an address decodes to
 	// ACCOUNT_ZERO. The address is well-formed in either form, but no keypair can produce
-	// it, so the account it names can never sign.
-	ErrZeroAccountID = errors.New("address decodes to ACCOUNT_ZERO")
+	// it, so the account it names can never sign. It aliases types.ErrZeroAccountID so
+	// transaction and transaction/types validators report one error identity for this condition.
+	ErrZeroAccountID = types.ErrZeroAccountID
 	// ErrAccountZero is returned when Account decodes to ACCOUNT_ZERO. It wraps both
 	// ErrInvalidAccount and ErrZeroAccountID so a caller can match the field or the condition.
 	ErrAccountZero = fmt.Errorf("%w: %w", ErrInvalidAccount, ErrZeroAccountID)
@@ -404,28 +405,8 @@ var (
 	ErrDepositPreauthInvalidUnauthorize = errors.New("deposit preauth: invalid Unauthorize")
 	// ErrDepositPreauthInvalidAuthorizeCredentials is returned when an AuthorizeCredentials entry is invalid.
 	ErrDepositPreauthInvalidAuthorizeCredentials = errors.New("deposit preauth: invalid AuthorizeCredentials")
-	// ErrDepositPreauthAuthorizeCredentialsZeroIssuer is returned when an AuthorizeCredentials issuer decodes to ACCOUNT_ZERO.
-	// It wraps ErrDepositPreauthInvalidAuthorizeCredentials and ErrZeroAccountID so a caller can match either.
-	ErrDepositPreauthAuthorizeCredentialsZeroIssuer = fmt.Errorf("%w: %w", ErrDepositPreauthInvalidAuthorizeCredentials, ErrZeroAccountID)
-	// ErrDepositPreauthAuthorizeCredentialsIssuerTagNotAllowed is returned when an AuthorizeCredentials issuer is an X-address with an embedded tag.
-	// It wraps ErrDepositPreauthInvalidAuthorizeCredentials and ErrAccountIDTagNotAllowed so a caller can match either.
-	ErrDepositPreauthAuthorizeCredentialsIssuerTagNotAllowed = fmt.Errorf("%w: %w", ErrDepositPreauthInvalidAuthorizeCredentials, ErrAccountIDTagNotAllowed)
-	// ErrDepositPreauthAuthorizeCredentialsTooMany is returned when AuthorizeCredentials exceeds the maximum allowed entries.
-	ErrDepositPreauthAuthorizeCredentialsTooMany = fmt.Errorf("%w: at most %d credentials are allowed", ErrDepositPreauthInvalidAuthorizeCredentials, maxCredentialsArraySize)
-	// ErrDepositPreauthDuplicateAuthorizeCredentials is returned when AuthorizeCredentials contains duplicate credentials.
-	ErrDepositPreauthDuplicateAuthorizeCredentials = fmt.Errorf("%w: %w", ErrDepositPreauthInvalidAuthorizeCredentials, types.ErrDuplicateCredentials)
 	// ErrDepositPreauthInvalidUnauthorizeCredentials is returned when an UnauthorizeCredentials entry is invalid.
 	ErrDepositPreauthInvalidUnauthorizeCredentials = errors.New("deposit preauth: invalid UnauthorizeCredentials")
-	// ErrDepositPreauthUnauthorizeCredentialsZeroIssuer is returned when an UnauthorizeCredentials issuer decodes to ACCOUNT_ZERO.
-	// It wraps ErrDepositPreauthInvalidUnauthorizeCredentials and ErrZeroAccountID so a caller can match either.
-	ErrDepositPreauthUnauthorizeCredentialsZeroIssuer = fmt.Errorf("%w: %w", ErrDepositPreauthInvalidUnauthorizeCredentials, ErrZeroAccountID)
-	// ErrDepositPreauthUnauthorizeCredentialsIssuerTagNotAllowed is returned when an UnauthorizeCredentials issuer is an X-address with an embedded tag.
-	// It wraps ErrDepositPreauthInvalidUnauthorizeCredentials and ErrAccountIDTagNotAllowed so a caller can match either.
-	ErrDepositPreauthUnauthorizeCredentialsIssuerTagNotAllowed = fmt.Errorf("%w: %w", ErrDepositPreauthInvalidUnauthorizeCredentials, ErrAccountIDTagNotAllowed)
-	// ErrDepositPreauthUnauthorizeCredentialsTooMany is returned when UnauthorizeCredentials exceeds the maximum allowed entries.
-	ErrDepositPreauthUnauthorizeCredentialsTooMany = fmt.Errorf("%w: at most %d credentials are allowed", ErrDepositPreauthInvalidUnauthorizeCredentials, maxCredentialsArraySize)
-	// ErrDepositPreauthDuplicateUnauthorizeCredentials is returned when UnauthorizeCredentials contains duplicate credentials.
-	ErrDepositPreauthDuplicateUnauthorizeCredentials = fmt.Errorf("%w: %w", ErrDepositPreauthInvalidUnauthorizeCredentials, types.ErrDuplicateCredentials)
 	// ErrDepositPreauthMustSetOnlyOneField is returned when more than one preauth field is set.
 	ErrDepositPreauthMustSetOnlyOneField = errors.New("deposit preauth: must set only one field (Authorize or AuthorizeCredentials or Unauthorize or UnauthorizeCredentials)")
 	// ErrDepositPreauthAuthorizeCannotBeSender is returned when Authorize equals the sender's account.

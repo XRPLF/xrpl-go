@@ -1,7 +1,7 @@
 package transaction
 
 import (
-	"errors"
+	"fmt"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -109,25 +109,13 @@ func (d *DepositPreauth) Validate() (bool, error) {
 	}
 
 	if len(d.AuthorizeCredentials) > 0 {
-		if err := validateDepositPreauthCredentials(d.AuthorizeCredentials, depositPreauthCredentialErrors{
-			invalid:   ErrDepositPreauthInvalidAuthorizeCredentials,
-			zero:      ErrDepositPreauthAuthorizeCredentialsZeroIssuer,
-			tagged:    ErrDepositPreauthAuthorizeCredentialsIssuerTagNotAllowed,
-			tooMany:   ErrDepositPreauthAuthorizeCredentialsTooMany,
-			duplicate: ErrDepositPreauthDuplicateAuthorizeCredentials,
-		}); err != nil {
+		if err := validateDepositPreauthCredentials(d.AuthorizeCredentials, ErrDepositPreauthInvalidAuthorizeCredentials); err != nil {
 			return false, err
 		}
 	}
 
 	if len(d.UnauthorizeCredentials) > 0 {
-		if err := validateDepositPreauthCredentials(d.UnauthorizeCredentials, depositPreauthCredentialErrors{
-			invalid:   ErrDepositPreauthInvalidUnauthorizeCredentials,
-			zero:      ErrDepositPreauthUnauthorizeCredentialsZeroIssuer,
-			tagged:    ErrDepositPreauthUnauthorizeCredentialsIssuerTagNotAllowed,
-			tooMany:   ErrDepositPreauthUnauthorizeCredentialsTooMany,
-			duplicate: ErrDepositPreauthDuplicateUnauthorizeCredentials,
-		}); err != nil {
+		if err := validateDepositPreauthCredentials(d.UnauthorizeCredentials, ErrDepositPreauthInvalidUnauthorizeCredentials); err != nil {
 			return false, err
 		}
 	}
@@ -135,36 +123,14 @@ func (d *DepositPreauth) Validate() (bool, error) {
 	return true, nil
 }
 
-type depositPreauthCredentialErrors struct {
-	invalid   error
-	zero      error
-	tagged    error
-	tooMany   error
-	duplicate error
-}
-
-func validateDepositPreauthCredentials(
-	creds []types.AuthorizeCredentialsWrapper,
-	errs depositPreauthCredentialErrors,
-) error {
-	err := types.ValidateCredentialList(len(creds), maxCredentialsArraySize, func(i int) (types.Address, types.CredentialType) {
+func validateDepositPreauthCredentials(creds []types.AuthorizeCredentialsWrapper, fieldErr error) error {
+	if err := types.ValidateCredentialList(len(creds), maxCredentialsArraySize, func(i int) (types.Address, types.CredentialType) {
 		c := creds[i].Credential
 		return c.Issuer, c.CredentialType
-	})
-	switch {
-	case err == nil:
-		return nil
-	case errors.Is(err, types.ErrInvalidCredentialCount):
-		return errs.tooMany
-	case errors.Is(err, types.ErrDuplicateCredentials):
-		return errs.duplicate
-	case errors.Is(err, types.ErrZeroCredentialIssuer):
-		return errs.zero
-	case errors.Is(err, types.ErrCredentialIssuerTagNotAllowed):
-		return errs.tagged
-	default:
-		return errs.invalid
+	}); err != nil {
+		return fmt.Errorf("%w: %w", fieldErr, err)
 	}
+	return nil
 }
 
 // isOnlyOneFieldSet returns true if only one field is set in the DepositPreauth struct.

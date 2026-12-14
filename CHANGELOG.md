@@ -74,7 +74,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/transaction
 
-- Added validation sentinels `ErrAMMDepositTradingFeeRequiresTwoAssetIfEmpty`, `ErrDIDSetInvalidData`, `ErrDIDSetInvalidDIDDocument`, `ErrDIDSetInvalidURI`, `ErrAccountSetInvalidDomain`, `ErrAccountSetInvalidEmailHash`, `ErrAccountSetInvalidMessageKey`, `ErrOracleSetInvalidProvider`, `ErrOracleSetInvalidURI`, `ErrOracleSetInvalidAssetClass`, `ErrDepositPreauthAuthorizeCredentialsZeroIssuer`, `ErrDepositPreauthAuthorizeCredentialsIssuerTagNotAllowed`, `ErrDepositPreauthAuthorizeCredentialsTooMany`, `ErrDepositPreauthDuplicateAuthorizeCredentials`, `ErrDepositPreauthUnauthorizeCredentialsZeroIssuer`, `ErrDepositPreauthUnauthorizeCredentialsIssuerTagNotAllowed`, `ErrDepositPreauthUnauthorizeCredentialsTooMany`, `ErrDepositPreauthDuplicateUnauthorizeCredentials`, `types.ErrZeroCredentialIssuer`, and `types.ErrCredentialIssuerTagNotAllowed`, plus `types.ValidateCredentialList` and length constants `Hex128Length`, `DIDSetMaxDataBytes`, `DIDSetMaxDIDDocumentBytes`, `DIDSetMaxURIBytes`, `MaxDomainLength`, `OracleSetURIMaxLength`, and `OracleSetAssetClassMaxLength`.
+- Added validation sentinels `ErrAMMDepositTradingFeeRequiresTwoAssetIfEmpty`, `ErrDIDSetInvalidData`, `ErrDIDSetInvalidDIDDocument`, `ErrDIDSetInvalidURI`, `ErrAccountSetInvalidDomain`, `ErrAccountSetInvalidEmailHash`, `ErrAccountSetInvalidMessageKey`, `ErrOracleSetInvalidProvider`, `ErrOracleSetInvalidURI`, `ErrOracleSetInvalidAssetClass`, `types.ErrZeroAccountID`, `types.ErrZeroCredentialIssuer`, and `types.ErrCredentialIssuerTagNotAllowed`, plus `types.ValidateCredentialList` and length constants `Hex128Length`, `DIDSetMaxDataBytes`, `DIDSetMaxDIDDocumentBytes`, `DIDSetMaxURIBytes`, `MaxDomainLength`, `OracleSetURIMaxLength`, and `OracleSetAssetClassMaxLength`.
 
 #### xrpl/wallet
 
@@ -109,6 +109,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc, xrpl/websocket
 
 - `ErrMissingTxSignatureOrSigningPubKey`, `ErrNilTransaction`, `ErrMissingLastLedgerSequenceInTransaction`, `ErrMissingWallet`, `ErrMissingAccountInTransaction`, `ErrInvalidFulfillmentLength`, `ErrFeeFieldMissing`, `ErrCannotFundWalletWithoutClassicAddress`, `ErrFundWalletBalanceNotUpdated`, `ErrCouldNotFetchLoanBroker`, and `ErrCounterpartyRequired` now share values across both clients, so `errors.Is` matches an error raised by either client. `websocket.ErrCannotFundWalletWithoutClassicAddress` now returns `cannot fund wallet without a classic address` instead of `cannot fund a wallet without a classic address`, matching `rpc`.
+
+#### xrpl/transaction
+
+- `DepositPreauth.Validate()` credential validation errors now wrap both the field sentinel (`ErrDepositPreauthInvalidAuthorizeCredentials` or `ErrDepositPreauthInvalidUnauthorizeCredentials`) and the underlying `types` credential error sentinel, so callers can match either with `errors.Is`.
+- Updated error text of `ErrInvalidChannel` (`invalid Channel, must be a valid non-zero 64-character hexadecimal string`), `types.ErrInvalidCredentialIssuer` (`invalid credential issuer`), and `types.ErrInvalidCredentialCount` (`invalid credential count`, with `: at most <N> credentials are allowed` when exceeding the maximum).
 
 ### Fixed
 

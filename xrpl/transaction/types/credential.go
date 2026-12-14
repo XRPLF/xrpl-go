@@ -2,6 +2,7 @@
 package types
 
 import (
+	"fmt"
 	"strings"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
@@ -60,7 +61,7 @@ func ValidateCredentialList(count, maxCount int, entry func(int) (Address, Crede
 		return ErrEmptyCredentials
 	}
 	if count > maxCount {
-		return ErrInvalidCredentialCount
+		return fmt.Errorf("%w: at most %d credentials are allowed", ErrInvalidCredentialCount, maxCount)
 	}
 	seen := make(map[credentialKey]struct{}, count)
 	for i := range count {

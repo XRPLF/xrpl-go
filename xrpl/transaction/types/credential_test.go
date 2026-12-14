@@ -1,15 +1,16 @@
 package types
 
 import (
-	"reflect"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestCredential_Flatten(t *testing.T) {
 	tests := []struct {
 		name     string
 		input    Credential
-		expected any
+		expected map[string]any
 	}{
 		{
 			name: "pass - empty credential",
@@ -17,7 +18,7 @@ func TestCredential_Flatten(t *testing.T) {
 				CredentialType: CredentialType(""),
 				Issuer:         "",
 			},
-			expected: map[string]string{
+			expected: map[string]any{
 				"Issuer":         "",
 				"CredentialType": "",
 			},
@@ -28,7 +29,7 @@ func TestCredential_Flatten(t *testing.T) {
 				CredentialType: CredentialType("0123"),
 				Issuer:         "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
 			},
-			expected: map[string]string{
+			expected: map[string]any{
 				"Issuer":         "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
 				"CredentialType": "0123",
 			},
@@ -37,10 +38,7 @@ func TestCredential_Flatten(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := tt.input.Flatten()
-			if reflect.DeepEqual(result, tt.expected) {
-				t.Errorf("Flatten() = %v, want %v", result, tt.expected)
-			}
+			require.Equal(t, tt.expected, tt.input.Flatten())
 		})
 	}
 }

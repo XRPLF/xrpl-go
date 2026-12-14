@@ -133,11 +133,12 @@ func TestPermissionedDomainSet_Validate(t *testing.T) {
 	}
 
 	tests := []struct {
-		name        string
-		tx          *PermissionedDomainSet
-		wantValid   bool
-		wantErr     bool
-		expectedErr error
+		name          string
+		tx            *PermissionedDomainSet
+		wantValid     bool
+		wantErr       bool
+		expectedErr   error
+		expectedErrIs []error
 	}{
 		{
 			name: "pass - valid transaction",
@@ -409,9 +410,10 @@ func TestPermissionedDomainSet_Validate(t *testing.T) {
 					},
 				},
 			},
-			wantValid:   false,
-			wantErr:     true,
-			expectedErr: types.ErrZeroCredentialIssuer,
+			wantValid:     false,
+			wantErr:       true,
+			expectedErr:   types.ErrZeroCredentialIssuer,
+			expectedErrIs: []error{types.ErrInvalidCredentialIssuer, ErrZeroAccountID},
 		},
 		{
 			name: "pass - 10 distinct AcceptedCredentials at max length",
@@ -455,9 +457,10 @@ func TestPermissionedDomainSet_Validate(t *testing.T) {
 					},
 				},
 			},
-			wantValid:   false,
-			wantErr:     true,
-			expectedErr: ErrAccountIDTagNotAllowed,
+			wantValid:     false,
+			wantErr:       true,
+			expectedErr:   types.ErrCredentialIssuerTagNotAllowed,
+			expectedErrIs: []error{types.ErrInvalidCredentialIssuer, ErrAccountIDTagNotAllowed},
 		},
 	}
 
@@ -467,6 +470,9 @@ func TestPermissionedDomainSet_Validate(t *testing.T) {
 			require.Equal(t, tt.wantValid, valid)
 			if tt.expectedErr != nil {
 				require.ErrorIs(t, err, tt.expectedErr)
+			}
+			for _, target := range tt.expectedErrIs {
+				require.ErrorIs(t, err, target)
 			}
 			require.Equal(t, tt.wantErr, err != nil)
 		})
