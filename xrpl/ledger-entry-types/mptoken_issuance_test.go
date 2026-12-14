@@ -96,6 +96,8 @@ func TestMPTokenIssuance_OmitsAbsentOptionalFields(t *testing.T) {
 	require.NotContains(t, fields, "AssetScale")
 	require.NotContains(t, fields, "TransferFee")
 	require.NotContains(t, fields, "MPTokenMetadata")
+	require.NotContains(t, fields, "IssuerKeyEpoch")
+	require.NotContains(t, fields, "AuditorKeyEpoch")
 }
 
 func TestMPTokenIssuanceSerialization(t *testing.T) {
@@ -494,6 +496,8 @@ func TestMPTokenIssuanceSerialization(t *testing.T) {
 				Sequence:                      1,
 				IssuerEncryptionKey:           "AABBCCDD",
 				AuditorEncryptionKey:          "EEFF0011",
+				IssuerKeyEpoch:                2,
+				AuditorKeyEpoch:               1,
 				ConfidentialOutstandingAmount: "500",
 			},
 			expected: `{
@@ -512,6 +516,8 @@ func TestMPTokenIssuanceSerialization(t *testing.T) {
 	"Sequence": 1,
 	"IssuerEncryptionKey": "AABBCCDD",
 	"AuditorEncryptionKey": "EEFF0011",
+	"IssuerKeyEpoch": 2,
+	"AuditorKeyEpoch": 1,
 	"ConfidentialOutstandingAmount": "500"
 }`,
 		},

@@ -79,7 +79,7 @@ type RippleState struct {
 	HighLimit types.IssuedCurrencyAmount
 	// (Omitted in some historical ledgers) A hint indicating which page of the high account's
 	// owner directory links to this entry, in case the directory consists of multiple pages.
-	HighNode string
+	HighNode string `json:",omitempty"`
 	// The inbound quality set by the high account, as an integer in the implied ratio
 	// HighQualityIn:1,000,000,000. As a special case, the value 0 is equivalent to 1 billion, or face value.
 	HighQualityIn uint32 `json:",omitempty"`
@@ -92,7 +92,7 @@ type RippleState struct {
 	LowLimit types.IssuedCurrencyAmount
 	// (Omitted in some historical ledgers) A hint indicating which page of the low account's owner directory links to this entry,
 	// in case the directory consists of multiple pages.
-	LowNode string
+	LowNode string `json:",omitempty"`
 	// The inbound quality set by the low account, as an integer in the implied ratio LowQualityIn:1,000,000,000.
 	// As a special case, the value 0 is equivalent to 1 billion, or face value.
 	LowQualityIn uint32 `json:",omitempty"`

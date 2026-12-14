@@ -18,8 +18,10 @@ var (
 
 	// ErrNilTransaction is returned when a nil transaction map is provided.
 	ErrNilTransaction = errors.New("transaction cannot be nil")
-	// ErrAmountAndDeliverMaxMustBeIdentical is returned when sponsor signing receives conflicting Payment amount fields.
+	// ErrAmountAndDeliverMaxMustBeIdentical is returned when signing a Payment with conflicting Amount and DeliverMax fields.
 	ErrAmountAndDeliverMaxMustBeIdentical = clientinternal.ErrAmountAndDeliverMaxMustBeIdentical
+	// ErrInvalidSignedTransaction is returned when signing fields are invalid or an inner Batch transaction is signed standalone.
+	ErrInvalidSignedTransaction = clientinternal.ErrInvalidSignedTransaction
 
 	// address
 

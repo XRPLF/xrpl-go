@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
-	"github.com/XRPLF/xrpl-go/xrpl/currency"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -78,7 +77,7 @@ func (p *PathStep) validate() error {
 	// - account
 	// - currency
 	// - issuer
-	// - currency + issuer (currency != "XRP")
+	// - currency + issuer (currency is not native XRP)
 	// - mpt_issuance_id (with a non-zero embedded issuer AccountID)
 	// - mpt_issuance_id + classic issuer matching the embedded issuer
 	// https://xrpl.org/docs/concepts/tokens/fungible-tokens/paths#path-specifications
@@ -86,7 +85,7 @@ func (p *PathStep) validate() error {
 	case stepAccount, stepCurrency, stepIssuer:
 		return nil
 	case stepCurrency | stepIssuer:
-		if p.Currency == currency.NativeCurrencySymbol {
+		if isNativeXRPCurrency(p.Currency) {
 			return ErrInvalidPathStepCombination
 		}
 		return nil

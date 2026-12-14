@@ -16,9 +16,10 @@ func TestEscrowSponsor(t *testing.T) {
 		`{"mpt_issuance_id":"00000001A407AF5856CE97C4D485191ACFDCB37A7DEB3EDC","value":"10"}`,
 	} {
 		t.Run(amount, func(t *testing.T) {
-			fixture := `{"LedgerEntryType":"Escrow","Amount":` + amount + `,"Sponsor":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","IssuerNode":"ABCDEF"}`
+			fixture := `{"LedgerEntryType":"Escrow","Amount":` + amount + `,"Sequence":42,"Sponsor":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","IssuerNode":"ABCDEF"}`
 			var escrow Escrow
 			require.NoError(t, json.Unmarshal([]byte(fixture), &escrow))
+			require.Equal(t, uint32(42), escrow.Sequence)
 			require.Equal(t, types.Address("rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"), escrow.Sponsor)
 			require.Equal(t, "ABCDEF", escrow.IssuerNode)
 			encoded, err := json.Marshal(escrow)
@@ -26,11 +27,13 @@ func TestEscrowSponsor(t *testing.T) {
 			var decoded Escrow
 			require.NoError(t, json.Unmarshal(encoded, &decoded))
 			require.Equal(t, escrow, decoded)
-			// The custom decoder must also clear a previously populated Sponsor.
+			// The custom decoder must also clear a previously populated Sequence and Sponsor.
 			require.NoError(t, json.Unmarshal([]byte(`{"Amount":`+amount+`}`), &escrow))
+			require.Zero(t, escrow.Sequence)
 			require.Empty(t, escrow.Sponsor)
 			encoded, err = json.Marshal(escrow)
 			require.NoError(t, err)
+			require.NotContains(t, string(encoded), `"Sequence"`)
 			require.NotContains(t, string(encoded), `"Sponsor"`)
 		})
 	}
@@ -79,9 +82,10 @@ func TestEscrow(t *testing.T) {
 func TestEscrowUnmarshalErrors(t *testing.T) {
 	tests := []struct {
 		name, fixture string
+		wantPrefix    string
 	}{
-		{"invalid Amount", `{"FinishAfter":99,"Amount":"bad"}`},
-		{"ordinary field error after valid Account", `{"Account":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","FinishAfter":"bad","Amount":"20"}`},
+		{"invalid Amount", `{"FinishAfter":99,"Amount":"bad"}`, "Escrow.Amount: "},
+		{"ordinary field error after valid Account", `{"Account":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","FinishAfter":"bad","Amount":"20"}`, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -93,12 +97,39 @@ func TestEscrowUnmarshalErrors(t *testing.T) {
 			}
 			before, err := json.Marshal(escrow)
 			require.NoError(t, err)
-			require.Error(t, json.Unmarshal([]byte(tt.fixture), &escrow))
+			err = json.Unmarshal([]byte(tt.fixture), &escrow)
+			require.Error(t, err)
+			if tt.wantPrefix != "" {
+				require.ErrorContains(t, err, tt.wantPrefix)
+			}
 			after, err := json.Marshal(escrow)
 			require.NoError(t, err)
 			require.Equal(t, string(before), string(after))
 		})
 	}
+}
+
+func TestEscrowUnmarshalNull(t *testing.T) {
+	t.Run("top-level null leaves receiver unchanged", func(t *testing.T) {
+		escrow := Escrow{
+			Account:     "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+			Amount:      types.XRPCurrencyAmount(10),
+			FinishAfter: 2,
+		}
+		want := escrow
+		require.NoError(t, escrow.UnmarshalJSON([]byte(" null ")))
+		require.Equal(t, want, escrow)
+	})
+
+	t.Run("field null clears Amount", func(t *testing.T) {
+		escrow := Escrow{
+			Account: "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+			Amount:  types.XRPCurrencyAmount(10),
+		}
+		require.NoError(t, json.Unmarshal([]byte(`{"Account":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","Amount":null}`), &escrow))
+		require.Equal(t, types.Address("rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"), escrow.Account)
+		require.Nil(t, escrow.Amount)
+	})
 }
 
 func TestEscrow_EntryType(t *testing.T) {

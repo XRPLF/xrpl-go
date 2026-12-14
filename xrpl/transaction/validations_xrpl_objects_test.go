@@ -303,10 +303,35 @@ func TestIsIssuedCurrency(t *testing.T) {
 			expectedErr: ErrMissingTokenCurrency,
 		},
 		{
+			name: "pass - valid IssuedCurrency object with mixed-case currency XRp",
+			input: types.IssuedCurrencyAmount{
+				Issuer:   "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW",
+				Currency: "XRp",
+				Value:    "100",
+			},
+		},
+		{
+			name: "pass - valid IssuedCurrency object with lowercase currency xrp",
+			input: types.IssuedCurrencyAmount{
+				Issuer:   "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW",
+				Currency: "xrp",
+				Value:    "100",
+			},
+		},
+		{
 			name: "fail - issuedCurrency object with XRP currency",
 			input: types.IssuedCurrencyAmount{
 				Issuer:   "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW",
-				Currency: "XRp", // will be uppercased during validation
+				Currency: "XRP",
+				Value:    "100",
+			},
+			expectedErr: ErrInvalidTokenCurrency,
+		},
+		{
+			name: "fail - issuedCurrency object with 40-zero hex XRP currency",
+			input: types.IssuedCurrencyAmount{
+				Issuer:   "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW",
+				Currency: "0000000000000000000000000000000000000000",
 				Value:    "100",
 			},
 			expectedErr: ErrInvalidTokenCurrency,
@@ -601,27 +626,98 @@ func TestIsMemo(t *testing.T) {
 func TestIsAsset(t *testing.T) {
 	t.Run("pass - valid Asset object with currency XRP only", func(t *testing.T) {
 		obj := ledger.Asset{
-			Currency: "xrP", // will be converted to XRP in the Validate function
+			Currency: "XRP",
 		}
 
 		ok, err := IsAsset(obj)
-
-		if !ok {
-			t.Errorf("Expected IsAsset to return true, but got false with error: %v", err)
-		}
+		require.NoError(t, err)
+		require.True(t, ok)
 	})
 
 	t.Run("fail - invalid Asset object with currency XRP and an issuer defined", func(t *testing.T) {
 		obj := ledger.Asset{
-			Currency: "xrP", // will be converted to XRP in the Validate function
+			Currency: "XRP",
 			Issuer:   "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 		}
 
 		ok, err := IsAsset(obj)
+		require.ErrorIs(t, err, ErrInvalidAssetIssuer)
+		require.False(t, ok)
+	})
 
-		if ok {
-			t.Errorf("Expected IsAsset to return true, but got false with error: %v", err)
+	t.Run("fail - invalid Asset object with currency XRP and whitespace issuer", func(t *testing.T) {
+		obj := ledger.Asset{
+			Currency: "XRP",
+			Issuer:   " ",
 		}
+
+		ok, err := IsAsset(obj)
+		require.ErrorIs(t, err, ErrInvalidAssetIssuer)
+		require.False(t, ok)
+	})
+
+	t.Run("pass - valid Asset object with 40-zero hex XRP only", func(t *testing.T) {
+		obj := ledger.Asset{
+			Currency: "0000000000000000000000000000000000000000",
+		}
+
+		ok, err := IsAsset(obj)
+		require.NoError(t, err)
+		require.True(t, ok)
+	})
+
+	t.Run("fail - invalid Asset object with 40-zero hex XRP and an issuer defined", func(t *testing.T) {
+		obj := ledger.Asset{
+			Currency: "0000000000000000000000000000000000000000",
+			Issuer:   "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+		}
+
+		ok, err := IsAsset(obj)
+		require.ErrorIs(t, err, ErrInvalidAssetIssuer)
+		require.False(t, ok)
+	})
+
+	t.Run("fail - invalid Asset object with 40-zero hex XRP and whitespace issuer", func(t *testing.T) {
+		obj := ledger.Asset{
+			Currency: "0000000000000000000000000000000000000000",
+			Issuer:   " ",
+		}
+
+		ok, err := IsAsset(obj)
+		require.ErrorIs(t, err, ErrInvalidAssetIssuer)
+		require.False(t, ok)
+	})
+
+	t.Run("pass - valid Asset object with mixed-case currency xrP and issuer", func(t *testing.T) {
+		obj := ledger.Asset{
+			Currency: "xrP",
+			Issuer:   "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+		}
+
+		ok, err := IsAsset(obj)
+		require.NoError(t, err)
+		require.True(t, ok)
+	})
+
+	t.Run("fail - invalid Asset object with mixed-case currency xrP without issuer", func(t *testing.T) {
+		obj := ledger.Asset{
+			Currency: "xrP",
+		}
+
+		ok, err := IsAsset(obj)
+		require.ErrorIs(t, err, ErrInvalidAssetIssuer)
+		require.False(t, ok)
+	})
+
+	t.Run("pass - valid Asset object with lowercase currency xrp and issuer", func(t *testing.T) {
+		obj := ledger.Asset{
+			Currency: "xrp",
+			Issuer:   "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+		}
+
+		ok, err := IsAsset(obj)
+		require.NoError(t, err)
+		require.True(t, ok)
 	})
 
 	t.Run("fail - invalid Asset object with currency only and different than XRP", func(t *testing.T) {
@@ -724,6 +820,133 @@ func TestIsAsset(t *testing.T) {
 			t.Errorf("Expected IsAsset to return false, but got true")
 		}
 	})
+}
+
+func TestAMM_ValidateAssetPair(t *testing.T) {
+	baseTx := func(txType TxType) BaseTx {
+		return BaseTx{
+			Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+			TransactionType: txType,
+			Fee:             types.XRPCurrencyAmount(10),
+			Sequence:        1,
+		}
+	}
+
+	const (
+		issuerA = types.Address("rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd")
+		issuerB = types.Address("rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh")
+		mptHex  = "00000001A407AF5856CE97C4D485191ACFDCB37A7DEB3EDC"
+	)
+
+	xIssuerA, err := addresscodec.ClassicAddressToXAddress(issuerA.String(), 0, false, false)
+	require.NoError(t, err)
+
+	pairs := []struct {
+		name    string
+		asset   ledger.Asset
+		asset2  ledger.Asset
+		wantErr error
+	}{
+		{
+			name:    "fail - XRP and XRP",
+			asset:   ledger.Asset{Currency: "XRP"},
+			asset2:  ledger.Asset{Currency: "XRP"},
+			wantErr: ErrAMMAtLeastOneAssetMustBeNonXRP,
+		},
+		{
+			name:    "fail - XRP and 40-zero hex XRP",
+			asset:   ledger.Asset{Currency: "XRP"},
+			asset2:  ledger.Asset{Currency: "0000000000000000000000000000000000000000"},
+			wantErr: ErrAMMAtLeastOneAssetMustBeNonXRP,
+		},
+		{
+			name:    "fail - 40-zero hex XRP and 40-zero hex XRP",
+			asset:   ledger.Asset{Currency: "0000000000000000000000000000000000000000"},
+			asset2:  ledger.Asset{Currency: "0000000000000000000000000000000000000000"},
+			wantErr: ErrAMMAtLeastOneAssetMustBeNonXRP,
+		},
+		{
+			name:    "fail - duplicate issued xrp with same issuer",
+			asset:   ledger.Asset{Currency: "xrp", Issuer: issuerA},
+			asset2:  ledger.Asset{Currency: "xrp", Issuer: issuerA},
+			wantErr: ErrAMMDuplicateAssets,
+		},
+		{
+			name:    "fail - duplicate issued xrp with classic and equivalent X-address issuer",
+			asset:   ledger.Asset{Currency: "xrp", Issuer: issuerA},
+			asset2:  ledger.Asset{Currency: "xrp", Issuer: types.Address(xIssuerA)},
+			wantErr: ErrAMMDuplicateAssets,
+		},
+		{
+			name:    "fail - issued xrp and equivalent 40-char hex with same issuer",
+			asset:   ledger.Asset{Currency: "xrp", Issuer: issuerA},
+			asset2:  ledger.Asset{Currency: "0000000000000000000000007872700000000000", Issuer: issuerA},
+			wantErr: ErrAMMDuplicateAssets,
+		},
+		{
+			name:    "fail - duplicate MPT with different hex case",
+			asset:   ledger.Asset{MPTIssuanceID: mptHex},
+			asset2:  ledger.Asset{MPTIssuanceID: strings.ToLower(mptHex)},
+			wantErr: ErrAMMDuplicateAssets,
+		},
+		{
+			name:   "pass - same issued xrp with distinct issuers",
+			asset:  ledger.Asset{Currency: "xrp", Issuer: issuerA},
+			asset2: ledger.Asset{Currency: "xrp", Issuer: issuerB},
+		},
+		{
+			name:   "pass - case-sensitive distinct codes xrP and xrp with same issuer",
+			asset:  ledger.Asset{Currency: "xrP", Issuer: issuerA},
+			asset2: ledger.Asset{Currency: "xrp", Issuer: issuerA},
+		},
+	}
+
+	for _, pair := range pairs {
+		txs := []struct {
+			name string
+			tx   interface{ Validate() (bool, error) }
+		}{
+			{
+				name: "AMMBid",
+				tx:   &AMMBid{BaseTx: baseTx(AMMBidTx), Asset: pair.asset, Asset2: pair.asset2},
+			},
+			{
+				name: "AMMVote",
+				tx:   &AMMVote{BaseTx: baseTx(AMMVoteTx), Asset: pair.asset, Asset2: pair.asset2},
+			},
+			{
+				name: "AMMDelete",
+				tx:   &AMMDelete{BaseTx: baseTx(AMMDeleteTx), Asset: pair.asset, Asset2: pair.asset2},
+			},
+			{
+				name: "AMMDeposit",
+				tx: &AMMDeposit{
+					BaseTx: baseTx(AMMDepositTx),
+					Asset:  pair.asset,
+					Asset2: pair.asset2,
+					Amount: types.XRPCurrencyAmount(100),
+				},
+			},
+			{
+				name: "AMMWithdraw",
+				tx: &AMMWithdraw{
+					BaseTx:    baseTx(AMMWithdrawTx),
+					Asset:     pair.asset,
+					Asset2:    pair.asset2,
+					Amount:    types.XRPCurrencyAmount(100),
+					LPTokenIn: types.IssuedCurrencyAmount{Currency: "USD", Issuer: issuerA, Value: "10"},
+				},
+			},
+		}
+
+		for _, tc := range txs {
+			t.Run(tc.name+"/"+pair.name, func(t *testing.T) {
+				ok, err := tc.tx.Validate()
+				require.ErrorIs(t, err, pair.wantErr)
+				require.Equal(t, pair.wantErr == nil, ok)
+			})
+		}
+	}
 }
 
 func TestIsPath(t *testing.T) {
@@ -909,6 +1132,36 @@ func TestIsPath(t *testing.T) {
 				{Currency: "XRP", Issuer: "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW"},
 			},
 			expected: false,
+		},
+		{
+			name: "fail - invalid path with 40-zero hex XRP and issuer",
+			input: []PathStep{
+				{Currency: "0000000000000000000000000000000000000000", Issuer: "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW"},
+			},
+			expected: false,
+		},
+		{
+			name: "fail - invalid multi-step path with 40-zero hex XRP and issuer in second step",
+			input: []PathStep{
+				{Currency: "USD"},
+				{Currency: "0000000000000000000000000000000000000000", Issuer: "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW"},
+			},
+			expected: false,
+		},
+		{
+			name: "fail - invalid multi-step path with XRP and issuer in second step",
+			input: []PathStep{
+				{Currency: "USD"},
+				{Currency: "XRP", Issuer: "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW"},
+			},
+			expected: false,
+		},
+		{
+			name: "pass - valid path with mixed-case currency xrP and issuer",
+			input: []PathStep{
+				{Currency: "xrP", Issuer: "r4ES5Mmnz4HGbu2asdicuECBaBWo4knhXW"},
+			},
+			expected: true,
 		},
 		{
 			name:     "fail - empty path",
