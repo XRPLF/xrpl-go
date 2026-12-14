@@ -322,6 +322,19 @@ func TestRawTransaction_Validate(t *testing.T) {
 			expectedValid: true,
 			expectedError: nil,
 		},
+		{
+			name: "pass - valid transaction with JSON float64 TfInnerBatchTxn flag",
+			rawTx: &RawTransaction{
+				RawTransaction: map[string]any{
+					"TransactionType": "Payment",
+					"Flags":           float64(TfInnerBatchTxn),
+					"Fee":             "0",
+					"SigningPubKey":   "",
+				},
+			},
+			expectedValid: true,
+			expectedError: nil,
+		},
 	}
 
 	for _, tt := range tests {

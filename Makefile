@@ -1,4 +1,4 @@
-.PHONY: workspace lint lint-fix lint-confidential
+.PHONY: workspace lint lint-fix lint-confidential generate
 .PHONY: test-all test-binary-codec test-address-codec test-keypairs test-xrpl test-ci
 .PHONY: run-localnet run-localnet-linux/amd64 run-localnet-linux/arm64 stop-localnet integration-localnet
 .PHONY: test-integration-localnet test-integration-localnet-ci test-integration-devnet test-integration-testnet
@@ -41,8 +41,8 @@ GOTEST := $(shell command -v gotest 2>/dev/null || echo "go test")
 GOLANGCI_LINT_MAJOR_VERSION = 2
 GOLANGCI_LINT_VERSION = v2.11.3
 
-# 3.4.0 development build, commit 21890d9d. Supports LendingProtocolV1_1 and fixCleanup3_4_0.
-XRPLD_IMAGE ?= rippleci/xrpld@sha256:1f62f82d87794614881d7900748890ce60fb14576c3534227926a5dc3add250e
+# xrplf/xrpld:3.5.0. Supports LendingProtocolV1_1 and fixCleanup3_4_0.
+XRPLD_IMAGE ?= xrplf/xrpld@sha256:1696562b83c70c8e3663bdf34fec936ecab756f0b26e6a28f9cfa2b15ab20ada
 XRPLD_CONFIG ?= /etc/xrpld/xrpld.cfg
 LOCALNET_CONTAINER ?= xrpld_standalone
 LOCALNET_LEDGER_INTERVAL ?= 0.1
@@ -219,6 +219,15 @@ test-confidential-nocgo:
 
 update-mpt-crypto:
 	@bash confidential/deps/update.sh
+
+################################################################################
+############################# CODE GENERATION ##################################
+################################################################################
+
+generate:
+	@echo "Generating Go code..."
+	@GOWORK=off go generate ./xrpl/transaction ./xrpl/ledger-entry-types ./xrpl/queries/amm
+	@echo "Code generation complete!"
 
 ################################################################################
 ######################### PROTOCOL DEFINITIONS #################################

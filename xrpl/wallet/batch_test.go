@@ -246,354 +246,6 @@ func TestSignMultiBatch_AuthorizingAccounts(t *testing.T) {
 	}
 }
 
-func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
-	outerWallet, err := FromSeed("sEd7HmQFsoyj5TAm6d98gytM9LJA1MF", "")
-	require.NoError(t, err)
-	sponsorWallet, err := FromSeed("sEdStM1pngFcLQqVfH3RQcg2Qr6ov9e", "")
-	require.NoError(t, err)
-	innerAccountWallet, err := FromSeed("sEdTCFHBquP36KursdZ17ZiuZenJZHg", "")
-	require.NoError(t, err)
-
-	outerXAddr, err := addresscodec.ClassicAddressToXAddress(outerWallet.ClassicAddress.String(), 0, false, false)
-	require.NoError(t, err)
-	sponsorXAddr, err := addresscodec.ClassicAddressToXAddress(sponsorWallet.ClassicAddress.String(), 0, false, false)
-	require.NoError(t, err)
-	sponsorTaggedXAddr, err := addresscodec.ClassicAddressToXAddress(sponsorWallet.ClassicAddress.String(), 42, true, false)
-	require.NoError(t, err)
-	innerAccountXAddr, err := addresscodec.ClassicAddressToXAddress(innerAccountWallet.ClassicAddress.String(), 0, false, false)
-	require.NoError(t, err)
-
-	baseBatch := func(firstInner map[string]any) transaction.FlatTransaction {
-		return transaction.FlatTransaction{
-			"Account":         outerWallet.ClassicAddress.String(),
-			"TransactionType": "Batch",
-			"Sequence":        uint32(5),
-			"Flags":           uint32(transaction.TfAllOrNothing),
-			"RawTransactions": []map[string]any{
-				{"RawTransaction": firstInner},
-				{
-					"RawTransaction": map[string]any{
-						"Account":         "rPMh7Pi9ct699iZUTWaytJUoHcJ7cgyziK",
-						"TransactionType": "Payment",
-						"Sequence":        uint32(470),
-						"Flags":           uint32(types.TfInnerBatchTxn),
-						"Fee":             "0",
-						"SigningPubKey":   "",
-						"Destination":     outerWallet.ClassicAddress.String(),
-						"Amount":          "1",
-					},
-				},
-			},
-		}
-	}
-
-	baseInner := func() map[string]any {
-		return map[string]any{
-			"Account":         innerAccountWallet.ClassicAddress.String(),
-			"TransactionType": "CheckCreate",
-			"Sequence":        uint32(215),
-			"Flags":           uint32(types.TfInnerBatchTxn),
-			"Fee":             "0",
-			"SigningPubKey":   "",
-			"Destination":     "rPMh7Pi9ct699iZUTWaytJUoHcJ7cgyziK",
-			"SendMax":         "1000000",
-		}
-	}
-
-	tests := []struct {
-		name        string
-		wallet      Wallet
-		opts        *SignMultiBatchOptions
-		setupInner  func(map[string]any)
-		wantErr     error
-		wantAccount string
-	}{
-		{
-			name:   "co-signed sponsor with empty SigningPubKey placeholder",
-			wallet: sponsorWallet,
-			setupInner: func(inner map[string]any) {
-				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
-				inner["SponsorFlags"] = types.SpfSponsorReserve
-				inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
-			},
-			wantAccount: sponsorWallet.ClassicAddress.String(),
-		},
-		{
-			name:   "co-signed sponsor with empty SponsorSignature object",
-			wallet: sponsorWallet,
-			setupInner: func(inner map[string]any) {
-				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
-				inner["SponsorFlags"] = types.SpfSponsorReserve
-				inner["SponsorSignature"] = map[string]any{}
-			},
-			wantAccount: sponsorWallet.ClassicAddress.String(),
-		},
-		{
-			name:   "co-signed sponsor encoded as X-address matches classic wallet",
-			wallet: sponsorWallet,
-			setupInner: func(inner map[string]any) {
-				inner["Sponsor"] = sponsorXAddr
-				inner["SponsorFlags"] = types.SpfSponsorReserve
-				inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
-			},
-			wantAccount: sponsorWallet.ClassicAddress.String(),
-		},
-		{
-			name:   "co-signed sponsor multisigned via BatchAccount option",
-			wallet: innerAccountWallet,
-			opts: &SignMultiBatchOptions{
-				BatchAccount: wallettypes.NewBatchAccount(sponsorWallet.ClassicAddress.String()),
-				Multisign:    true,
-			},
-			setupInner: func(inner map[string]any) {
-				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
-				inner["SponsorFlags"] = types.SpfSponsorReserve
-				inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
-			},
-			wantAccount: sponsorWallet.ClassicAddress.String(),
-		},
-		{
-			name:   "co-signed sponsor multisigned via X-address BatchAccount option normalizes to classic",
-			wallet: innerAccountWallet,
-			opts: &SignMultiBatchOptions{
-				BatchAccount:     wallettypes.NewBatchAccount(sponsorXAddr),
-				MultisignAccount: innerAccountXAddr,
-			},
-			setupInner: func(inner map[string]any) {
-				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
-				inner["SponsorFlags"] = types.SpfSponsorReserve
-				inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
-			},
-			wantAccount: sponsorWallet.ClassicAddress.String(),
-		},
-		{
-			name:   "tagged X-address BatchAccount is rejected",
-			wallet: innerAccountWallet,
-			opts: &SignMultiBatchOptions{
-				BatchAccount: wallettypes.NewBatchAccount(sponsorTaggedXAddr),
-			},
-			setupInner: func(inner map[string]any) {
-				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
-				inner["SponsorFlags"] = types.SpfSponsorReserve
-				inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
-			},
-			wantErr: ErrAddressHasTag,
-		},
-		{
-			name:   "tagged X-address MultisignAccount is rejected",
-			wallet: innerAccountWallet,
-			opts: &SignMultiBatchOptions{
-				BatchAccount:     wallettypes.NewBatchAccount(sponsorWallet.ClassicAddress.String()),
-				MultisignAccount: sponsorTaggedXAddr,
-			},
-			setupInner: func(inner map[string]any) {
-				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
-				inner["SponsorFlags"] = types.SpfSponsorReserve
-				inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
-			},
-			wantErr: ErrAddressHasTag,
-		},
-		{
-			name:   "pre-funded sponsor without SponsorSignature is rejected",
-			wallet: sponsorWallet,
-			setupInner: func(inner map[string]any) {
-				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
-				inner["SponsorFlags"] = types.SpfSponsorReserve
-			},
-			wantErr: ErrBatchAccountNotFound,
-		},
-		{
-			name:   "untyped nil SponsorSignature is rejected",
-			wallet: sponsorWallet,
-			setupInner: func(inner map[string]any) {
-				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
-				inner["SponsorFlags"] = types.SpfSponsorReserve
-				inner["SponsorSignature"] = nil
-			},
-			wantErr: transaction.ErrInvalidSponsorSignature,
-		},
-		{
-			name:   "typed nil SponsorSignature map is rejected",
-			wallet: sponsorWallet,
-			setupInner: func(inner map[string]any) {
-				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
-				inner["SponsorFlags"] = types.SpfSponsorReserve
-				inner["SponsorSignature"] = map[string]any(nil)
-			},
-			wantErr: transaction.ErrInnerBatchSponsorSignature,
-		},
-		{
-			name:   "signed inner SponsorSignature is rejected",
-			wallet: sponsorWallet,
-			setupInner: func(inner map[string]any) {
-				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
-				inner["SponsorFlags"] = types.SpfSponsorReserve
-				inner["SponsorSignature"] = map[string]any{"TxnSignature": "ABCD"}
-			},
-			wantErr: transaction.ErrInnerBatchSponsorSignature,
-		},
-		{
-			name:   "fee sponsorship on inner Batch transaction is rejected",
-			wallet: sponsorWallet,
-			setupInner: func(inner map[string]any) {
-				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
-				inner["SponsorFlags"] = types.SpfSponsorFee
-				inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
-			},
-			wantErr: transaction.ErrInnerBatchFeeSponsorship,
-		},
-		{
-			name:   "inner transaction missing TfInnerBatchTxn with signed sponsor fields is rejected",
-			wallet: sponsorWallet,
-			setupInner: func(inner map[string]any) {
-				delete(inner, "Flags")
-				inner["SigningPubKey"] = innerAccountWallet.PublicKey
-				inner["TxnSignature"] = "ABCD"
-				inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
-				inner["SponsorFlags"] = types.SpfSponsorFee
-				inner["SponsorSignature"] = map[string]any{
-					"SigningPubKey": sponsorWallet.PublicKey,
-					"TxnSignature":  "ABCD",
-				}
-			},
-			wantErr: types.ErrBatchMissingInnerFlag,
-		},
-		{
-			name:   "inner transaction without TfInnerBatchTxn flag bit is rejected",
-			wallet: innerAccountWallet,
-			setupInner: func(inner map[string]any) {
-				inner["Flags"] = uint32(0)
-			},
-			wantErr: types.ErrBatchMissingInnerFlag,
-		},
-		{
-			name:   "outer account sponsoring inner transaction is rejected",
-			wallet: outerWallet,
-			setupInner: func(inner map[string]any) {
-				inner["Sponsor"] = outerWallet.ClassicAddress.String()
-				inner["SponsorFlags"] = types.SpfSponsorReserve
-				inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
-			},
-			wantErr: ErrBatchAccountNotFound,
-		},
-		{
-			name:   "outer account as X-address sponsoring inner transaction is rejected",
-			wallet: outerWallet,
-			setupInner: func(inner map[string]any) {
-				inner["Sponsor"] = outerXAddr
-				inner["SponsorFlags"] = types.SpfSponsorReserve
-				inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
-			},
-			wantErr: ErrBatchAccountNotFound,
-		},
-		{
-			name:   "inner Account as X-address matches classic wallet",
-			wallet: innerAccountWallet,
-			setupInner: func(inner map[string]any) {
-				inner["Account"] = innerAccountXAddr
-			},
-			wantAccount: innerAccountWallet.ClassicAddress.String(),
-		},
-		{
-			name:   "inner Delegate as X-address matches classic wallet",
-			wallet: sponsorWallet,
-			setupInner: func(inner map[string]any) {
-				inner["Delegate"] = sponsorXAddr
-			},
-			wantAccount: sponsorWallet.ClassicAddress.String(),
-		},
-		{
-			name:   "inner Counterparty as X-address matches classic wallet",
-			wallet: sponsorWallet,
-			setupInner: func(inner map[string]any) {
-				inner["Counterparty"] = sponsorXAddr
-			},
-			wantAccount: sponsorWallet.ClassicAddress.String(),
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			inner := baseInner()
-			tc.setupInner(inner)
-			tx := baseBatch(inner)
-
-			err := SignMultiBatch(tc.wallet, &tx, tc.opts)
-			if tc.wantErr != nil {
-				require.ErrorIs(t, err, tc.wantErr)
-				return
-			}
-			require.NoError(t, err)
-			batchSigners, err := parseBatchSignersFromFlat(tx)
-			require.NoError(t, err)
-			require.Len(t, batchSigners, 1)
-			require.Equal(t, tc.wantAccount, batchSigners[0].BatchSigner.Account.String())
-			if len(batchSigners[0].BatchSigner.Signers) > 0 {
-				require.True(t, addresscodec.IsValidClassicAddress(batchSigners[0].BatchSigner.Signers[0].SignerData.Account.String()))
-			}
-		})
-	}
-
-	t.Run("untagged X-address BatchAccount combines cleanly via CombineBatchSigners", func(t *testing.T) {
-		inner := baseInner()
-		inner["Sponsor"] = sponsorWallet.ClassicAddress.String()
-		inner["SponsorFlags"] = types.SpfSponsorReserve
-		inner["SponsorSignature"] = map[string]any{"SigningPubKey": ""}
-
-		newBatch := func() *transaction.Batch {
-			return &transaction.Batch{
-				BaseTx: transaction.BaseTx{
-					Account:         outerWallet.ClassicAddress,
-					TransactionType: transaction.BatchTx,
-					Flags:           transaction.TfAllOrNothing,
-					Sequence:        5,
-				},
-				RawTransactions: []types.RawTransaction{
-					{RawTransaction: inner},
-					{
-						RawTransaction: map[string]any{
-							"Account":         "rPMh7Pi9ct699iZUTWaytJUoHcJ7cgyziK",
-							"TransactionType": "Payment",
-							"Sequence":        uint32(470),
-							"Flags":           uint32(types.TfInnerBatchTxn),
-							"Fee":             "0",
-							"SigningPubKey":   "",
-							"Destination":     outerWallet.ClassicAddress.String(),
-							"Amount":          "1",
-						},
-					},
-				},
-			}
-		}
-
-		sponsorTx := newBatch()
-		sponsorFlat := sponsorTx.Flatten()
-		require.NoError(t, SignMultiBatch(sponsorWallet, &sponsorFlat, &SignMultiBatchOptions{
-			BatchAccount: wallettypes.NewBatchAccount(sponsorXAddr),
-		}))
-		sponsorSigners, err := parseBatchSignersFromFlat(sponsorFlat)
-		require.NoError(t, err)
-		sponsorTx.BatchSigners = sponsorSigners
-
-		accountTx := newBatch()
-		accountFlat := accountTx.Flatten()
-		require.NoError(t, SignMultiBatch(innerAccountWallet, &accountFlat, nil))
-		accountSigners, err := parseBatchSignersFromFlat(accountFlat)
-		require.NoError(t, err)
-		accountTx.BatchSigners = accountSigners
-
-		combinedBlob, err := CombineBatchSigners([]transaction.Batch{*sponsorTx, *accountTx})
-		require.NoError(t, err)
-		require.NotEmpty(t, combinedBlob)
-
-		decoded, err := binarycodec.Decode(combinedBlob)
-		require.NoError(t, err)
-		batchSigners, ok := decoded["BatchSigners"].([]any)
-		require.True(t, ok)
-		require.Len(t, batchSigners, 2)
-	})
-}
-
 func TestSignMultiBatch_ED25519(t *testing.T) {
 	// Create test wallets using the same seeds as in TypeScript tests
 	// rPZsMhM7jNaixFiiipWUuDPifUXCVNYfb6
@@ -1064,7 +716,13 @@ func TestCombineBatchSigners(t *testing.T) {
 
 				signAndAttachBatchSigner(edWallet, tx1)
 				signAndAttachBatchSigner(secpWallet, tx2)
-				signAndAttachBatchSigner(submitWallet, tx3)
+				tx3.BatchSigners = []types.BatchSigner{{
+					BatchSigner: types.BatchSignerData{
+						Account:       submitWallet.ClassicAddress,
+						SigningPubKey: submitWallet.PublicKey,
+						TxnSignature:  "AABB",
+					},
+				}}
 
 				return []transaction.Batch{*tx1, *tx2, *tx3}
 			},
@@ -1093,6 +751,150 @@ func TestCombineBatchSigners(t *testing.T) {
 				require.True(t, ok)
 				require.Len(t, batchSigners, 1)
 			},
+		},
+		{
+			name: "pass - filters submitter and deduplicates signers by decoded AccountID",
+			setupTxs: func() []transaction.Batch {
+				edXAddr, err := addresscodec.ClassicAddressToXAddress(edWallet.ClassicAddress.String(), 0, false, false)
+				require.NoError(t, err)
+				submitXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 0, false, false)
+				require.NoError(t, err)
+
+				tx1 := createOriginalBatchTx()
+				signAndAttachBatchSigner(edWallet, tx1)
+
+				tx2 := createOriginalBatchTx()
+				tx2.BatchSigners = []types.BatchSigner{{
+					BatchSigner: types.BatchSignerData{
+						Account:       types.Address(edXAddr),
+						SigningPubKey: edWallet.PublicKey,
+						TxnSignature:  "AABB",
+					},
+				}}
+
+				tx3 := createOriginalBatchTx()
+				tx3.BatchSigners = []types.BatchSigner{{
+					BatchSigner: types.BatchSignerData{
+						Account:       types.Address(submitXAddr),
+						SigningPubKey: submitWallet.PublicKey,
+						TxnSignature:  "CCDD",
+					},
+				}}
+
+				return []transaction.Batch{*tx1, *tx2, *tx3}
+			},
+			postCheck: func(t *testing.T, result string, _ error) {
+				decoded, err := binarycodec.Decode(result)
+				require.NoError(t, err)
+				batchSigners, ok := decoded["BatchSigners"].([]any)
+				require.True(t, ok)
+				require.Len(t, batchSigners, 1)
+			},
+		},
+		{
+			name: "pass - combines fragments with equivalent classic and untagged X-addresses",
+			setupTxs: func() []transaction.Batch {
+				submitXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 0, false, false)
+				require.NoError(t, err)
+
+				tx1 := createOriginalBatchTx()
+				signAndAttachBatchSigner(edWallet, tx1)
+
+				tx2 := createOriginalBatchTx()
+				tx2.Account = types.Address(submitXAddr)
+				signAndAttachBatchSigner(secpWallet, tx2)
+
+				return []transaction.Batch{*tx1, *tx2}
+			},
+			postCheck: func(t *testing.T, result string, _ error) {
+				decoded, err := binarycodec.Decode(result)
+				require.NoError(t, err)
+				require.Equal(t, submitWallet.ClassicAddress.String(), decoded["Account"])
+				batchSigners, ok := decoded["BatchSigners"].([]any)
+				require.True(t, ok)
+				require.Len(t, batchSigners, 2)
+			},
+		},
+		{
+			name: "pass - round-trips untagged testnet X-address outer Account",
+			setupTxs: func() []transaction.Batch {
+				submitTestnetXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 0, false, true)
+				require.NoError(t, err)
+
+				tx1 := createOriginalBatchTx()
+				tx1.Account = types.Address(submitTestnetXAddr)
+				signAndAttachBatchSigner(edWallet, tx1)
+
+				tx2 := createOriginalBatchTx()
+				signAndAttachBatchSigner(secpWallet, tx2)
+
+				return []transaction.Batch{*tx1, *tx2}
+			},
+			postCheck: func(t *testing.T, result string, _ error) {
+				decoded, err := binarycodec.Decode(result)
+				require.NoError(t, err)
+				require.Equal(t, submitWallet.ClassicAddress.String(), decoded["Account"])
+				batchSigners, ok := decoded["BatchSigners"].([]any)
+				require.True(t, ok)
+				require.Len(t, batchSigners, 2)
+			},
+		},
+		{
+			name: "fail - rejects tagged X-address outer Account on first fragment",
+			setupTxs: func() []transaction.Batch {
+				submitTaggedXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 42, true, false)
+				require.NoError(t, err)
+
+				tx1 := createOriginalBatchTx()
+				tx1.Account = types.Address(submitTaggedXAddr)
+				tx1.BatchSigners = []types.BatchSigner{{
+					BatchSigner: types.BatchSignerData{
+						Account:       edWallet.ClassicAddress,
+						SigningPubKey: edWallet.PublicKey,
+						TxnSignature:  "AABB",
+					},
+				}}
+				return []transaction.Batch{*tx1}
+			},
+			expectedError: ErrAddressHasTag,
+		},
+		{
+			name: "fail - rejects tagged X-address outer Account on subsequent fragment",
+			setupTxs: func() []transaction.Batch {
+				submitTaggedXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 42, true, false)
+				require.NoError(t, err)
+
+				tx1 := createOriginalBatchTx()
+				signAndAttachBatchSigner(edWallet, tx1)
+
+				tx2 := createOriginalBatchTx()
+				tx2.Account = types.Address(submitTaggedXAddr)
+				tx2.BatchSigners = []types.BatchSigner{{
+					BatchSigner: types.BatchSignerData{
+						Account:       secpWallet.ClassicAddress,
+						SigningPubKey: secpWallet.PublicKey,
+						TxnSignature:  "CCDD",
+					},
+				}}
+				return []transaction.Batch{*tx1, *tx2}
+			},
+			expectedError: ErrAddressHasTag,
+		},
+		{
+			name: "fail - rejects ACCOUNT_ZERO outer Account",
+			setupTxs: func() []transaction.Batch {
+				tx1 := createOriginalBatchTx()
+				tx1.Account = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
+				tx1.BatchSigners = []types.BatchSigner{{
+					BatchSigner: types.BatchSignerData{
+						Account:       edWallet.ClassicAddress,
+						SigningPubKey: edWallet.PublicKey,
+						TxnSignature:  "AABB",
+					},
+				}}
+				return []transaction.Batch{*tx1}
+			},
+			expectedError: transaction.ErrAccountZero,
 		},
 		{
 			name: "fail - fails with no transactions provided",

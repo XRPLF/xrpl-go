@@ -215,3 +215,29 @@ func TestGetCryptoImplementationFromKeyRejectsInvalidFormats(t *testing.T) {
 		})
 	}
 }
+
+func TestIsValidPublicKey(t *testing.T) {
+	testcases := []struct {
+		name  string
+		input string
+		want  bool
+	}{
+		{name: "ED25519 uppercase", input: testEdPublicKey, want: true},
+		{name: "ED25519 lowercase prefix", input: "ed" + testEdPublicKey[2:], want: true},
+		{name: "compressed secp256k1 02", input: testSecpCompressedEvenKey, want: true},
+		{name: "compressed secp256k1 03", input: testSecpCompressedOddKey, want: true},
+		{name: "empty", input: ""},
+		{name: "uncompressed secp256k1", input: testSecpUncompressedKey},
+		{name: "32-byte key", input: testSecpCompressedEvenKey[:64]},
+		{name: "34-byte key", input: testSecpCompressedEvenKey + "00"},
+		{name: "odd-length hex", input: testSecpCompressedEvenKey[1:]},
+		{name: "non-hex", input: testSecpCompressedEvenKey[:64] + "ZZ"},
+		{name: "private key prefix 00", input: testSecpPrefixedPrivateKey},
+	}
+
+	for _, tc := range testcases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, IsValidPublicKey(tc.input))
+		})
+	}
+}

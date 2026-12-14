@@ -454,3 +454,51 @@ func TestAMMInfoRequest_Validate(t *testing.T) {
 		})
 	}
 }
+
+func TestAMMInfo_UnmarshalBehavior(t *testing.T) {
+	t.Parallel()
+
+	seeded := func() Info {
+		return Info{
+			Account:    "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+			Amount:     types.XRPCurrencyAmount(100),
+			Amount2:    types.XRPCurrencyAmount(200),
+			TradingFee: 500,
+		}
+	}
+
+	t.Run("omitted and null fields clear receiver", func(t *testing.T) {
+		t.Parallel()
+		for _, payload := range []string{`{"trading_fee":600}`, `{"amount":null,"amount2":null,"trading_fee":600}`} {
+			info := seeded()
+			require.NoError(t, json.Unmarshal([]byte(payload), &info))
+			require.Equal(t, Info{TradingFee: 600}, info)
+		}
+	})
+
+	t.Run("top-level null leaves receiver unchanged", func(t *testing.T) {
+		t.Parallel()
+		info := seeded()
+		want := info
+		require.NoError(t, info.UnmarshalJSON([]byte(" \n null\t ")))
+		require.Equal(t, want, info)
+	})
+
+	t.Run("invalid amount prefixes field and preserves receiver", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			payload    string
+			wantPrefix string
+		}{
+			{`{"trading_fee":600,"amount":"bad"}`, "Info.Amount: "},
+			{`{"trading_fee":600,"amount":"10","amount2":"bad"}`, "Info.Amount2: "},
+		} {
+			info := seeded()
+			want := info
+			err := json.Unmarshal([]byte(tc.payload), &info)
+			require.Error(t, err)
+			require.True(t, strings.HasPrefix(err.Error(), tc.wantPrefix), "unexpected error: %v", err)
+			require.Equal(t, want, info)
+		}
+	})
+}

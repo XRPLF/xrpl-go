@@ -38,6 +38,9 @@ type Delegate struct {
 	// A hint indicating which page of the sender's owner directory links to this object,
 	// in case the directory consists of multiple pages.
 	OwnerNode string
+	// A hint indicating which page of the authorized account's owner directory links to this object,
+	// in case the directory consists of multiple pages.
+	DestinationNode string `json:",omitempty"`
 	// The identifying hash of the transaction that most recently modified this entry.
 	PreviousTxnID types.Hash256
 	// The index of the ledger that contains the transaction that most recently modified this entry.

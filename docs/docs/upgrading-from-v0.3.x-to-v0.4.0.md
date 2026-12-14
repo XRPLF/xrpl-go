@@ -19,30 +19,109 @@ go get github.com/XRPLF/xrpl-go@v0.4.0
 go mod tidy
 ```
 
-If your application also uses a library that still imports `github.com/Peersyst/xrpl-go`, Go builds both modules. Their types are distinct, so you cannot pass a value from one module to a function of the other. Upgrade that library, or keep your own code on the old path until it moves.
+If your application also uses a library that still imports `github.com/Peersyst/xrpl-go`, Go builds both modules. Their types are distinct, so you cannot pass a value from one module to a function of the other. Upgrade that library, or keep your own code on the old path until it moves. Because both modules share a single resolved version of `github.com/bsv-blockchain/go-sdk` (`v1.7.12`), calling `wallet.FromMnemonic` from `github.com/Peersyst/xrpl-go` in the same binary also uses the new NFKD and 32-byte BIP32 derivation. Do not use the old import in the same build to check legacy addresses; compare against the funded address independently and use `wallet.FromMnemonicLegacy` to recover.
+
+## Update source code
+
+### Ledger entry types
+
+Several ledger entry models changed to match the xrpld wire format:
+
+- `NFToken` moved from `xrpl/transaction/types` to `xrpl/ledger-entry-types`, `NFTokenPage.NFTokens` changed from `[]types.NFToken` to `[]ledger.NFTokenWrapper` to match xrpld's `[{"NFToken": {"NFTokenID": ..., "URI": ...}}]` encoding, and `ledger.NFToken.NFTokenURI` now omits empty values.
+- `FeeSettings.ReferenceFeeUnits`, `FeeSettings.ReserveBase`, and `FeeSettings.ReserveIncrement` changed from `uint32` to `*uint32` with `omitempty` so absent post-`XRPFees` fields are distinct from explicit `0`.
+- `Loan.OverpaymentFee` changed from `*types.XRPLNumber` to `*uint32`, matching xrpld's `UInt32` JSON number encoding and `LoanSet.OverpaymentFee`.
+- `PermissionedDomain.Fee` was removed because `Fee` is a transaction-only field not present on the ledger entry.
+- `DepositPreauthObj` now includes the slice-backed `AuthorizeCredentials` field (`types.AuthorizeCredentialList`), so `DepositPreauthObj` is no longer comparable in Go. Direct `==` comparisons fail to compile, and `any(a) == any(b)` panics at runtime.
+
+Update references as follows:
+
+```go
+// Before
+page := ledger.NFTokenPage{
+	NFTokens: []types.NFToken{
+		{NFTokenID: id, NFTokenURI: uri},
+	},
+}
+firstID := page.NFTokens[0].NFTokenID
+
+legacyFees := ledger.FeeSettings{
+	BaseFee:           "000000000000000A",
+	ReferenceFeeUnits: 10,
+	ReserveBase:       20000000,
+	ReserveIncrement:  5000000,
+}
+
+fee := types.XRPLNumber("300")
+loan := ledger.Loan{OverpaymentFee: &fee}
+
+equal := preauthA == preauthB
+
+// After
+page := ledger.NFTokenPage{
+	NFTokens: []ledger.NFTokenWrapper{
+		{NFToken: ledger.NFToken{NFTokenID: id, NFTokenURI: uri}},
+	},
+}
+firstID := page.NFTokens[0].NFToken.NFTokenID
+
+legacyFees := ledger.FeeSettings{
+	BaseFee:           "000000000000000A",
+	ReferenceFeeUnits: new(uint32(10)),
+	ReserveBase:       new(uint32(20000000)),
+	ReserveIncrement:  new(uint32(5000000)),
+}
+
+fee := uint32(300)
+loan := ledger.Loan{OverpaymentFee: &fee}
+
+equal := reflect.DeepEqual(preauthA, preauthB)
+```
 
 ## Review runtime behavior
 
+### Balance changes JSON output
+
+The JSON tag on `transaction.Balance.Value` changed from `json:"amount"` to `json:"value"`, matching xrpl.js `getBalanceChanges` output. Update code that marshals or unmarshals `transaction.Balance` JSON directly.
+
+Before:
+
+```json
+{"amount": "100", "currency": "USD", "issuer": "r..."}
+```
+
+After:
+
+```json
+{"value": "100", "currency": "USD", "issuer": "r..."}
+```
+
+### Wallet constructors and signing signatures
+
+- **`wallet.FromMnemonic` signature and return value**: `FromMnemonic` now accepts `(mnemonic string, opts *MnemonicOptions)` and returns `(Wallet, error)` by value, matching `New`, `FromSeed`, `FromSecret`, `FromEntropy`, `FromSecretNumbers`, and `FromSecretNumberBlocks`. `FromMnemonicLegacy` also returns `(Wallet, error)`. Pass `nil` as the second argument for the default BIP32 path (`m/44'/144'/0'/0/0`), and pass `&w` to functions or structs that expect `*wallet.Wallet` (such as `FundWallet` or `SubmitOptions.Wallet`).
+- **`Wallet.Sign` and `Wallet.Multisign` parameter type**: both methods now take `transaction.FlatTransaction` (matching `Wallet.MultisignAs` and `SignAsSponsor`). Callers passing a `map[string]any` or `transaction.FlatTransaction` directly do not need changes; update any custom interface or function type that explicitly referenced `func(map[string]any) (string, string, error)`.
+- **Strict `MasterAddress` validation**: `FromSeed`, `FromEntropy`, `FromMnemonic`, `FromSecretNumbers`, and `FromSecretNumberBlocks` now validate `MasterAddress` with `addresscodec.DecodeAddress`. Invalid addresses return `wallet.ErrInvalidMasterAddress` (wrapping `addresscodec.ErrInvalidAddressFormat`), tagged X-addresses return `wallet.ErrInvalidMasterAddress` wrapping `wallet.ErrAddressHasTag`, and `ACCOUNT_ZERO` returns `wallet.ErrMasterAddressZero` (wrapping `wallet.ErrInvalidMasterAddress` and `transaction.ErrZeroAccountID`).
+
 ### Wallet mnemonics
 
-If your original mnemonic has one space between each word and no surrounding whitespace, and any of those spaces are non-ASCII spaces that Unicode NFKD maps to ASCII spaces, such as non-breaking spaces, `wallet.FromMnemonic` now derives the address of the same words separated by single ASCII spaces, not the original address. It returns no error. Compare the derived address with your funded address before you use the wallet.
+Two changes in `v0.4.0` can cause `wallet.FromMnemonic` to derive a different address than `v0.1.13` through `v0.3.1` without returning an error:
 
-`FromMnemonic` now applies NFKD normalization before validation and derivation, like xrpl.js. Released versions `v0.1.0` through `v0.3.1` validated the words but derived the wallet from the original string. A newline, tab, repeated space, or leading or trailing space now returns an error. A mnemonic with single ASCII spaces between words and no leading or trailing whitespace is not affected by this change.
+1. **Unicode NFKD normalization and whitespace**: `FromMnemonic` now applies NFKD normalization before validation and derivation, like xrpl.js. Released versions `v0.1.0` through `v0.3.1` validated the words but derived the wallet from the original string. If your original mnemonic has one space between each word and no surrounding whitespace, and any of those spaces are non-ASCII spaces that Unicode NFKD maps to ASCII spaces (such as non-breaking spaces), `FromMnemonic` now derives the address of the same words separated by single ASCII spaces instead of the original address. A newline, tab, repeated space, or leading or trailing space now returns an error.
+2. **Strict 32-byte BIP32 hardened derivation**: `v0.4.0` upgrades `github.com/bsv-blockchain/go-sdk` to `v1.7.12` so `FromMnemonic` pads intermediate hardened private keys to 32 bytes as required by BIP32 and matching xrpl.js. Versions `v0.1.13` through `v0.3.1` omitted a leading `0x00` byte on intermediate hardened keys, so roughly 0.78% of mnemonics on the default path (`m/44'/144'/0'/0/0`) derived a non-standard address, even when separated by single ASCII spaces with no surrounding whitespace.
 
-To check whether you are affected, compare your funded address with the address derived by the new version from your cleaned mnemonic:
+Compare the derived address with your funded address before you use the wallet in `v0.4.0`:
 
 ```go
 cleaned := strings.Join(strings.Fields(originalMnemonic), " ")
-cleanedWallet, err := wallet.FromMnemonic(cleaned)
+cleanedWallet, err := wallet.FromMnemonic(cleaned, nil)
 if err != nil {
 	return err
 }
 fmt.Println("Cleaned-mnemonic address:", cleanedWallet.ClassicAddress)
 ```
 
-Import `fmt`, `strings`, and `github.com/XRPLF/xrpl-go/xrpl/wallet` for this example. If the addresses differ, the cleaned-mnemonic wallet does not control the funded address by default. Keep the exact original string, including all whitespace. Never share the mnemonic or private keys.
+Import `fmt`, `strings`, and `github.com/XRPLF/xrpl-go/xrpl/wallet` for this example. If the addresses differ, the new wallet does not control the funded address by default. Keep the exact original string, including all whitespace. Never share the mnemonic or private keys.
 
-If funds are on the old address, use `wallet.FromMnemonicLegacy` with the exact original string. It derives the wallet with the `FromMnemonic` behavior of `v0.1.13` through `v0.3.1`, so you can sign the migration transactions in the same program:
+If funds are on the old address (whether from non-canonical whitespace or the pre-`v0.4.0` BIP32 leading-zero derivation bug), use `wallet.FromMnemonicLegacy` with the exact original string. It reproduces the `FromMnemonic` behavior of `v0.1.13` through `v0.3.1` (raw-string PBKDF2 without NFKD normalization and `ChildNonStandard` BIP32 derivation), so you can sign the migration transactions in the same program:
 
 ```go
 original, err := os.ReadFile("mnemonic.txt") // exact original bytes, including any final newline
@@ -75,3 +154,35 @@ go get github.com/Peersyst/xrpl-go/xrpl/wallet@v0.1.12
 `v0.1.12` is published only at the previous module path, so this program imports `github.com/Peersyst/xrpl-go/xrpl/wallet`.
 
 In that program, call `wallet.FromMnemonic(string(original))` with the same exact original string, confirm the address, and sign the same migration transactions.
+
+### Offline re-signing
+
+`Wallet.Sign` and `Wallet.Multisign` now reject transactions that already carry a non-empty `TxnSignature` or a non-nil `Signers` value (including a non-nil empty slice such as `[]any{}`), returning `wallet.ErrTransactionAlreadySigned` to match xrpl.js. Empty or nil `TxnSignature` and nil `Signers` (including typed nil slices) are stripped on the signing copy.
+
+If your application re-signs a previously signed transaction map after updating fields such as `Fee`, `Sequence`, or `LastLedgerSequence`, start from an unsigned map or delete `TxnSignature` and `Signers` before calling `Sign` or `Multisign`:
+
+```go
+delete(tx, "TxnSignature")
+delete(tx, "Signers")
+tx["Fee"] = newFee
+blob, hash, err := w.Sign(tx)
+```
+
+### Transaction validation errors
+
+`ErrInvalidAccount` is now returned only for `BaseTx.Account`. Update any `errors.Is(err, ErrInvalidAccount)` check for these fields to match the field-specific sentinel instead:
+
+| Transaction field | New error |
+| --- | --- |
+| `LoanSet.Counterparty` | `ErrLoanSetCounterpartyInvalid` |
+| `MPTokenAuthorize.Holder`, `MPTokenIssuanceSet.Holder` | `ErrInvalidHolder` |
+| `AMMBid.AuthAccounts[].Account` | `ErrAMMInvalidAuthAccount` |
+| `SignerListSet.SignerEntries[].Account` | `ErrInvalidSignerAccount` |
+| `XChainAccountCreateCommit.Destination` | `ErrInvalidDestination` |
+| `XChainCreateClaimID.OtherChainSource` | `ErrInvalidOtherChainSource` |
+
+### Batch transactions
+
+`rpc.ErrLastLedgerSequenceFieldMustBeAbsent` and `websocket.ErrLastLedgerSequenceFieldMustBeAbsent` have been removed because inner `Batch` transactions may now carry `LastLedgerSequence`, matching `xrpld`. Remove any `errors.Is` checks against those sentinels; callers checking for an invalid inner `LastLedgerSequence` (any value that is not a whole numeric value in the `uint32` range) should match `errors.Is(err, types.ErrBatchInnerTransactionInvalid)` (client autofill wraps it with the raw transaction index, and the same sentinel covers other invalid inner fields).
+
+`wallet.SignMultiBatch` now matches `xrpld` by rejecting the outer `Batch` `Account` in every inner role (`Account`, `Delegate`, `Counterparty`, and `Sponsor`) with `wallet.ErrBatchOuterAccountSigner` (which wraps `wallet.ErrBatchAccountNotFound`). Do not call `SignMultiBatch` for the submitting outer account; sign the outer `Batch` transaction directly after combining the other `BatchSigners`. `SignMultiBatch` also rejects nil transactions, self-multisigned `BatchSigner` entries (`wallet.ErrBatchMultisignSelf`), missing `TfInnerBatchTxn` flags, invalid inner sponsor fields, and tagged or zero-account `BatchAccount`/`MultisignAccount` values.

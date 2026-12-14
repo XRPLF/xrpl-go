@@ -773,7 +773,7 @@ func TestClientCalculateFeeForNamedTransactionType(t *testing.T) {
 	})
 	tx := transaction.FlatTransaction{"TransactionType": transaction.AccountDeleteTx}
 
-	require.NoError(t, cl.calculateFeePerTransactionType(context.Background(), &tx, AutofillOptions{}))
+	require.NoError(t, cl.calculateFeePerTransactionType(context.Background(), &tx, 0))
 	require.Equal(t, "2000000", tx["Fee"])
 }
 

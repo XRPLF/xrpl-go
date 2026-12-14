@@ -988,7 +988,7 @@ func TestClient_calculateFeePerTransactionType(t *testing.T) {
 			cl.cfg.feeCushion = tt.feeCushion
 			cl.cfg.maxFeeXRP = DefaultMaxFeeXRP
 
-			err := cl.calculateFeePerTransactionType(context.Background(), &tt.tx, AutofillOptions{SignersCount: tt.nSigners})
+			err := cl.calculateFeePerTransactionType(context.Background(), &tt.tx, tt.nSigners)
 
 			if tt.expectedErr != nil {
 				if !reflect.DeepEqual(err.Error(), tt.expectedErr.Error()) {
@@ -1012,7 +1012,7 @@ func TestClient_InvalidMaximumFeeUsesPublicError(t *testing.T) {
 	tx := transaction.FlatTransaction{"TransactionType": "Payment"}
 	require.ErrorIs(
 		t,
-		client.calculateFeePerTransactionType(context.Background(), &tx, AutofillOptions{}),
+		client.calculateFeePerTransactionType(context.Background(), &tx, 0),
 		ErrInvalidFeeValue,
 	)
 }

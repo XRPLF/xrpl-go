@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -111,14 +112,13 @@ func TestCalculateFee(t *testing.T) {
 	const sixteenByteFulfillment = "00000000000000000000000000000000"
 
 	tests := []struct {
-		name           string
-		tx             transaction.FlatTransaction
-		nSigners       uint64
-		sponsorSigners uint64
-		cushion        float64
-		maxFeeXRP      string
-		ledger         feeLedger
-		expectedFee    string
+		name        string
+		tx          transaction.FlatTransaction
+		nSigners    uint64
+		cushion     float64
+		maxFeeXRP   string
+		ledger      feeLedger
+		expectedFee string
 	}{
 		{
 			name:        "ordinary transaction",
@@ -151,10 +151,10 @@ func TestCalculateFee(t *testing.T) {
 				"TransactionType": transaction.PaymentTx,
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
 			},
-			sponsorSigners: 3,
-			cushion:        1,
-			ledger:         feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
-			expectedFee:    "40",
+			nSigners:    3,
+			cushion:     1,
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
+			expectedFee: "40",
 		},
 		{
 			name: "account and sponsor multisigner counts sum together",
@@ -162,11 +162,10 @@ func TestCalculateFee(t *testing.T) {
 				"TransactionType": transaction.PaymentTx,
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
 			},
-			nSigners:       2,
-			sponsorSigners: 3,
-			cushion:        1,
-			ledger:         feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
-			expectedFee:    "60",
+			nSigners:    2 + 3,
+			cushion:     1,
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
+			expectedFee: "60",
 		},
 		{
 			name: "multisigned sponsor on a fractional network fee rounds once",
@@ -174,10 +173,10 @@ func TestCalculateFee(t *testing.T) {
 				"TransactionType": transaction.PaymentTx,
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
 			},
-			sponsorSigners: 2,
-			cushion:        1,
-			ledger:         feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1.24},
-			expectedFee:    "37",
+			nSigners:    2,
+			cushion:     1,
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1.24},
+			expectedFee: "37",
 		},
 		{
 			name: "maximum fee caps multisigned sponsor surcharge on ordinary transaction",
@@ -185,11 +184,11 @@ func TestCalculateFee(t *testing.T) {
 				"TransactionType": transaction.PaymentTx,
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
 			},
-			sponsorSigners: 3,
-			cushion:        1,
-			maxFeeXRP:      "0.000025",
-			ledger:         feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
-			expectedFee:    "25",
+			nSigners:    3,
+			cushion:     1,
+			maxFeeXRP:   "0.000025",
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
+			expectedFee: "25",
 		},
 		{
 			name: "AccountDelete adds multisigned sponsor fee above the maximum fee",
@@ -197,9 +196,8 @@ func TestCalculateFee(t *testing.T) {
 				"TransactionType": transaction.AccountDeleteTx,
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
 			},
-			nSigners:       1,
-			sponsorSigners: 2,
-			cushion:        1,
+			nSigners: 1 + 2,
+			cushion:  1,
 			ledger: feeLedger{
 				baseFeeXRP: new(0.00001),
 				loadFactor: 1,
@@ -217,11 +215,10 @@ func TestCalculateFee(t *testing.T) {
 					{"RawTransaction": map[string]any{"TransactionType": transaction.PaymentTx}},
 				},
 			},
-			nSigners:       1,
-			sponsorSigners: 2,
-			cushion:        1,
-			ledger:         feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
-			expectedFee:    "70",
+			nSigners:    1 + 2,
+			cushion:     1,
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
+			expectedFee: "70",
 		},
 		{
 			name: "Batch with co-signed inner reserve sponsor counts single BatchSigner signature",
@@ -430,6 +427,34 @@ func TestCalculateFee(t *testing.T) {
 			},
 			expectedFee: "60",
 		},
+		{
+			name: "LoanSet saturates extreme nSigners instead of wrapping",
+			tx: transaction.FlatTransaction{
+				"TransactionType": transaction.LoanSetTx,
+				"Counterparty":    testCounterparty,
+			},
+			nSigners: math.MaxUint64,
+			cushion:  1,
+			ledger: feeLedger{
+				baseFeeXRP: new(0.00001),
+				loadFactor: 1,
+			},
+			expectedFee: "2000000",
+		},
+		{
+			name: "EscrowFinish saturates extreme nSigners instead of wrapping",
+			tx: transaction.FlatTransaction{
+				"TransactionType": transaction.EscrowFinishTx,
+				"Fulfillment":     sixteenByteFulfillment,
+			},
+			nSigners: math.MaxUint64,
+			cushion:  1,
+			ledger: feeLedger{
+				baseFeeXRP: new(0.00001),
+				loadFactor: 1,
+			},
+			expectedFee: "2000000",
+		},
 	}
 
 	for _, test := range tests {
@@ -444,10 +469,7 @@ func TestCalculateFee(t *testing.T) {
 				context.Background(),
 				test.ledger.requestFunc(t),
 				&test.tx,
-				AutofillOptions{
-					SignersCount:        test.nSigners,
-					SponsorSignersCount: test.sponsorSigners,
-				},
+				test.nSigners,
 				settings,
 			)
 			require.NoError(t, err)
@@ -460,32 +482,242 @@ func TestCalculateFee(t *testing.T) {
 	}
 }
 
-// TestCalculateFeeBatch pins the Batch total and the zeroed inner fees that a
-// Batch requires, which no other case observes.
+// TestCalculateFeeBatch pins the Batch total, the zeroed inner fees that a
+// Batch requires, stateless counting of present BatchSigners, and that inner
+// Batch transactions issue no extra counterparty lookups.
 func TestCalculateFeeBatch(t *testing.T) {
 	t.Parallel()
 
-	tx := transaction.FlatTransaction{
-		"TransactionType": transaction.BatchTx,
-		"RawTransactions": []map[string]any{
-			{"RawTransaction": map[string]any{"TransactionType": transaction.ConfidentialMPTSendTx}},
-			{"RawTransaction": map[string]any{"TransactionType": transaction.PaymentTx}},
+	twoPayments := []map[string]any{
+		{"RawTransaction": map[string]any{"TransactionType": transaction.PaymentTx}},
+		{"RawTransaction": map[string]any{"TransactionType": transaction.PaymentTx}},
+	}
+	loanSetAndPayment := func(innerLoanSet map[string]any) []map[string]any {
+		return []map[string]any{
+			{"RawTransaction": innerLoanSet},
+			{
+				"RawTransaction": map[string]any{
+					"TransactionType": transaction.PaymentTx,
+					"Flags":           transactiontypes.TfInnerBatchTxn,
+				},
+			},
+		}
+	}
+	singleBatchSigner := []map[string]any{
+		{
+			"BatchSigner": map[string]any{
+				"Account":       testCounterparty,
+				"SigningPubKey": "EDAA",
+				"TxnSignature":  "BBCC",
+			},
 		},
 	}
-	data := feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1}
-	settings := FeeSettings{Cushion: 1, MaxFeeXRP: defaultTestMaxFeeXRP}
 
-	_, err := CalculateFee(context.Background(), data.requestFunc(t), &tx, AutofillOptions{}, settings)
-	require.NoError(t, err)
-	// Two base fees for the Batch itself, plus the 100 and 10 drop inner fees.
-	require.Equal(t, "130", tx["Fee"])
+	tests := []struct {
+		name            string
+		rawTransactions []map[string]any
+		batchSigners    any
+		nSigners        uint64
+		expectedFee     string
+	}{
+		{
+			name: "confidential MPT and Payment",
+			rawTransactions: []map[string]any{
+				{"RawTransaction": map[string]any{"TransactionType": transaction.ConfidentialMPTSendTx}},
+				{"RawTransaction": map[string]any{"TransactionType": transaction.PaymentTx}},
+			},
+			// Two base fees for the Batch itself, plus the 100 and 10 drop inner fees.
+			expectedFee: "130",
+		},
+		{
+			name: "inner LoanSet with explicit counterparty and Payment",
+			rawTransactions: loanSetAndPayment(map[string]any{
+				"TransactionType": transaction.LoanSetTx,
+				"Counterparty":    testCounterparty,
+				"LoanBrokerID":    "ABC",
+				"Flags":           transactiontypes.TfInnerBatchTxn,
+			}),
+			// One outer BatchSigner for the LoanSet counterparty: two base fees for the Batch,
+			// one for the outer BatchSigner, and one per inner transaction.
+			nSigners:    1,
+			expectedFee: "50",
+		},
+		{
+			// With BatchV1_1, preflight requires Counterparty. This fee test rules out
+			// account_info and ledger_entry lookups.
+			name: "inner LoanSet with LoanBrokerID only and Payment",
+			rawTransactions: loanSetAndPayment(map[string]any{
+				"TransactionType": transaction.LoanSetTx,
+				"LoanBrokerID":    "ABC",
+				"Flags":           transactiontypes.TfInnerBatchTxn,
+			}),
+			nSigners:    1,
+			expectedFee: "50",
+		},
+		{
+			name: "inner LoanSet and Payment with signed BatchSigners and nSigners zero",
+			rawTransactions: loanSetAndPayment(map[string]any{
+				"TransactionType": transaction.LoanSetTx,
+				"Counterparty":    testCounterparty,
+				"LoanBrokerID":    "ABC",
+				"Flags":           transactiontypes.TfInnerBatchTxn,
+			}),
+			batchSigners: singleBatchSigner,
+			expectedFee:  "50",
+		},
+		{
+			name:            "two Payments with signed BatchSigners and nSigners zero",
+			rawTransactions: twoPayments,
+			batchSigners:    singleBatchSigner,
+			expectedFee:     "50",
+		},
+		{
+			name:            "BatchSigner with nested multisign Signers",
+			rawTransactions: twoPayments,
+			batchSigners: []map[string]any{
+				{
+					"BatchSigner": map[string]any{
+						"Account": testCounterparty,
+						"Signers": []map[string]any{
+							{"Signer": map[string]any{"Account": testCounterparty, "SigningPubKey": "EDAA", "TxnSignature": "BBCC"}},
+							{"Signer": map[string]any{"Account": testLoanBrokerOwner, "SigningPubKey": "EDDD", "TxnSignature": "EEFF"}},
+						},
+					},
+				},
+			},
+			// Two base fees for the Batch, two for the nested Signers, and one per inner Payment.
+			expectedFee: "60",
+		},
+		{
+			name:            "decoded []any BatchSigners with single and nested Signers",
+			rawTransactions: twoPayments,
+			batchSigners: []any{
+				map[string]any{
+					"BatchSigner": map[string]any{
+						"Account":       testCounterparty,
+						"SigningPubKey": "EDAA",
+						"TxnSignature":  "BBCC",
+					},
+				},
+				map[string]any{
+					"BatchSigner": map[string]any{
+						"Account": testLoanBrokerOwner,
+						"Signers": []any{
+							map[string]any{"Signer": map[string]any{"Account": testCounterparty, "SigningPubKey": "EDAA", "TxnSignature": "BBCC"}},
+							map[string]any{"Signer": map[string]any{"Account": testLoanBrokerOwner, "SigningPubKey": "EDDD", "TxnSignature": "EEFF"}},
+						},
+					},
+				},
+			},
+			// Two base fees for the Batch, one for the single BatchSigner, two for the nested Signers, and two for the inner Payments.
+			expectedFee: "70",
+		},
+		{
+			name:            "unsigned BatchSigner placeholders are ignored",
+			rawTransactions: twoPayments,
+			batchSigners: []map[string]any{
+				{
+					"BatchSigner": map[string]any{
+						"Account":       testCounterparty,
+						"SigningPubKey": "EDAA",
+					},
+				},
+				{
+					"BatchSigner": map[string]any{
+						"Account":       testLoanBrokerOwner,
+						"SigningPubKey": "EDDD",
+						"TxnSignature":  "",
+					},
+				},
+			},
+			expectedFee: "40",
+		},
+		{
+			name: "explicit nSigners does not double count present BatchSigners",
+			rawTransactions: loanSetAndPayment(map[string]any{
+				"TransactionType": transaction.LoanSetTx,
+				"Counterparty":    testCounterparty,
+				"LoanBrokerID":    "ABC",
+				"Flags":           transactiontypes.TfInnerBatchTxn,
+			}),
+			batchSigners: singleBatchSigner,
+			nSigners:     1,
+			expectedFee:  "50",
+		},
+		{
+			name:            "BatchSigner nested multisign Signers count unsigned simulation placeholders",
+			rawTransactions: twoPayments,
+			batchSigners: []map[string]any{
+				{
+					"BatchSigner": map[string]any{
+						"Account": testCounterparty,
+						"Signers": []map[string]any{
+							{"Signer": map[string]any{"Account": testCounterparty, "SigningPubKey": "EDAA", "TxnSignature": "BBCC"}},
+							{"Signer": map[string]any{"Account": testLoanBrokerOwner, "SigningPubKey": "EDDD", "TxnSignature": ""}},
+						},
+					},
+				},
+			},
+			// Matches xrpld's Batch::calculateBaseFeeImpl, which counts nested Signers.size().
+			expectedFee: "60",
+		},
+		{
+			name:            "explicit nSigners takes precedence over present BatchSigners",
+			rawTransactions: twoPayments,
+			batchSigners:    singleBatchSigner,
+			nSigners:        2,
+			// Two base fees for the Batch, two for explicit nSigners (not one from BatchSigners and not three), plus two inner Payments.
+			expectedFee: "60",
+		},
+		{
+			name:            "Batch saturates extreme nSigners instead of wrapping",
+			rawTransactions: twoPayments,
+			nSigners:        math.MaxUint64,
+			expectedFee:     "2000000",
+		},
+	}
 
-	rawTransactions, ok := tx["RawTransactions"].([]map[string]any)
-	require.True(t, ok)
-	for _, rawTx := range rawTransactions {
-		innerTx, ok := rawTx["RawTransaction"].(map[string]any)
-		require.True(t, ok)
-		require.Equal(t, "0", innerTx["Fee"])
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			// Clone the inner transaction maps so parallel subtests that share
+			// fixture slices do not race when batchFees writes innerTx["Fee"].
+			rawTxs := CloneTransaction(map[string]any{"RawTransactions": test.rawTransactions})["RawTransactions"].([]map[string]any)
+			tx := transaction.FlatTransaction{
+				"TransactionType": transaction.BatchTx,
+				"RawTransactions": rawTxs,
+			}
+			if test.batchSigners != nil {
+				tx["BatchSigners"] = test.batchSigners
+			}
+			// Only server_info is permitted; any counterparty account_info or ledger_entry query fails the test.
+			request := func(_ context.Context, req Request, result any) error {
+				if _, ok := req.(*server.InfoRequest); !ok {
+					t.Fatalf("unexpected request %T", req)
+				}
+				response, ok := result.(*server.InfoResponse)
+				require.True(t, ok)
+				response.Info.ValidatedLedger.BaseFeeXRP = new(0.00001)
+				response.Info.LoadFactor = 1
+				return nil
+			}
+			settings := FeeSettings{Cushion: 1, MaxFeeXRP: defaultTestMaxFeeXRP}
+
+			fee, err := CalculateFee(context.Background(), request, &tx, test.nSigners, settings)
+			require.NoError(t, err)
+			require.Equal(t, test.expectedFee, tx["Fee"])
+
+			returnedFee, err := fee.WholeString()
+			require.NoError(t, err)
+			require.Equal(t, test.expectedFee, returnedFee)
+
+			for _, rawTx := range rawTxs {
+				innerTx, ok := rawTx["RawTransaction"].(map[string]any)
+				require.True(t, ok)
+				require.Equal(t, "0", innerTx["Fee"])
+			}
+		})
 	}
 }
 
@@ -509,7 +741,7 @@ func TestCalculateFeeBatchSumsInnerFeesExactly(t *testing.T) {
 	data := feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1.04}
 	settings := FeeSettings{Cushion: 1, MaxFeeXRP: defaultTestMaxFeeXRP}
 
-	_, err := CalculateFee(context.Background(), data.requestFunc(t), &tx, AutofillOptions{}, settings)
+	_, err := CalculateFee(context.Background(), data.requestFunc(t), &tx, 0, settings)
 	require.NoError(t, err)
 	// Ten base fees: two for the Batch itself and one per inner transaction.
 	require.Equal(t, "104", tx["Fee"])
@@ -569,7 +801,7 @@ func TestCalculateFeeRejectsIncompleteData(t *testing.T) {
 				MaxFeeXRP: cmp.Or(test.maxFeeXRP, defaultTestMaxFeeXRP),
 			}
 
-			_, err := CalculateFee(context.Background(), test.ledger.requestFunc(t), &test.tx, AutofillOptions{}, settings)
+			_, err := CalculateFee(context.Background(), test.ledger.requestFunc(t), &test.tx, 0, settings)
 			require.ErrorIs(t, err, test.expectedErr)
 		})
 	}
@@ -626,7 +858,7 @@ func TestCalculateFeePropagatesRequestFailures(t *testing.T) {
 			settings := FeeSettings{Cushion: 1, MaxFeeXRP: defaultTestMaxFeeXRP}
 			request := test.ledger.failingRequestFunc(t, test.failOn)
 
-			_, err := CalculateFee(context.Background(), request, &test.tx, AutofillOptions{}, settings)
+			_, err := CalculateFee(context.Background(), request, &test.tx, 0, settings)
 			require.ErrorIs(t, err, errRequest)
 		})
 	}

@@ -1,7 +1,10 @@
 package transaction
 
 import (
+	"fmt"
+
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/keypairs"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
@@ -21,6 +24,10 @@ const (
 	LoanSetMaxOverPaymentInterestRate = 100_000
 	// LoanSetMinPaymentInterval is the minimum value for PaymentInterval in seconds.
 	LoanSetMinPaymentInterval = 60
+	// LoanSetDefaultPaymentInterval is the default PaymentInterval in seconds applied by xrpld when omitted.
+	LoanSetDefaultPaymentInterval = 60
+	// LoanSetMinGracePeriod is the minimum and default value for GracePeriod in seconds.
+	LoanSetMinGracePeriod = 60
 )
 
 // LoanSetFlags represents flags for LoanSet transactions.
@@ -39,6 +46,10 @@ type CounterpartySignature struct {
 	Signers []types.Signer `json:",omitempty"`
 }
 
+func (cs *CounterpartySignature) isEmpty() bool {
+	return cs.SigningPubKey == "" && cs.TxnSignature == "" && len(cs.Signers) == 0
+}
+
 // Flatten returns a map representation of the CounterpartySignature for JSON-RPC submission.
 func (cs *CounterpartySignature) Flatten() map[string]any {
 	flattened := make(map[string]any)
@@ -50,8 +61,8 @@ func (cs *CounterpartySignature) Flatten() map[string]any {
 	}
 	if len(cs.Signers) > 0 {
 		flattenedSigners := make([]map[string]any, len(cs.Signers))
-		for i, signer := range cs.Signers {
-			flattenedSigners[i] = signer.Flatten()
+		for i := range cs.Signers {
+			flattenedSigners[i] = cs.Signers[i].Flatten()
 		}
 		flattened["Signers"] = flattenedSigners
 	}
@@ -161,35 +172,38 @@ func (tx *LoanSet) Flatten() FlatTransaction {
 		flattened["ClosePaymentFee"] = tx.ClosePaymentFee.String()
 	}
 
-	if tx.OverpaymentFee != nil && *tx.OverpaymentFee != 0 {
+	// Preserve explicit zero on all optional numeric pointers so Flatten matches
+	// json.Marshal and never drops fields with non-zero xrpld defaults (1 for
+	// PaymentTotal, 60 for PaymentInterval and GracePeriod).
+	if tx.OverpaymentFee != nil {
 		flattened["OverpaymentFee"] = *tx.OverpaymentFee
 	}
 
-	if tx.InterestRate != nil && *tx.InterestRate != 0 {
+	if tx.InterestRate != nil {
 		flattened["InterestRate"] = uint32(*tx.InterestRate)
 	}
 
-	if tx.LateInterestRate != nil && *tx.LateInterestRate != 0 {
+	if tx.LateInterestRate != nil {
 		flattened["LateInterestRate"] = uint32(*tx.LateInterestRate)
 	}
 
-	if tx.CloseInterestRate != nil && *tx.CloseInterestRate != 0 {
+	if tx.CloseInterestRate != nil {
 		flattened["CloseInterestRate"] = uint32(*tx.CloseInterestRate)
 	}
 
-	if tx.OverpaymentInterestRate != nil && *tx.OverpaymentInterestRate != 0 {
+	if tx.OverpaymentInterestRate != nil {
 		flattened["OverpaymentInterestRate"] = uint32(*tx.OverpaymentInterestRate)
 	}
 
-	if tx.PaymentTotal != nil && *tx.PaymentTotal != 0 {
+	if tx.PaymentTotal != nil {
 		flattened["PaymentTotal"] = uint32(*tx.PaymentTotal)
 	}
 
-	if tx.PaymentInterval != nil && *tx.PaymentInterval != 0 {
+	if tx.PaymentInterval != nil {
 		flattened["PaymentInterval"] = uint32(*tx.PaymentInterval)
 	}
 
-	if tx.GracePeriod != nil && *tx.GracePeriod != 0 {
+	if tx.GracePeriod != nil {
 		flattened["GracePeriod"] = uint32(*tx.GracePeriod)
 	}
 
@@ -224,9 +238,32 @@ func (tx *LoanSet) Validate() (bool, error) {
 		}
 	}
 
-	if tx.Counterparty != nil {
-		if !addresscodec.IsValidAddress(tx.Counterparty.String()) {
-			return false, ErrInvalidAccount
+	isInnerBatch := tx.isInnerBatch()
+
+	// xrpld gates this requirement on featureBatchV1_1; client validation
+	// enforces it unconditionally so inner Batch LoanSets do not omit Counterparty.
+	if tx.Counterparty == nil && isInnerBatch {
+		return false, ErrLoanSetInnerBatchCounterpartyRequired
+	}
+	if tx.Counterparty != nil && !addresscodec.IsValidAddress(tx.Counterparty.String()) {
+		return false, ErrLoanSetCounterpartyInvalid
+	}
+
+	// CounterpartySignature is optional: the first party builds and signs a LoanSet before
+	// the counterparty signs it, inner Batch transactions omit it or pass an empty object,
+	// and xrpld stores a proposed LoanSet unsigned. Simulation requires the field to be
+	// present, though it accepts an empty object or unsigned placeholders.
+	if tx.CounterpartySignature != nil {
+		var err error
+		if isInnerBatch {
+			if !tx.CounterpartySignature.isEmpty() {
+				err = errCounterpartySignatureInnerBatchNotEmpty
+			}
+		} else {
+			err = validateCounterpartySignature(tx.CounterpartySignature)
+		}
+		if err != nil {
+			return false, fmt.Errorf("%w: %w", ErrInvalidCounterpartySignature, err)
 		}
 	}
 
@@ -250,12 +287,23 @@ func (tx *LoanSet) Validate() (bool, error) {
 		return false, ErrLoanSetOverpaymentInterestRateInvalid
 	}
 
-	if tx.PaymentInterval != nil && *tx.PaymentInterval != 0 && *tx.PaymentInterval < LoanSetMinPaymentInterval {
-		return false, ErrLoanSetPaymentIntervalInvalid
+	paymentInterval := uint32(LoanSetDefaultPaymentInterval)
+	if tx.PaymentInterval != nil {
+		paymentInterval = tx.PaymentInterval.Value()
+		if paymentInterval < LoanSetMinPaymentInterval {
+			return false, ErrLoanSetPaymentIntervalInvalid
+		}
 	}
 
-	if tx.PaymentInterval != nil && tx.GracePeriod != nil && *tx.PaymentInterval != 0 && *tx.GracePeriod != 0 && tx.GracePeriod.Value() > tx.PaymentInterval.Value() {
-		return false, ErrLoanSetGracePeriodInvalid
+	if tx.PaymentTotal != nil && *tx.PaymentTotal == 0 {
+		return false, ErrLoanSetPaymentTotalInvalid
+	}
+
+	if tx.GracePeriod != nil {
+		gracePeriod := tx.GracePeriod.Value()
+		if gracePeriod < LoanSetMinGracePeriod || gracePeriod > paymentInterval {
+			return false, ErrLoanSetGracePeriodInvalid
+		}
 	}
 
 	// Validate optional XRPLNumber fields
@@ -276,4 +324,40 @@ func (tx *LoanSet) Validate() (bool, error) {
 	}
 
 	return true, nil
+}
+
+// validateCounterpartySignature validates non-inner CounterpartySignature structure
+// without requiring or verifying cryptographic signatures.
+func validateCounterpartySignature(signature *CounterpartySignature) error {
+	if len(signature.Signers) > 0 {
+		if signature.SigningPubKey != "" || signature.TxnSignature != "" {
+			return errCounterpartySignatureSignersConflict
+		}
+		return validateSignerList(signature.Signers, validateCounterpartySigner)
+	}
+	return validateCounterpartySignatureFields(signature.SigningPubKey, signature.TxnSignature)
+}
+
+func validateCounterpartySigner(signer types.SignerData) ([]byte, error) {
+	accountID, err := validateSignerAccount(signer.Account)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateCounterpartySignatureFields(signer.SigningPubKey, signer.TxnSignature); err != nil {
+		return nil, fmt.Errorf("signer: %w", err)
+	}
+	return accountID, nil
+}
+
+func validateCounterpartySignatureFields(pubKey, txnSig string) error {
+	if pubKey != "" && !keypairs.IsValidPublicKey(pubKey) {
+		return errCounterpartySignatureUnsupportedPubKey
+	}
+	if !isOptionalHexBlob(txnSig) {
+		return errCounterpartySignatureTxnSigNotHex
+	}
+	if txnSig != "" && pubKey == "" {
+		return errCounterpartySignatureTxnSigWithoutPubKey
+	}
+	return nil
 }

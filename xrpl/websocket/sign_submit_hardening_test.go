@@ -387,7 +387,7 @@ func TestClientAutofillMultisignedFee(t *testing.T) {
 	})
 }
 
-func TestClientAutofillWithOptions(t *testing.T) {
+func TestClientAutofillMultisignedSponsorAndBatch(t *testing.T) {
 	serverInfo := map[string]any{
 		"id": 1,
 		"result": map[string]any{
@@ -400,18 +400,18 @@ func TestClientAutofillWithOptions(t *testing.T) {
 	tests := []struct {
 		name     string
 		tx       transaction.FlatTransaction
-		opts     *AutofillOptions
+		nSigners uint64
 		expected string
 	}{
 		{
-			name: "nil options uses single-sign fee",
+			name: "zero signers uses single-sign fee",
 			tx: transaction.FlatTransaction{
 				"TransactionType":    transaction.PaymentTx,
 				"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 				"Sequence":           uint32(1),
 				"LastLedgerSequence": uint32(20),
 			},
-			opts:     nil,
+			nSigners: 0,
 			expected: "10",
 		},
 		{
@@ -424,7 +424,7 @@ func TestClientAutofillWithOptions(t *testing.T) {
 				"Sequence":           uint32(1),
 				"LastLedgerSequence": uint32(20),
 			},
-			opts:     &AutofillOptions{SponsorSignersCount: 3},
+			nSigners: 3,
 			expected: "40",
 		},
 		{
@@ -437,7 +437,7 @@ func TestClientAutofillWithOptions(t *testing.T) {
 				"Sequence":           uint32(1),
 				"LastLedgerSequence": uint32(20),
 			},
-			opts:     &AutofillOptions{SignersCount: 2, SponsorSignersCount: 3},
+			nSigners: 2 + 3,
 			expected: "60",
 		},
 		{
@@ -469,7 +469,7 @@ func TestClientAutofillWithOptions(t *testing.T) {
 					},
 				},
 			},
-			opts:     &AutofillOptions{SignersCount: 1, SponsorSignersCount: 2},
+			nSigners: 1 + 2,
 			expected: "70",
 		},
 	}
@@ -480,7 +480,7 @@ func TestClientAutofillWithOptions(t *testing.T) {
 			defer cleanup()
 			cl.cfg.feeCushion = 1
 
-			require.NoError(t, cl.AutofillWithOptions(&tt.tx, tt.opts))
+			require.NoError(t, cl.AutofillMultisigned(&tt.tx, tt.nSigners))
 			require.Equal(t, tt.expected, tt.tx["Fee"])
 			if rawTxs, ok := tt.tx["RawTransactions"].([]map[string]any); ok {
 				firstInner := rawTxs[0]["RawTransaction"].(map[string]any)
@@ -572,7 +572,7 @@ func TestClientFeeParity(t *testing.T) {
 			if tt.fulfillmentPresent {
 				tx["Fulfillment"] = tt.fulfillment
 			}
-			require.NoError(t, cl.calculateFeePerTransactionType(context.Background(), &tx, AutofillOptions{SignersCount: tt.nSigners}))
+			require.NoError(t, cl.calculateFeePerTransactionType(context.Background(), &tx, tt.nSigners))
 			require.Equal(t, tt.expected, tx["Fee"])
 		})
 	}
@@ -604,7 +604,7 @@ func TestClientCalculateBatchFeesIncludesConfidentialMultiplier(t *testing.T) {
 	defer cleanup()
 	cl.cfg.feeCushion = 1
 
-	require.NoError(t, cl.calculateFeePerTransactionType(context.Background(), &tx, AutofillOptions{}))
+	require.NoError(t, cl.calculateFeePerTransactionType(context.Background(), &tx, 0))
 	require.Equal(t, "130", tx["Fee"])
 	rawTransactions := tx["RawTransactions"].([]map[string]any)
 	require.Equal(t, "0", rawTransactions[0]["RawTransaction"].(map[string]any)["Fee"])
