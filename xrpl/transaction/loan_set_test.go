@@ -142,6 +142,28 @@ func TestLoanSet_Flatten(t *testing.T) {
 				"GracePeriod":        uint32(0),
 			},
 		},
+		{
+			name: "pass - explicit zero rates and overpayment fee",
+			tx: &LoanSet{
+				LoanBrokerID:            "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				PrincipalRequested:      types.XRPLNumber("100000"),
+				OverpaymentFee:          new(uint32(0)),
+				InterestRate:            new(types.InterestRate(0)),
+				LateInterestRate:        new(types.InterestRate(0)),
+				CloseInterestRate:       new(types.InterestRate(0)),
+				OverpaymentInterestRate: new(types.InterestRate(0)),
+			},
+			expected: FlatTransaction{
+				"TransactionType":         LoanSetTx.String(),
+				"LoanBrokerID":            "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				"PrincipalRequested":      "100000",
+				"OverpaymentFee":          uint32(0),
+				"InterestRate":            uint32(0),
+				"LateInterestRate":        uint32(0),
+				"CloseInterestRate":       uint32(0),
+				"OverpaymentInterestRate": uint32(0),
+			},
+		},
 	}
 
 	for _, testcase := range testcases {
@@ -382,6 +404,8 @@ func TestLoanSet_Validate(t *testing.T) {
 }
 
 func TestLoanSet_ValidatePaymentSchedule(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name            string
 		paymentInterval *types.PaymentInterval
@@ -407,6 +431,7 @@ func TestLoanSet_ValidatePaymentSchedule(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			tx := validLoanSet()
 			tx.PaymentInterval = tt.paymentInterval
 			tx.GracePeriod = tt.gracePeriod
@@ -418,6 +443,8 @@ func TestLoanSet_ValidatePaymentSchedule(t *testing.T) {
 }
 
 func TestLoanSet_ValidateInnerBatchCounterparty(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name         string
 		flags        uint32
@@ -433,6 +460,7 @@ func TestLoanSet_ValidateInnerBatchCounterparty(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			tx := validLoanSet()
 			tx.Flags = tt.flags
 			tx.Counterparty = tt.counterparty

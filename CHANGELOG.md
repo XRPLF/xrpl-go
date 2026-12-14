@@ -139,7 +139,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/rpc, xrpl/websocket
 
-- Fixed `Batch` autofill fee calculation to skip counterparty signer lookups on inner `LoanSet` transactions and to count signatures already present in `BatchSigners` when no explicit signer count is passed (such as `Autofill` after `SignMultiBatch`), matching xrpld's `Batch` fee rules without double-counting in `AutofillMultisigned`.
+- Fixed `Batch` autofill fee calculation to skip counterparty signer lookups on inner `LoanSet` transactions and to count `BatchSigners` entries already present when no explicit signer count is passed (single-signed entries with a non-empty `TxnSignature` and the full length of nested `Signers` arrays, such as `Autofill` after `SignMultiBatch` or multisigned simulation placeholders), without double-counting in `AutofillMultisigned`.
 
 #### xrpl/transaction
 
@@ -151,8 +151,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `LoanSet.Validate()` to return `ErrLoanSetPaymentTotalInvalid` for an explicit zero `PaymentTotal`. `LoanSet.Flatten()` now includes any non-nil `PaymentTotal`, instead of dropping zero so that the ledger default applied.
 - Fixed `OracleSet.Validate()` to reject a non-empty `Provider`, `URI`, or `AssetClass` that is not whole-byte hex of at most `OracleSetProviderMaxLength` (256), `OracleSetURIMaxLength` (256), or `OracleSetAssetClassMaxLength` (16) bytes, with `ErrOracleProviderInvalid`, `ErrOracleURIInvalid`, or `ErrOracleAssetClassInvalid`. `Provider` is now measured in decoded bytes, so a hex `Provider` of 129 to 256 bytes is valid. It also rejects a `LastUpdateTime` before the Ripple Epoch (946684800 Unix seconds), which xrpld always rejects with a fee-charging `tecINVALID_UPDATE_TIME`, with `ErrOracleLastUpdateTimeInvalid`.
 - Fixed `VaultCreate.Validate()` to reject a supplied `WithdrawalPolicy` other than `types.VaultStrategyFirstComeFirstServe` (`1`) with `ErrVaultCreateWithdrawalPolicyInvalid`; omitting the field still uses the default.
-- Fixed `LoanSet.Flatten()` to keep explicit zero values for `PaymentInterval` and `GracePeriod`, instead of omitting them and causing xrpld to apply its default of 60, and fixed `LoanSet.Validate()` to reject an explicit zero `PaymentInterval` with `ErrLoanSetPaymentIntervalInvalid` and a `GracePeriod` below 60 or above `PaymentInterval` (60 when omitted) with `ErrLoanSetGracePeriodInvalid`.
-- Fixed `LoanSet.Validate()` to reject an inner Batch `LoanSet` that omits `Counterparty` with `ErrLoanSetInnerBatchCounterpartyRequired`.
+- Fixed `LoanSet.Flatten()` to keep explicit zero values for `OverpaymentFee`, `InterestRate`, `LateInterestRate`, `CloseInterestRate`, `OverpaymentInterestRate`, `PaymentInterval`, and `GracePeriod` (matching `json.Marshal` and preventing xrpld from applying its default of 60 to `PaymentInterval` and `GracePeriod`), and fixed `LoanSet.Validate()` to reject an explicit zero `PaymentInterval` with `ErrLoanSetPaymentIntervalInvalid` and a `GracePeriod` below 60 or above `PaymentInterval` (60 when omitted) with `ErrLoanSetGracePeriodInvalid`.
+- Fixed `LoanSet.Validate()` to reject a typed inner Batch `LoanSet` (with `TfInnerBatchTxn`) that omits `Counterparty` with `ErrLoanSetInnerBatchCounterpartyRequired` when validating the `LoanSet` before flattening it into a `Batch`.
 
 #### xrpl/transaction/types
 

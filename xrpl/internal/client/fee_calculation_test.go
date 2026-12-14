@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -320,6 +321,34 @@ func TestCalculateFee(t *testing.T) {
 			},
 			expectedFee: "60",
 		},
+		{
+			name: "LoanSet saturates extreme nSigners instead of wrapping",
+			tx: transaction.FlatTransaction{
+				"TransactionType": transaction.LoanSetTx,
+				"Counterparty":    testCounterparty,
+			},
+			nSigners: math.MaxUint64,
+			cushion:  1,
+			ledger: feeLedger{
+				baseFeeXRP: new(0.00001),
+				loadFactor: 1,
+			},
+			expectedFee: "2000000",
+		},
+		{
+			name: "EscrowFinish saturates extreme nSigners instead of wrapping",
+			tx: transaction.FlatTransaction{
+				"TransactionType": transaction.EscrowFinishTx,
+				"Fulfillment":     sixteenByteFulfillment,
+			},
+			nSigners: math.MaxUint64,
+			cushion:  1,
+			ledger: feeLedger{
+				baseFeeXRP: new(0.00001),
+				loadFactor: 1,
+			},
+			expectedFee: "2000000",
+		},
 	}
 
 	for _, test := range tests {
@@ -402,6 +431,8 @@ func TestCalculateFeeBatch(t *testing.T) {
 			expectedFee: "50",
 		},
 		{
+			// With BatchV1_1, preflight requires Counterparty. This fee test rules out
+			// account_info and ledger_entry lookups.
 			name: "inner LoanSet with LoanBrokerID only and Payment",
 			rawTransactions: loanSetAndPayment(map[string]any{
 				"TransactionType": transaction.LoanSetTx,
@@ -502,12 +533,35 @@ func TestCalculateFeeBatch(t *testing.T) {
 			expectedFee:  "50",
 		},
 		{
+			name:            "BatchSigner nested multisign Signers count unsigned simulation placeholders",
+			rawTransactions: twoPayments,
+			batchSigners: []map[string]any{
+				{
+					"BatchSigner": map[string]any{
+						"Account": testCounterparty,
+						"Signers": []map[string]any{
+							{"Signer": map[string]any{"Account": testCounterparty, "SigningPubKey": "EDAA", "TxnSignature": "BBCC"}},
+							{"Signer": map[string]any{"Account": testLoanBrokerOwner, "SigningPubKey": "EDDD", "TxnSignature": ""}},
+						},
+					},
+				},
+			},
+			// Matches xrpld's Batch::calculateBaseFeeImpl, which counts nested Signers.size().
+			expectedFee: "60",
+		},
+		{
 			name:            "explicit nSigners takes precedence over present BatchSigners",
 			rawTransactions: twoPayments,
 			batchSigners:    singleBatchSigner,
 			nSigners:        2,
 			// Two base fees for the Batch, two for explicit nSigners (not one from BatchSigners and not three), plus two inner Payments.
 			expectedFee: "60",
+		},
+		{
+			name:            "Batch saturates extreme nSigners instead of wrapping",
+			rawTransactions: twoPayments,
+			nSigners:        math.MaxUint64,
+			expectedFee:     "2000000",
 		},
 	}
 

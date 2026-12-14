@@ -6,7 +6,6 @@ import (
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/keypairs"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
-	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -173,32 +172,33 @@ func (tx *LoanSet) Flatten() FlatTransaction {
 		flattened["ClosePaymentFee"] = tx.ClosePaymentFee.String()
 	}
 
-	if tx.OverpaymentFee != nil && *tx.OverpaymentFee != 0 {
+	// Preserve explicit zero on all optional numeric pointers so Flatten matches
+	// json.Marshal and never drops fields with non-zero xrpld defaults (1 for
+	// PaymentTotal, 60 for PaymentInterval and GracePeriod).
+	if tx.OverpaymentFee != nil {
 		flattened["OverpaymentFee"] = *tx.OverpaymentFee
 	}
 
-	if tx.InterestRate != nil && *tx.InterestRate != 0 {
+	if tx.InterestRate != nil {
 		flattened["InterestRate"] = uint32(*tx.InterestRate)
 	}
 
-	if tx.LateInterestRate != nil && *tx.LateInterestRate != 0 {
+	if tx.LateInterestRate != nil {
 		flattened["LateInterestRate"] = uint32(*tx.LateInterestRate)
 	}
 
-	if tx.CloseInterestRate != nil && *tx.CloseInterestRate != 0 {
+	if tx.CloseInterestRate != nil {
 		flattened["CloseInterestRate"] = uint32(*tx.CloseInterestRate)
 	}
 
-	if tx.OverpaymentInterestRate != nil && *tx.OverpaymentInterestRate != 0 {
+	if tx.OverpaymentInterestRate != nil {
 		flattened["OverpaymentInterestRate"] = uint32(*tx.OverpaymentInterestRate)
 	}
 
-	// Keep explicit zero so Flatten does not drop it to xrpld's default of 1.
 	if tx.PaymentTotal != nil {
 		flattened["PaymentTotal"] = uint32(*tx.PaymentTotal)
 	}
 
-	// Keep explicit zero so Flatten does not drop it to xrpld's default of 60.
 	if tx.PaymentInterval != nil {
 		flattened["PaymentInterval"] = uint32(*tx.PaymentInterval)
 	}
@@ -238,13 +238,14 @@ func (tx *LoanSet) Validate() (bool, error) {
 		}
 	}
 
-	isInnerBatch := flag.Contains(tx.Flags, types.TfInnerBatchTxn)
+	isInnerBatch := tx.isInnerBatch()
 
-	if tx.Counterparty == nil {
-		if isInnerBatch {
-			return false, ErrLoanSetInnerBatchCounterpartyRequired
-		}
-	} else if !addresscodec.IsValidAddress(tx.Counterparty.String()) {
+	// xrpld gates this requirement on featureBatchV1_1; client validation
+	// enforces it unconditionally so inner Batch LoanSets do not omit Counterparty.
+	if tx.Counterparty == nil && isInnerBatch {
+		return false, ErrLoanSetInnerBatchCounterpartyRequired
+	}
+	if tx.Counterparty != nil && !addresscodec.IsValidAddress(tx.Counterparty.String()) {
 		return false, ErrLoanSetCounterpartyInvalid
 	}
 
