@@ -30,6 +30,10 @@ var (
 
 	// ErrBatchAccountNotFound is returned when the batch account is not found in the transaction.
 	ErrBatchAccountNotFound = errors.New("batch account not found in transaction")
+	// ErrBatchOuterAccountSigner is returned when the outer Batch Account tries to sign as a BatchSigner.
+	ErrBatchOuterAccountSigner = fmt.Errorf("%w: outer Batch account signs the Batch itself", ErrBatchAccountNotFound)
+	// ErrBatchMultisignSelf is returned when a multisigned BatchSigner uses the batch account itself as a signer.
+	ErrBatchMultisignSelf = errors.New("multisign account cannot match batch account")
 	// ErrTransactionMustBeBatch is returned when the transaction is not a batch transaction.
 	ErrTransactionMustBeBatch = errors.New("transaction must be a batch transaction")
 	// ErrNoTransactionsProvided is returned when no transactions are provided.

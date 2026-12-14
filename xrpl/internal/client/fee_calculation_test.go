@@ -145,12 +145,118 @@ func TestCalculateFee(t *testing.T) {
 			expectedFee: "10",
 		},
 		{
-			name: "account and sponsor multisigner counts are supplied together before signing",
+			name: "multisigned sponsor adds one base fee per sponsor signer",
+			tx: transaction.FlatTransaction{
+				"TransactionType": transaction.PaymentTx,
+				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
+			},
+			nSigners:    3,
+			cushion:     1,
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
+			expectedFee: "40",
+		},
+		{
+			name: "account and sponsor multisigner counts sum together",
 			tx: transaction.FlatTransaction{
 				"TransactionType": transaction.PaymentTx,
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
 			},
 			nSigners:    2 + 3,
+			cushion:     1,
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
+			expectedFee: "60",
+		},
+		{
+			name: "multisigned sponsor on a fractional network fee rounds once",
+			tx: transaction.FlatTransaction{
+				"TransactionType": transaction.PaymentTx,
+				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
+			},
+			nSigners:    2,
+			cushion:     1,
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1.24},
+			expectedFee: "37",
+		},
+		{
+			name: "maximum fee caps multisigned sponsor surcharge on ordinary transaction",
+			tx: transaction.FlatTransaction{
+				"TransactionType": transaction.PaymentTx,
+				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
+			},
+			nSigners:    3,
+			cushion:     1,
+			maxFeeXRP:   "0.000025",
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
+			expectedFee: "25",
+		},
+		{
+			name: "AccountDelete adds multisigned sponsor fee above the maximum fee",
+			tx: transaction.FlatTransaction{
+				"TransactionType": transaction.AccountDeleteTx,
+				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
+			},
+			nSigners: 1 + 2,
+			cushion:  1,
+			ledger: feeLedger{
+				baseFeeXRP: new(0.00001),
+				loadFactor: 1,
+				reserveInc: uint64Pointer(2000000),
+			},
+			expectedFee: "2000030",
+		},
+		{
+			name: "Batch adds batch signers and multisigned outer sponsor signers",
+			tx: transaction.FlatTransaction{
+				"TransactionType": transaction.BatchTx,
+				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", "SponsorFlags": uint32(1),
+				"RawTransactions": []map[string]any{
+					{"RawTransaction": map[string]any{"TransactionType": transaction.PaymentTx}},
+					{"RawTransaction": map[string]any{"TransactionType": transaction.PaymentTx}},
+				},
+			},
+			nSigners:    1 + 2,
+			cushion:     1,
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
+			expectedFee: "70",
+		},
+		{
+			name: "Batch with co-signed inner reserve sponsor counts single BatchSigner signature",
+			tx: transaction.FlatTransaction{
+				"TransactionType": transaction.BatchTx,
+				"RawTransactions": []map[string]any{
+					{
+						"RawTransaction": map[string]any{
+							"TransactionType":  transaction.CheckCreateTx,
+							"Sponsor":          "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+							"SponsorFlags":     transactiontypes.SpfSponsorReserve,
+							"SponsorSignature": map[string]any{"SigningPubKey": ""},
+						},
+					},
+					{"RawTransaction": map[string]any{"TransactionType": transaction.PaymentTx}},
+				},
+			},
+			nSigners:    1,
+			cushion:     1,
+			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
+			expectedFee: "50",
+		},
+		{
+			name: "Batch with multisigned inner reserve sponsor counts nested BatchSigner signatures",
+			tx: transaction.FlatTransaction{
+				"TransactionType": transaction.BatchTx,
+				"RawTransactions": []map[string]any{
+					{
+						"RawTransaction": map[string]any{
+							"TransactionType":  transaction.CheckCreateTx,
+							"Sponsor":          "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+							"SponsorFlags":     transactiontypes.SpfSponsorReserve,
+							"SponsorSignature": map[string]any{"SigningPubKey": ""},
+						},
+					},
+					{"RawTransaction": map[string]any{"TransactionType": transaction.PaymentTx}},
+				},
+			},
+			nSigners:    2,
 			cushion:     1,
 			ledger:      feeLedger{baseFeeXRP: new(0.00001), loadFactor: 1},
 			expectedFee: "60",
@@ -330,7 +436,13 @@ func TestCalculateFee(t *testing.T) {
 				MaxFeeXRP: cmp.Or(test.maxFeeXRP, defaultTestMaxFeeXRP),
 			}
 
-			fee, err := CalculateFee(context.Background(), test.ledger.requestFunc(t), &test.tx, test.nSigners, settings)
+			fee, err := CalculateFee(
+				context.Background(),
+				test.ledger.requestFunc(t),
+				&test.tx,
+				test.nSigners,
+				settings,
+			)
 			require.NoError(t, err)
 			require.Equal(t, test.expectedFee, test.tx["Fee"])
 
