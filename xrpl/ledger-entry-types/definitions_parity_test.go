@@ -1,32 +1,36 @@
 package ledger
 
 import (
-	"encoding/json"
 	"maps"
-	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
-	"github.com/XRPLF/xrpl-go/xrpl/queries/server"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-)
-
-const (
-	soeRequired = 0
-	soeOptional = 1
-	soeDefault  = 2
 )
 
 type jsonStructField struct {
 	omitEmpty bool
 	omitZero  bool
 	typ       reflect.Type
+}
+
+type parityExceptionKind uint8
+
+const (
+	deferredEntry parityExceptionKind = iota + 1
+	deferredField
+	neverZeroScalar
+	knownDivergence
+)
+
+type parityException struct {
+	kind   parityExceptionKind
+	reason string
 }
 
 // commonJSONNames maps common LEDGER_ENTRY_FORMATS field names whose JSON-RPC
@@ -52,83 +56,93 @@ var sponsorableLedgerEntries = map[string]bool{
 	"SignerList":      true,
 }
 
-// unimplementedLedgerEntries lists LEDGER_ENTRY_FORMATS entries from deferred
-// xrpld 3.5.0 amendments outside the XLS-99 and LoanBroker.DomainID scope.
-var unimplementedLedgerEntries = map[string]string{
-	"TransactionProposal": "deferred amendment featureCosign (xrpld 3.5.0)",
+// parityExceptions lists intentional and tracked exceptions to strict xrpld
+// LEDGER_ENTRY_FORMATS parity. Scalar widths are still enforced separately by
+// assertWireTypeCompatible.
+var parityExceptions = map[string]parityException{
+	// Deferred xrpld 3.5.0 ledger entries outside the XLS-99 and LoanBroker.DomainID scope.
+	"TransactionProposal": {kind: deferredEntry, reason: "deferred amendment featureCosign (xrpld 3.5.0)"},
+
+	// Deferred xrpld 3.5.0 ledger fields outside the XLS-99 and LoanBroker.DomainID scope.
+	"Escrow.Bytecode":               {kind: deferredField, reason: "deferred amendment featureSmartEscrow (xrpld 3.5.0)"},
+	"Escrow.Data":                   {kind: deferredField, reason: "deferred amendment featureSmartEscrow (xrpld 3.5.0)"},
+	"FeeSettings.BytecodeSizeLimit": {kind: deferredField, reason: "deferred amendment featureSmartEscrow (xrpld 3.5.0)"},
+	"FeeSettings.GasLimit":          {kind: deferredField, reason: "deferred amendment featureSmartEscrow (xrpld 3.5.0)"},
+	"FeeSettings.GasPrice":          {kind: deferredField, reason: "deferred amendment featureSmartEscrow (xrpld 3.5.0)"},
+	"Vault.AssetsDeployed":          {kind: deferredField, reason: "deferred Vault accounting fields in featureLendingProtocolV1_2 (xrpld 3.5.0)"},
+	"Vault.YieldUnrealized":         {kind: deferredField, reason: "deferred Vault accounting fields in featureLendingProtocolV1_2 (xrpld 3.5.0)"},
+
+	// Intentional non-pointer scalars for soeOPTIONAL fields that xrpld never stores as 0
+	// (enforced by preflight or protocol invariants).
+	"AMM.PreviousTxnLgrSeq":            {kind: neverZeroScalar, reason: "ledger sequence >= 1"},
+	"AccountRoot.FirstNFTokenSequence": {kind: neverZeroScalar, reason: "account sequence >= 1"},
+	"AccountRoot.TickSize":             {kind: neverZeroScalar, reason: "valid tick sizes are 3..15"},
+	"AccountRoot.TicketCount":          {kind: neverZeroScalar, reason: "omitted when 0 (1..250)"},
+	"AccountRoot.TransferRate":         {kind: neverZeroScalar, reason: "valid rates are 1e9..2e9"},
+	"AccountRoot.WalletSize":           {kind: neverZeroScalar, reason: "unused legacy field, never set on ledger"},
+	"Amendments.PreviousTxnLgrSeq":     {kind: neverZeroScalar, reason: "ledger sequence >= 1"},
+	"Check.Expiration":                 {kind: neverZeroScalar, reason: "CheckCreate preflight rejects 0"},
+	"DirectoryNode.PreviousTxnLgrSeq":  {kind: neverZeroScalar, reason: "ledger sequence >= 1"},
+	"Escrow.Sequence":                  {kind: neverZeroScalar, reason: "transaction sequence >= 1"},
+	"Escrow.TransferRate":              {kind: neverZeroScalar, reason: "copied from issuer rate (1e9..2e9)"},
+	"FeeSettings.PreviousTxnLgrSeq":    {kind: neverZeroScalar, reason: "ledger sequence >= 1"},
+	"LedgerHashes.FirstLedgerSequence": {kind: neverZeroScalar, reason: "ledger sequence >= 1"},
+	"LedgerHashes.LastLedgerSequence":  {kind: neverZeroScalar, reason: "ledger sequence >= 1"},
+	"MPToken.AuditorKeyMirrorEpoch":    {kind: neverZeroScalar, reason: "XLS-99 omits epoch 0; stored values >= 1"},
+	"MPToken.IssuerKeyMirrorEpoch":     {kind: neverZeroScalar, reason: "XLS-99 omits epoch 0; stored values >= 1"},
+	"MPTokenIssuance.AuditorKeyEpoch":  {kind: neverZeroScalar, reason: "XLS-99 omits epoch 0; stored values >= 1"},
+	"MPTokenIssuance.IssuerKeyEpoch":   {kind: neverZeroScalar, reason: "XLS-99 omits epoch 0; stored values >= 1"},
+	"NFTokenOffer.Expiration":          {kind: neverZeroScalar, reason: "NFTokenCreateOffer preflight rejects 0"},
+	"NegativeUNL.PreviousTxnLgrSeq":    {kind: neverZeroScalar, reason: "ledger sequence >= 1"},
+	"Offer.Expiration":                 {kind: neverZeroScalar, reason: "OfferCreate preflight rejects 0"},
+	"PayChannel.Sequence":              {kind: neverZeroScalar, reason: "transaction sequence >= 1"},
+	"RippleState.HighQualityIn":        {kind: neverZeroScalar, reason: "0 represents face value and is omitted"},
+	"RippleState.HighQualityOut":       {kind: neverZeroScalar, reason: "0 represents face value and is omitted"},
+	"RippleState.LowQualityIn":         {kind: neverZeroScalar, reason: "0 represents face value and is omitted"},
+	"RippleState.LowQualityOut":        {kind: neverZeroScalar, reason: "0 represents face value and is omitted"},
+
+	// Tracked legacy API divergences where non-pointer uint32 with omitempty drops explicit 0.
+	"Check.DestinationTag":      {kind: knownDivergence, reason: "legacy non-pointer uint32: explicit 0 is lost on omitempty"},
+	"Check.SourceTag":           {kind: knownDivergence, reason: "legacy non-pointer uint32: explicit 0 is lost on omitempty"},
+	"Credential.Expiration":     {kind: knownDivergence, reason: "legacy non-pointer uint32 (doApply rejects past/zero via closeTime, not preflight)"},
+	"Escrow.CancelAfter":        {kind: knownDivergence, reason: "legacy non-pointer uint32 (doApply rejects past/zero via closeTime, not preflight)"},
+	"Escrow.DestinationTag":     {kind: knownDivergence, reason: "legacy non-pointer uint32: explicit 0 is lost on omitempty"},
+	"Escrow.FinishAfter":        {kind: knownDivergence, reason: "legacy non-pointer uint32 (doApply rejects past/zero via closeTime, not preflight)"},
+	"Escrow.SourceTag":          {kind: knownDivergence, reason: "legacy non-pointer uint32: explicit 0 is lost on omitempty"},
+	"PayChannel.CancelAfter":    {kind: knownDivergence, reason: "legacy non-pointer uint32"},
+	"PayChannel.DestinationTag": {kind: knownDivergence, reason: "legacy non-pointer uint32: explicit 0 is lost on omitempty"},
+	"PayChannel.Expiration":     {kind: knownDivergence, reason: "legacy non-pointer uint32"},
+	"PayChannel.SourceTag":      {kind: knownDivergence, reason: "legacy non-pointer uint32: explicit 0 is lost on omitempty"},
 }
 
-// unimplementedLedgerFields lists "Entry.Field" specs from deferred xrpld 3.5.0
-// amendments outside the XLS-99 and LoanBroker.DomainID scope.
-var unimplementedLedgerFields = map[string]string{
-	"Escrow.Bytecode":               "deferred amendment featureSmartEscrow (xrpld 3.5.0)",
-	"Escrow.Data":                   "deferred amendment featureSmartEscrow (xrpld 3.5.0)",
-	"FeeSettings.BytecodeSizeLimit": "deferred amendment featureSmartEscrow (xrpld 3.5.0)",
-	"FeeSettings.GasLimit":          "deferred amendment featureSmartEscrow (xrpld 3.5.0)",
-	"FeeSettings.GasPrice":          "deferred amendment featureSmartEscrow (xrpld 3.5.0)",
-	"Vault.AssetsDeployed":          "deferred Vault accounting fields in featureLendingProtocolV1_2 (xrpld 3.5.0)",
-	"Vault.YieldUnrealized":         "deferred Vault accounting fields in featureLendingProtocolV1_2 (xrpld 3.5.0)",
-}
-
-// soeOptionalValueScalars lists "Entry.Field" specs that are soeOPTIONAL in
-// xrpld yet modeled as non-pointer scalar values with omitempty in xrpl-go.
-// Reasons distinguish protocol never-zero invariants from pre-existing legacy
-// API fields. Scalar widths are enforced separately by assertWireTypeCompatible.
-var soeOptionalValueScalars = map[string]string{
-	"AMM.PreviousTxnLgrSeq":            "protocol never zero: ledger sequence >= 1",
-	"AccountRoot.FirstNFTokenSequence": "protocol never zero: account sequence >= 1",
-	"AccountRoot.TickSize":             "protocol never zero: valid tick sizes are 3..15",
-	"AccountRoot.TicketCount":          "protocol never zero: omitted when 0 (1..250)",
-	"AccountRoot.TransferRate":         "protocol never zero: valid rates are 1e9..2e9",
-	"AccountRoot.WalletSize":           "legacy: unused field, never set on ledger",
-	"Amendments.PreviousTxnLgrSeq":     "protocol never zero: ledger sequence >= 1",
-	"Check.DestinationTag":             "legacy API: non-pointer uint32 (explicit 0 is lost on omitempty)",
-	"Check.Expiration":                 "protocol never zero: CheckCreate preflight rejects 0",
-	"Check.SourceTag":                  "legacy API: non-pointer uint32 (explicit 0 is lost on omitempty)",
-	"Credential.Expiration":            "protocol never zero: CredentialCreate doApply rejects past/zero expirations (tecEXPIRED)",
-	"DirectoryNode.PreviousTxnLgrSeq":  "protocol never zero: ledger sequence >= 1",
-	"Escrow.CancelAfter":               "legacy API: non-pointer uint32",
-	"Escrow.DestinationTag":            "legacy API: non-pointer uint32 (explicit 0 is lost on omitempty)",
-	"Escrow.FinishAfter":               "legacy API: non-pointer uint32",
-	"Escrow.Sequence":                  "protocol never zero: transaction sequence >= 1",
-	"Escrow.SourceTag":                 "legacy API: non-pointer uint32 (explicit 0 is lost on omitempty)",
-	"Escrow.TransferRate":              "protocol never zero: copied from issuer rate (1e9..2e9)",
-	"FeeSettings.PreviousTxnLgrSeq":    "protocol never zero: ledger sequence >= 1",
-	"LedgerHashes.FirstLedgerSequence": "protocol never zero: ledger sequence >= 1",
-	"LedgerHashes.LastLedgerSequence":  "protocol never zero: ledger sequence >= 1",
-	"MPToken.AuditorKeyMirrorEpoch":    "protocol never zero: XLS-99 omits epoch 0; stored values >= 1",
-	"MPToken.IssuerKeyMirrorEpoch":     "protocol never zero: XLS-99 omits epoch 0; stored values >= 1",
-	"MPTokenIssuance.AuditorKeyEpoch":  "protocol never zero: XLS-99 omits epoch 0; stored values >= 1",
-	"MPTokenIssuance.IssuerKeyEpoch":   "protocol never zero: XLS-99 omits epoch 0; stored values >= 1",
-	"NFTokenOffer.Expiration":          "protocol never zero: NFTokenCreateOffer preflight rejects 0",
-	"NegativeUNL.PreviousTxnLgrSeq":    "protocol never zero: ledger sequence >= 1",
-	"Offer.Expiration":                 "protocol never zero: OfferCreate preflight rejects 0",
-	"PayChannel.CancelAfter":           "legacy API: non-pointer uint32",
-	"PayChannel.DestinationTag":        "legacy API: non-pointer uint32 (explicit 0 is lost on omitempty)",
-	"PayChannel.Expiration":            "legacy API: non-pointer uint32",
-	"PayChannel.Sequence":              "protocol never zero: transaction sequence >= 1",
-	"PayChannel.SourceTag":             "legacy API: non-pointer uint32 (explicit 0 is lost on omitempty)",
-	"RippleState.HighQualityIn":        "protocol never zero: 0 represents face value and is omitted",
-	"RippleState.HighQualityOut":       "protocol never zero: 0 represents face value and is omitted",
-	"RippleState.LowQualityIn":         "protocol never zero: 0 represents face value and is omitted",
-	"RippleState.LowQualityOut":        "protocol never zero: 0 represents face value and is omitted",
-}
-
-func loadDefinitionsSnapshot(t *testing.T) (map[string][]server.DefinitionFormatField, []server.DefinitionFormatField) {
+func loadLedgerEntryFormats(t *testing.T, defs *definitions.Definitions) (map[string][]definitions.FormatField, []definitions.FormatField) {
 	t.Helper()
-	defsPath := filepath.Join("..", "..", "binary-codec", "definitions", "definitions.json")
-	raw, err := os.ReadFile(defsPath)
-	require.NoError(t, err)
-
-	var defs server.DefinitionsResponse
-	require.NoError(t, json.Unmarshal(raw, &defs))
-	require.NoError(t, defs.Validate())
 	require.NotEmpty(t, defs.LedgerEntryFormats)
 
 	formats := maps.Clone(defs.LedgerEntryFormats)
 	commonSpecs := formats["common"]
 	require.NotEmpty(t, commonSpecs)
 	delete(formats, "common")
+
+	for _, spec := range commonSpecs {
+		require.NotEmpty(t, spec.Name, "common format field must have a name")
+		require.GreaterOrEqual(t, spec.Optionality, definitions.SOERequired,
+			"common.%s has out-of-range optionality %d", spec.Name, spec.Optionality)
+		require.LessOrEqual(t, spec.Optionality, definitions.SOEDefault,
+			"common.%s has out-of-range optionality %d", spec.Name, spec.Optionality)
+	}
+	for _, entryName := range slices.Sorted(maps.Keys(formats)) {
+		specs := formats[entryName]
+		require.NotEmpty(t, entryName)
+		require.NotEmpty(t, specs, "%s has no format fields", entryName)
+		for _, spec := range specs {
+			require.NotEmpty(t, spec.Name, "%s format field must have a name", entryName)
+			require.GreaterOrEqual(t, spec.Optionality, definitions.SOERequired,
+				"%s.%s has out-of-range optionality %d", entryName, spec.Name, spec.Optionality)
+			require.LessOrEqual(t, spec.Optionality, definitions.SOEDefault,
+				"%s.%s has out-of-range optionality %d", entryName, spec.Name, spec.Optionality)
+		}
+	}
 
 	expectedTypes := make([]string, 0, len(defs.LedgerEntryTypes))
 	for entryType, code := range defs.LedgerEntryTypes {
@@ -144,8 +158,8 @@ func loadDefinitionsSnapshot(t *testing.T) (map[string][]server.DefinitionFormat
 	return formats, commonSpecs
 }
 
-func expectedEntrySpecs(entryName string, commonSpecs, entrySpecs []server.DefinitionFormatField) []server.DefinitionFormatField {
-	specs := make([]server.DefinitionFormatField, 0, len(commonSpecs)+len(entrySpecs))
+func expectedEntrySpecs(entryName string, commonSpecs, entrySpecs []definitions.FormatField) []definitions.FormatField {
+	specs := make([]definitions.FormatField, 0, len(commonSpecs)+len(entrySpecs))
 	for _, spec := range commonSpecs {
 		if spec.Name == "Sponsor" && !sponsorableLedgerEntries[entryName] {
 			continue
@@ -156,8 +170,10 @@ func expectedEntrySpecs(entryName string, commonSpecs, entrySpecs []server.Defin
 }
 
 func TestLedgerEntryDefinitionsParity(t *testing.T) {
-	formats, commonSpecs := loadDefinitionsSnapshot(t)
+	t.Parallel()
+
 	codecDefs := definitions.Get()
+	formats, commonSpecs := loadLedgerEntryFormats(t, codecDefs)
 
 	for _, entryName := range slices.Sorted(maps.Keys(formats)) {
 		entrySpecs := formats[entryName]
@@ -165,8 +181,9 @@ func TestLedgerEntryDefinitionsParity(t *testing.T) {
 			t.Parallel()
 
 			obj, err := EmptyLedgerObject(entryName)
-			if _, deferred := unimplementedLedgerEntries[entryName]; deferred {
-				require.Error(t, err, "entry %q is implemented; remove it from unimplementedLedgerEntries", entryName)
+			if exc, ok := parityExceptions[entryName]; ok && exc.kind == deferredEntry {
+				var unrecognized ErrUnrecognizedLedgerObjectType
+				require.ErrorAs(t, err, &unrecognized, "entry %q is implemented; remove it from parityExceptions", entryName)
 				return
 			}
 			require.NoError(t, err, "ledger entry %q in definitions.json is not registered in EmptyLedgerObject", entryName)
@@ -184,8 +201,9 @@ func TestLedgerEntryDefinitionsParity(t *testing.T) {
 				sf, exists := fields[jsonName]
 				delete(fields, jsonName)
 
-				if _, deferred := unimplementedLedgerFields[key]; deferred {
-					assert.False(t, exists, "%s is now implemented; remove it from unimplementedLedgerFields", key)
+				exc, hasExc := parityExceptions[key]
+				if hasExc && exc.kind == deferredField {
+					assert.False(t, exists, "%s is now implemented; remove it from parityExceptions", key)
 					continue
 				}
 				if !assert.True(t, exists, "%s (optionality=%d) is missing on struct %s", key, spec.Optionality, structType.Name()) {
@@ -195,22 +213,22 @@ func TestLedgerEntryDefinitionsParity(t *testing.T) {
 				omits, deadOmitEmpty := fieldOmitsZero(sf)
 				assert.False(t, deadOmitEmpty, "%s uses json:\",omitempty\" on non-pointer struct %s; use omitzero", key, sf.typ)
 				switch spec.Optionality {
-				case soeRequired:
+				case definitions.SOERequired:
 					assert.False(t, omits, "%s is soeREQUIRED and must not omit empty/zero", key)
-				case soeOptional, soeDefault:
+				case definitions.SOEOptional, definitions.SOEDefault:
 					assert.True(t, omits, "%s (optionality=%d) must omit empty/zero", key, spec.Optionality)
 				default:
 					t.Errorf("unexpected optionality %d for %s", spec.Optionality, key)
 				}
 
-				wireType, err := codecDefs.GetTypeNameByFieldName(spec.Name)
-				if assert.NoError(t, err, "definitions.Get() missing field %q for %s", spec.Name, key) {
+				wireType, typeErr := codecDefs.GetTypeNameByFieldName(spec.Name)
+				if assert.NoError(t, typeErr, "definitions.Get() missing field %q for %s", spec.Name, key) {
 					assertWireTypeCompatible(t, key, spec.Name, wireType, sf.typ)
 				}
 
-				reason, waived := soeOptionalValueScalars[key]
-				needsWaiver := spec.Optionality == soeOptional && isZeroOmittedScalar(sf.typ)
-				assert.Equal(t, needsWaiver, waived, "%s: soeOPTIONAL scalar %s must use *T or have a matching soeOptionalValueScalars entry (waiver=%q)", key, sf.typ, reason)
+				waived := hasExc && (exc.kind == neverZeroScalar || exc.kind == knownDivergence)
+				needsWaiver := spec.Optionality == definitions.SOEOptional && isZeroOmittedScalar(sf.typ)
+				assert.Equal(t, needsWaiver, waived, "%s: soeOPTIONAL scalar %s must use *T or have a matching parityExceptions entry (reason=%q)", key, sf.typ, exc.reason)
 			}
 
 			assert.Empty(t, slices.Sorted(maps.Keys(fields)), "%s has JSON fields not in LEDGER_ENTRY_FORMATS[%q]", structType.Name(), entryName)
@@ -219,25 +237,38 @@ func TestLedgerEntryDefinitionsParity(t *testing.T) {
 }
 
 func TestLedgerEntryParityAllowlists(t *testing.T) {
-	formats, commonSpecs := loadDefinitionsSnapshot(t)
+	t.Parallel()
 
-	known := make(map[string]bool)
+	formats, commonSpecs := loadLedgerEntryFormats(t, definitions.Get())
+
+	knownEntries := make(map[string]bool, len(formats))
+	knownFields := make(map[string]bool)
 	for entryName, entrySpecs := range formats {
-		known[entryName] = true
-		for _, spec := range slices.Concat(commonSpecs, entrySpecs) {
-			known[entryName+"."+spec.Name] = true
+		knownEntries[entryName] = true
+		if exc, ok := parityExceptions[entryName]; ok && exc.kind == deferredEntry {
+			continue
+		}
+		for _, spec := range expectedEntrySpecs(entryName, commonSpecs, entrySpecs) {
+			knownFields[entryName+"."+spec.Name] = true
 		}
 	}
 
-	for _, keys := range []func(func(string) bool){
-		maps.Keys(unimplementedLedgerEntries),
-		maps.Keys(sponsorableLedgerEntries),
-		maps.Keys(unimplementedLedgerFields),
-		maps.Keys(soeOptionalValueScalars),
-	} {
-		for key := range keys {
-			assert.True(t, known[key], "stale parity allowlist entry %s: not in LEDGER_ENTRY_FORMATS", key)
+	for _, key := range slices.Sorted(maps.Keys(parityExceptions)) {
+		exc := parityExceptions[key]
+		assert.NotEmpty(t, exc.reason, "parityExceptions[%q] must document a reason", key)
+		switch exc.kind {
+		case deferredEntry:
+			assert.True(t, knownEntries[key], "stale parityExceptions entry %s: not in LEDGER_ENTRY_FORMATS", key)
+		case deferredField, neverZeroScalar, knownDivergence:
+			assert.True(t, knownFields[key], "stale parityExceptions field %s: not an active expected ledger entry field", key)
+		default:
+			t.Errorf("unknown parityExceptionKind %d for %s", exc.kind, key)
 		}
+	}
+
+	for _, entryName := range slices.Sorted(maps.Keys(sponsorableLedgerEntries)) {
+		assert.True(t, knownEntries[entryName], "stale sponsorableLedgerEntries entry %s: not in LEDGER_ENTRY_FORMATS", entryName)
+		assert.NotEqual(t, deferredEntry, parityExceptions[entryName].kind, "deferred entry %s must not be in sponsorableLedgerEntries", entryName)
 	}
 }
 
