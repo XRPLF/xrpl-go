@@ -67,7 +67,7 @@ func TestAccountRoot_PseudoAccountLinks(t *testing.T) {
 				VaultID:         tt.vaultID,
 				LoanBrokerID:    tt.loanBrokerID,
 			}
-			j := `{"Account":"rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD","LedgerEntryType":"AccountRoot","Flags":0,"OwnerCount":0,"PreviousTxnID":"","PreviousTxnLgrSeq":0,"Sequence":0` + tt.linkJSON + `}`
+			j := `{"Account":"rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD","Balance":"0","LedgerEntryType":"AccountRoot","Flags":0,"OwnerCount":0,"PreviousTxnID":"","PreviousTxnLgrSeq":0,"Sequence":0` + tt.linkJSON + `}`
 			encoded, err := json.Marshal(s)
 			require.NoError(t, err)
 			require.JSONEq(t, j, string(encoded))

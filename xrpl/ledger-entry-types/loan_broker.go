@@ -4,6 +4,11 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
+const (
+	// LsfLoanBrokerPrivate indicates that the LoanBroker restricts access to its DomainID.
+	LsfLoanBrokerPrivate uint32 = 0x00010000
+)
+
 // LoanBroker represents a LoanBroker ledger entry that captures attributes of the Lending Protocol.
 //
 // ```json
@@ -67,6 +72,8 @@ type LoanBroker struct {
 	// The 1/10th basis point of minimum required first loss capital that is liquidated to cover a Loan default.
 	// Valid values are between 0 and 100000 inclusive. A value of 1 is equivalent to 1/10 bps or 0.001%.
 	CoverRateLiquidation *types.CoverRate `json:",omitempty"`
+	// The ledger entry ID of a permissioned domain that restricts access to this LoanBroker.
+	DomainID types.Hash256 `json:",omitempty"`
 	// The identifying hash of the transaction that most recently modified this entry.
 	PreviousTxnID types.Hash256
 	// The index of the ledger that contains the transaction that most recently modified this entry.
@@ -76,4 +83,9 @@ type LoanBroker struct {
 // EntryType returns the ledger entry type for LoanBroker.
 func (*LoanBroker) EntryType() EntryType {
 	return LoanBrokerEntry
+}
+
+// SetLsfLoanBrokerPrivate sets the LsfLoanBrokerPrivate flag.
+func (l *LoanBroker) SetLsfLoanBrokerPrivate() {
+	l.Flags |= LsfLoanBrokerPrivate
 }
