@@ -7,6 +7,7 @@ import (
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -122,6 +123,10 @@ func (tx *BaseTx) TxType() TxType {
 	return tx.TransactionType
 }
 
+func (tx *BaseTx) isInnerBatch() bool {
+	return flag.Contains(tx.Flags, types.TfInnerBatchTxn)
+}
+
 // Flatten converts BaseTx into a FlatTransaction map for JSON-RPC submission.
 func (tx *BaseTx) Flatten() FlatTransaction {
 	flattened := make(FlatTransaction)
@@ -173,7 +178,7 @@ func (tx *BaseTx) Flatten() FlatTransaction {
 	}
 	// Inner Batch transactions are unsigned but must carry an explicit empty
 	// SigningPubKey on the wire.
-	if tx.SigningPubKey != "" || tx.Flags&types.TfInnerBatchTxn != 0 {
+	if tx.SigningPubKey != "" || tx.isInnerBatch() {
 		flattened["SigningPubKey"] = tx.SigningPubKey
 	}
 	if tx.TicketSequence != 0 {

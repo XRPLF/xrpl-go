@@ -132,7 +132,7 @@ func sponsorFieldsFromBaseTx(tx *BaseTx) sponsorFields {
 		sponsor:   tx.Sponsor,
 		flags:     tx.SponsorFlags,
 		signature: tx.SponsorSignature,
-		inner:     flag.Contains(tx.Flags, types.TfInnerBatchTxn),
+		inner:     tx.isInnerBatch(),
 		delegate:  tx.Delegate,
 		txType:    tx.TransactionType,
 		present:   tx.Sponsor != "" || tx.SponsorFlags != 0 || tx.SponsorSignature != nil,
