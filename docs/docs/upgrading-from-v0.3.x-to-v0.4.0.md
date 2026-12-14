@@ -88,3 +88,16 @@ delete(tx, "Signers")
 tx["Fee"] = newFee
 blob, hash, err := w.Sign(tx)
 ```
+
+### Transaction validation errors
+
+`ErrInvalidAccount` is now returned only for `BaseTx.Account`. Update any `errors.Is(err, ErrInvalidAccount)` check for these fields to match the field-specific sentinel instead:
+
+| Transaction field | New error |
+| --- | --- |
+| `LoanSet.Counterparty` | `ErrLoanSetCounterpartyInvalid` |
+| `MPTokenAuthorize.Holder`, `MPTokenIssuanceSet.Holder` | `ErrInvalidHolder` |
+| `AMMBid.AuthAccounts[].Account` | `ErrAMMInvalidAuthAccount` |
+| `SignerListSet.SignerEntries[].Account` | `ErrInvalidSignerAccount` |
+| `XChainAccountCreateCommit.Destination` | `ErrInvalidDestination` |
+| `XChainCreateClaimID.OtherChainSource` | `ErrInvalidOtherChainSource` |
