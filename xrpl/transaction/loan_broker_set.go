@@ -52,9 +52,10 @@ type LoanBrokerSet struct {
 	// The 1/10th basis point of minimum required first loss capital liquidated to cover a Loan default.
 	// Valid values are between 0 and 100000 inclusive.
 	CoverRateLiquidation *types.InterestRate `json:",omitempty"`
-	// The PermissionedDomain object ID that restricts access to this private LoanBroker.
+	// DomainID is the PermissionedDomain object ID that restricts access to this private LoanBroker.
 	// Requires the LendingProtocolV1_2 amendment. When modifying an existing private LoanBroker,
-	// a string of 64 zero digits clears the domain.
+	// a string of 64 zero digits clears the domain. rippled rejects DomainID on a public broker
+	// with tecNO_PERMISSION.
 	DomainID *string `json:",omitempty"`
 }
 
@@ -81,7 +82,7 @@ func (tx *LoanBrokerSet) Flatten() FlatTransaction {
 
 	flattened["VaultID"] = tx.VaultID
 
-	if tx.LoanBrokerID != nil && *tx.LoanBrokerID != "" {
+	if tx.isModify() {
 		flattened["LoanBrokerID"] = string(*tx.LoanBrokerID)
 	}
 
@@ -126,7 +127,7 @@ func (tx *LoanBrokerSet) Validate() (bool, error) {
 		return false, ErrLoanBrokerSetVaultIDInvalid
 	}
 
-	isModify := tx.LoanBrokerID != nil && *tx.LoanBrokerID != ""
+	isModify := tx.isModify()
 	if isModify && !IsLedgerEntryID(tx.LoanBrokerID.Value()) {
 		return false, ErrLoanBrokerSetLoanBrokerIDInvalid
 	}
@@ -181,16 +182,25 @@ func (tx *LoanBrokerSet) Validate() (bool, error) {
 		return false, ErrLoanBrokerSetPrivateFlagImmutable
 	}
 
-	isValidDomain := IsNonZeroDomainID
+	if tx.DomainID == nil {
+		return true, nil
+	}
 	if isModify {
-		isValidDomain = IsDomainID
+		if !IsDomainID(*tx.DomainID) {
+			return false, ErrLoanBrokerSetDomainIDInvalid
+		}
+		return true, nil
 	}
-	if tx.DomainID != nil && !isValidDomain(*tx.DomainID) {
-		return false, ErrLoanBrokerSetDomainIDInvalid
-	}
-	if tx.DomainID != nil && !isModify && !hasPrivateFlag {
+	if !hasPrivateFlag {
 		return false, ErrLoanBrokerSetDomainIDRequiresPrivateFlag
+	}
+	if !IsNonZeroDomainID(*tx.DomainID) {
+		return false, ErrLoanBrokerSetDomainIDInvalid
 	}
 
 	return true, nil
+}
+
+func (tx *LoanBrokerSet) isModify() bool {
+	return tx.LoanBrokerID != nil && *tx.LoanBrokerID != ""
 }

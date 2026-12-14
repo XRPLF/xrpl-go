@@ -22,6 +22,7 @@ func TestLoanBrokerSet_TxType(t *testing.T) {
 }
 
 func TestLoanBrokerSet_Flags(t *testing.T) {
+	t.Parallel()
 	tx := &LoanBrokerSet{
 		BaseTx: BaseTx{
 			Flags: 0x80000000,
@@ -109,7 +110,7 @@ func TestLoanBrokerSet_Flatten(t *testing.T) {
 			},
 		},
 		{
-			name: "pass - explicit empty DomainID",
+			name: "pass - explicit empty DomainID (rejected by Validate)",
 			tx: &LoanBrokerSet{
 				BaseTx: BaseTx{
 					Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
@@ -277,7 +278,7 @@ func TestLoanBrokerSet_Validate(t *testing.T) {
 			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
 				tx.DomainID = types.DomainID("not-a-valid-domain-id")
 			}),
-			expected: ErrLoanBrokerSetDomainIDInvalid,
+			expected: ErrLoanBrokerSetDomainIDRequiresPrivateFlag,
 		},
 		{
 			name: "pass - modify with valid DomainID",
@@ -335,11 +336,48 @@ func TestLoanBrokerSet_Validate(t *testing.T) {
 }
 
 func TestLoanBrokerSet_SharedErrorWrapping(t *testing.T) {
-	require.ErrorIs(t, ErrLoanBrokerSetDomainIDInvalid, ErrInvalidDomainID)
-	require.ErrorIs(t, ErrLoanBrokerSetPrivateFlagImmutable, ErrInvalidFlags)
+	t.Parallel()
+
+	testcases := []struct {
+		name         string
+		tx           *LoanBrokerSet
+		expectedErr  error
+		expectedWrap error
+	}{
+		{
+			name: "invalid DomainID wraps ErrInvalidDomainID",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.SetLoanBrokerPrivateFlag()
+				tx.DomainID = types.DomainID("not-a-valid-domain-id")
+			}),
+			expectedErr:  ErrLoanBrokerSetDomainIDInvalid,
+			expectedWrap: ErrInvalidDomainID,
+		},
+		{
+			name: "immutable private flag wraps ErrInvalidFlags",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID(loanBrokerSetTestLoanBrokerID))
+				tx.SetLoanBrokerPrivateFlag()
+			}),
+			expectedErr:  ErrLoanBrokerSetPrivateFlagImmutable,
+			expectedWrap: ErrInvalidFlags,
+		},
+	}
+
+	for _, testcase := range testcases {
+		t.Run(testcase.name, func(t *testing.T) {
+			t.Parallel()
+			ok, err := testcase.tx.Validate()
+			assert.False(t, ok)
+			require.ErrorIs(t, err, testcase.expectedErr)
+			require.ErrorIs(t, err, testcase.expectedWrap)
+		})
+	}
 }
 
 func TestLoanBrokerSet_BinaryCodecRoundTrip(t *testing.T) {
+	t.Parallel()
+
 	testcases := []struct {
 		name string
 		tx   *LoanBrokerSet
@@ -362,6 +400,7 @@ func TestLoanBrokerSet_BinaryCodecRoundTrip(t *testing.T) {
 
 	for _, testcase := range testcases {
 		t.Run(testcase.name, func(t *testing.T) {
+			t.Parallel()
 			ok, err := testcase.tx.Validate()
 			require.NoError(t, err)
 			require.True(t, ok)
