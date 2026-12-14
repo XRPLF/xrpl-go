@@ -318,6 +318,23 @@ func TestBatch_Validate(t *testing.T) {
 			expected: true,
 		},
 		{
+			name: "pass - valid batch with LastLedgerSequence on inner transaction",
+			input: Batch{
+				BaseTx: validBatchBase,
+				RawTransactions: []RawTransaction{
+					{
+						RawTransaction: func() FlatTransaction {
+							inner := paymentTx.Flatten()
+							inner["LastLedgerSequence"] = uint32(1000)
+							return inner
+						}(),
+					},
+					{RawTransaction: offerCreateTx.Flatten()},
+				},
+			},
+			expected: true,
+		},
+		{
 			name: "fail - empty raw transactions",
 			input: Batch{
 				BaseTx:          validBatchBase,
@@ -381,7 +398,7 @@ func TestBatch_Validate(t *testing.T) {
 			errMsgContains: "RawTransactions[0]:",
 		},
 		{
-			name: "fail - typed inner with forbidden LastLedgerSequence",
+			name: "pass - typed inner with LastLedgerSequence",
 			input: Batch{
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
@@ -389,9 +406,7 @@ func TestBatch_Validate(t *testing.T) {
 					{RawTransaction: &offerCreateTx},
 				},
 			},
-			expected:       false,
-			expectedErrs:   []error{types.ErrBatchInnerTransactionInvalid},
-			errMsgContains: "RawTransactions[0]:",
+			expected: true,
 		},
 		{
 			name: "fail - typed inner with forbidden TxnSignature",

@@ -25,8 +25,9 @@ type validatableTx interface {
 // (plus BaseTx validation for *BaseTx) without concrete type-specific checks.
 //
 // The inner transaction Fee can be absent or the string "0". SigningPubKey
-// must be present and empty. LastLedgerSequence, Signers, and TxnSignature
-// are forbidden on inner transactions.
+// must be present and empty. Signers and TxnSignature are forbidden on inner
+// transactions. LastLedgerSequence is optional and, when present, must be a
+// valid uint32.
 //
 // MarshalJSON encodes the inner transaction's flattened wire form so inner
 // Batch invariants (such as an explicit empty SigningPubKey and zero Sequence
@@ -170,8 +171,11 @@ func validateBatchInnerEnvelope(rawTx FlatTransaction) error {
 		return types.ErrBatchInnerTransactionInvalid
 	}
 
-	if _, exists := rawTx["LastLedgerSequence"]; exists {
-		return types.ErrBatchInnerTransactionInvalid
+	// LastLedgerSequence is optional on inner transactions, matching xrpld.
+	if lastLedgerSequence, exists := rawTx["LastLedgerSequence"]; exists {
+		if _, ok := typecheck.ToUint32(lastLedgerSequence); !ok {
+			return types.ErrBatchInnerTransactionInvalid
+		}
 	}
 	if _, exists := rawTx["Signers"]; exists {
 		return types.ErrBatchInnerTransactionInvalid

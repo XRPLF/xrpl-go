@@ -276,8 +276,25 @@ func TestRawTransaction_Validate(t *testing.T) {
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid},
 		},
 		{
-			name:          "fail - disallowed field LastLedgerSequence",
-			rawTx:         &RawTransaction{RawTransaction: withField("LastLedgerSequence", 12345)},
+			name:          "pass - valid LastLedgerSequence",
+			rawTx:         &RawTransaction{RawTransaction: withField("LastLedgerSequence", uint32(12345))},
+			expectedValid: true,
+		},
+		{
+			name:          "fail - invalid LastLedgerSequence type",
+			rawTx:         &RawTransaction{RawTransaction: withField("LastLedgerSequence", "12345")},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid},
+		},
+		{
+			name:          "fail - nil LastLedgerSequence",
+			rawTx:         &RawTransaction{RawTransaction: withField("LastLedgerSequence", nil)},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid},
+		},
+		{
+			name:          "fail - negative LastLedgerSequence",
+			rawTx:         &RawTransaction{RawTransaction: withField("LastLedgerSequence", -1)},
 			expectedValid: false,
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid},
 		},

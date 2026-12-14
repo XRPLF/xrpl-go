@@ -227,7 +227,9 @@ func TestCombineBatchSigners(t *testing.T) {
 		tx1, tx2, tx3 := withSubmitter(), withSubmitter(), withSubmitter()
 		signAndAttachBatchSigner(t, edWallet, tx1, nil)
 		signAndAttachBatchSigner(t, secpWallet, tx2, nil)
-		signAndAttachBatchSigner(t, submitWallet, tx3, nil)
+		tx3.BatchSigners = []types.BatchSigner{
+			singleBatchSigner(submitWallet.ClassicAddress, submitWallet.PublicKey, "AABB"),
+		}
 
 		result, err := CombineBatchSigners([]transaction.Batch{*tx1, *tx2, *tx3})
 		require.NoError(t, err)
@@ -264,6 +266,44 @@ func TestCombineBatchSigners(t *testing.T) {
 		require.Len(t, batchSigners, 1)
 		require.Equal(t, edWallet.ClassicAddress, batchSigners[0].BatchSigner.Account)
 		require.NotEqual(t, "AABB", batchSigners[0].BatchSigner.TxnSignature)
+	})
+
+	t.Run("combines fragments with equivalent classic and untagged X-addresses", func(t *testing.T) {
+		submitXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 0, false, false)
+		require.NoError(t, err)
+
+		tx1 := createOriginalBatchTx()
+		signAndAttachBatchSigner(t, edWallet, tx1, nil)
+
+		tx2 := createOriginalBatchTx()
+		tx2.Account = types.Address(submitXAddr)
+		signAndAttachBatchSigner(t, secpWallet, tx2, nil)
+
+		blob, err := CombineBatchSigners([]transaction.Batch{*tx1, *tx2})
+		require.NoError(t, err)
+
+		decodedBatch, batchSigners := decodeCombinedBatch(t, blob)
+		require.Equal(t, submitWallet.ClassicAddress.String(), decodedBatch["Account"])
+		require.Len(t, batchSigners, 2)
+	})
+
+	t.Run("round-trips untagged testnet X-address outer Account", func(t *testing.T) {
+		submitTestnetXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 0, false, true)
+		require.NoError(t, err)
+
+		tx1 := createOriginalBatchTx()
+		tx1.Account = types.Address(submitTestnetXAddr)
+		signAndAttachBatchSigner(t, edWallet, tx1, nil)
+
+		tx2 := createOriginalBatchTx()
+		signAndAttachBatchSigner(t, secpWallet, tx2, nil)
+
+		blob, err := CombineBatchSigners([]transaction.Batch{*tx1, *tx2})
+		require.NoError(t, err)
+
+		decodedBatch, batchSigners := decodeCombinedBatch(t, blob)
+		require.Equal(t, submitWallet.ClassicAddress.String(), decodedBatch["Account"])
+		require.Len(t, batchSigners, 2)
 	})
 
 	t.Run("combines typed and flat fragments with explicit zero inner fees", func(t *testing.T) {
@@ -376,6 +416,8 @@ func TestCombineBatchSigners_RejectsInvalidInput(t *testing.T) {
 	require.NoError(t, err)
 	taggedEdXAddr, err := addresscodec.ClassicAddressToXAddress(edWallet.ClassicAddress.String(), 0, true, false)
 	require.NoError(t, err)
+	taggedSubmitXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 42, true, false)
+	require.NoError(t, err)
 
 	withSigners := func(signers ...types.BatchSigner) transaction.Batch {
 		tx := newTestBatch(submitWallet.ClassicAddress, edWallet.ClassicAddress, secpWallet.ClassicAddress)
@@ -408,6 +450,15 @@ func TestCombineBatchSigners_RejectsInvalidInput(t *testing.T) {
 
 	mixedSingleAndMulti := singleBatchSigner(edWallet.ClassicAddress, edWallet.PublicKey, "AABB")
 	mixedSingleAndMulti.BatchSigner.Signers = []types.Signer{nestedSigner(secpWallet.ClassicAddress, secpWallet.PublicKey, "CCDD")}
+
+	taggedOuterFirst := withSigners(singleBatchSigner(edWallet.ClassicAddress, edWallet.PublicKey, "AABB"))
+	taggedOuterFirst.Account = types.Address(taggedSubmitXAddr)
+
+	taggedOuterSecond := withSigners(singleBatchSigner(secpWallet.ClassicAddress, secpWallet.PublicKey, "CCDD"))
+	taggedOuterSecond.Account = types.Address(taggedSubmitXAddr)
+
+	zeroOuter := withSigners(singleBatchSigner(edWallet.ClassicAddress, edWallet.PublicKey, "AABB"))
+	zeroOuter.Account = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
 
 	testCases := []struct {
 		name          string
@@ -501,6 +552,21 @@ func TestCombineBatchSigners_RejectsInvalidInput(t *testing.T) {
 			expectedError: ErrBatchSignableNotEqual,
 		},
 		{
+			name:          "tagged X-address outer Account on first fragment",
+			txs:           []transaction.Batch{taggedOuterFirst},
+			expectedError: ErrAddressHasTag,
+		},
+		{
+			name:          "tagged X-address outer Account on subsequent fragment",
+			txs:           []transaction.Batch{*signedEd, taggedOuterSecond},
+			expectedError: ErrAddressHasTag,
+		},
+		{
+			name:          "ACCOUNT_ZERO outer Account",
+			txs:           []transaction.Batch{zeroOuter},
+			expectedError: transaction.ErrAccountZero,
+		},
+		{
 			name:          "different flags signed",
 			txs:           []transaction.Batch{*signedEd, *diffFlags},
 			expectedError: ErrBatchSignableNotEqual,
@@ -525,7 +591,7 @@ func TestCombineBatchSigners_MergesNestedSigners(t *testing.T) {
 	require.NoError(t, err)
 	multisignerA, err := FromSeed("sEdTCFHBquP36KursdZ17ZiuZenJZHg", "")
 	require.NoError(t, err)
-	multisignerB, err := FromSeed(counterparty2Seed, "")
+	multisignerB, err := FromSeed(counterpartySecp256k1Seed, "")
 	require.NoError(t, err)
 
 	newBatch := func() *transaction.Batch {

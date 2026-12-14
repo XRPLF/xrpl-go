@@ -562,6 +562,20 @@ func TestValidate(t *testing.T) {
 			inputSig:    secpHelloWorldSignature,
 			expectedErr: ErrInvalidPublicKeyFormat,
 		},
+		{
+			name:        "fail - reject weak ed25519 small-order identity public key",
+			inputMsg:    "test message",
+			inputPubKey: "ED0100000000000000000000000000000000000000000000000000000000000000",
+			inputSig:    "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+			expectedErr: ErrInvalidPublicKeyFormat,
+		},
+		{
+			name:        "fail - reject weak ed25519 non-canonical y public key",
+			inputMsg:    "test message",
+			inputPubKey: "EDEDFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF7F",
+			inputSig:    edSignature,
+			expectedErr: ErrInvalidPublicKeyFormat,
+		},
 	}
 
 	for _, tc := range tt {

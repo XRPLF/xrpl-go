@@ -15,20 +15,7 @@ import (
 type accountID = [addresscodec.AccountAddressLength]byte
 
 func decodeSignerAddress(address string) (addresscodec.DecodedAddress, error) {
-	decoded, err := addresscodec.DecodeAddress(address)
-	if err != nil {
-		return addresscodec.DecodedAddress{}, fmt.Errorf("%w: %w", xrpl.ErrInvalidSigner, err)
-	}
-
-	if decoded.HasTag {
-		return addresscodec.DecodedAddress{}, ErrAddressHasTag
-	}
-
-	if addresscodec.IsZeroAccountID(decoded.AccountID[:]) {
-		return addresscodec.DecodedAddress{}, transaction.ErrSignerAccountZero
-	}
-
-	return decoded, nil
+	return decodeTaglessNonZeroAddress(address, xrpl.ErrInvalidSigner, transaction.ErrSignerAccountZero)
 }
 
 func sortedAccountIDs[V any](m map[accountID]V) []accountID {
