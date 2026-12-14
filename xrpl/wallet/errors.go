@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/bsv-blockchain/go-sdk/compat/bip39"
 )
 
@@ -13,6 +14,15 @@ var (
 
 	// ErrNonCanonicalMnemonic is returned when normalized mnemonic words are not separated by single ASCII spaces.
 	ErrNonCanonicalMnemonic = fmt.Errorf("%w: normalized mnemonic must use single ASCII spaces without leading or trailing whitespace", bip39.ErrInvalidMnemonic)
+	// ErrInvalidDerivationPath is returned when a BIP32 derivation path is malformed or contains out-of-range indices.
+	ErrInvalidDerivationPath = errors.New("invalid BIP32 derivation path")
+
+	// secret numbers
+
+	// ErrInvalidSecretNumbers is returned when XLS-12 secret numbers are malformed or out of range.
+	ErrInvalidSecretNumbers = errors.New("invalid secret numbers")
+	// ErrInvalidSecretNumbersChecksum is returned when an XLS-12 secret number block fails its checksum.
+	ErrInvalidSecretNumbersChecksum = fmt.Errorf("%w: checksum mismatch", ErrInvalidSecretNumbers)
 
 	// signing
 
@@ -23,10 +33,22 @@ var (
 	// ErrInvalidSignedTransaction is returned when signing fields are invalid or an inner Batch transaction is signed standalone.
 	ErrInvalidSignedTransaction = clientinternal.ErrInvalidSignedTransaction
 
+	// verification
+
+	// ErrMissingTxnSignature is returned when verifying a transaction that has no TxnSignature.
+	ErrMissingTxnSignature = errors.New("transaction is missing a signature, TxnSignature")
+	// ErrMissingSigningPubKey is returned when verifying a transaction without a SigningPubKey.
+	ErrMissingSigningPubKey = errors.New("transaction is missing a public key, SigningPubKey")
+
 	// address
 
 	// ErrAddressHasTag is returned when an X-address carries an embedded tag (zero or non-zero).
 	ErrAddressHasTag = errors.New("x-address must not carry a tag")
+	// ErrInvalidMasterAddress is returned when a masterAddress override is not a valid classic or untagged X-address.
+	ErrInvalidMasterAddress = errors.New("invalid master address")
+	// ErrMasterAddressZero is returned when a masterAddress decodes to ACCOUNT_ZERO.
+	// It wraps both ErrInvalidMasterAddress and transaction.ErrZeroAccountID so callers can match either.
+	ErrMasterAddressZero = fmt.Errorf("%w: %w", ErrInvalidMasterAddress, transaction.ErrZeroAccountID)
 
 	// batch
 
