@@ -74,6 +74,19 @@ func TestMPTokenAuthorize_Validate(t *testing.T) {
 		errMessage error
 	}{
 		{
+			name: "fail - invalid Account",
+			tx: &MPTokenAuthorize{
+				BaseTx: BaseTx{
+					Account:         "invalid",
+					TransactionType: MPTokenAuthorizeTx,
+				},
+				MPTokenIssuanceID: "00002403C84A0A28E0190E208E982C352BBD5006600555CF",
+			},
+			wantValid:  false,
+			wantErr:    true,
+			errMessage: ErrInvalidAccount,
+		},
+		{
 			name: "fail - empty MPTokenIssuanceID",
 			tx: &MPTokenAuthorize{
 				BaseTx: BaseTx{
@@ -111,6 +124,20 @@ func TestMPTokenAuthorize_Validate(t *testing.T) {
 			wantValid:  false,
 			wantErr:    true,
 			errMessage: ErrInvalidMPTokenIssuanceIDAuthorize,
+		},
+		{
+			name: "fail - invalid Holder",
+			tx: &MPTokenAuthorize{
+				BaseTx: BaseTx{
+					Account:         accountHolder,
+					TransactionType: MPTokenAuthorizeTx,
+				},
+				MPTokenIssuanceID: "000004C463C52827307480341125DA0577DEFC38405B0E3E",
+				Holder:            new(types.Address("invalid")),
+			},
+			wantValid:  false,
+			wantErr:    true,
+			errMessage: ErrInvalidHolder,
 		},
 		{
 			name: "fail - holder account conflict",
@@ -158,7 +185,7 @@ func TestMPTokenAuthorize_Validate(t *testing.T) {
 			valid, err := tt.tx.Validate()
 			if tt.wantErr {
 				require.Error(t, err)
-				require.Equal(t, tt.errMessage, err)
+				require.ErrorIs(t, err, tt.errMessage)
 				require.False(t, valid)
 			} else {
 				require.NoError(t, err)

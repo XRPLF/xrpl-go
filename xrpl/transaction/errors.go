@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 var (
@@ -119,10 +120,12 @@ var (
 	ErrInvalidIssuer = errors.New("invalid xrpl address for Issuer")
 	// ErrInvalidOwner is returned when the Owner field does not meet XRPL address standards.
 	ErrInvalidOwner = errors.New("invalid xrpl address for Owner")
-	// ErrInvalidHexPublicKey is returned when the PublicKey is not a valid hexadecimal string.
-	ErrInvalidHexPublicKey = errors.New("invalid PublicKey, must be a valid hexadecimal string")
+	// ErrInvalidHexPublicKey is returned when PublicKey is not a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key.
+	ErrInvalidHexPublicKey = errors.New("invalid PublicKey, must be a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key")
 	// ErrInvalidTransactionType is returned when the TransactionType field is invalid or missing.
 	ErrInvalidTransactionType = errors.New("invalid or missing TransactionType")
+	// ErrInvalidFee is returned when Fee exceeds the native XRP limit.
+	ErrInvalidFee = errors.New("invalid Fee: exceeds the native XRP limit")
 	// ErrInvalidSubject is returned when the Subject field is an invalid xrpl address.
 	ErrInvalidSubject = errors.New("invalid xrpl address for Subject")
 	// ErrInvalidURI is returned when the URI is not a valid hexadecimal string.
@@ -140,8 +143,8 @@ var (
 
 	// ErrEmptyPath is returned when the path is empty.
 	ErrEmptyPath = errors.New("path(s) should have at least one path")
-	// ErrInvalidTokenCurrency is returned when the token currency is XRP.
-	ErrInvalidTokenCurrency = errors.New("invalid or missing token currency, it also cannot have a similar standard code as XRP")
+	// ErrInvalidTokenCurrency is returned when an issued currency uses native XRP.
+	ErrInvalidTokenCurrency = errors.New("invalid token currency: issued currency cannot be native XRP")
 	// ErrInvalidTokenFields is returned when the issued currency object does not have the required fields (currency, issuer and value).
 	ErrInvalidTokenFields = errors.New("issued currency object should have 3 fields: currency, issuer, value")
 	// ErrInvalidPathStepCombination is returned when the path step is invalid. The fields combination is invalid.
@@ -165,7 +168,7 @@ var (
 	// ErrMissingAssetCurrency is returned when the currency field is missing for an asset.
 	ErrMissingAssetCurrency = errors.New("currency field is required for an asset")
 	// ErrInvalidAssetIssuer is returned when the issuer field is invalid for an asset.
-	ErrInvalidAssetIssuer = errors.New("issuer field must be a valid XRPL classic address")
+	ErrInvalidAssetIssuer = errors.New("invalid asset issuer")
 	// ErrInvalidMPTIssuanceIDAsset is returned when an MPT asset has invalid fields (non-hex ID, or currency/issuer set).
 	ErrInvalidMPTIssuanceIDAsset = errors.New("MPT asset must have only a valid hex mpt_issuance_id, with no currency or issuer")
 
@@ -208,6 +211,8 @@ var (
 	ErrInvalidSignerEntries = errors.New("invalid number of signer entries")
 	// ErrInvalidWalletLocator is returned when a SignerEntry's WalletLocator is not a valid hexadecimal string.
 	ErrInvalidWalletLocator = errors.New("invalid WalletLocator in SignerEntry, must be a hexadecimal string")
+	// ErrInvalidSignerAccount is returned when a SignerEntry's Account is not a valid XRPL address.
+	ErrInvalidSignerAccount = errors.New("invalid Account in SignerEntry")
 	// ErrDuplicateSignerAccount is returned when a signer account appears more than once.
 	ErrDuplicateSignerAccount = errors.New("duplicate signer account in SignerEntries")
 	// ErrSignerAccountMatchesAccount is returned when a signer account matches the transaction account.
@@ -243,8 +248,25 @@ var (
 	// ErrInvalidExpiration indicates the expiration time must be either later than the current time plus the SettleDelay of the channel, or the existing Expiration of the channel.
 	ErrInvalidExpiration = errors.New("expiration time must be either later than the current time plus the SettleDelay of the channel, or the existing Expiration of the channel")
 
-	// ErrInvalidChannel is returned when the Channel is not a valid 64-character hexadecimal string.
-	ErrInvalidChannel = errors.New("invalid Channel, must be a valid 64-character hexadecimal string")
+	// ErrInvalidChannel is returned when Channel is empty, all zeros, or not a 64-character hexadecimal string.
+	ErrInvalidChannel = errors.New("invalid Channel, must be a non-zero 64-character hexadecimal string")
+	// ErrPaymentChannelClaimConflictingFlags is returned when TfClose and TfRenew are both set.
+	// It wraps ErrInvalidFlags so callers can match either error with errors.Is.
+	ErrPaymentChannelClaimConflictingFlags = fmt.Errorf("payment channel claim: TfClose and TfRenew cannot both be set: %w", ErrInvalidFlags)
+	// ErrPaymentChannelClaimInvalidBalance is returned when Balance exceeds the native XRP limit.
+	ErrPaymentChannelClaimInvalidBalance = errors.New("payment channel claim: Balance exceeds the native XRP limit")
+	// ErrPaymentChannelClaimInvalidAmount is returned when Amount exceeds the native XRP limit.
+	ErrPaymentChannelClaimInvalidAmount = errors.New("payment channel claim: Amount exceeds the native XRP limit")
+	// ErrPaymentChannelClaimBalanceExceedsAmount is returned when Balance exceeds the supplied Amount.
+	ErrPaymentChannelClaimBalanceExceedsAmount = errors.New("payment channel claim: Balance exceeds Amount")
+	// ErrPaymentChannelClaimSignatureRequiresBalance is returned when a signed claim omits Balance.
+	ErrPaymentChannelClaimSignatureRequiresBalance = errors.New("payment channel claim: Signature requires Balance")
+	// ErrPaymentChannelClaimSignatureRequiresPublicKey is returned when a signed claim omits PublicKey.
+	ErrPaymentChannelClaimSignatureRequiresPublicKey = errors.New("payment channel claim: Signature requires PublicKey")
+	// ErrPaymentChannelCreateInvalidAmount is returned when Amount is zero or exceeds the native XRP limit.
+	ErrPaymentChannelCreateInvalidAmount = errors.New("payment channel create: Amount must be positive and within the native XRP limit")
+	// ErrPaymentChannelFundInvalidAmount is returned when Amount is zero or exceeds the native XRP limit.
+	ErrPaymentChannelFundInvalidAmount = errors.New("payment channel fund: Amount must be positive and within the native XRP limit")
 	// ErrInvalidSignature is returned when the Signature is not a valid hexadecimal string.
 	ErrInvalidSignature = errors.New("invalid Signature, must be a valid hexadecimal string")
 
@@ -467,8 +489,12 @@ var (
 
 	// ErrAMMAtLeastOneAssetMustBeNonXRP is returned when both assets are XRP; at least one asset must be non-XRP.
 	ErrAMMAtLeastOneAssetMustBeNonXRP = errors.New("at least one of the assets must be non-XRP")
+	// ErrAMMDuplicateAssets is returned when both AMM assets identify the same asset.
+	ErrAMMDuplicateAssets = errors.New("AMM assets must be distinct")
 	// ErrAMMAuthAccountsTooMany is returned when more than four AuthAccount objects are provided.
 	ErrAMMAuthAccountsTooMany = errors.New("authAccounts should have at most 4 AuthAccount objects")
+	// ErrAMMInvalidAuthAccount is returned when an AuthAccount entry contains an invalid XRPL address.
+	ErrAMMInvalidAuthAccount = errors.New("invalid xrpl address for AuthAccount")
 
 	// account
 
@@ -496,8 +522,29 @@ var (
 	// rippled returns temINVALID in that case.
 	ErrAccountSetMutuallyExclusiveFlags = errors.New("account set: SetFlag and ClearFlag must not be equal")
 
+	// oracle
+
+	// ErrOracleProviderInvalid is returned when an OracleSet Provider is not whole-byte hex of 1 to 256 bytes.
+	ErrOracleProviderInvalid = errors.New("oracle set: Provider must be hex of 1 to 256 bytes")
+	// ErrOracleURIInvalid is returned when an OracleSet URI is not whole-byte hex of 1 to 256 bytes.
+	ErrOracleURIInvalid = errors.New("oracle set: URI must be hex of 1 to 256 bytes")
+	// ErrOracleAssetClassInvalid is returned when an OracleSet AssetClass is not whole-byte hex of 1 to 16 bytes.
+	ErrOracleAssetClassInvalid = errors.New("oracle set: AssetClass must be hex of 1 to 16 bytes")
+	// ErrOracleLastUpdateTimeInvalid is returned when an OracleSet LastUpdateTime, in Unix seconds, is before the Ripple Epoch.
+	ErrOracleLastUpdateTimeInvalid = errors.New("oracle set: LastUpdateTime must not be before the Ripple Epoch (946684800)")
+
 	// loan
 
+	// ErrInvalidCounterpartySignature is returned when a LoanSet CounterpartySignature has a malformed field, an
+	// unsupported SigningPubKey, a TxnSignature without SigningPubKey, Signers together with a single signature field,
+	// an invalid, duplicate, unsorted, or oversized Signers list, or any signature field in an inner Batch transaction.
+	ErrInvalidCounterpartySignature = errors.New("loanSet: invalid CounterpartySignature")
+
+	errCounterpartySignatureInnerBatchNotEmpty  = errors.New("an inner Batch transaction allows only an empty object")
+	errCounterpartySignatureSignersConflict     = errors.New("signers cannot be combined with SigningPubKey or TxnSignature")
+	errCounterpartySignatureUnsupportedPubKey   = errors.New("unsupported SigningPubKey")
+	errCounterpartySignatureTxnSigNotHex        = errors.New("TxnSignature must be hex")
+	errCounterpartySignatureTxnSigWithoutPubKey = errors.New("TxnSignature needs a SigningPubKey")
 	// ErrLoanSetLoanBrokerIDRequired is returned when LoanBrokerID is not set on a LoanSet transaction.
 	ErrLoanSetLoanBrokerIDRequired = errors.New("loanSet: LoanBrokerID is required")
 	// ErrLoanSetLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid 64-character hexadecimal string.
@@ -508,6 +555,8 @@ var (
 	ErrLoanSetPrincipalRequestedInvalid = errors.New("loanSet: PrincipalRequested must be a valid XRPL number")
 	// ErrLoanSetDataInvalid is returned when Data is not a valid non-empty hex string up to 512 characters.
 	ErrLoanSetDataInvalid = errors.New("loanSet: Data must be a valid non-empty hex string up to 512 characters")
+	// ErrLoanSetCounterpartyInvalid is returned when Counterparty is not a valid XRPL address.
+	ErrLoanSetCounterpartyInvalid = errors.New("loanSet: Counterparty must be a valid XRPL address")
 	// ErrLoanSetOverpaymentFeeInvalid is returned when OverpaymentFee is outside the valid range (0 to 100000 inclusive).
 	ErrLoanSetOverpaymentFeeInvalid = errors.New("loanSet: OverpaymentFee must be between 0 and 100000 inclusive")
 	// ErrLoanSetInterestRateInvalid is returned when InterestRate is outside the valid range (0 to 100000 inclusive).
@@ -518,10 +567,14 @@ var (
 	ErrLoanSetCloseInterestRateInvalid = errors.New("loanSet: CloseInterestRate must be between 0 and 100000 inclusive")
 	// ErrLoanSetOverpaymentInterestRateInvalid is returned when OverpaymentInterestRate is outside the valid range (0 to 100000 inclusive).
 	ErrLoanSetOverpaymentInterestRateInvalid = errors.New("loanSet: OverpaymentInterestRate must be between 0 and 100000 inclusive")
+	// ErrLoanSetInnerBatchCounterpartyRequired is returned when an inner Batch LoanSet omits Counterparty.
+	ErrLoanSetInnerBatchCounterpartyRequired = errors.New("loanSet: Counterparty is required for inner Batch transactions")
 	// ErrLoanSetPaymentIntervalInvalid is returned when PaymentInterval is less than 60.
 	ErrLoanSetPaymentIntervalInvalid = errors.New("loanSet: PaymentInterval must be greater than or equal to 60")
-	// ErrLoanSetGracePeriodInvalid is returned when GracePeriod is greater than PaymentInterval.
-	ErrLoanSetGracePeriodInvalid = errors.New("loanSet: GracePeriod must not be greater than PaymentInterval")
+	// ErrLoanSetGracePeriodInvalid is returned when GracePeriod is less than 60 or greater than PaymentInterval (60 if omitted).
+	ErrLoanSetGracePeriodInvalid = errors.New("loanSet: GracePeriod must be between 60 and PaymentInterval (60 if omitted) inclusive")
+	// ErrLoanSetPaymentTotalInvalid is returned when PaymentTotal is set to zero.
+	ErrLoanSetPaymentTotalInvalid = errors.New("loanSet: PaymentTotal must be greater than 0")
 	// ErrLoanSetLoanOriginationFeeInvalid is returned when LoanOriginationFee is not a valid XRPL number.
 	ErrLoanSetLoanOriginationFeeInvalid = errors.New("loanSet: LoanOriginationFee must be a valid XRPL number")
 	// ErrLoanSetLoanServiceFeeInvalid is returned when LoanServiceFee is not a valid XRPL number.
@@ -615,6 +668,11 @@ var (
 	ErrVaultCreateAssetRequired = errors.New("vaultCreate: Asset is required")
 	// ErrVaultCreateAssetsMaximumInvalid is returned when AssetsMaximum is not a valid XRPL number.
 	ErrVaultCreateAssetsMaximumInvalid = errors.New("vaultCreate: AssetsMaximum must be a valid XRPL number")
+	// ErrVaultCreateWithdrawalPolicyInvalid is returned when WithdrawalPolicy is set to an unsupported value.
+	ErrVaultCreateWithdrawalPolicyInvalid = fmt.Errorf(
+		"vaultCreate: WithdrawalPolicy must be %d (first come, first served)",
+		types.VaultStrategyFirstComeFirstServe,
+	)
 	// ErrVaultCreateDataInvalid is returned when Data is not a valid hex string or exceeds 512 characters (256 bytes).
 	ErrVaultCreateDataInvalid = errors.New("vaultCreate: Data must be a valid hex string and at most 512 characters (256 bytes)")
 	// ErrVaultCreateMPTokenMetadataInvalid is returned when MPTokenMetadata is not a valid hex string or exceeds 2048 characters (1024 bytes).
@@ -741,17 +799,6 @@ type ErrAMMTradingFeeTooHigh struct {
 // Error implements the error interface for ErrAMMTradingFeeToHigh
 func (e ErrAMMTradingFeeTooHigh) Error() string {
 	return fmt.Sprintf("AMM trading fee exceeds maximum allowed: got %d, must be less or equal than %d", e.Value, e.Limit)
-}
-
-// ErrOracleProviderLength is returned when the Provider field exceeds OracleSetProviderMaxLength bytes.
-type ErrOracleProviderLength struct {
-	Length int
-	Limit  int
-}
-
-// Error implements the error interface for ErrOracleProviderLength
-func (e ErrOracleProviderLength) Error() string {
-	return fmt.Sprintf("provider length exceeds maximum: got %d bytes, max %d", e.Length, e.Limit)
 }
 
 // ErrOraclePriceDataSeriesItems is returned when the number of PriceDataSeries items exceeds the maximum allowed.

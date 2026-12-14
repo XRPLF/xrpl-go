@@ -106,6 +106,9 @@ type Client struct {
 	orderBookStream    lifecycleStream[*streamtypes.OrderBookStream]
 	bookChangesStream  lifecycleStream[*streamtypes.BookChangesStream]
 	consensusStream    lifecycleStream[*streamtypes.ConsensusStream]
+	manifestStream     lifecycleStream[*streamtypes.ManifestStream]
+	pathFindStream     lifecycleStream[*streamtypes.PathFindStream]
+	serverStatusStream lifecycleStream[*streamtypes.ServerStatusStream]
 
 	// streamHandlerStateMu protects ctx, cancel, detachedHandlerRunners, and
 	// coordinated start/reset operations on the registered lifecycleStream runners.
@@ -325,15 +328,7 @@ func (c *Client) FaucetProvider() commonconstants.FaucetProvider {
 // caller's map only after autofill succeeds. If autofill returns an error, the
 // caller's map is unchanged.
 func (c *Client) Autofill(tx *transaction.FlatTransaction) error {
-	if tx == nil || *tx == nil {
-		return ErrNilTransaction
-	}
-	working := transaction.FlatTransaction(clientinternal.CloneTransaction(*tx))
-	if err := c.autofill(context.Background(), &working, 0); err != nil {
-		return err
-	}
-	clientinternal.ReplaceTransactionContents(*tx, working)
-	return nil
+	return c.AutofillMultisigned(tx, 0)
 }
 
 func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, nSigners uint64) error {
@@ -346,7 +341,7 @@ func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, 
 	if err := tx.NormalizeFlags(); err != nil {
 		return err
 	}
-	if err := c.checkPaymentAmounts(tx); err != nil {
+	if err := clientinternal.NormalizePaymentDeliverMax(*tx); err != nil {
 		return err
 	}
 
@@ -395,9 +390,16 @@ func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, 
 	return nil
 }
 
-// AutofillMultisigned fills in the missing fields in a multisigned transaction.
-// This function is used to fill in the missing fields in a multisigned transaction.
-// It fills in the missing fields in the transaction and calculates the fee per number of signers.
+// AutofillMultisigned fills missing fields in a transaction and, when Fee is
+// absent, includes one extra base fee per expected additional signer in
+// nSigners. Pass the combined count of account multisigners, multisigned outer
+// sponsor signers (SponsorSignature.Signers), and BatchSigners signatures (1
+// per single-signed BatchSigner and each nested Signer in a multisigned
+// BatchSigner, including co-signed inner sponsors). A single-signed or
+// pre-funded outer SponsorSignature adds no signer fee; co-signed inner
+// sponsors authorize through BatchSigners and are counted like any other
+// BatchSigner. It commits all changes to the caller's map only after autofill
+// succeeds. If autofill returns an error, the caller's map is unchanged.
 func (c *Client) AutofillMultisigned(tx *transaction.FlatTransaction, nSigners uint64) error {
 	if tx == nil || *tx == nil {
 		return ErrNilTransaction
@@ -874,7 +876,8 @@ func (c *Client) feeSettings() clientinternal.FeeSettings {
 
 // calculateFeePerTransactionType calculates the fee for a transaction,
 // including special costs for EscrowFinish, owner-reserve transactions, Batch,
-// confidential MPT transactions, LoanSet, and multisigning.
+// confidential MPT transactions, LoanSet, multisigning, and multisigned
+// sponsor signatures.
 func (c *Client) calculateFeePerTransactionType(
 	ctx context.Context,
 	tx *transaction.FlatTransaction,
@@ -900,13 +903,6 @@ func (c *Client) setLastLedgerSequence(ctx context.Context, tx *transaction.Flat
 
 func (c *Client) checkAccountDeleteBlockers(ctx context.Context, address types.Address, destination string) error {
 	return clientinternal.CheckAccountDeleteBlockers(ctx, c.requestResultFunc(), address, destination)
-}
-
-func (c *Client) checkPaymentAmounts(tx *transaction.FlatTransaction) error {
-	if tx.TxType() != transaction.PaymentTx {
-		return nil
-	}
-	return clientinternal.NormalizeDeliverMax(*tx)
 }
 
 func (c *Client) registerPendingResponse(id uint64, sockets ...websocketConnection) *pendingResponse {
@@ -990,28 +986,42 @@ func requestContextError(ctx context.Context) error {
 }
 
 func (c *Client) handleMessage(ctx context.Context, message []byte) {
-	var stream wstypes.Message
-	if !c.unmarshalMessage(ctx, message, &stream) {
+	frame, err := decodeFrame(message)
+	if err != nil {
+		c.reportError(ctx, err)
 		return
 	}
-	if stream.IsRequest() {
-		c.handleRequest(ctx, message)
-	} else if stream.IsStream() {
-		c.handleStream(ctx, stream.Type, message)
+	switch frame.kind {
+	case frameError:
+		c.handleErrorResponse(ctx, frame.response)
+	case frameResponse:
+		c.handleResponse(frame.response)
+	case frameStream:
+		c.handleStream(ctx, frame.streamType, message)
+	case frameUnknown:
 	}
 }
 
-func (c *Client) handleRequest(ctx context.Context, message []byte) {
-	var res ClientResponse
-	if !c.unmarshalMessage(ctx, message, &res) {
-		return
-	}
+func (c *Client) handleResponse(res *ClientResponse) {
 	response, ok := c.lookupPendingResponse(res.ID)
 	if !ok {
 		return
 	}
 
-	response.complete(pendingResponseResult{response: &res})
+	response.complete(pendingResponseResult{response: res})
+}
+
+func (c *Client) handleErrorResponse(ctx context.Context, res *ClientResponse) {
+	if id, ok := res.correlatedRequestID(); ok {
+		if response, pending := c.lookupPendingResponse(id); pending {
+			res.ID = id
+			response.complete(pendingResponseResult{response: res})
+			return
+		}
+	}
+	if err := res.CheckError(); err != nil {
+		c.reportError(ctx, err)
+	}
 }
 
 func (c *Client) unmarshalMessage(ctx context.Context, message []byte, v any) bool {
@@ -1022,39 +1032,33 @@ func (c *Client) unmarshalMessage(ctx context.Context, message []byte, v any) bo
 	return true
 }
 
+func dispatchStream[T any](ctx context.Context, c *Client, message []byte, stream *lifecycleStream[*T]) {
+	var v T
+	if c.unmarshalMessage(ctx, message, &v) {
+		stream.Report(ctx, &v)
+	}
+}
+
 func (c *Client) handleStream(ctx context.Context, t streamtypes.Type, message []byte) {
 	switch t {
 	case streamtypes.LedgerStreamType:
-		var ledger streamtypes.LedgerStream
-		if c.unmarshalMessage(ctx, message, &ledger) {
-			c.reportLedgerClosed(ctx, &ledger)
-		}
+		dispatchStream(ctx, c, message, &c.ledgerClosedStream)
 	case streamtypes.TransactionStreamType:
-		var transactionStream streamtypes.TransactionStream
-		if !c.unmarshalMessage(ctx, message, &transactionStream) {
-			return
-		}
-		c.reportTransaction(ctx, &transactionStream)
+		dispatchStream(ctx, c, message, &c.transactionStream)
 	case streamtypes.ValidationStreamType:
-		var validation streamtypes.ValidationStream
-		if c.unmarshalMessage(ctx, message, &validation) {
-			c.reportValidationReceived(ctx, &validation)
-		}
+		dispatchStream(ctx, c, message, &c.validationStream)
 	case streamtypes.PeerStatusStreamType:
-		var peerStatus streamtypes.PeerStatusStream
-		if c.unmarshalMessage(ctx, message, &peerStatus) {
-			c.reportPeerStatusChange(ctx, &peerStatus)
-		}
+		dispatchStream(ctx, c, message, &c.peerStatusStream)
 	case streamtypes.BookChangesStreamType:
-		var bookChanges streamtypes.BookChangesStream
-		if c.unmarshalMessage(ctx, message, &bookChanges) {
-			c.reportBookChanges(ctx, &bookChanges)
-		}
+		dispatchStream(ctx, c, message, &c.bookChangesStream)
 	case streamtypes.ConsensusStreamType:
-		var consensus streamtypes.ConsensusStream
-		if c.unmarshalMessage(ctx, message, &consensus) {
-			c.reportConsensusPhase(ctx, &consensus)
-		}
+		dispatchStream(ctx, c, message, &c.consensusStream)
+	case streamtypes.ManifestStreamType:
+		dispatchStream(ctx, c, message, &c.manifestStream)
+	case streamtypes.PathFindStreamType:
+		dispatchStream(ctx, c, message, &c.pathFindStream)
+	case streamtypes.ServerStatusStreamType:
+		dispatchStream(ctx, c, message, &c.serverStatusStream)
 	default:
 		c.reportError(ctx, ErrUnknownStreamType{
 			Type: t,
@@ -1207,7 +1211,7 @@ func (c *Client) getSignedTx(
 	if working == nil {
 		return "", ErrNilTransaction
 	}
-	if err := c.checkPaymentAmounts(&working); err != nil {
+	if err := clientinternal.NormalizePaymentDeliverMax(working); err != nil {
 		return "", err
 	}
 

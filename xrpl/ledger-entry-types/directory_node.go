@@ -47,6 +47,10 @@ const (
 //
 // ```
 type DirectoryNode struct {
+	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
+	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry
+	// should have one unless it's legacy data from very early in the XRP Ledger's history.)
+	Index types.Hash256 `json:"index,omitempty"`
 	// (Offer directories only) DEPRECATED. Do not use.
 	ExchangeRate string `json:",omitempty"`
 	// A bit-map of boolean flags enabled for this object. Currently, the protocol defines no flags

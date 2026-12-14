@@ -102,12 +102,19 @@ const maxTransactionSigners = 32
 // Nil and empty lists are allowed here. Callers enforce required list presence.
 // Validation never sorts or otherwise changes the supplied signers.
 func validateSigners(signers []types.Signer) error {
+	return validateSignerList(signers, validateSignerData)
+}
+
+// validateSignerList enforces the shared transaction multisigner list bounds
+// (at most maxTransactionSigners unique accounts in strict ascending AccountID
+// byte order) using validateEntry for per-entry rules.
+func validateSignerList(signers []types.Signer, validateEntry func(types.SignerData) ([]byte, error)) error {
 	if len(signers) > maxTransactionSigners {
 		return errTooManyTransactionSigners
 	}
 	var previous []byte
 	for _, signer := range signers {
-		accountID, err := validateSignerData(signer.SignerData)
+		accountID, err := validateEntry(signer.SignerData)
 		if err != nil {
 			return err
 		}

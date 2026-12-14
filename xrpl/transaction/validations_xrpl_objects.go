@@ -28,7 +28,17 @@ const (
 	Hex256Length = 64
 	// MPTIssuanceIDLength is the hex-encoded length of an MPT issuance ID (48 hex chars).
 	MPTIssuanceIDLength = 2 * bctypes.MPTIssuanceIDByteLength
+	// nativeXRPCurrencyHex is the 20-byte zero hex representation of native XRP.
+	nativeXRPCurrencyHex = "0000000000000000000000000000000000000000"
+	// currencyCodeByteLength is the encoded byte length of an XRPL currency code.
+	currencyCodeByteLength = 20
 )
+
+// isNativeXRPCurrency reports whether code represents the native XRP currency
+// in XRPL protocol encoding: exact uppercase "XRP" or the 40-zero hex code.
+func isNativeXRPCurrency(code string) bool {
+	return code == currency.NativeCurrencySymbol || code == nativeXRPCurrencyHex
+}
 
 // *************************
 // Validations
@@ -67,15 +77,9 @@ func IsSigner(signerData types.SignerData) (bool, error) {
 	return err == nil, err
 }
 
-// validateSignerData preserves the per-entry checks and returns the validated
-// AccountID so list validation can compare identities without decoding twice.
-func validateSignerData(signerData types.SignerData) ([]byte, error) {
-	size := len(maputils.GetKeys(signerData.Flatten()))
-	if size != SignerSize {
-		return nil, ErrSignerShouldHaveThreeFields
-	}
-
-	accountID, hasTag, err := decodeAddressAccountID(signerData.Account)
+// validateSignerAccount applies the Signer.Account rules and returns its AccountID.
+func validateSignerAccount(account types.Address) ([]byte, error) {
+	accountID, hasTag, err := decodeAddressAccountID(account)
 	if err != nil {
 		return nil, ErrSignerAccountShouldBeString
 	}
@@ -89,6 +93,20 @@ func validateSignerData(signerData types.SignerData) ([]byte, error) {
 	// the Signer object rather than rejected, which is why preflight has to reject it.
 	if hasTag {
 		return nil, ErrSignerAccountTagNotAllowed
+	}
+	return accountID, nil
+}
+
+// validateSignerData preserves the per-entry checks and returns the validated
+// AccountID so list validation can compare identities without decoding twice.
+func validateSignerData(signerData types.SignerData) ([]byte, error) {
+	if signerData.Account == "" || signerData.TxnSignature == "" || signerData.SigningPubKey == "" {
+		return nil, ErrSignerShouldHaveThreeFields
+	}
+
+	accountID, err := validateSignerAccount(signerData.Account)
+	if err != nil {
+		return nil, err
 	}
 
 	if strings.TrimSpace(signerData.TxnSignature) == "" {
@@ -151,7 +169,7 @@ func IsIssuedCurrency(input types.CurrencyAmount) (bool, error) {
 	if strings.TrimSpace(issuedAmount.Currency) == "" {
 		return false, ErrMissingTokenCurrency
 	}
-	if strings.ToUpper(issuedAmount.Currency) == currency.NativeCurrencySymbol {
+	if isNativeXRPCurrency(issuedAmount.Currency) {
 		return false, ErrInvalidTokenCurrency
 	}
 
@@ -200,37 +218,16 @@ func IsMPTCurrency(input types.CurrencyAmount) (bool, error) {
 
 // IsPath checks if the given pathstep is valid.
 func IsPath(path []PathStep) (bool, error) {
-	for _, pathStep := range path {
-
-		hasAccount := pathStep.Account != ""
-		hasCurrency := pathStep.Currency != ""
-		hasIssuer := pathStep.Issuer != ""
-
-		/**
-		In summary, the following combination of fields are valid, optionally with type, type_hex, or both (but these two are deprecated):
-
-		- account by itself
-		- currency by itself
-		- currency and issuer as long as the currency is not XRP
-		- issuer by itself
-
-		Any other use of account, currency, and issuer fields in a path step is invalid.
-
-		https://xrpl.org/docs/concepts/tokens/fungible-tokens/paths#path-specifications
-		*/
-		switch {
-		case hasAccount && !hasCurrency && !hasIssuer:
-			return true, nil
-		case hasCurrency && !hasAccount && !hasIssuer:
-			return true, nil
-		case hasIssuer && !hasAccount && !hasCurrency:
-			return true, nil
-		case hasIssuer && hasCurrency && pathStep.Currency != currency.NativeCurrencySymbol:
-			return true, nil
-		default:
-			return false, ErrInvalidPathStepCombination
+	prevWasMPT := false
+	for i := range path {
+		step := &path[i]
+		if prevWasMPT && !step.canFollowMPT() {
+			return false, fmt.Errorf("path step %d: %w", i, ErrInvalidPathStepCombination)
 		}
-
+		if err := step.validate(); err != nil {
+			return false, fmt.Errorf("path step %d: %w", i, err)
+		}
+		prevWasMPT = step.MPTIssuanceID != ""
 	}
 	return true, nil
 }
@@ -278,19 +275,72 @@ func IsAsset(asset ledger.Asset) (bool, error) {
 		return false, ErrMissingAssetCurrency
 	}
 
-	if strings.ToUpper(asset.Currency) == currency.NativeCurrencySymbol && strings.TrimSpace(asset.Issuer.String()) == "" {
+	if isNativeXRPCurrency(asset.Currency) {
+		// Require exact empty Issuer (not TrimSpace): only "" omits the field in
+		// Asset.Flatten(); a whitespace value like " " is emitted verbatim as
+		// "issuer": " ", which binary-codec and xrpld reject for native XRP.
+		if asset.Issuer != "" {
+			return false, fmt.Errorf("%w: native XRP asset must not have an issuer", ErrInvalidAssetIssuer)
+		}
 		return true, nil
 	}
 
-	if strings.ToUpper(asset.Currency) == currency.NativeCurrencySymbol && asset.Issuer != "" {
-		return false, ErrInvalidAssetIssuer
-	}
-
-	if asset.Currency != "" && !addresscodec.IsValidAddress(asset.Issuer.String()) {
-		return false, ErrInvalidAssetIssuer
+	if !addresscodec.IsValidAddress(asset.Issuer.String()) {
+		return false, fmt.Errorf("%w: must be a valid XRPL classic address", ErrInvalidAssetIssuer)
 	}
 
 	return true, nil
+}
+
+// validateAMMAssetPair validates both AMM assets and rejects identical asset pairs.
+func validateAMMAssetPair(asset, asset2 ledger.Asset) error {
+	if ok, err := IsAsset(asset); !ok {
+		return err
+	}
+	if ok, err := IsAsset(asset2); !ok {
+		return err
+	}
+	if isNativeXRPCurrency(asset.Currency) && isNativeXRPCurrency(asset2.Currency) {
+		return ErrAMMAtLeastOneAssetMustBeNonXRP
+	}
+	if sameAMMAsset(asset, asset2) {
+		return ErrAMMDuplicateAssets
+	}
+	return nil
+}
+
+// sameAMMAsset reports whether two validated non-XRP assets encode to the same
+// protocol issue identity (comparing decoded MPT IDs, issuer account IDs, and
+// 20-byte currency codes so equivalent hex/ISO forms match while distinct cases
+// like "xrP" and "xrp" stay distinct).
+func sameAMMAsset(a, b ledger.Asset) bool {
+	if a.MPTIssuanceID != "" || b.MPTIssuanceID != "" {
+		if a.MPTIssuanceID == "" || b.MPTIssuanceID == "" {
+			return false
+		}
+		aID, aOK := decodeMPTIssuanceID(a.MPTIssuanceID)
+		bID, bOK := decodeMPTIssuanceID(b.MPTIssuanceID)
+		if aOK && bOK {
+			return bytes.Equal(aID, bID)
+		}
+		return strings.EqualFold(a.MPTIssuanceID, b.MPTIssuanceID)
+	}
+
+	if isNativeXRPCurrency(a.Currency) || isNativeXRPCurrency(b.Currency) {
+		return false
+	}
+
+	if !sameAccountAddress(a.Issuer, b.Issuer) {
+		return false
+	}
+
+	currencyCodec := &bctypes.Currency{}
+	aCur, errA := currencyCodec.FromJSON(a.Currency)
+	bCur, errB := currencyCodec.FromJSON(b.Currency)
+	if errA == nil && errB == nil && len(aCur) == currencyCodeByteLength && len(bCur) == currencyCodeByteLength {
+		return bytes.Equal(aCur, bCur)
+	}
+	return a.Currency == b.Currency
 }
 
 // IsDomainID reports whether id is exactly 64 hexadecimal characters.
@@ -302,7 +352,7 @@ func IsDomainID(id string) bool {
 // IsNonZeroDomainID reports whether id is exactly 64 hexadecimal characters
 // other than zero. It does not check ledger existence or permissions.
 func IsNonZeroDomainID(id string) bool {
-	return IsDomainID(id) && strings.TrimLeft(id, "0") != ""
+	return isNonZeroHex256(id)
 }
 
 // IsLedgerEntryID checks if the input is a valid ledger entry id.
@@ -314,6 +364,11 @@ func IsLedgerEntryID(input string) bool {
 // IsHex256 checks if the input is a 256-bit value encoded as hexadecimal.
 func IsHex256(input string) bool {
 	return isValidFixedHexBlob(input, Hex256Length)
+}
+
+// isNonZeroHex256 reports whether input is a non-zero 64-character hexadecimal string.
+func isNonZeroHex256(input string) bool {
+	return IsHex256(input) && strings.TrimLeft(input, "0") != ""
 }
 
 // IsMPTIssuanceID checks if the given hex string is a valid 24-byte MPT issuance ID (48 hex chars).
@@ -360,4 +415,15 @@ func IsTokenAmount(amount types.CurrencyAmount) bool {
 // isValidFixedHexBlob reports whether s is hexadecimal with the exact encoded length.
 func isValidFixedHexBlob(s string, hexLen int) bool {
 	return len(s) == hexLen && typecheck.IsHex(s)
+}
+
+// isOptionalHexBlob reports whether s is empty or whole-byte hex.
+func isOptionalHexBlob(s string) bool {
+	return s == "" || typecheck.IsHexBlob(s)
+}
+
+// isHexBlobUpTo reports whether s is a non-empty, even-length hex string encoding 1 to maxBytes bytes.
+// maxBytes is in decoded bytes, not hex characters (divide a hex-character limit by 2).
+func isHexBlobUpTo(s string, maxBytes int) bool {
+	return len(s) > 0 && len(s)%2 == 0 && len(s)/2 <= maxBytes && typecheck.IsHex(s)
 }
