@@ -2,9 +2,12 @@
 package types
 
 import (
+	"bytes"
 	"encoding/json"
 	"math/big"
 	"strconv"
+
+	"github.com/XRPLF/xrpl-go/xrpl/currency"
 )
 
 // CurrencyKind indicates the type of a currency amount (XRP, ISSUED, MPT).
@@ -32,7 +35,8 @@ type CurrencyAmount interface {
 
 // UnmarshalCurrencyAmount parses JSON data into the appropriate CurrencyAmount implementation.
 func UnmarshalCurrencyAmount(data []byte) (CurrencyAmount, error) {
-	if len(data) == 0 {
+	data = bytes.Trim(data, " \t\r\n")
+	if len(data) == 0 || bytes.Equal(data, []byte("null")) {
 		return nil, nil
 	}
 	switch data[0] {
@@ -136,6 +140,12 @@ func (XRPCurrencyAmount) Kind() CurrencyKind {
 // IsZero reports whether the XRP amount is zero drops.
 func (a XRPCurrencyAmount) IsZero() bool {
 	return a == 0
+}
+
+// IsValid reports whether the XRP amount does not exceed the native XRP limit.
+// Zero is accepted; callers requiring a positive amount must also check IsZero.
+func (a XRPCurrencyAmount) IsValid() bool {
+	return a.Uint64() <= currency.MaxNativeDrops
 }
 
 // Flatten returns the XRP amount as a decimal string.

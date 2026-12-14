@@ -1,5 +1,7 @@
 package transaction
 
+//go:generate go run ../internal/cmd/currencyamountgen -out=zz_currency_amount_unmarshal_gen.go
+
 import (
 	"bytes"
 
@@ -204,13 +206,14 @@ func (tx *BaseTx) Flatten() FlatTransaction {
 //   - Account decodes as a classic address or an X-address, and is not ACCOUNT_ZERO unless
 //     the transaction is a pseudo-transaction.
 //   - TransactionType is set.
+//   - Fee does not exceed the maximum native XRP drops limit.
 //   - Sequence, AccountTxnID, LastLedgerSequence, SourceTag, SigningPubKey, TicketSequence,
 //     TxnSignature, and NetworkID have the correct type when set.
 //   - Delegate, when set, is a valid untagged address, is not ACCOUNT_ZERO, and is not the
 //     same account as Account.
 //   - The sponsor fields, Memos, and Signers are well formed.
 //
-// BaseTx.Validate does not check Fee or Flags. Some transaction types check their own
+// BaseTx.Validate does not check Flags. Some transaction types check their own
 // Flags, and each type keeps the rules that relate Account to its own fields, such as an
 // Account that must differ from another account. Transaction types that resolve X-address
 // tags themselves also reject a tagged X-address Account paired with an explicit SourceTag.
@@ -248,6 +251,10 @@ func (tx *BaseTx) validateBase() ([]byte, bool, error) {
 
 	if tx.TransactionType == "" {
 		return nil, false, ErrInvalidTransactionType
+	}
+
+	if !tx.Fee.IsValid() {
+		return nil, false, ErrInvalidFee
 	}
 
 	err = ValidateOptionalField(flattenTx, "Sequence", typecheck.IsUint32)

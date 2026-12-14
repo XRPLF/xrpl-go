@@ -120,10 +120,12 @@ var (
 	ErrInvalidIssuer = errors.New("invalid xrpl address for Issuer")
 	// ErrInvalidOwner is returned when the Owner field does not meet XRPL address standards.
 	ErrInvalidOwner = errors.New("invalid xrpl address for Owner")
-	// ErrInvalidHexPublicKey is returned when the PublicKey is not a valid hexadecimal string.
-	ErrInvalidHexPublicKey = errors.New("invalid PublicKey, must be a valid hexadecimal string")
+	// ErrInvalidHexPublicKey is returned when PublicKey is not a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key.
+	ErrInvalidHexPublicKey = errors.New("invalid PublicKey, must be a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key")
 	// ErrInvalidTransactionType is returned when the TransactionType field is invalid or missing.
 	ErrInvalidTransactionType = errors.New("invalid or missing TransactionType")
+	// ErrInvalidFee is returned when Fee exceeds the native XRP limit.
+	ErrInvalidFee = errors.New("invalid Fee: exceeds the native XRP limit")
 	// ErrInvalidSubject is returned when the Subject field is an invalid xrpl address.
 	ErrInvalidSubject = errors.New("invalid xrpl address for Subject")
 	// ErrInvalidURI is returned when the URI is not a valid hexadecimal string.
@@ -161,8 +163,8 @@ var (
 
 	// ErrEmptyPath is returned when the path is empty.
 	ErrEmptyPath = errors.New("path(s) should have at least one path")
-	// ErrInvalidTokenCurrency is returned when the token currency is XRP.
-	ErrInvalidTokenCurrency = errors.New("invalid or missing token currency, it also cannot have a similar standard code as XRP")
+	// ErrInvalidTokenCurrency is returned when an issued currency uses native XRP.
+	ErrInvalidTokenCurrency = errors.New("invalid token currency: issued currency cannot be native XRP")
 	// ErrInvalidTokenFields is returned when the issued currency object does not have the required fields (currency, issuer and value).
 	ErrInvalidTokenFields = errors.New("issued currency object should have 3 fields: currency, issuer, value")
 	// ErrInvalidPathStepCombination is returned when the path step is invalid. The fields combination is invalid.
@@ -186,7 +188,7 @@ var (
 	// ErrMissingAssetCurrency is returned when the currency field is missing for an asset.
 	ErrMissingAssetCurrency = errors.New("currency field is required for an asset")
 	// ErrInvalidAssetIssuer is returned when the issuer field is invalid for an asset.
-	ErrInvalidAssetIssuer = errors.New("issuer field must be a valid XRPL classic address")
+	ErrInvalidAssetIssuer = errors.New("invalid asset issuer")
 	// ErrInvalidMPTIssuanceIDAsset is returned when an MPT asset has invalid fields (non-hex ID, or currency/issuer set).
 	ErrInvalidMPTIssuanceIDAsset = errors.New("MPT asset must have only a valid hex mpt_issuance_id, with no currency or issuer")
 
@@ -266,8 +268,25 @@ var (
 	// ErrInvalidExpiration indicates the expiration time must be either later than the current time plus the SettleDelay of the channel, or the existing Expiration of the channel.
 	ErrInvalidExpiration = errors.New("expiration time must be either later than the current time plus the SettleDelay of the channel, or the existing Expiration of the channel")
 
-	// ErrInvalidChannel is returned when the Channel is not a valid 64-character hexadecimal string.
-	ErrInvalidChannel = errors.New("invalid Channel, must be a valid 64-character hexadecimal string")
+	// ErrInvalidChannel is returned when Channel is empty, all zeros, or not a 64-character hexadecimal string.
+	ErrInvalidChannel = errors.New("invalid Channel, must be a non-zero 64-character hexadecimal string")
+	// ErrPaymentChannelClaimConflictingFlags is returned when TfClose and TfRenew are both set.
+	// It wraps ErrInvalidFlags so callers can match either error with errors.Is.
+	ErrPaymentChannelClaimConflictingFlags = fmt.Errorf("payment channel claim: TfClose and TfRenew cannot both be set: %w", ErrInvalidFlags)
+	// ErrPaymentChannelClaimInvalidBalance is returned when Balance exceeds the native XRP limit.
+	ErrPaymentChannelClaimInvalidBalance = errors.New("payment channel claim: Balance exceeds the native XRP limit")
+	// ErrPaymentChannelClaimInvalidAmount is returned when Amount exceeds the native XRP limit.
+	ErrPaymentChannelClaimInvalidAmount = errors.New("payment channel claim: Amount exceeds the native XRP limit")
+	// ErrPaymentChannelClaimBalanceExceedsAmount is returned when Balance exceeds the supplied Amount.
+	ErrPaymentChannelClaimBalanceExceedsAmount = errors.New("payment channel claim: Balance exceeds Amount")
+	// ErrPaymentChannelClaimSignatureRequiresBalance is returned when a signed claim omits Balance.
+	ErrPaymentChannelClaimSignatureRequiresBalance = errors.New("payment channel claim: Signature requires Balance")
+	// ErrPaymentChannelClaimSignatureRequiresPublicKey is returned when a signed claim omits PublicKey.
+	ErrPaymentChannelClaimSignatureRequiresPublicKey = errors.New("payment channel claim: Signature requires PublicKey")
+	// ErrPaymentChannelCreateInvalidAmount is returned when Amount is zero or exceeds the native XRP limit.
+	ErrPaymentChannelCreateInvalidAmount = errors.New("payment channel create: Amount must be positive and within the native XRP limit")
+	// ErrPaymentChannelFundInvalidAmount is returned when Amount is zero or exceeds the native XRP limit.
+	ErrPaymentChannelFundInvalidAmount = errors.New("payment channel fund: Amount must be positive and within the native XRP limit")
 	// ErrInvalidSignature is returned when the Signature is not a valid hexadecimal string.
 	ErrInvalidSignature = errors.New("invalid Signature, must be a valid hexadecimal string")
 
@@ -488,6 +507,8 @@ var (
 
 	// ErrAMMAtLeastOneAssetMustBeNonXRP is returned when both assets are XRP; at least one asset must be non-XRP.
 	ErrAMMAtLeastOneAssetMustBeNonXRP = errors.New("at least one of the assets must be non-XRP")
+	// ErrAMMDuplicateAssets is returned when both AMM assets identify the same asset.
+	ErrAMMDuplicateAssets = errors.New("AMM assets must be distinct")
 	// ErrAMMAuthAccountsTooMany is returned when more than four AuthAccount objects are provided.
 	ErrAMMAuthAccountsTooMany = errors.New("authAccounts should have at most 4 AuthAccount objects")
 	// ErrAMMInvalidAuthAccount is returned when an AuthAccount entry contains an invalid XRPL address.

@@ -18,8 +18,10 @@ var (
 
 	// ErrNilTransaction is returned when a nil transaction map is provided.
 	ErrNilTransaction = errors.New("transaction cannot be nil")
-	// ErrAmountAndDeliverMaxMustBeIdentical is returned when sponsor signing receives conflicting Payment amount fields.
+	// ErrAmountAndDeliverMaxMustBeIdentical is returned when signing a Payment with conflicting Amount and DeliverMax fields.
 	ErrAmountAndDeliverMaxMustBeIdentical = clientinternal.ErrAmountAndDeliverMaxMustBeIdentical
+	// ErrInvalidSignedTransaction is returned when signing fields are invalid or an inner Batch transaction is signed standalone.
+	ErrInvalidSignedTransaction = clientinternal.ErrInvalidSignedTransaction
 
 	// address
 
@@ -30,6 +32,10 @@ var (
 
 	// ErrBatchAccountNotFound is returned when the batch account is not found in the transaction.
 	ErrBatchAccountNotFound = errors.New("batch account not found in transaction")
+	// ErrBatchOuterAccountSigner is returned when the outer Batch Account tries to sign as a BatchSigner.
+	ErrBatchOuterAccountSigner = fmt.Errorf("%w: outer Batch account signs the Batch itself", ErrBatchAccountNotFound)
+	// ErrBatchMultisignSelf is returned when a multisigned BatchSigner uses the batch account itself as a signer.
+	ErrBatchMultisignSelf = errors.New("multisign account cannot match batch account")
 	// ErrTransactionMustBeBatch is returned when the transaction is not a batch transaction.
 	ErrTransactionMustBeBatch = errors.New("transaction must be a batch transaction")
 	// ErrNoTransactionsProvided is returned when no transactions are provided.
@@ -68,4 +74,11 @@ var (
 	ErrTxMustIncludeCounterpartySigners = errors.New("transaction must include counterparty signers in CounterpartySignature.Signers")
 	// ErrLoanSetTxNotEqual is returned when blobs do not represent equivalent transactions.
 	ErrLoanSetTxNotEqual = errors.New("transactions are not equivalent (excluding CounterpartySignature.Signers)")
+
+	// payment channel
+
+	// ErrInvalidPaymentChannelClaimAmount is returned when a payment channel claim amount is not a whole number of drops in [0, currency.MaxNativeDrops].
+	ErrInvalidPaymentChannelClaimAmount = errors.New("payment channel claim amount must be a whole number of drops between 0 and 100000000000000000")
+	// ErrInvalidPaymentChannelClaimSignature is returned when a payment channel claim signature is not a non-empty hexadecimal byte string.
+	ErrInvalidPaymentChannelClaimSignature = errors.New("payment channel claim signature must be a non-empty hex string")
 )
