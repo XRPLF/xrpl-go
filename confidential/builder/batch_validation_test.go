@@ -476,6 +476,7 @@ func TestBuildBatchPreservesInnerLastLedgerSequence(t *testing.T) {
 			requireInnerShape(t, inner)
 			require.Equal(t, lastLedgerSequence, inner["LastLedgerSequence"])
 			require.Equal(t, uint32(41), inner["Sequence"])
+			require.NotContains(t, innerOf(t, batch, 1), "LastLedgerSequence")
 
 			encodedBatch, err := binarycodec.Encode(batch.Flatten())
 			require.NoError(t, err)
