@@ -149,3 +149,35 @@ go get github.com/Peersyst/xrpl-go/xrpl/wallet@v0.1.12
 `v0.1.12` is published only at the previous module path, so this program imports `github.com/Peersyst/xrpl-go/xrpl/wallet`.
 
 In that program, call `wallet.FromMnemonic(string(original))` with the same exact original string, confirm the address, and sign the same migration transactions.
+
+### Offline re-signing
+
+`Wallet.Sign` and `Wallet.Multisign` now reject transactions that already carry a non-empty `TxnSignature` or a non-nil `Signers` value (including a non-nil empty slice such as `[]any{}`), returning `wallet.ErrTransactionAlreadySigned` to match xrpl.js. Empty or nil `TxnSignature` and nil `Signers` (including typed nil slices) are stripped on the signing copy.
+
+If your application re-signs a previously signed transaction map after updating fields such as `Fee`, `Sequence`, or `LastLedgerSequence`, start from an unsigned map or delete `TxnSignature` and `Signers` before calling `Sign` or `Multisign`:
+
+```go
+delete(tx, "TxnSignature")
+delete(tx, "Signers")
+tx["Fee"] = newFee
+blob, hash, err := w.Sign(tx)
+```
+
+### Transaction validation errors
+
+`ErrInvalidAccount` is now returned only for `BaseTx.Account`. Update any `errors.Is(err, ErrInvalidAccount)` check for these fields to match the field-specific sentinel instead:
+
+| Transaction field | New error |
+| --- | --- |
+| `LoanSet.Counterparty` | `ErrLoanSetCounterpartyInvalid` |
+| `MPTokenAuthorize.Holder`, `MPTokenIssuanceSet.Holder` | `ErrInvalidHolder` |
+| `AMMBid.AuthAccounts[].Account` | `ErrAMMInvalidAuthAccount` |
+| `SignerListSet.SignerEntries[].Account` | `ErrInvalidSignerAccount` |
+| `XChainAccountCreateCommit.Destination` | `ErrInvalidDestination` |
+| `XChainCreateClaimID.OtherChainSource` | `ErrInvalidOtherChainSource` |
+
+### Batch transactions
+
+`rpc.ErrLastLedgerSequenceFieldMustBeAbsent` and `websocket.ErrLastLedgerSequenceFieldMustBeAbsent` have been removed because inner `Batch` transactions may now carry `LastLedgerSequence`, matching `xrpld`. Remove any `errors.Is` checks against those sentinels; callers checking for an invalid inner `LastLedgerSequence` (any value that is not a whole numeric value in the `uint32` range) should match `errors.Is(err, types.ErrBatchInnerTransactionInvalid)` (client autofill wraps it with the raw transaction index, and the same sentinel covers other invalid inner fields).
+
+`wallet.SignMultiBatch` now matches `xrpld` by rejecting the outer `Batch` `Account` in every inner role (`Account`, `Delegate`, `Counterparty`, and `Sponsor`) with `wallet.ErrBatchOuterAccountSigner` (which wraps `wallet.ErrBatchAccountNotFound`). Do not call `SignMultiBatch` for the submitting outer account; sign the outer `Batch` transaction directly after combining the other `BatchSigners`. `SignMultiBatch` also rejects nil transactions, self-multisigned `BatchSigner` entries (`wallet.ErrBatchMultisignSelf`), missing `TfInnerBatchTxn` flags, invalid inner sponsor fields, and tagged or zero-account `BatchAccount`/`MultisignAccount` values.

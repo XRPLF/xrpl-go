@@ -115,8 +115,6 @@ var (
 	ErrTxnSignatureFieldMustBeEmpty = clientinternal.ErrTxnSignatureFieldMustBeEmpty
 	// ErrSignersFieldMustBeEmpty is returned when the Signers field should be absent but isn't.
 	ErrSignersFieldMustBeEmpty = clientinternal.ErrSignersFieldMustBeEmpty
-	// ErrLastLedgerSequenceFieldMustBeAbsent is returned when an inner Batch includes LastLedgerSequence.
-	ErrLastLedgerSequenceFieldMustBeAbsent = clientinternal.ErrLastLedgerSequenceFieldMustBeAbsent
 	// ErrAccountFieldIsNotAString is returned when the Account field is not a string type.
 	ErrAccountFieldIsNotAString = clientinternal.ErrAccountFieldIsNotAString
 	// ErrNetworkIDFieldIsNotAUint32 is returned when the NetworkID field is set but not a uint32.
