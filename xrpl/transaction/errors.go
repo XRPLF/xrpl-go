@@ -120,10 +120,12 @@ var (
 	ErrInvalidIssuer = errors.New("invalid xrpl address for Issuer")
 	// ErrInvalidOwner is returned when the Owner field does not meet XRPL address standards.
 	ErrInvalidOwner = errors.New("invalid xrpl address for Owner")
-	// ErrInvalidHexPublicKey is returned when the PublicKey is not a valid hexadecimal string.
-	ErrInvalidHexPublicKey = errors.New("invalid PublicKey, must be a valid hexadecimal string")
+	// ErrInvalidHexPublicKey is returned when PublicKey is not a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key.
+	ErrInvalidHexPublicKey = errors.New("invalid PublicKey, must be a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key")
 	// ErrInvalidTransactionType is returned when the TransactionType field is invalid or missing.
 	ErrInvalidTransactionType = errors.New("invalid or missing TransactionType")
+	// ErrInvalidFee is returned when Fee exceeds the native XRP limit.
+	ErrInvalidFee = errors.New("invalid Fee: exceeds the native XRP limit")
 	// ErrInvalidSubject is returned when the Subject field is an invalid xrpl address.
 	ErrInvalidSubject = errors.New("invalid xrpl address for Subject")
 	// ErrInvalidURI is returned when the URI is not a valid hexadecimal string.
@@ -266,8 +268,25 @@ var (
 	// ErrInvalidExpiration indicates the expiration time must be either later than the current time plus the SettleDelay of the channel, or the existing Expiration of the channel.
 	ErrInvalidExpiration = errors.New("expiration time must be either later than the current time plus the SettleDelay of the channel, or the existing Expiration of the channel")
 
-	// ErrInvalidChannel is returned when the Channel is not a valid 64-character hexadecimal string.
-	ErrInvalidChannel = errors.New("invalid Channel, must be a valid 64-character hexadecimal string")
+	// ErrInvalidChannel is returned when Channel is empty, all zeros, or not a 64-character hexadecimal string.
+	ErrInvalidChannel = errors.New("invalid Channel, must be a non-zero 64-character hexadecimal string")
+	// ErrPaymentChannelClaimConflictingFlags is returned when TfClose and TfRenew are both set.
+	// It wraps ErrInvalidFlags so callers can match either error with errors.Is.
+	ErrPaymentChannelClaimConflictingFlags = fmt.Errorf("payment channel claim: TfClose and TfRenew cannot both be set: %w", ErrInvalidFlags)
+	// ErrPaymentChannelClaimInvalidBalance is returned when Balance exceeds the native XRP limit.
+	ErrPaymentChannelClaimInvalidBalance = errors.New("payment channel claim: Balance exceeds the native XRP limit")
+	// ErrPaymentChannelClaimInvalidAmount is returned when Amount exceeds the native XRP limit.
+	ErrPaymentChannelClaimInvalidAmount = errors.New("payment channel claim: Amount exceeds the native XRP limit")
+	// ErrPaymentChannelClaimBalanceExceedsAmount is returned when Balance exceeds the supplied Amount.
+	ErrPaymentChannelClaimBalanceExceedsAmount = errors.New("payment channel claim: Balance exceeds Amount")
+	// ErrPaymentChannelClaimSignatureRequiresBalance is returned when a signed claim omits Balance.
+	ErrPaymentChannelClaimSignatureRequiresBalance = errors.New("payment channel claim: Signature requires Balance")
+	// ErrPaymentChannelClaimSignatureRequiresPublicKey is returned when a signed claim omits PublicKey.
+	ErrPaymentChannelClaimSignatureRequiresPublicKey = errors.New("payment channel claim: Signature requires PublicKey")
+	// ErrPaymentChannelCreateInvalidAmount is returned when Amount is zero or exceeds the native XRP limit.
+	ErrPaymentChannelCreateInvalidAmount = errors.New("payment channel create: Amount must be positive and within the native XRP limit")
+	// ErrPaymentChannelFundInvalidAmount is returned when Amount is zero or exceeds the native XRP limit.
+	ErrPaymentChannelFundInvalidAmount = errors.New("payment channel fund: Amount must be positive and within the native XRP limit")
 	// ErrInvalidSignature is returned when the Signature is not a valid hexadecimal string.
 	ErrInvalidSignature = errors.New("invalid Signature, must be a valid hexadecimal string")
 
@@ -532,6 +551,16 @@ var (
 
 	// loan
 
+	// ErrInvalidCounterpartySignature is returned when a LoanSet CounterpartySignature has a malformed field, an
+	// unsupported SigningPubKey, a TxnSignature without SigningPubKey, Signers together with a single signature field,
+	// an invalid, duplicate, unsorted, or oversized Signers list, or any signature field in an inner Batch transaction.
+	ErrInvalidCounterpartySignature = errors.New("loanSet: invalid CounterpartySignature")
+
+	errCounterpartySignatureInnerBatchNotEmpty  = errors.New("an inner Batch transaction allows only an empty object")
+	errCounterpartySignatureSignersConflict     = errors.New("signers cannot be combined with SigningPubKey or TxnSignature")
+	errCounterpartySignatureUnsupportedPubKey   = errors.New("unsupported SigningPubKey")
+	errCounterpartySignatureTxnSigNotHex        = errors.New("TxnSignature must be hex")
+	errCounterpartySignatureTxnSigWithoutPubKey = errors.New("TxnSignature needs a SigningPubKey")
 	// ErrLoanSetLoanBrokerIDRequired is returned when LoanBrokerID is not set on a LoanSet transaction.
 	ErrLoanSetLoanBrokerIDRequired = errors.New("loanSet: LoanBrokerID is required")
 	// ErrLoanSetLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid 64-character hexadecimal string.
@@ -558,6 +587,8 @@ var (
 	ErrLoanSetPaymentIntervalInvalid = errors.New("loanSet: PaymentInterval must be greater than or equal to 60")
 	// ErrLoanSetGracePeriodInvalid is returned when GracePeriod is greater than PaymentInterval.
 	ErrLoanSetGracePeriodInvalid = errors.New("loanSet: GracePeriod must not be greater than PaymentInterval")
+	// ErrLoanSetPaymentTotalInvalid is returned when PaymentTotal is set to zero.
+	ErrLoanSetPaymentTotalInvalid = errors.New("loanSet: PaymentTotal must be greater than 0")
 	// ErrLoanSetLoanOriginationFeeInvalid is returned when LoanOriginationFee is not a valid XRPL number.
 	ErrLoanSetLoanOriginationFeeInvalid = errors.New("loanSet: LoanOriginationFee must be a valid XRPL number")
 	// ErrLoanSetLoanServiceFeeInvalid is returned when LoanServiceFee is not a valid XRPL number.
