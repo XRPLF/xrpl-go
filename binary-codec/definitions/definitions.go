@@ -19,10 +19,31 @@ var (
 	definitions *Definitions
 )
 
+// FieldOptionality represents xrpld's SOEStyle values for format fields.
+type FieldOptionality int32
+
+const (
+	// SOEInvalid indicates an invalid format field entry.
+	SOEInvalid FieldOptionality = -1
+	// SOERequired indicates a field that is always present on the object.
+	SOERequired FieldOptionality = 0
+	// SOEOptional indicates a field that may be omitted.
+	SOEOptional FieldOptionality = 1
+	// SOEDefault indicates a field that is omitted when it equals its default value.
+	SOEDefault FieldOptionality = 2
+)
+
+// FormatField describes a field entry in a ledger entry or transaction format.
+type FormatField struct {
+	Name        string           `json:"name"`
+	Optionality FieldOptionality `json:"optionality"`
+}
+
 // Definitions holds the binary serialization definitions for the XRP Ledger, loaded from the RFC JSON document.
 type Definitions struct {
 	Types                  map[string]int32
 	LedgerEntryTypes       map[string]int32
+	LedgerEntryFormats     map[string][]FormatField
 	Fields                 fieldInstanceMap
 	TransactionResults     map[string]int32
 	TransactionTypes       map[string]int32
@@ -42,11 +63,12 @@ func DefaultDefinitionsJSON() []byte {
 }
 
 type definitionsDoc struct {
-	Types              map[string]int32 `json:"TYPES"`
-	LedgerEntryTypes   map[string]int32 `json:"LEDGER_ENTRY_TYPES"`
-	Fields             [][]any          `json:"FIELDS"`
-	TransactionResults map[string]int32 `json:"TRANSACTION_RESULTS"`
-	TransactionTypes   map[string]int32 `json:"TRANSACTION_TYPES"`
+	Types              map[string]int32         `json:"TYPES"`
+	LedgerEntryTypes   map[string]int32         `json:"LEDGER_ENTRY_TYPES"`
+	LedgerEntryFormats map[string][]FormatField `json:"LEDGER_ENTRY_FORMATS"`
+	Fields             [][]any                  `json:"FIELDS"`
+	TransactionResults map[string]int32         `json:"TRANSACTION_RESULTS"`
+	TransactionTypes   map[string]int32         `json:"TRANSACTION_TYPES"`
 }
 
 // LoadDefinitions parses a JSON definitions document (matching definitions.json or
@@ -108,6 +130,7 @@ func LoadDefinitions(jsonBytes []byte) (*Definitions, error) {
 		Types:              data.Types,
 		Fields:             fields,
 		LedgerEntryTypes:   data.LedgerEntryTypes,
+		LedgerEntryFormats: data.LedgerEntryFormats,
 		TransactionResults: data.TransactionResults,
 		TransactionTypes:   data.TransactionTypes,
 	}

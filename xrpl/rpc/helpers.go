@@ -94,24 +94,52 @@ func checkForError(res *http.Response, maxResponseSize int64) (Response, error) 
 		return jr, &ClientError{ErrorString: string(b)}
 	}
 
+	var envelope struct {
+		Response
+		Error json.RawMessage `json:"error"`
+	}
 	jDec := json.NewDecoder(bytes.NewReader(b))
 	jDec.UseNumber()
-	err = jDec.Decode(&jr)
+	err = jDec.Decode(&envelope)
 	if err != nil {
 		return jr, err
 	}
 
+	jr = envelope.Response
+
 	// A present error field must be a string. Treat null and other values as
 	// malformed responses instead of accepting proxy-modified success payloads.
 	if errorValue, ok := jr.Result["error"]; ok {
-		errorString, ok := errorValue.(string)
-		if !ok {
-			return jr, fmt.Errorf("%w: got %T", ErrResponseErrorFieldIsNotAString, errorValue)
+		return jr, decodeResultErrorField(errorValue)
+	}
+
+	// Some XRPL servers and proxies (for example, rate-limit slowDown or tooBusy
+	// replies) return HTTP 200 with a top-level "error" field instead of wrapping
+	// it inside "result". JSON-RPC 1.0 proxies may also include "error": null
+	// alongside a valid "result" object on success.
+	if trimmed := bytes.TrimSpace(envelope.Error); len(trimmed) > 0 {
+		if bytes.Equal(trimmed, []byte("null")) {
+			if jr.Result != nil {
+				return jr, nil
+			}
+			return jr, decodeResultErrorField(nil)
+		}
+		var errorString string
+		if err := json.Unmarshal(trimmed, &errorString); err != nil {
+			return jr, fmt.Errorf("%w: %w", ErrResponseErrorFieldIsNotAString, err)
 		}
 		return jr, &ClientError{ErrorString: errorString}
 	}
 
 	return jr, nil
+}
+
+func decodeResultErrorField(errorValue any) error {
+	errorString, ok := errorValue.(string)
+	if !ok {
+		return fmt.Errorf("%w: got %T", ErrResponseErrorFieldIsNotAString, errorValue)
+	}
+	return &ClientError{ErrorString: errorString}
 }
 
 func readResponseBody(body io.Reader, maxResponseSize int64) ([]byte, error) {
@@ -178,7 +206,8 @@ func (c *Client) feeSettings() clientinternal.FeeSettings {
 
 // calculateFeePerTransactionType calculates the fee for a transaction,
 // including special costs for EscrowFinish, owner-reserve transactions, Batch,
-// confidential MPT transactions, LoanSet, and multisigning.
+// confidential MPT transactions, LoanSet, multisigning, and multisigned
+// sponsor signatures.
 func (c *Client) calculateFeePerTransactionType(
 	ctx context.Context,
 	tx *transaction.FlatTransaction,
@@ -204,13 +233,6 @@ func (c *Client) setLastLedgerSequence(ctx context.Context, tx *transaction.Flat
 
 func (c *Client) checkAccountDeleteBlockers(ctx context.Context, address types.Address, destination string) error {
 	return clientinternal.CheckAccountDeleteBlockers(ctx, c.requestResultFunc(), address, destination)
-}
-
-func (c *Client) checkPaymentAmounts(tx *transaction.FlatTransaction) error {
-	if tx.TxType() != transaction.PaymentTx {
-		return nil
-	}
-	return clientinternal.NormalizeDeliverMax(*tx)
 }
 
 func (c *Client) submitMultisignedRequest(req *requests.SubmitMultisignedRequest) (*requests.SubmitMultisignedResponse, error) {
@@ -295,7 +317,7 @@ func (c *Client) getSignedTx(
 	if err := clientinternal.RejectPseudoTransaction(working); err != nil {
 		return "", err
 	}
-	if err := c.checkPaymentAmounts(&working); err != nil {
+	if err := clientinternal.NormalizePaymentDeliverMax(working); err != nil {
 		return "", err
 	}
 

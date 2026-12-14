@@ -24,7 +24,6 @@ func TestPermissionedDomain(t *testing.T) {
 			permissionedDomain: &PermissionedDomain{
 				Index:           types.Hash256("3DFA1DDEA27AF7E466DE395CCB16158E07ECA6BC4EB5580F75EBD39DE833645F"),
 				LedgerEntryType: PermissionedDomainEntry,
-				Fee:             types.XRPCurrencyAmount(10),
 				Flags:           0,
 				Owner:           types.Address("rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD"),
 				OwnerNode:       "0000000000000000",
@@ -43,7 +42,6 @@ func TestPermissionedDomain(t *testing.T) {
 			expected: `{
 	"index": "3DFA1DDEA27AF7E466DE395CCB16158E07ECA6BC4EB5580F75EBD39DE833645F",
 	"LedgerEntryType": "PermissionedDomain",
-	"Fee": "10",
 	"Flags": 0,
 	"Owner": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 	"OwnerNode": "0000000000000000",
@@ -81,7 +79,6 @@ func TestPermissionedDomain_Flatten(t *testing.T) {
 			permissionedDomain: &PermissionedDomain{
 				Index:           types.Hash256("3DFA1DDEA27AF7E466DE395CCB16158E07ECA6BC4EB5580F75EBD39DE833645F"),
 				LedgerEntryType: PermissionedDomainEntry,
-				Fee:             types.XRPCurrencyAmount(10),
 				Flags:           0,
 				Owner:           types.Address("rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD"),
 				OwnerNode:       "0000000000000000",
@@ -100,7 +97,6 @@ func TestPermissionedDomain_Flatten(t *testing.T) {
 			expected: `{
 				"index": "3DFA1DDEA27AF7E466DE395CCB16158E07ECA6BC4EB5580F75EBD39DE833645F",
 				"LedgerEntryType": "PermissionedDomain",
-				"Fee": "10",
 				"Flags": 0,
 				"Owner": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 				"OwnerNode": "0000000000000000",

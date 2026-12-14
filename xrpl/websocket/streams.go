@@ -169,28 +169,16 @@ func (c *Client) OnError(errHandler func(err error)) {
 	registerLifecycleHandler(c, &c.errorStream, errHandler)
 }
 
-func (c *Client) reportLedgerClosed(ctx context.Context, ledger *streamtypes.LedgerStream) {
-	c.ledgerClosedStream.Report(ctx, ledger)
-}
-
 // OnLedgerClosed handles "ledgerClosed" events. It follows the handler
 // contract documented on [Client].
 func (c *Client) OnLedgerClosed(handler func(ledger *streamtypes.LedgerStream)) {
 	registerLifecycleHandler(c, &c.ledgerClosedStream, handler)
 }
 
-func (c *Client) reportValidationReceived(ctx context.Context, validation *streamtypes.ValidationStream) {
-	c.validationStream.Report(ctx, validation)
-}
-
 // OnValidationReceived handles "validationReceived" events. It follows the
 // handler contract documented on [Client].
 func (c *Client) OnValidationReceived(handler func(validation *streamtypes.ValidationStream)) {
 	registerLifecycleHandler(c, &c.validationStream, handler)
-}
-
-func (c *Client) reportTransaction(ctx context.Context, transaction *streamtypes.TransactionStream) {
-	c.transactionStream.Report(ctx, transaction)
 }
 
 // OnTransactions handles "transaction" messages, including messages produced
@@ -200,18 +188,10 @@ func (c *Client) OnTransactions(handler func(transactions *streamtypes.Transacti
 	registerLifecycleHandler(c, &c.transactionStream, handler)
 }
 
-func (c *Client) reportPeerStatusChange(ctx context.Context, peerStatus *streamtypes.PeerStatusStream) {
-	c.peerStatusStream.Report(ctx, peerStatus)
-}
-
 // OnPeerStatusChange handles "peerStatusChange" events. It follows the handler
 // contract documented on [Client].
 func (c *Client) OnPeerStatusChange(handler func(peerStatus *streamtypes.PeerStatusStream)) {
 	registerLifecycleHandler(c, &c.peerStatusStream, handler)
-}
-
-func (c *Client) reportOrderBook(ctx context.Context, orderbook *streamtypes.OrderBookStream) {
-	c.orderBookStream.Report(ctx, orderbook)
 }
 
 // OnOrderBook registers an order-book handler. Rippled sends order-book
@@ -223,18 +203,10 @@ func (c *Client) OnOrderBook(handler func(orderbook *streamtypes.OrderBookStream
 	registerLifecycleHandler(c, &c.orderBookStream, handler)
 }
 
-func (c *Client) reportBookChanges(ctx context.Context, bookChanges *streamtypes.BookChangesStream) {
-	c.bookChangesStream.Report(ctx, bookChanges)
-}
-
 // OnBookChanges handles "bookChanges" events. It follows the handler contract
 // documented on [Client].
 func (c *Client) OnBookChanges(handler func(bookChanges *streamtypes.BookChangesStream)) {
 	registerLifecycleHandler(c, &c.bookChangesStream, handler)
-}
-
-func (c *Client) reportConsensusPhase(ctx context.Context, consensusPhase *streamtypes.ConsensusStream) {
-	c.consensusStream.Report(ctx, consensusPhase)
 }
 
 // OnConsensusPhase handles "consensusPhase" events. It follows the handler
@@ -243,28 +215,58 @@ func (c *Client) OnConsensusPhase(handler func(consensusPhase *streamtypes.Conse
 	registerLifecycleHandler(c, &c.consensusStream, handler)
 }
 
+// OnManifestReceived handles "manifestReceived" events. It follows the handler
+// contract documented on [Client].
+func (c *Client) OnManifestReceived(handler func(manifest *streamtypes.ManifestStream)) {
+	registerLifecycleHandler(c, &c.manifestStream, handler)
+}
+
+// OnPathFind handles "path_find" events. It follows the handler contract
+// documented on [Client].
+func (c *Client) OnPathFind(handler func(pathFind *streamtypes.PathFindStream)) {
+	registerLifecycleHandler(c, &c.pathFindStream, handler)
+}
+
+// OnServerStatus handles "serverStatus" events from the "server" subscription
+// stream. It follows the handler contract documented on [Client].
+func (c *Client) OnServerStatus(handler func(serverStatus *streamtypes.ServerStatusStream)) {
+	registerLifecycleHandler(c, &c.serverStatusStream, handler)
+}
+
+type streamLifecycle interface {
+	Start(context.Context)
+	Reset() <-chan struct{}
+}
+
+func (c *Client) registeredStreams() [11]streamLifecycle {
+	return [11]streamLifecycle{
+		&c.errorStream,
+		&c.ledgerClosedStream,
+		&c.validationStream,
+		&c.transactionStream,
+		&c.peerStatusStream,
+		&c.orderBookStream,
+		&c.bookChangesStream,
+		&c.consensusStream,
+		&c.manifestStream,
+		&c.pathFindStream,
+		&c.serverStatusStream,
+	}
+}
+
 func (c *Client) startRegisteredHandlers(ctx context.Context) {
-	c.errorStream.Start(ctx)
-	c.ledgerClosedStream.Start(ctx)
-	c.validationStream.Start(ctx)
-	c.transactionStream.Start(ctx)
-	c.peerStatusStream.Start(ctx)
-	c.orderBookStream.Start(ctx)
-	c.bookChangesStream.Start(ctx)
-	c.consensusStream.Start(ctx)
+	for _, stream := range c.registeredStreams() {
+		stream.Start(ctx)
+	}
 }
 
 func (c *Client) resetHandlerRunners() []<-chan struct{} {
-	return []<-chan struct{}{
-		c.errorStream.Reset(),
-		c.ledgerClosedStream.Reset(),
-		c.validationStream.Reset(),
-		c.transactionStream.Reset(),
-		c.peerStatusStream.Reset(),
-		c.orderBookStream.Reset(),
-		c.bookChangesStream.Reset(),
-		c.consensusStream.Reset(),
+	streams := c.registeredStreams()
+	done := make([]<-chan struct{}, 0, len(streams))
+	for _, stream := range streams {
+		done = append(done, stream.Reset())
 	}
+	return done
 }
 
 func waitForHandlerRunners(doneChannels []<-chan struct{}) {

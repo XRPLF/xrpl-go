@@ -9,7 +9,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 //
 //	{
 //		"LedgerEntryType": "PermissionedDomain",
-//		"Fee": "10",
 //		"Flags": 0,
 //		"Owner": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 //		"OwnerNode": "0000000000000000",
@@ -35,10 +34,6 @@ type PermissionedDomain struct {
 	Index types.Hash256 `json:"index,omitempty"`
 	// The value 0x0082, mapped to the string PermissionedDomain, indicates that this is a PermissionedDomain ledger entry.
 	LedgerEntryType EntryType
-	// Fee is the transaction cost, in drops of XRP, that was paid by the
-	// PermissionedDomainSet transaction which created or most recently modified
-	// this PermissionedDomain ledger entry.
-	Fee types.XRPCurrencyAmount
 	// Set of bit-flags for this ledger entry.
 	Flags uint32
 	// 	The address of the account that owns this domain.
@@ -64,12 +59,11 @@ func (*PermissionedDomain) EntryType() EntryType {
 
 // Flatten converts the PermissionedDomain struct into a flat map representation.
 func (p *PermissionedDomain) Flatten() FlatLedgerObject {
-	flattened := make(FlatLedgerObject)
+	flattened := make(FlatLedgerObject, 9)
 	if p.Index.String() != "" {
 		flattened["index"] = p.Index.String()
 	}
 	flattened["LedgerEntryType"] = p.LedgerEntryType
-	flattened["Fee"] = p.Fee.Flatten()
 	flattened["Flags"] = p.Flags
 	flattened["Owner"] = p.Owner.String()
 	flattened["OwnerNode"] = p.OwnerNode

@@ -1,10 +1,7 @@
 package transaction
 
 import (
-	"encoding/json"
-
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -80,25 +77,6 @@ func (e *EscrowCreate) Flatten() FlatTransaction {
 	return flattened
 }
 
-// UnmarshalJSON implements custom JSON unmarshalling for EscrowCreate.
-func (e *EscrowCreate) UnmarshalJSON(data []byte) error {
-	type escrowCreateFields EscrowCreate
-	var decoded struct {
-		escrowCreateFields
-		Amount json.RawMessage
-	}
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		return err
-	}
-	amount, err := types.UnmarshalCurrencyAmount(decoded.Amount)
-	if err != nil {
-		return err
-	}
-	decoded.escrowCreateFields.Amount = amount
-	*e = EscrowCreate(decoded.escrowCreateFields)
-	return nil
-}
-
 // Validate checks the EscrowCreate transaction fields for correctness.
 func (e *EscrowCreate) Validate() (bool, error) {
 	ok, err := e.BaseTx.Validate()
@@ -123,7 +101,7 @@ func (e *EscrowCreate) Validate() (bool, error) {
 	}
 
 	// Condition is a Blob field, so the hex string must encode whole bytes (even length).
-	if e.Condition != "" && !typecheck.IsHexBlob(e.Condition) {
+	if !isOptionalHexBlob(e.Condition) {
 		return false, ErrEscrowCreateInvalidCondition
 	}
 

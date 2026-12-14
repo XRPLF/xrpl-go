@@ -2,7 +2,6 @@ package websocket
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"sync"
 	"time"
@@ -92,6 +91,10 @@ func (c *Client) discoverNetworkIdentity(
 	}
 	var bufferedMessages [][]byte
 	for {
+		if err := ctx.Err(); err != nil {
+			return clientinternal.NetworkIdentity{}, bufferedMessages, err
+		}
+
 		responseBytes, err := c.conn.readMessageFrom(conn, deadline)
 		if err != nil {
 			var timeoutErr interface{ Timeout() bool }
@@ -101,26 +104,40 @@ func (c *Client) discoverNetworkIdentity(
 			return clientinternal.NetworkIdentity{}, bufferedMessages, err
 		}
 
-		var response ClientResponse
-		if err := json.Unmarshal(responseBytes, &response); err != nil {
+		frame, err := decodeFrame(responseBytes)
+		if err != nil {
 			return clientinternal.NetworkIdentity{}, bufferedMessages, err
 		}
-		if response.ID != id {
+		switch frame.kind {
+		case frameError:
+			// On a freshly dialed socket server_info is the only outstanding request,
+			// so fail fast on matching or uncorrelated server error frames.
+			if corrID, ok := frame.response.correlatedRequestID(); !ok || corrID == id {
+				return clientinternal.NetworkIdentity{}, bufferedMessages, frame.response.CheckError()
+			}
+			bufferedMessages = append(bufferedMessages, append([]byte(nil), responseBytes...))
+			continue
+		case frameResponse:
+			if frame.response.ID != id {
+				bufferedMessages = append(bufferedMessages, append([]byte(nil), responseBytes...))
+				continue
+			}
+			if err := frame.response.CheckError(); err != nil {
+				return clientinternal.NetworkIdentity{}, bufferedMessages, err
+			}
+
+			var serverInfo server.InfoResponse
+			if err := frame.response.GetResult(&serverInfo); err != nil {
+				return clientinternal.NetworkIdentity{}, bufferedMessages, err
+			}
+			return clientinternal.NetworkIdentity{
+				NetworkID:    serverInfo.Info.NetworkID,
+				BuildVersion: serverInfo.Info.ServerVersion(),
+			}, bufferedMessages, nil
+		case frameStream, frameUnknown:
 			bufferedMessages = append(bufferedMessages, append([]byte(nil), responseBytes...))
 			continue
 		}
-		if err := response.CheckError(); err != nil {
-			return clientinternal.NetworkIdentity{}, bufferedMessages, err
-		}
-
-		var serverInfo server.InfoResponse
-		if err := response.GetResult(&serverInfo); err != nil {
-			return clientinternal.NetworkIdentity{}, bufferedMessages, err
-		}
-		return clientinternal.NetworkIdentity{
-			NetworkID:    serverInfo.Info.NetworkID,
-			BuildVersion: serverInfo.Info.ServerVersion(),
-		}, bufferedMessages, nil
 	}
 }
 

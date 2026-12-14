@@ -313,7 +313,7 @@ func TestClientAutofillRawTransactionsRejectsNullSigningFields(t *testing.T) {
 	}{
 		{name: "null Fee", field: "Fee", expectedErr: transactiontypes.ErrBatchInnerTransactionInvalid},
 		{name: "null SigningPubKey", field: "SigningPubKey", expectedErr: ErrSigningPubKeyFieldMustBeEmpty},
-		{name: "null LastLedgerSequence", field: "LastLedgerSequence", expectedErr: ErrLastLedgerSequenceFieldMustBeAbsent},
+		{name: "null LastLedgerSequence", field: "LastLedgerSequence", expectedErr: transactiontypes.ErrBatchInnerTransactionInvalid},
 		{name: "null TxnSignature", field: "TxnSignature", expectedErr: ErrTxnSignatureFieldMustBeEmpty},
 		{name: "null Signers", field: "Signers", expectedErr: ErrSignersFieldMustBeEmpty},
 	}
@@ -377,6 +377,102 @@ func TestClientAutofillMultisignedFee(t *testing.T) {
 		require.ErrorIs(t, cl.AutofillMultisigned(&tx, 2), ErrCouldNotGetBaseFeeXrp)
 		require.Equal(t, original, map[string]any(tx))
 	})
+}
+
+func TestClientAutofillMultisignedSponsorAndBatch(t *testing.T) {
+	serverInfo := `{"result":{"info":{"validated_ledger":{"base_fee_xrp":0.00001},"load_factor":1}}}`
+	tests := []struct {
+		name     string
+		tx       transaction.FlatTransaction
+		nSigners uint64
+		expected string
+	}{
+		{
+			name: "zero signers uses single-sign fee",
+			tx: transaction.FlatTransaction{
+				"TransactionType":    transaction.PaymentTx,
+				"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"Sequence":           uint32(1),
+				"LastLedgerSequence": uint32(20),
+			},
+			nSigners: 0,
+			expected: "10",
+		},
+		{
+			name: "multisigned sponsor adds fee for sponsor signers",
+			tx: transaction.FlatTransaction{
+				"TransactionType":    transaction.PaymentTx,
+				"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"Sponsor":            "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+				"SponsorFlags":       transactiontypes.SpfSponsorFee,
+				"Sequence":           uint32(1),
+				"LastLedgerSequence": uint32(20),
+			},
+			nSigners: 3,
+			expected: "40",
+		},
+		{
+			name: "multisigned account and multisigned sponsor combine",
+			tx: transaction.FlatTransaction{
+				"TransactionType":    transaction.PaymentTx,
+				"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"Sponsor":            "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+				"SponsorFlags":       transactiontypes.SpfSponsorFee,
+				"Sequence":           uint32(1),
+				"LastLedgerSequence": uint32(20),
+			},
+			nSigners: 2 + 3,
+			expected: "60",
+		},
+		{
+			name: "Batch with batch signers and multisigned outer sponsor preserves inner LastLedgerSequence",
+			tx: transaction.FlatTransaction{
+				"TransactionType":    transaction.BatchTx,
+				"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"Sponsor":            "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+				"SponsorFlags":       transactiontypes.SpfSponsorFee,
+				"Sequence":           uint32(1),
+				"LastLedgerSequence": uint32(20),
+				"RawTransactions": []map[string]any{
+					{
+						"RawTransaction": map[string]any{
+							"TransactionType":    "Payment",
+							"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Flags":              transactiontypes.TfInnerBatchTxn,
+							"Sequence":           uint32(2),
+							"LastLedgerSequence": uint32(1000),
+						},
+					},
+					{
+						"RawTransaction": map[string]any{
+							"TransactionType": "Payment",
+							"Account":         "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
+							"Flags":           transactiontypes.TfInnerBatchTxn,
+							"Sequence":        uint32(3),
+						},
+					},
+				},
+			},
+			nSigners: 1 + 2,
+			expected: "70",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cl := setupTestRPCClientForAutofill(t, []string{serverInfo})
+			cl.cfg.feeCushion = 1
+
+			require.NoError(t, cl.AutofillMultisigned(&tt.tx, tt.nSigners))
+			require.Equal(t, tt.expected, tt.tx["Fee"])
+			if rawTxs, ok := tt.tx["RawTransactions"].([]map[string]any); ok {
+				firstInner := rawTxs[0]["RawTransaction"].(map[string]any)
+				secondInner := rawTxs[1]["RawTransaction"].(map[string]any)
+				require.Equal(t, uint32(1000), firstInner["LastLedgerSequence"])
+				require.NotContains(t, secondInner, "LastLedgerSequence")
+			}
+		})
+	}
 }
 
 func TestClientFeeParity(t *testing.T) {
@@ -451,6 +547,109 @@ func TestClientCalculateBatchFeesIncludesConfidentialMultiplier(t *testing.T) {
 	rawTransactions := tx["RawTransactions"].([]map[string]any)
 	require.Equal(t, "0", rawTransactions[0]["RawTransaction"].(map[string]any)["Fee"])
 	require.Equal(t, "0", rawTransactions[1]["RawTransaction"].(map[string]any)["Fee"])
+}
+
+func TestClientAutofillSignedBatchAndLoanSetFees(t *testing.T) {
+	const (
+		serverInfo      = `{"result":{"info":{"validated_ledger":{"base_fee_xrp":0.00001},"load_factor":1}}}`
+		loanBrokerID    = "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"
+		accountInfoResp = `{"result":{"account_data":{"Sequence":1},"signer_lists":[]}}`
+	)
+
+	submitter, err := wallet.FromSeed("sEdSuqBPSQaood2DmNYVkwWTn1oQTj2", "")
+	require.NoError(t, err)
+	counterparty, err := wallet.FromSeed("sEdStM1pngFcLQqVfH3RQcg2Qr6ov9e", "")
+	require.NoError(t, err)
+
+	newSignedBatch := func(t *testing.T) transaction.FlatTransaction {
+		t.Helper()
+		tx := transaction.FlatTransaction{
+			"TransactionType":    "Batch",
+			"Account":            submitter.ClassicAddress.String(),
+			"Flags":              uint32(transaction.TfAllOrNothing),
+			"Sequence":           uint32(1),
+			"LastLedgerSequence": uint32(20),
+			"RawTransactions": []map[string]any{
+				{
+					"RawTransaction": map[string]any{
+						"TransactionType":    "LoanSet",
+						"Account":            submitter.ClassicAddress.String(),
+						"Counterparty":       counterparty.ClassicAddress.String(),
+						"LoanBrokerID":       loanBrokerID,
+						"PrincipalRequested": "100000",
+						"Flags":              uint32(transactiontypes.TfInnerBatchTxn),
+						"Sequence":           uint32(2),
+						"Fee":                "0",
+						"SigningPubKey":      "",
+					},
+				},
+				{
+					"RawTransaction": map[string]any{
+						"TransactionType": "Payment",
+						"Account":         submitter.ClassicAddress.String(),
+						"Destination":     counterparty.ClassicAddress.String(),
+						"Amount":          "1",
+						"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+						"Sequence":        uint32(3),
+						"Fee":             "0",
+						"SigningPubKey":   "",
+					},
+				},
+			},
+		}
+		require.NoError(t, wallet.SignMultiBatch(counterparty, &tx, nil))
+		return tx
+	}
+
+	t.Run("SignMultiBatch then Autofill counts present BatchSigners", func(t *testing.T) {
+		tx := newSignedBatch(t)
+		cl, requestCount := setupTestRPCClientForAutofillWithRequestCount(t, []string{serverInfo})
+
+		require.NoError(t, cl.Autofill(&tx))
+		require.Equal(t, 1, requestCount())
+		// Default cushion 1.2 * (2 Batch + 1 BatchSigner + 2 inner txs) * 10 drops = 60 drops.
+		require.Equal(t, "60", tx["Fee"])
+	})
+
+	t.Run("SignMultiBatch then getSignedTx with autofill counts present BatchSigners", func(t *testing.T) {
+		tx := newSignedBatch(t)
+		cl, requestCount := setupTestRPCClientForAutofillWithRequestCount(t, []string{serverInfo})
+
+		txBlob, err := cl.getSignedTx(context.Background(), tx, true, &submitter)
+		require.NoError(t, err)
+		require.Equal(t, 1, requestCount())
+
+		decoded, err := binarycodec.Decode(txBlob)
+		require.NoError(t, err)
+		require.Equal(t, "60", decoded["Fee"])
+	})
+
+	t.Run("SignMultiBatch then AutofillMultisigned does not double count BatchSigners", func(t *testing.T) {
+		tx := newSignedBatch(t)
+		cl, requestCount := setupTestRPCClientForAutofillWithRequestCount(t, []string{serverInfo})
+
+		require.NoError(t, cl.AutofillMultisigned(&tx, 1))
+		require.Equal(t, 1, requestCount())
+		require.Equal(t, "60", tx["Fee"])
+	})
+
+	t.Run("standalone LoanSet fee calculation is unchanged", func(t *testing.T) {
+		tx := transaction.FlatTransaction{
+			"TransactionType":    "LoanSet",
+			"Account":            submitter.ClassicAddress.String(),
+			"Counterparty":       counterparty.ClassicAddress.String(),
+			"LoanBrokerID":       loanBrokerID,
+			"PrincipalRequested": "100000",
+			"Sequence":           uint32(1),
+			"LastLedgerSequence": uint32(20),
+		}
+		cl, requestCount := setupTestRPCClientForAutofillWithRequestCount(t, []string{serverInfo, accountInfoResp})
+
+		require.NoError(t, cl.Autofill(&tx))
+		require.Equal(t, 2, requestCount())
+		// Default cushion 1.2 * (1 base + 1 counterparty signer) * 10 drops = 24 drops.
+		require.Equal(t, "24", tx["Fee"])
+	})
 }
 
 func TestClientSubmitTxBlobWorkerUsesDecodedTransaction(t *testing.T) {

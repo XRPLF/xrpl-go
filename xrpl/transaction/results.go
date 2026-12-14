@@ -188,6 +188,9 @@ const (
 	// Proof cannot be verified.
 	TecBAD_PROOF TxResult = "tecBAD_PROOF"
 
+	// Bytecode was rejected.
+	TecBYTECODE_REJECTED TxResult = "tecBYTECODE_REJECTED"
+
 	// Some work was completed, but more submissions are required to finish.
 	TecINCOMPLETE TxResult = "tecINCOMPLETE"
 
@@ -202,6 +205,9 @@ const (
 
 	// Sponsor has not authorized this transaction.
 	TecNO_SPONSOR_PERMISSION TxResult = "tecNO_SPONSOR_PERMISSION"
+
+	// Transaction ran out of gas.
+	TecOUT_OF_GAS TxResult = "tecOUT_OF_GAS"
 
 	// The amounts used by the transaction cannot interact without precision loss.
 	TecPRECISION_LOSS TxResult = "tecPRECISION_LOSS"
@@ -344,11 +350,23 @@ const (
 	// Too many paths in transaction.
 	TefBAD_PATH_COUNT TxResult = "tefBAD_PATH_COUNT"
 
+	// Transaction bytecode was not included.
+	TefBYTECODE_NOT_INCLUDED TxResult = "tefBYTECODE_NOT_INCLUDED"
+
+	// Transaction exceeded a protocol limit.
+	TefEXCEEDS_LIMIT TxResult = "tefEXCEEDS_LIMIT"
+
 	// The LedgerFixType field has an invalid value.
 	TefINVALID_LEDGER_FIX_TYPE TxResult = "tefINVALID_LEDGER_FIX_TYPE"
 
+	// Ledger object has no bytecode.
+	TefNO_BYTECODE TxResult = "tefNO_BYTECODE"
+
 	// Partial payment to create an account is not allowed.
 	TefNO_DST_PARTIAL TxResult = "tefNO_DST_PARTIAL"
+
+	// Feature is temporarily disabled.
+	TefTEMP_DISABLED TxResult = "tefTEMP_DISABLED"
 
 	// ------------------------------------------------------------------------------------------------
 	// tel codes ⬇️ - https://xrpl.org/docs/references/protocol/transactions/transaction-results/tel-codes
@@ -552,6 +570,9 @@ const (
 	// Malformed: a field contains an invalid account ID.
 	TemINVALID_ACCOUNT_ID TxResult = "temINVALID_ACCOUNT_ID"
 
+	// Malformed: invalid bytecode.
+	TemINVALID_BYTECODE TxResult = "temINVALID_BYTECODE"
+
 	// Malformed: invalid inner batch transaction.
 	TemINVALID_INNER_BATCH TxResult = "temINVALID_INNER_BATCH"
 
@@ -636,6 +657,9 @@ const (
 
 	// No permission to perform requested operation.
 	TerNO_PERMISSION TxResult = "terNO_PERMISSION"
+
+	// Ticket is reserved and cannot be used yet.
+	TerTICKET_RESERVED TxResult = "terTICKET_RESERVED"
 
 	// ------------------------------------------------------------------------------------------------
 	// Success results - https://xrpl.org/docs/references/protocol/transactions/transaction-results/tes-success

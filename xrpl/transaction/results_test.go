@@ -310,6 +310,11 @@ func TestTxResult_String(t *testing.T) {
 			expected: "tecBAD_PROOF",
 		},
 		{
+			name:     "TecBYTECODE_REJECTED",
+			txResult: TecBYTECODE_REJECTED,
+			expected: "tecBYTECODE_REJECTED",
+		},
+		{
 			name:     "TecINCOMPLETE",
 			txResult: TecINCOMPLETE,
 			expected: "tecINCOMPLETE",
@@ -333,6 +338,11 @@ func TestTxResult_String(t *testing.T) {
 			name:     "TecNO_SPONSOR_PERMISSION",
 			txResult: TecNO_SPONSOR_PERMISSION,
 			expected: "tecNO_SPONSOR_PERMISSION",
+		},
+		{
+			name:     "TecOUT_OF_GAS",
+			txResult: TecOUT_OF_GAS,
+			expected: "tecOUT_OF_GAS",
 		},
 		{
 			name:     "TecPRECISION_LOSS",
@@ -557,14 +567,34 @@ func TestTxResult_String(t *testing.T) {
 			expected: "tefBAD_PATH_COUNT",
 		},
 		{
+			name:     "TefBYTECODE_NOT_INCLUDED",
+			txResult: TefBYTECODE_NOT_INCLUDED,
+			expected: "tefBYTECODE_NOT_INCLUDED",
+		},
+		{
+			name:     "TefEXCEEDS_LIMIT",
+			txResult: TefEXCEEDS_LIMIT,
+			expected: "tefEXCEEDS_LIMIT",
+		},
+		{
 			name:     "TefINVALID_LEDGER_FIX_TYPE",
 			txResult: TefINVALID_LEDGER_FIX_TYPE,
 			expected: "tefINVALID_LEDGER_FIX_TYPE",
 		},
 		{
+			name:     "TefNO_BYTECODE",
+			txResult: TefNO_BYTECODE,
+			expected: "tefNO_BYTECODE",
+		},
+		{
 			name:     "TefNO_DST_PARTIAL",
 			txResult: TefNO_DST_PARTIAL,
 			expected: "tefNO_DST_PARTIAL",
+		},
+		{
+			name:     "TefTEMP_DISABLED",
+			txResult: TefTEMP_DISABLED,
+			expected: "tefTEMP_DISABLED",
 		},
 		// Tel Codes
 		{
@@ -885,6 +915,11 @@ func TestTxResult_String(t *testing.T) {
 			expected: "temINVALID_ACCOUNT_ID",
 		},
 		{
+			name:     "TemINVALID_BYTECODE",
+			txResult: TemINVALID_BYTECODE,
+			expected: "temINVALID_BYTECODE",
+		},
+		{
 			name:     "TemINVALID_INNER_BATCH",
 			txResult: TemINVALID_INNER_BATCH,
 			expected: "temINVALID_INNER_BATCH",
@@ -1015,6 +1050,11 @@ func TestTxResult_String(t *testing.T) {
 			name:     "TerNO_PERMISSION",
 			txResult: TerNO_PERMISSION,
 			expected: "terNO_PERMISSION",
+		},
+		{
+			name:     "TerTICKET_RESERVED",
+			txResult: TerTICKET_RESERVED,
+			expected: "terTICKET_RESERVED",
 		},
 		// Tes codes
 		{
