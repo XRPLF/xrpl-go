@@ -198,7 +198,7 @@ func TestTx_Validate(t *testing.T) {
 			// classic form and carries the tag across, so the transaction reaches the
 			// ledger intact and rejecting it here would refuse input that works today.
 			// The transaction types that resolve the tag themselves check it: see
-			// Clawback and TestConfidentialMPTRejectsDuplicateAccountTag.
+			// Clawback and TestConfidentialMPTAccountValidation.
 			name:    "Tagged X-address Account with SourceTag is left to the transaction type",
 			tx:      &BaseTx{Account: xAddr(t, testAddrAccount, 42, true), SourceTag: 42, TransactionType: PaymentTx, Fee: types.XRPCurrencyAmount(10)},
 			wantErr: nil,
