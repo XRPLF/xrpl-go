@@ -38,16 +38,16 @@ type TrustSet struct {
 	// If an account sends 100 currency, the sender retains 1 currency unit and the destination receives 99 units. This option is included for parity: in practice, you are much more likely to set a QualityOut value.
 	// Note that this fee is separate and independent from token transfer fees.
 	//
-	// A zero Go value omits this field rather than sending an explicit 0 to clear it.
+	// A nil pointer omits this field; a pointer to 0 encodes an explicit 0 to clear QualityIn on the ledger.
 	// Setting 1_000_000_000 treats balances at face value, but rippled stores that value on the ledger rather than clearing QualityIn.
-	QualityIn uint32 `json:",omitempty"`
+	QualityIn *uint32 `json:",omitempty"`
 	// (Optional) Value outgoing balances on this trust line at the ratio of this number per 1,000,000,000 units.
 	// A value of 0 is shorthand for treating balances at face value. For example, if you set the value to 10,000,000, 1% of outgoing funds would remain with the issuer.
 	// If the sender sends 100 currency units, the issuer retains 1 currency unit and the destination receives 99 units. Note that this fee is separate and independent from token transfer fees.
 	//
-	// A zero Go value omits this field rather than sending an explicit 0.
-	// To clear QualityOut on rippled, set it to 1_000_000_000.
-	QualityOut uint32 `json:",omitempty"`
+	// A nil pointer omits this field; a pointer to 0 encodes an explicit 0 to clear QualityOut on the ledger.
+	// Setting 1_000_000_000 also clears QualityOut on rippled.
+	QualityOut *uint32 `json:",omitempty"`
 }
 
 // TxType returns the type of the transaction (TrustSet).
@@ -64,11 +64,11 @@ func (t *TrustSet) Flatten() FlatTransaction {
 	if t.LimitAmount != nil {
 		flattened["LimitAmount"] = t.LimitAmount.Flatten()
 	}
-	if t.QualityIn != 0 {
-		flattened["QualityIn"] = t.QualityIn
+	if t.QualityIn != nil {
+		flattened["QualityIn"] = *t.QualityIn
 	}
-	if t.QualityOut != 0 {
-		flattened["QualityOut"] = t.QualityOut
+	if t.QualityOut != nil {
+		flattened["QualityOut"] = *t.QualityOut
 	}
 
 	return flattened
