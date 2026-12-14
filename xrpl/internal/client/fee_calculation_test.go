@@ -342,14 +342,40 @@ func TestCalculateFee(t *testing.T) {
 }
 
 // TestCalculateFeeBatch pins the Batch total, the zeroed inner fees that a
-// Batch requires, and that inner Batch transactions issue no extra counterparty
-// lookups.
+// Batch requires, stateless counting of present BatchSigners, and that inner
+// Batch transactions issue no extra counterparty lookups.
 func TestCalculateFeeBatch(t *testing.T) {
 	t.Parallel()
+
+	twoPayments := []map[string]any{
+		{"RawTransaction": map[string]any{"TransactionType": transaction.PaymentTx}},
+		{"RawTransaction": map[string]any{"TransactionType": transaction.PaymentTx}},
+	}
+	loanSetAndPayment := func(innerLoanSet map[string]any) []map[string]any {
+		return []map[string]any{
+			{"RawTransaction": innerLoanSet},
+			{
+				"RawTransaction": map[string]any{
+					"TransactionType": transaction.PaymentTx,
+					"Flags":           transactiontypes.TfInnerBatchTxn,
+				},
+			},
+		}
+	}
+	singleBatchSigner := []map[string]any{
+		{
+			"BatchSigner": map[string]any{
+				"Account":       testCounterparty,
+				"SigningPubKey": "EDAA",
+				"TxnSignature":  "BBCC",
+			},
+		},
+	}
 
 	tests := []struct {
 		name            string
 		rawTransactions []map[string]any
+		batchSigners    any
 		nSigners        uint64
 		expectedFee     string
 	}{
@@ -364,22 +390,12 @@ func TestCalculateFeeBatch(t *testing.T) {
 		},
 		{
 			name: "inner LoanSet with explicit counterparty and Payment",
-			rawTransactions: []map[string]any{
-				{
-					"RawTransaction": map[string]any{
-						"TransactionType": transaction.LoanSetTx,
-						"Counterparty":    testCounterparty,
-						"LoanBrokerID":    "ABC",
-						"Flags":           transactiontypes.TfInnerBatchTxn,
-					},
-				},
-				{
-					"RawTransaction": map[string]any{
-						"TransactionType": transaction.PaymentTx,
-						"Flags":           transactiontypes.TfInnerBatchTxn,
-					},
-				},
-			},
+			rawTransactions: loanSetAndPayment(map[string]any{
+				"TransactionType": transaction.LoanSetTx,
+				"Counterparty":    testCounterparty,
+				"LoanBrokerID":    "ABC",
+				"Flags":           transactiontypes.TfInnerBatchTxn,
+			}),
 			// One outer BatchSigner for the LoanSet counterparty: two base fees for the Batch,
 			// one for the outer BatchSigner, and one per inner transaction.
 			nSigners:    1,
@@ -387,23 +403,111 @@ func TestCalculateFeeBatch(t *testing.T) {
 		},
 		{
 			name: "inner LoanSet with LoanBrokerID only and Payment",
-			rawTransactions: []map[string]any{
+			rawTransactions: loanSetAndPayment(map[string]any{
+				"TransactionType": transaction.LoanSetTx,
+				"LoanBrokerID":    "ABC",
+				"Flags":           transactiontypes.TfInnerBatchTxn,
+			}),
+			nSigners:    1,
+			expectedFee: "50",
+		},
+		{
+			name: "inner LoanSet and Payment with signed BatchSigners and nSigners zero",
+			rawTransactions: loanSetAndPayment(map[string]any{
+				"TransactionType": transaction.LoanSetTx,
+				"Counterparty":    testCounterparty,
+				"LoanBrokerID":    "ABC",
+				"Flags":           transactiontypes.TfInnerBatchTxn,
+			}),
+			batchSigners: singleBatchSigner,
+			expectedFee:  "50",
+		},
+		{
+			name:            "two Payments with signed BatchSigners and nSigners zero",
+			rawTransactions: twoPayments,
+			batchSigners:    singleBatchSigner,
+			expectedFee:     "50",
+		},
+		{
+			name:            "BatchSigner with nested multisign Signers",
+			rawTransactions: twoPayments,
+			batchSigners: []map[string]any{
 				{
-					"RawTransaction": map[string]any{
-						"TransactionType": transaction.LoanSetTx,
-						"LoanBrokerID":    "ABC",
-						"Flags":           transactiontypes.TfInnerBatchTxn,
-					},
-				},
-				{
-					"RawTransaction": map[string]any{
-						"TransactionType": transaction.PaymentTx,
-						"Flags":           transactiontypes.TfInnerBatchTxn,
+					"BatchSigner": map[string]any{
+						"Account": testCounterparty,
+						"Signers": []map[string]any{
+							{"Signer": map[string]any{"Account": testCounterparty, "SigningPubKey": "EDAA", "TxnSignature": "BBCC"}},
+							{"Signer": map[string]any{"Account": testLoanBrokerOwner, "SigningPubKey": "EDDD", "TxnSignature": "EEFF"}},
+						},
 					},
 				},
 			},
-			nSigners:    1,
-			expectedFee: "50",
+			// Two base fees for the Batch, two for the nested Signers, and one per inner Payment.
+			expectedFee: "60",
+		},
+		{
+			name:            "decoded []any BatchSigners with single and nested Signers",
+			rawTransactions: twoPayments,
+			batchSigners: []any{
+				map[string]any{
+					"BatchSigner": map[string]any{
+						"Account":       testCounterparty,
+						"SigningPubKey": "EDAA",
+						"TxnSignature":  "BBCC",
+					},
+				},
+				map[string]any{
+					"BatchSigner": map[string]any{
+						"Account": testLoanBrokerOwner,
+						"Signers": []any{
+							map[string]any{"Signer": map[string]any{"Account": testCounterparty, "SigningPubKey": "EDAA", "TxnSignature": "BBCC"}},
+							map[string]any{"Signer": map[string]any{"Account": testLoanBrokerOwner, "SigningPubKey": "EDDD", "TxnSignature": "EEFF"}},
+						},
+					},
+				},
+			},
+			// Two base fees for the Batch, one for the single BatchSigner, two for the nested Signers, and two for the inner Payments.
+			expectedFee: "70",
+		},
+		{
+			name:            "unsigned BatchSigner placeholders are ignored",
+			rawTransactions: twoPayments,
+			batchSigners: []map[string]any{
+				{
+					"BatchSigner": map[string]any{
+						"Account":       testCounterparty,
+						"SigningPubKey": "EDAA",
+					},
+				},
+				{
+					"BatchSigner": map[string]any{
+						"Account":       testLoanBrokerOwner,
+						"SigningPubKey": "EDDD",
+						"TxnSignature":  "",
+					},
+				},
+			},
+			expectedFee: "40",
+		},
+		{
+			name: "explicit nSigners does not double count present BatchSigners",
+			rawTransactions: loanSetAndPayment(map[string]any{
+				"TransactionType": transaction.LoanSetTx,
+				"Counterparty":    testCounterparty,
+				"LoanBrokerID":    "ABC",
+				"Flags":           transactiontypes.TfInnerBatchTxn,
+			}),
+			batchSigners: singleBatchSigner,
+			nSigners:     1,
+			expectedFee:  "50",
+		},
+		{
+			name:            "explicit nSigners takes precedence over present BatchSigners",
+			rawTransactions: twoPayments,
+			batchSigners:    singleBatchSigner,
+			nSigners:        2,
+			// Two base fees for the Batch, two for explicit nSigners (not one from BatchSigners and not three), plus two inner Payments.
+			expectedFee: "60",
 		},
 	}
 
@@ -411,9 +515,15 @@ func TestCalculateFeeBatch(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
+			// Clone the inner transaction maps so parallel subtests that share
+			// fixture slices do not race when batchFees writes innerTx["Fee"].
+			rawTxs := CloneTransaction(map[string]any{"RawTransactions": test.rawTransactions})["RawTransactions"].([]map[string]any)
 			tx := transaction.FlatTransaction{
 				"TransactionType": transaction.BatchTx,
-				"RawTransactions": test.rawTransactions,
+				"RawTransactions": rawTxs,
+			}
+			if test.batchSigners != nil {
+				tx["BatchSigners"] = test.batchSigners
 			}
 			// Only server_info is permitted; any counterparty account_info or ledger_entry query fails the test.
 			request := func(_ context.Context, req Request, result any) error {
@@ -436,7 +546,7 @@ func TestCalculateFeeBatch(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, test.expectedFee, returnedFee)
 
-			for _, rawTx := range test.rawTransactions {
+			for _, rawTx := range rawTxs {
 				innerTx, ok := rawTx["RawTransaction"].(map[string]any)
 				require.True(t, ok)
 				require.Equal(t, "0", innerTx["Fee"])

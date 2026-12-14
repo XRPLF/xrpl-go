@@ -119,7 +119,11 @@ func calculateFeeExact(
 		if batchErr != nil {
 			return currency.Drops{}, batchErr
 		}
-		baseFeeFactor = 2 + nSigners
+		batchSigners := nSigners
+		if batchSigners == 0 {
+			batchSigners = batchSignersCount((*tx)["BatchSigners"])
+		}
+		baseFeeFactor = 2 + batchSigners
 		extraFee = rawTxFees
 	}
 
@@ -226,6 +230,37 @@ func batchFees(
 	}
 
 	return totalFees, nil
+}
+
+// batchSignersCount counts signatures already present in a Batch transaction's
+// BatchSigners array, matching xrpld's Batch::calculateBaseFeeImpl. Unsigned
+// entries such as placeholders before signing are ignored.
+func batchSignersCount(value any) uint64 {
+	entries, ok := signerEntries(value)
+	if !ok {
+		return 0
+	}
+
+	var count uint64
+	for _, entry := range entries {
+		wrapper, ok := entry.(map[string]any)
+		if !ok {
+			continue
+		}
+		signer, ok := wrapper["BatchSigner"].(map[string]any)
+		if !ok {
+			continue
+		}
+		if sig, ok := signer["TxnSignature"].(string); ok && sig != "" {
+			count++
+			continue
+		}
+		if nestedSigners, ok := signerEntries(signer["Signers"]); ok {
+			count += uint64(len(nestedSigners))
+		}
+	}
+
+	return count
 }
 
 // counterPartySignersCount resolves how many signers the LoanSet counterparty

@@ -125,7 +125,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/rpc, xrpl/websocket
 
-- Fixed `Batch` autofill fee calculation for inner `LoanSet` transactions so they no longer fetch counterparty signers or add the standalone counterparty signature surcharge already counted in outer `BatchSigners`.
+- Fixed `Batch` autofill fee calculation to skip counterparty signer lookups on inner `LoanSet` transactions and to count signatures already present in `BatchSigners` when no explicit signer count is passed (such as `Autofill` after `SignMultiBatch`), matching xrpld's `Batch` fee rules without double-counting in `AutofillMultisigned`.
 
 #### xrpl/transaction
 
