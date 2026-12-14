@@ -57,8 +57,7 @@ type TransactionOp struct {
 
 // BatchInnerTransaction is the contract a ready-made inner must meet.
 type BatchInnerTransaction interface {
-	TxType() transaction.TxType
-	Flatten() transaction.FlatTransaction
+	transaction.FlattenableTx
 	Validate() (bool, error)
 }
 
@@ -104,13 +103,13 @@ func BuildBatch(q LedgerQuerier, p BuildBatchParams) (*transaction.Batch, error)
 		return nil, err
 	}
 
-	rawTransactions := make([]types.RawTransaction, 0, len(steps))
+	rawTransactions := make([]transaction.RawTransaction, 0, len(steps))
 	for index, step := range steps {
 		inner, err := step.build(state, nonces[index])
 		if err != nil {
 			return nil, fmt.Errorf("operation %d: %w", index, err)
 		}
-		rawTransactions = append(rawTransactions, types.RawTransaction{RawTransaction: inner})
+		rawTransactions = append(rawTransactions, transaction.RawTransaction{RawTransaction: inner})
 	}
 
 	batch := &transaction.Batch{
