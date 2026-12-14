@@ -63,7 +63,7 @@ type AMM struct {
 	// (Note, even though this is specified as "optional" in the code, every ledger entry should have one unless it's legacy data from very early in the XRP Ledger's history.)
 	Index types.Hash256 `json:"index,omitempty"`
 	// The type of ledger entry. Valid ledger entry types include AccountRoot, Offer, RippleState, and others.
-	LedgerEntryType string `json:",omitempty"`
+	LedgerEntryType EntryType
 	// Set of bit-flags for this ledger entry.
 	Flags uint32
 	// The address of the special account that holds this AMM's assets.
