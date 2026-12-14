@@ -7,15 +7,10 @@ import (
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/xrpl"
-	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 type accountID = [addresscodec.AccountAddressLength]byte
-
-func decodeSignerAddress(address string) (addresscodec.DecodedAddress, error) {
-	return decodeTaglessNonZeroAddress(address, xrpl.ErrInvalidSigner, transaction.ErrSignerAccountZero)
-}
 
 func decodeValidSigner(signer *types.Signer) (addresscodec.DecodedAddress, error) {
 	decoded, err := decodeSignerAddress(signer.SignerData.Account.String())

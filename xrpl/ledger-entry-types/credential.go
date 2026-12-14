@@ -35,7 +35,8 @@ type Credential struct {
 	// The account that this credential is for.
 	Subject types.Address
 	// A hint indicating which page of the subject's owner directory links to this entry, in case the directory consists of multiple pages.
-	SubjectNode string
+	// Omitted until the subject accepts the credential.
+	SubjectNode string `json:",omitempty"`
 	// Arbitrary additional data about the credential, for example a URL where a W3C-formatted Verifiable Credential can be retrieved.
 	URI string `json:",omitempty"`
 	// The account paying this object's owner reserve. Requires the Sponsor amendment.

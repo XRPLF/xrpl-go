@@ -1,10 +1,6 @@
 package ledger
 
-import (
-	"encoding/json"
-
-	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
-)
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
 // NFTokenOffer entry represents an offer to buy, sell or transfer an NFT.
 // (Added by the NonFungibleTokensV1_1 amendment.)
@@ -66,23 +62,4 @@ type NFTokenOffer struct {
 // EntryType returns the type of the ledger entry.
 func (*NFTokenOffer) EntryType() EntryType {
 	return NFTokenOfferEntry
-}
-
-// UnmarshalJSON implements custom JSON unmarshalling for NFTokenOffer.
-func (n *NFTokenOffer) UnmarshalJSON(data []byte) error {
-	type nftokenOfferFields NFTokenOffer
-	var decoded struct {
-		nftokenOfferFields
-		Amount json.RawMessage
-	}
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		return err
-	}
-	amount, err := types.UnmarshalCurrencyAmount(decoded.Amount)
-	if err != nil {
-		return err
-	}
-	decoded.nftokenOfferFields.Amount = amount
-	*n = NFTokenOffer(decoded.nftokenOfferFields)
-	return nil
 }

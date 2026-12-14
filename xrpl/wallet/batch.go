@@ -353,7 +353,7 @@ func CombineBatchSigners(transactions []transaction.Batch) (string, error) {
 }
 
 func batchOuterAccount(address string) (addresscodec.DecodedAddress, error) {
-	decoded, err := decodeTaglessNonZeroAddress(address, nil, transaction.ErrAccountZero)
+	decoded, err := decodeUntaggedAccount(address, nil, transaction.ErrAccountZero)
 	if err != nil {
 		return addresscodec.DecodedAddress{}, fmt.Errorf("outer account: %w", err)
 	}

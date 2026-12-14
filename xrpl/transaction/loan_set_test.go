@@ -22,7 +22,7 @@ const (
 
 // countersignedLoanSet returns an otherwise valid LoanSet with the given flags and CounterpartySignature.
 func countersignedLoanSet(flags uint32, signature *CounterpartySignature) *LoanSet {
-	return &LoanSet{
+	tx := &LoanSet{
 		BaseTx: BaseTx{
 			Account:         loanSetTestAccount,
 			TransactionType: LoanSetTx,
@@ -32,6 +32,10 @@ func countersignedLoanSet(flags uint32, signature *CounterpartySignature) *LoanS
 		PrincipalRequested:    loanSetTestPrincipal,
 		CounterpartySignature: signature,
 	}
+	if types.IsFlagEnabled(flags, types.TfInnerBatchTxn) {
+		tx.Counterparty = new(types.Address("rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds"))
+	}
+	return tx
 }
 
 func TestLoanSet_TxType(t *testing.T) {
@@ -120,6 +124,44 @@ func TestLoanSet_Flatten(t *testing.T) {
 				"LoanBrokerID":          "",
 				"PrincipalRequested":    "",
 				"CounterpartySignature": map[string]any{},
+			},
+		},
+		{
+			name: "pass - explicit zero PaymentInterval and GracePeriod",
+			tx: &LoanSet{
+				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				PrincipalRequested: types.XRPLNumber("100000"),
+				PaymentInterval:    new(types.PaymentInterval(0)),
+				GracePeriod:        new(types.GracePeriod(0)),
+			},
+			expected: FlatTransaction{
+				"TransactionType":    LoanSetTx.String(),
+				"LoanBrokerID":       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				"PrincipalRequested": "100000",
+				"PaymentInterval":    uint32(0),
+				"GracePeriod":        uint32(0),
+			},
+		},
+		{
+			name: "pass - explicit zero rates and overpayment fee",
+			tx: &LoanSet{
+				LoanBrokerID:            "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				PrincipalRequested:      types.XRPLNumber("100000"),
+				OverpaymentFee:          new(uint32(0)),
+				InterestRate:            new(types.InterestRate(0)),
+				LateInterestRate:        new(types.InterestRate(0)),
+				CloseInterestRate:       new(types.InterestRate(0)),
+				OverpaymentInterestRate: new(types.InterestRate(0)),
+			},
+			expected: FlatTransaction{
+				"TransactionType":         LoanSetTx.String(),
+				"LoanBrokerID":            "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				"PrincipalRequested":      "100000",
+				"OverpaymentFee":          uint32(0),
+				"InterestRate":            uint32(0),
+				"LateInterestRate":        uint32(0),
+				"CloseInterestRate":       uint32(0),
+				"OverpaymentInterestRate": uint32(0),
 			},
 		},
 	}
@@ -357,6 +399,74 @@ func TestLoanSet_Validate(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 			}
+		})
+	}
+}
+
+func TestLoanSet_ValidatePaymentSchedule(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name            string
+		paymentInterval *types.PaymentInterval
+		gracePeriod     *types.GracePeriod
+		wantErr         error
+	}{
+		{name: "both omitted"},
+		{name: "PaymentInterval zero", paymentInterval: new(types.PaymentInterval(0)), wantErr: ErrLoanSetPaymentIntervalInvalid},
+		{name: "PaymentInterval 59", paymentInterval: new(types.PaymentInterval(59)), wantErr: ErrLoanSetPaymentIntervalInvalid},
+		{name: "PaymentInterval 60", paymentInterval: new(types.PaymentInterval(60))},
+		{name: "PaymentInterval zero with valid GracePeriod", paymentInterval: new(types.PaymentInterval(0)), gracePeriod: new(types.GracePeriod(60)), wantErr: ErrLoanSetPaymentIntervalInvalid},
+		{name: "GracePeriod zero without PaymentInterval", gracePeriod: new(types.GracePeriod(0)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod 59 without PaymentInterval", gracePeriod: new(types.GracePeriod(59)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod 60 without PaymentInterval", gracePeriod: new(types.GracePeriod(60))},
+		{name: "GracePeriod 61 without PaymentInterval", gracePeriod: new(types.GracePeriod(61)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod zero with PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(0)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod 59 with PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(59)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod 60 with PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(60))},
+		{name: "GracePeriod equal to 61s PaymentInterval", paymentInterval: new(types.PaymentInterval(61)), gracePeriod: new(types.GracePeriod(61))},
+		{name: "GracePeriod equal to PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(120))},
+		{name: "GracePeriod above PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(121)), wantErr: ErrLoanSetGracePeriodInvalid},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			tx := validLoanSet()
+			tx.PaymentInterval = tt.paymentInterval
+			tx.GracePeriod = tt.gracePeriod
+			ok, err := tx.Validate()
+			require.Equal(t, tt.wantErr == nil, ok)
+			require.ErrorIs(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestLoanSet_ValidateInnerBatchCounterparty(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		flags        uint32
+		counterparty *types.Address
+		wantErr      error
+	}{
+		{name: "inner Batch without Counterparty", flags: types.TfInnerBatchTxn, wantErr: ErrLoanSetInnerBatchCounterpartyRequired},
+		{name: "inner Batch with combined flags and no Counterparty", flags: types.TfInnerBatchTxn | TfLoanOverpayment, wantErr: ErrLoanSetInnerBatchCounterpartyRequired},
+		{name: "inner Batch with empty Counterparty", flags: types.TfInnerBatchTxn, counterparty: new(types.Address("")), wantErr: ErrLoanSetCounterpartyInvalid},
+		{name: "inner Batch with invalid Counterparty", flags: types.TfInnerBatchTxn, counterparty: new(types.Address("invalid")), wantErr: ErrLoanSetCounterpartyInvalid},
+		{name: "inner Batch with valid Counterparty", flags: types.TfInnerBatchTxn | TfLoanOverpayment, counterparty: new(types.Address("rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds"))},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			tx := validLoanSet()
+			tx.Flags = tt.flags
+			tx.Counterparty = tt.counterparty
+			ok, err := tx.Validate()
+			require.Equal(t, tt.wantErr == nil, ok)
+			require.ErrorIs(t, err, tt.wantErr)
 		})
 	}
 }
