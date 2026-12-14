@@ -44,9 +44,10 @@ func TestNFTokenOffer(t *testing.T) {
 func TestNFTokenOfferUnmarshalErrors(t *testing.T) {
 	tests := []struct {
 		name, fixture string
+		wantPrefix    string
 	}{
-		{"invalid Amount", `{"Flags":99,"Amount":"bad"}`},
-		{"ordinary field error after valid Owner", `{"Owner":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","Flags":"bad","Amount":"20"}`},
+		{"invalid Amount", `{"Flags":99,"Amount":"bad"}`, "NFTokenOffer.Amount: "},
+		{"ordinary field error after valid Owner", `{"Owner":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","Flags":"bad","Amount":"20"}`, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -57,12 +58,39 @@ func TestNFTokenOfferUnmarshalErrors(t *testing.T) {
 			}
 			before, err := json.Marshal(offer)
 			require.NoError(t, err)
-			require.Error(t, json.Unmarshal([]byte(tt.fixture), &offer))
+			err = json.Unmarshal([]byte(tt.fixture), &offer)
+			require.Error(t, err)
+			if tt.wantPrefix != "" {
+				require.ErrorContains(t, err, tt.wantPrefix)
+			}
 			after, err := json.Marshal(offer)
 			require.NoError(t, err)
 			require.Equal(t, string(before), string(after))
 		})
 	}
+}
+
+func TestNFTokenOfferUnmarshalNull(t *testing.T) {
+	t.Run("top-level null leaves receiver unchanged", func(t *testing.T) {
+		offer := NFTokenOffer{
+			Owner:  "rhRxL3MNvuKEjWjL7TBbZSDacb8PmzAd7m",
+			Flags:  1,
+			Amount: types.XRPCurrencyAmount(10),
+		}
+		want := offer
+		require.NoError(t, offer.UnmarshalJSON([]byte(" null ")))
+		require.Equal(t, want, offer)
+	})
+
+	t.Run("field null clears Amount", func(t *testing.T) {
+		offer := NFTokenOffer{
+			Owner:  "rhRxL3MNvuKEjWjL7TBbZSDacb8PmzAd7m",
+			Amount: types.XRPCurrencyAmount(10),
+		}
+		require.NoError(t, json.Unmarshal([]byte(`{"Owner":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","Amount":null}`), &offer))
+		require.Equal(t, types.Address("rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"), offer.Owner)
+		require.Nil(t, offer.Amount)
+	})
 }
 
 func TestNFTokenOffer_EntryType(t *testing.T) {

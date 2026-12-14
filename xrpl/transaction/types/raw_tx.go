@@ -9,8 +9,9 @@ import (
 // RawTransaction represents the wrapper structure for a transaction within a Batch.
 //
 // The inner transaction Fee can be absent or the string "0". SigningPubKey
-// must be present and must be an empty string. LastLedgerSequence, Signers, and
-// TxnSignature are forbidden on inner transactions.
+// must be present and must be an empty string. Signers and TxnSignature are
+// forbidden on inner transactions. LastLedgerSequence is optional and, when
+// present, must be a valid uint32.
 type RawTransaction struct {
 	RawTransaction map[string]any `json:"RawTransaction"`
 }
@@ -39,7 +40,7 @@ func validateRawTransaction(rawTx map[string]any) (bool, error) {
 	}
 
 	// Check for the TfInnerBatchTxn flag in the inner transactions
-	if flags, ok := rawTx["Flags"].(uint32); !ok || !flag.Contains(flags, TfInnerBatchTxn) {
+	if flags, ok := typecheck.ToUint32(rawTx["Flags"]); !ok || !flag.Contains(flags, TfInnerBatchTxn) {
 		return false, ErrBatchMissingInnerFlag
 	}
 
@@ -56,10 +57,14 @@ func validateRawTransaction(rawTx map[string]any) (bool, error) {
 		return false, ErrBatchInnerTransactionInvalid
 	}
 
-	// Check for disallowed fields in inner transactions
-	if _, exists := rawTx["LastLedgerSequence"]; exists {
-		return false, ErrBatchInnerTransactionInvalid
+	// LastLedgerSequence is optional on inner transactions, matching xrpld.
+	if lastLedgerSequence, exists := rawTx["LastLedgerSequence"]; exists {
+		if _, ok := typecheck.ToUint32(lastLedgerSequence); !ok {
+			return false, ErrBatchInnerTransactionInvalid
+		}
 	}
+
+	// Check for disallowed fields in inner transactions
 	if _, exists := rawTx["Signers"]; exists {
 		return false, ErrBatchInnerTransactionInvalid
 	}

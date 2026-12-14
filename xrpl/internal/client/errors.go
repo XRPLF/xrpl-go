@@ -83,8 +83,6 @@ var (
 	ErrTxnSignatureFieldMustBeEmpty = errors.New("field TxnSignature must be empty")
 	// ErrSignersFieldMustBeEmpty indicates that an inner Batch contains a forbidden Signers field.
 	ErrSignersFieldMustBeEmpty = errors.New("field Signers must be empty")
-	// ErrLastLedgerSequenceFieldMustBeAbsent indicates that an inner Batch contains a forbidden LastLedgerSequence field.
-	ErrLastLedgerSequenceFieldMustBeAbsent = errors.New("field LastLedgerSequence must be absent")
 	// ErrAccountFieldIsNotAString indicates that an inner Batch Account field is not a string.
 	ErrAccountFieldIsNotAString = errors.New("field Account must be a string")
 

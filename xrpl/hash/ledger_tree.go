@@ -138,7 +138,7 @@ func TxTree(transactions []map[string]any) (string, error) {
 		}
 
 		encodedBody := maps.Clone(txBody)
-		if err := clientinternal.NormalizeDeliverMax(encodedBody); err != nil {
+		if err := clientinternal.NormalizePaymentDeliverMax(encodedBody); err != nil {
 			return "", fmt.Errorf("failed to normalize transaction: %w", err)
 		}
 

@@ -16,10 +16,31 @@ var (
 	definitions *Definitions
 )
 
+// FieldOptionality represents xrpld's SOEStyle values for format fields.
+type FieldOptionality int32
+
+const (
+	// SOEInvalid indicates an invalid format field entry.
+	SOEInvalid FieldOptionality = -1
+	// SOERequired indicates a field that is always present on the object.
+	SOERequired FieldOptionality = 0
+	// SOEOptional indicates a field that may be omitted.
+	SOEOptional FieldOptionality = 1
+	// SOEDefault indicates a field that is omitted when it equals its default value.
+	SOEDefault FieldOptionality = 2
+)
+
+// FormatField describes a field entry in a ledger entry or transaction format.
+type FormatField struct {
+	Name        string           `json:"name"`
+	Optionality FieldOptionality `json:"optionality"`
+}
+
 // Definitions holds the binary serialization definitions for the XRP Ledger, loaded from the RFC JSON document.
 type Definitions struct {
 	Types                  map[string]int32
 	LedgerEntryTypes       map[string]int32
+	LedgerEntryFormats     map[string][]FormatField
 	Fields                 fieldInstanceMap
 	TransactionFlags       map[string]map[string]uint32
 	TransactionResults     map[string]int32
@@ -37,6 +58,7 @@ func Get() *Definitions {
 type definitionsDoc struct {
 	Types              map[string]int32             `json:"TYPES"`
 	LedgerEntryTypes   map[string]int32             `json:"LEDGER_ENTRY_TYPES"`
+	LedgerEntryFormats map[string][]FormatField     `json:"LEDGER_ENTRY_FORMATS"`
 	Fields             fieldInstanceMap             `json:"FIELDS"`
 	TransactionFlags   map[string]map[string]uint32 `json:"TRANSACTION_FLAGS"`
 	TransactionResults map[string]int32             `json:"TRANSACTION_RESULTS"`
@@ -61,6 +83,7 @@ func loadDefinitions() {
 		Types:              data.Types,
 		Fields:             data.Fields,
 		LedgerEntryTypes:   data.LedgerEntryTypes,
+		LedgerEntryFormats: data.LedgerEntryFormats,
 		TransactionFlags:   data.TransactionFlags,
 		TransactionResults: data.TransactionResults,
 		TransactionTypes:   data.TransactionTypes,

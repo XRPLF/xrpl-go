@@ -14,7 +14,6 @@ import (
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
 	bigdecimal "github.com/XRPLF/xrpl-go/pkg/big-decimal"
-	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 )
 
 const (
@@ -71,8 +70,6 @@ var (
 	errInvalidMPTLength     = fmt.Errorf("MPT slice must be exactly %d bytes", MPTAmountByteLength)
 	errInsufficientMPTBytes = fmt.Errorf("not enough bytes for MPT issuance ID, need %d bytes", MPTIssuanceIDByteLength)
 	errInvalidIssuanceIDLen = fmt.Errorf("mpt_issuance_id must be exactly %d bytes", MPTIssuanceIDByteLength)
-
-	zeroByteArray = make([]byte, 20)
 
 	errAmountMissingValue            = errors.New("amount missing value field")
 	errInvalidAmountValue            = errors.New("invalid amount value")
@@ -246,13 +243,9 @@ func deserializeToken(data []byte) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	curr, err := deserializeCurrencyCode(data[8:28])
-	if err != nil {
-		return nil, err
-	}
 	return map[string]any{
 		"value":    value,
-		"currency": curr,
+		"currency": decodeCurrencyCode(data[8:28]),
 		"issuer":   issuer,
 	}, nil
 }
@@ -287,22 +280,6 @@ func deserializeValue(data []byte) (string, error) {
 		return "", err
 	}
 	return val, nil
-}
-
-func deserializeCurrencyCode(data []byte) (string, error) {
-	// Check for special xrp case
-	if bytes.Equal(data, zeroByteArray) {
-		return "XRP", nil
-	}
-
-	if bytes.Equal(data[0:12], make([]byte, 12)) && bytes.Equal(data[12:15], []byte{0x58, 0x52, 0x50}) && bytes.Equal(data[15:20], make([]byte, 5)) { // XRP in bytes
-		return "", errInvalidCurrencyCode
-	}
-	iso := strings.ToUpper(string(data[12:15]))
-	if !isValidStandardCurrencyCode([]byte(iso)) {
-		return hexutil.EncodeToUpperHex(data), nil
-	}
-	return iso, nil
 }
 
 func deserializeIssuer(data []byte) (string, error) {
@@ -512,7 +489,9 @@ func SerializeIssuedCurrencyValue(value string) ([]byte, error) {
 // EncodeIssuedCurrencyCode serializes an issued currency code to its 20-byte XRPL representation.
 // The currency code can be 3 allowed standard ASCII characters or 40 hex characters (optionally prefixed with "0x").
 func EncodeIssuedCurrencyCode(currency string) ([]byte, error) {
-	currency = strings.TrimPrefix(currency, "0x")                                    // remove the 0x prefix if it exists
+	if len(currency) == 42 {
+		currency = strings.TrimPrefix(currency, "0x")
+	}
 	if currency == "XRP" || currency == "0000000000000000000000005852500000000000" { // if the currency code is uppercase XRP, return an error
 		return nil, &InvalidCodeError{Disallowed: "XRP uppercase"}
 	}
@@ -533,8 +512,8 @@ func serializeIssuedCurrencyCodeHex(currency string) ([]byte, error) {
 		return nil, err
 	}
 
-	if isISOCurrencyCodeLayout(decodedHex) {
-		if bytes.Equal(decodedHex[12:15], []byte{0x00, 0x00, 0x00}) {
+	if isStandardCurrencySlot(decodedHex) {
+		if bytes.Equal(decodedHex[12:15], XRPBytes[12:15]) {
 			return decodedHex, nil
 		}
 
@@ -543,23 +522,6 @@ func serializeIssuedCurrencyCodeHex(currency string) ([]byte, error) {
 		}
 	}
 	return decodedHex, nil
-}
-
-func isISOCurrencyCodeLayout(currencyBytes []byte) bool {
-	if len(currencyBytes) != 20 {
-		return false
-	}
-	for i := range 12 {
-		if currencyBytes[i] != 0x00 {
-			return false
-		}
-	}
-	for i := 15; i < 20; i++ {
-		if currencyBytes[i] != 0x00 {
-			return false
-		}
-	}
-	return true
 }
 
 func serializeIssuedCurrencyCodeChars(currency string) ([]byte, error) {

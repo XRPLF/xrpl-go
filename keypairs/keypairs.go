@@ -1,6 +1,7 @@
 package keypairs
 
 import (
+	"encoding/hex"
 	"errors"
 	"fmt"
 
@@ -131,11 +132,29 @@ func Sign(msg, privKey string) (string, error) {
 // Validate validates a signature of a message with a given public key.
 // The public key needs to satisfy a crypto algorithm implementation. Otherwise, it returns an error.
 // Currently, only ED25519 and SECP256K1 are supported.
-// If the message is empty, it returns an error.
+// Weak Ed25519 public keys (small-order points and non-canonical y-coordinates) return ErrInvalidPublicKeyFormat.
 func Validate(msg, pubKey, sig string) (bool, error) {
-	alg, _, err := getCryptoImplementationFromKey(pubKey, publicKeyType)
+	alg, decoded, err := getCryptoImplementationFromKey(pubKey, publicKeyType)
 	if err != nil {
 		return false, err
 	}
+	if xrplcrypto.IsWeakEd25519PublicKey(decoded) {
+		return false, ErrInvalidPublicKeyFormat
+	}
 	return alg.Validate(msg, pubKey, sig), nil
+}
+
+// IsValidPublicKey reports whether key is a hex-encoded 33-byte Ed25519 (0xED)
+// or compressed secp256k1 (0x02 or 0x03) public key. It checks key format only
+// and does not verify that a secp256k1 key lies on the curve.
+func IsValidPublicKey(key string) bool {
+	if len(key) != publicKeyHexLength {
+		return false
+	}
+	var buf [publicKeyByteLength]byte
+	if _, err := hex.Decode(buf[:], []byte(key)); err != nil {
+		return false
+	}
+	_, ok := acceptedKeyFormats[keyFormat{keyType: publicKeyType, prefix: int(buf[0]), length: len(buf)}]
+	return ok
 }

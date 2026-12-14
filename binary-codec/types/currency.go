@@ -5,9 +5,10 @@ import (
 	"bytes"
 	"encoding/hex"
 	"errors"
-	"strings"
+	"regexp"
 
 	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 )
 
 var (
@@ -17,6 +18,8 @@ var (
 	ErrMissingCurrencyLengthOption = errors.New("missing length option for Currency.ToJSON")
 	// ErrInvalidCurrency is returned when the currency field is missing or invalid.
 	ErrInvalidCurrency = errors.New("invalid currency")
+
+	iouCodeRegex = regexp.MustCompile("^" + IOUCodeRegex + "$")
 )
 
 // Currency handles encoding and decoding of currency values in the binary codec.
@@ -37,30 +40,30 @@ func (c *Currency) ToJSON(p interfaces.BinaryParser, _ DecodeContext) (any, erro
 		return nil, err
 	}
 
-	if bytes.Equal(currencyBytes, XRPBytes) {
-		return "XRP", nil
+	return decodeCurrencyCode(currencyBytes), nil
+}
+
+func isStandardCurrencySlot(data []byte) bool {
+	return len(data) == len(XRPBytes) &&
+		bytes.Equal(data[0:12], XRPBytes[0:12]) &&
+		bytes.Equal(data[15:20], XRPBytes[15:20])
+}
+
+// decodeCurrencyCode decodes a 20-byte XRPL currency code into "XRP",
+// a 3-character standard code (preserving case), or a 40-character uppercase hex string.
+func decodeCurrencyCode(data []byte) string {
+	if bytes.Equal(data, XRPBytes) {
+		return "XRP"
 	}
 
-	// Check if bytes has exactly 3 non-zero bytes at positions 12-14
-	nonZeroCount := 0
-	var currencyStr strings.Builder
-	for i := range currencyBytes {
-		if currencyBytes[i] != 0 {
-			if i >= 12 && i <= 14 {
-				nonZeroCount++
-				currencyStr.WriteString(string(currencyBytes[i]))
-			} else {
-				nonZeroCount = 0
-				break
-			}
+	if isStandardCurrencySlot(data) {
+		iso := string(data[12:15])
+		if iso != "XRP" && iouCodeRegex.Match(data[12:15]) {
+			return iso
 		}
 	}
 
-	if nonZeroCount == 3 {
-		return currencyStr.String(), nil
-	}
-
-	return hex.EncodeToString(currencyBytes), nil
+	return hexutil.EncodeToUpperHex(data)
 }
 
 func (c *Currency) fromString(str string) ([]byte, error) {

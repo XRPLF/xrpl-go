@@ -202,8 +202,10 @@ func forEachNFTokenID(raw any, visit func(string)) {
 	case []any:
 		for _, item := range items {
 			switch v := item.(type) {
-			case types.NFToken:
+			case ledger.NFToken:
 				visitValidNFTokenID(string(v.NFTokenID), visit)
+			case ledger.NFTokenWrapper:
+				visitValidNFTokenID(string(v.NFToken.NFTokenID), visit)
 			default:
 				if wrapper, ok := asObjectMap(v); ok {
 					visitNFTokenWrapper(wrapper, visit)
@@ -218,9 +220,13 @@ func forEachNFTokenID(raw any, visit func(string)) {
 		for _, wrapper := range items {
 			visitNFTokenWrapper(wrapper, visit)
 		}
-	case []types.NFToken:
+	case []ledger.NFToken:
 		for _, token := range items {
 			visitValidNFTokenID(string(token.NFTokenID), visit)
+		}
+	case []ledger.NFTokenWrapper:
+		for _, wrapper := range items {
+			visitValidNFTokenID(string(wrapper.NFToken.NFTokenID), visit)
 		}
 	}
 }

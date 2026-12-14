@@ -262,15 +262,33 @@ func TestGetNFTokenID(t *testing.T) {
 			want: mintedID1,
 		},
 		{
-			name: "pass - typed []types.NFToken slice",
+			name: "pass - typed []ledger.NFToken slice",
 			meta: &TxObjMeta{
 				AffectedNodes: []AffectedNode{
 					{
 						CreatedNode: &CreatedNode{
 							LedgerEntryType: ledger.NFTokenPageEntry,
 							NewFields: ledger.FlatLedgerObject{
-								"NFTokens": []types.NFToken{
+								"NFTokens": []ledger.NFToken{
 									{NFTokenID: types.NFTokenID(mintedID1)},
+								},
+							},
+						},
+					},
+				},
+			},
+			want: mintedID1,
+		},
+		{
+			name: "pass - typed []ledger.NFTokenWrapper slice",
+			meta: &TxObjMeta{
+				AffectedNodes: []AffectedNode{
+					{
+						CreatedNode: &CreatedNode{
+							LedgerEntryType: ledger.NFTokenPageEntry,
+							NewFields: ledger.FlatLedgerObject{
+								"NFTokens": []ledger.NFTokenWrapper{
+									{NFToken: ledger.NFToken{NFTokenID: types.NFTokenID(mintedID1)}},
 								},
 							},
 						},

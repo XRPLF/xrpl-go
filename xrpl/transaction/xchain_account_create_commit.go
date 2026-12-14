@@ -86,7 +86,7 @@ func (x *XChainAccountCreateCommit) Validate() (bool, error) {
 	}
 
 	if !addresscodec.IsValidAddress(x.Destination.String()) {
-		return false, ErrInvalidAccount
+		return false, ErrInvalidDestination
 	}
 
 	if ok, err := IsAmount(x.SignatureReward, "SignatureReward", false); !ok {
