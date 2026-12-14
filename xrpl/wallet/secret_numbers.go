@@ -42,25 +42,21 @@ type SecretNumbersOptions struct {
 // default to match Xaman (Xumm) and xrpl.js walletFromSecretNumbers. Note that
 // xrpl-py, @xrplf/secret-numbers, and FromEntropy default to crypto.ED25519();
 // pass opts.Algorithm = crypto.ED25519() when recovering an Ed25519 wallet.
-// The resulting Wallet.Seed is encoded with the selected algorithm so
-// FromSeed(w.Seed, "") derives the same keypair.
+// Unlike xrpl.js (which keeps the sEd... seed string even when deriving
+// secp256k1 keys), the resulting Wallet.Seed is re-encoded with the selected
+// algorithm so FromSeed(w.Seed, "") derives the same keypair.
 func FromSecretNumbers(secretNumbers string, opts *SecretNumbersOptions) (Wallet, error) {
 	digits, err := extractSecretNumberDigits(secretNumbers)
 	if err != nil {
 		return Wallet{}, err
 	}
 
-	var entropy [addresscodec.FamilySeedLength]byte
-	for i := range uint32(secretNumberBlocks) {
-		start := i * secretNumberBlockDigits
-		val, err := decodeSecretNumberBlock(i, digits[start:start+secretNumberBlockDigits])
-		if err != nil {
-			return Wallet{}, err
-		}
-		binary.BigEndian.PutUint16(entropy[i*2:(i+1)*2], val)
+	s := string(digits[:])
+	blocks := [secretNumberBlocks]string{
+		s[0:6], s[6:12], s[12:18], s[18:24],
+		s[24:30], s[30:36], s[36:42], s[42:48],
 	}
-
-	return walletFromSecretNumberEntropy(entropy[:], opts)
+	return FromSecretNumberBlocks(blocks[:], opts)
 }
 
 // FromSecretNumberBlocks derives a Wallet from eight 6-digit XLS-12 secret-number blocks.
@@ -68,9 +64,10 @@ func FromSecretNumbers(secretNumbers string, opts *SecretNumbersOptions) (Wallet
 // Each element must contain exactly 6 ASCII digits whose 5-digit payload fits
 // in a uint16 (<= 65535) and satisfies the XLS-12 block checksum.
 //
-// Algorithm defaulting follows the same rule as FromSecretNumbers: nil defaults
-// to crypto.SECP256K1() (matching Xaman and xrpl.js walletFromSecretNumbers),
-// while xrpl-py, @xrplf/secret-numbers, and FromEntropy default to crypto.ED25519().
+// Algorithm defaulting and Wallet.Seed re-encoding follow the same rules as
+// FromSecretNumbers: nil defaults to crypto.SECP256K1() (matching Xaman and
+// xrpl.js walletFromSecretNumbers), while xrpl-py, @xrplf/secret-numbers, and
+// FromEntropy default to crypto.ED25519().
 func FromSecretNumberBlocks(blocks []string, opts *SecretNumbersOptions) (Wallet, error) {
 	if len(blocks) != secretNumberBlocks {
 		return Wallet{}, fmt.Errorf("%w: expected %d blocks of %d digits, got %d blocks", ErrInvalidSecretNumbers, secretNumberBlocks, secretNumberBlockDigits, len(blocks))
@@ -78,7 +75,7 @@ func FromSecretNumberBlocks(blocks []string, opts *SecretNumbersOptions) (Wallet
 
 	var entropy [addresscodec.FamilySeedLength]byte
 	for i := range uint32(secretNumberBlocks) {
-		val, err := decodeSecretNumberBlock(i, []byte(blocks[i]))
+		val, err := decodeSecretNumberBlock(i, blocks[i])
 		if err != nil {
 			return Wallet{}, err
 		}
@@ -108,7 +105,7 @@ func extractSecretNumberDigits(secret string) ([secretNumberTotalDigits]byte, er
 	return digits, nil
 }
 
-func decodeSecretNumberBlock(index uint32, block []byte) (uint16, error) {
+func decodeSecretNumberBlock(index uint32, block string) (uint16, error) {
 	if len(block) != secretNumberBlockDigits {
 		return 0, fmt.Errorf("%w: block %d must have %d digits, got %d", ErrInvalidSecretNumbers, index, secretNumberBlockDigits, len(block))
 	}

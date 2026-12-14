@@ -53,12 +53,17 @@ func FromSeed(seed string, masterAddress string) (Wallet, error) {
 		return Wallet{}, err
 	}
 
-	classicAddr, err := decodeMasterAddress(masterAddress)
+	classicAddr, err := resolveClassicAddress(pubKey, masterAddress)
 	if err != nil {
 		return Wallet{}, err
 	}
 
-	return newWalletFromKeys(pubKey, privKey, seed, classicAddr)
+	return Wallet{
+		PublicKey:      pubKey,
+		PrivateKey:     privKey,
+		Seed:           seed,
+		ClassicAddress: classicAddr,
+	}, nil
 }
 
 // FromSecret derives a Wallet from a secret (AKA a seed).
@@ -66,7 +71,8 @@ func FromSecret(seed string) (Wallet, error) {
 	return FromSeed(seed, "")
 }
 
-// FromEntropy derives a Wallet from 16 bytes of entropy.
+// FromEntropy derives a Wallet from exactly 16 bytes of entropy, returning
+// keypairs.ErrInvalidEntropyLength for any other length.
 // When opts is nil or opts.Algorithm is nil, crypto.ED25519() is used (matching xrpl.js).
 // When opts.MasterAddress is non-empty, it overrides the derived classic address for regular-key wallets.
 func FromEntropy(entropy []byte, opts *EntropyOptions) (Wallet, error) {
@@ -122,6 +128,9 @@ func decodeUntaggedAccount(address string, invalidErr, zeroErr error) (addressco
 	}
 
 	if decoded.HasTag {
+		if invalidErr != nil {
+			return addresscodec.DecodedAddress{}, fmt.Errorf("%w: %w", invalidErr, ErrAddressHasTag)
+		}
 		return addresscodec.DecodedAddress{}, ErrAddressHasTag
 	}
 
@@ -136,30 +145,18 @@ func decodeSignerAddress(address string) (addresscodec.DecodedAddress, error) {
 	return decodeUntaggedAccount(address, xrpl.ErrInvalidSigner, transaction.ErrSignerAccountZero)
 }
 
-func decodeMasterAddress(masterAddress string) (types.Address, error) {
-	if masterAddress == "" {
-		return "", nil
+func resolveClassicAddress(pubKey, masterAddress string) (types.Address, error) {
+	if masterAddress != "" {
+		decoded, err := decodeUntaggedAccount(masterAddress, ErrInvalidMasterAddress, ErrMasterAddressZero)
+		if err != nil {
+			return "", err
+		}
+		return types.Address(decoded.Classic), nil
 	}
-	decoded, err := decodeUntaggedAccount(masterAddress, ErrInvalidMasterAddress, ErrMasterAddressZero)
+
+	addr, err := keypairs.DeriveClassicAddress(pubKey)
 	if err != nil {
 		return "", err
 	}
-	return types.Address(decoded.Classic), nil
-}
-
-func newWalletFromKeys(pubKey, privKey, seed string, classicAddr types.Address) (Wallet, error) {
-	if classicAddr == "" {
-		addr, err := keypairs.DeriveClassicAddress(pubKey)
-		if err != nil {
-			return Wallet{}, err
-		}
-		classicAddr = types.Address(addr)
-	}
-
-	return Wallet{
-		PublicKey:      pubKey,
-		PrivateKey:     privKey,
-		Seed:           seed,
-		ClassicAddress: classicAddr,
-	}, nil
+	return types.Address(addr), nil
 }

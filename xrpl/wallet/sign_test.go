@@ -8,11 +8,13 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestSign(t *testing.T) {
+	t.Parallel()
 	testCases := []struct {
 		name           string
 		wallet         *Wallet
@@ -64,6 +66,8 @@ func TestSign(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			original := maps.Clone(tc.tx)
 
 			txBlob, hash, err := tc.wallet.Sign(tc.tx)
@@ -78,6 +82,8 @@ func TestSign(t *testing.T) {
 }
 
 func TestSignRejectsNilTransaction(t *testing.T) {
+	t.Parallel()
+
 	wallet := &Wallet{}
 
 	blob, hash, err := wallet.Sign(nil)
@@ -88,6 +94,8 @@ func TestSignRejectsNilTransaction(t *testing.T) {
 }
 
 func TestMultisignDoesNotMutateInput(t *testing.T) {
+	t.Parallel()
+
 	wallet := &Wallet{
 		PublicKey:      "EDE5638D8055CCD45EBF7F5FFD59FC1703D6BC00800BBA19F158119DAA1A52A8D5",
 		PrivateKey:     "ED0A961B472E78B89F1AE6A7CC4FB55FD083B36661D3D124E1BA29998346AE1AA1",
@@ -119,6 +127,8 @@ func TestMultisignDoesNotMutateInput(t *testing.T) {
 }
 
 func TestMultisignRejectsNilTransaction(t *testing.T) {
+	t.Parallel()
+
 	wallet := &Wallet{}
 
 	blob, hash, err := wallet.Multisign(nil)
@@ -129,6 +139,8 @@ func TestMultisignRejectsNilTransaction(t *testing.T) {
 }
 
 func TestMultisignAsRejectsNilTransaction(t *testing.T) {
+	t.Parallel()
+
 	wallet := &Wallet{}
 
 	blob, hash, err := wallet.MultisignAs(nil, "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59")
@@ -143,6 +155,8 @@ func TestMultisignAsRejectsNilTransaction(t *testing.T) {
 // Multisign, or MultisignAs the input map's nested values still reference the
 // same underlying arrays as before the call.
 func TestSignAndMultisignPreserveNestedSliceIdentity(t *testing.T) {
+	t.Parallel()
+
 	w := &Wallet{
 		PublicKey:      "EDE5638D8055CCD45EBF7F5FFD59FC1703D6BC00800BBA19F158119DAA1A52A8D5",
 		PrivateKey:     "ED0A961B472E78B89F1AE6A7CC4FB55FD083B36661D3D124E1BA29998346AE1AA1",
@@ -181,6 +195,8 @@ func TestSignAndMultisignPreserveNestedSliceIdentity(t *testing.T) {
 		}},
 	} {
 		t.Run(method.name, func(t *testing.T) {
+			t.Parallel()
+
 			tx, memosBefore := buildTx()
 			contentsBefore := []any{maps.Clone(memosBefore[0].(map[string]any))}
 
@@ -196,6 +212,8 @@ func TestSignAndMultisignPreserveNestedSliceIdentity(t *testing.T) {
 }
 
 func TestMultisignAs(t *testing.T) {
+	t.Parallel()
+
 	// Pinned vector from xrpl.js Wallet signAs tests (fixtures/requests/signAs.json).
 	secpWallet, err := FromSeed("ss1x3KLrSvfg7irFc1D929WXZ7z9H", "")
 	require.NoError(t, err)
@@ -227,6 +245,8 @@ func TestMultisignAs(t *testing.T) {
 	signerAccountXAddrNoTag := "X7AcgcsBL6XDcUb289X4mJ8djcdyKaB5hJDWMArnXr61cqZ"
 
 	t.Run("pinned xrpl.js signAs vector with classic and untagged X-address", func(t *testing.T) {
+		t.Parallel()
+
 		for _, tc := range []struct {
 			name          string
 			signerAccount string
@@ -235,6 +255,8 @@ func TestMultisignAs(t *testing.T) {
 			{name: "untagged X-address", signerAccount: secpXAddrNoTag},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				tx := signAsTx()
 				original := clientinternal.CloneTransaction(tx)
 
@@ -249,9 +271,22 @@ func TestMultisignAs(t *testing.T) {
 				assert.Equal(t, blob, combined)
 			})
 		}
+
+		t.Run("Multisign normalizes untagged X-address ClassicAddress", func(t *testing.T) {
+			t.Parallel()
+
+			w := secpWallet
+			w.ClassicAddress = types.Address(secpXAddrNoTag)
+			blob, txHash, err := w.Multisign(signAsTx())
+			require.NoError(t, err)
+			assert.Equal(t, expectedSignAsBlob, blob)
+			assert.Equal(t, expectedSignAsHash, txHash)
+		})
 	})
 
 	t.Run("regular key multisigning on behalf of another account", func(t *testing.T) {
+		t.Parallel()
+
 		for _, tc := range []struct {
 			name            string
 			wallet          Wallet
@@ -278,6 +313,8 @@ func TestMultisignAs(t *testing.T) {
 			},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				tx := signAsTx()
 				blob, txHash, err := tc.wallet.MultisignAs(tx, tc.signerAccount)
 				require.NoError(t, err)
@@ -304,18 +341,33 @@ func TestMultisignAs(t *testing.T) {
 	})
 
 	t.Run("signerAccount error wiring", func(t *testing.T) {
+		t.Parallel()
+
 		for _, tc := range []struct {
 			name          string
 			signerAccount string
-			expectedErr   error
+			expectedErrs  []error
 		}{
-			{name: "empty signerAccount", signerAccount: "", expectedErr: xrpl.ErrInvalidSigner},
-			{name: "tagged X-address", signerAccount: "XV5sbjUmgPpvXv4ixFWZ5ptAYZ6PD2m4Er6SnvjVLpMWPjR", expectedErr: ErrAddressHasTag},
-			{name: "zero account ID", signerAccount: "rrrrrrrrrrrrrrrrrrrrrhoLvTp", expectedErr: transaction.ErrSignerAccountZero},
+			{name: "empty signerAccount", signerAccount: "", expectedErrs: []error{xrpl.ErrInvalidSigner}},
+			{name: "tagged X-address", signerAccount: "XV5sbjUmgPpvXv4ixFWZ5ptAYZ6PD2m4Er6SnvjVLpMWPjR", expectedErrs: []error{xrpl.ErrInvalidSigner, ErrAddressHasTag}},
+			{name: "zero account ID", signerAccount: "rrrrrrrrrrrrrrrrrrrrrhoLvTp", expectedErrs: []error{transaction.ErrSignerAccountZero}},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				blob, txHash, err := secpWallet.MultisignAs(signAsTx(), tc.signerAccount)
-				require.ErrorIs(t, err, tc.expectedErr)
+				for _, expectedErr := range tc.expectedErrs {
+					require.ErrorIs(t, err, expectedErr)
+				}
+				assert.Empty(t, blob)
+				assert.Empty(t, txHash)
+
+				w := secpWallet
+				w.ClassicAddress = types.Address(tc.signerAccount)
+				blob, txHash, err = w.Multisign(signAsTx())
+				for _, expectedErr := range tc.expectedErrs {
+					require.ErrorIs(t, err, expectedErr)
+				}
 				assert.Empty(t, blob)
 				assert.Empty(t, txHash)
 			})

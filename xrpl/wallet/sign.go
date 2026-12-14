@@ -22,7 +22,6 @@ import (
 // Batch transaction, ErrTransactionAlreadySigned when tx already carries a non-empty TxnSignature
 // or non-nil Signers, and ErrAmountAndDeliverMaxMustBeIdentical for Payments with conflicting
 // Amount and DeliverMax values (normalizing DeliverMax to Amount on the copy).
-// TODO: Refactor to accept a `Transaction` object instead of a map.
 func (w *Wallet) Sign(tx transaction.FlatTransaction) (string, string, error) {
 	signTx, err := prepareTransactionForSigning(tx)
 	if err != nil {
@@ -63,17 +62,17 @@ func (w *Wallet) Sign(tx transaction.FlatTransaction) (string, string, error) {
 // Batch transaction, ErrTransactionAlreadySigned when tx already carries a non-empty TxnSignature
 // or non-nil Signers, and ErrAmountAndDeliverMaxMustBeIdentical for Payments with conflicting
 // Amount and DeliverMax values (normalizing DeliverMax to Amount on the copy).
+// It delegates to MultisignAs with w.ClassicAddress, validating and normalizing
+// w.ClassicAddress as the signer account.
 func (w *Wallet) Multisign(tx transaction.FlatTransaction) (string, string, error) {
-	signTx, err := prepareTransactionForSigning(tx)
-	if err != nil {
-		return "", "", err
-	}
-
-	return w.signMultisigned(signTx, w.ClassicAddress)
+	return w.MultisignAs(tx, w.ClassicAddress.String())
 }
 
 // MultisignAs signs a multisigned transaction offline on behalf of signerAccount
-// (for example, when signing with a regular key).
+// (for example, when signing with a regular key). Use MultisignAs when signing
+// for a different signerAccount per call without constructing a separate wallet;
+// use FromSeed(seed, masterAddress) when a regular-key wallet persistently signs
+// for a fixed master account.
 // signerAccount may be a classic address or an untagged X-address; it is validated,
 // normalized to a classic address, and rejected if it carries a tag or is the zero account.
 // The transaction is signed using an internal copy with the same offline preflight
@@ -84,18 +83,15 @@ func (w *Wallet) MultisignAs(tx transaction.FlatTransaction, signerAccount strin
 		return "", "", err
 	}
 
-	signer, err := decodeSignerAddress(signerAccount)
+	decodedSigner, err := decodeSignerAddress(signerAccount)
 	if err != nil {
 		return "", "", err
 	}
+	signerAddr := types.Address(decodedSigner.Classic)
 
-	return w.signMultisigned(signTx, types.Address(signer.Classic))
-}
-
-func (w *Wallet) signMultisigned(signTx transaction.FlatTransaction, signerAccount types.Address) (string, string, error) {
 	// For regular multisigning, SigningPubKey must be empty per XRPL protocol.
 	signTx["SigningPubKey"] = ""
-	encodedTx, err := binarycodec.EncodeForMultisigning(signTx, signerAccount.String())
+	encodedTx, err := binarycodec.EncodeForMultisigning(signTx, signerAddr.String())
 	if err != nil {
 		return "", "", err
 	}
@@ -107,7 +103,7 @@ func (w *Wallet) signMultisigned(signTx transaction.FlatTransaction, signerAccou
 
 	signer := types.Signer{
 		SignerData: types.SignerData{
-			Account:       signerAccount,
+			Account:       signerAddr,
 			TxnSignature:  txHash,
 			SigningPubKey: w.PublicKey,
 		},

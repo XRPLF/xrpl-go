@@ -79,8 +79,9 @@ func canonicalizeBIP39Mnemonic(mnemonic string) (string, error) {
 	return mnemonic, nil
 }
 
-// deriveBIP39Wallet validates the BIP39 words, derivation path, and optional master address,
-// then derives the secp256k1 wallet at the given BIP32 path from the mnemonic string.
+// deriveBIP39Wallet validates the BIP39 words and derivation path, derives the
+// secp256k1 keypair at the given BIP32 path from the mnemonic string, and
+// resolves the classic address from masterAddress or the derived public key.
 // When legacy is true, it reproduces v0.1.13..v0.3.1 derivation: raw-string PBKDF2 without
 // NFKD normalization and ChildNonStandard BIP32 derivation.
 func deriveBIP39Wallet(mnemonic, derivationPath, masterAddress string, legacy bool) (Wallet, error) {
@@ -106,17 +107,12 @@ func deriveBIP39Wallet(mnemonic, derivationPath, masterAddress string, legacy bo
 		return Wallet{}, err
 	}
 
-	classicAddr, err := decodeMasterAddress(masterAddress)
-	if err != nil {
-		return Wallet{}, err
-	}
-
 	var seed []byte
 	if legacy {
 		// v0.1.13..v0.3.1 hashed the raw mnemonic bytes without NFKD normalization.
 		seed, err = pbkdf2.Key(sha512.New, mnemonic, []byte("mnemonic"), 2048, 64)
 		if err != nil {
-			return Wallet{}, err
+			return Wallet{}, fmt.Errorf("derive legacy BIP39 seed: %w", err)
 		}
 	} else {
 		seed = bip39.NewSeed(mnemonic, "")
@@ -127,11 +123,11 @@ func deriveBIP39Wallet(mnemonic, derivationPath, masterAddress string, legacy bo
 	}
 	masterKey, err := bip32.NewMaster(seed, params)
 	if err != nil {
-		return Wallet{}, err
+		return Wallet{}, fmt.Errorf("derive BIP32 master key: %w", err)
 	}
 
 	key := masterKey
-	for _, childNum := range path {
+	for i, childNum := range path {
 		if legacy {
 			//nolint:staticcheck // SA1019: FromMnemonicLegacy intentionally reproduces v0.1.13..v0.3.1 derivation.
 			key, err = key.ChildNonStandard(childNum)
@@ -139,20 +135,29 @@ func deriveBIP39Wallet(mnemonic, derivationPath, masterAddress string, legacy bo
 			key, err = key.Child(childNum)
 		}
 		if err != nil {
-			return Wallet{}, err
+			return Wallet{}, fmt.Errorf("derive BIP32 child key at depth %d: %w", i+1, err)
 		}
 	}
 
 	// Convert the private key to the format expected by the XRPL library.
 	ecPriv, err := key.ECPrivKey()
 	if err != nil {
+		return Wallet{}, fmt.Errorf("extract BIP32 private key: %w", err)
+	}
+
+	privKey := "00" + hexutil.EncodeToUpperHex(ecPriv.Serialize())
+	pubKey := hexutil.EncodeToUpperHex(ecPriv.PubKey().Compressed())
+
+	classicAddr, err := resolveClassicAddress(pubKey, masterAddress)
+	if err != nil {
 		return Wallet{}, err
 	}
 
-	privKey := fmt.Sprintf("00%s", strings.ToUpper(ecPriv.Hex()))
-	pubKey := hexutil.EncodeToUpperHex(ecPriv.PubKey().Compressed())
-
-	return newWalletFromKeys(pubKey, privKey, "", classicAddr)
+	return Wallet{
+		PublicKey:      pubKey,
+		PrivateKey:     privKey,
+		ClassicAddress: classicAddr,
+	}, nil
 }
 
 func parseDerivationPath(path string) ([]uint32, error) {

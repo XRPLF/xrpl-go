@@ -1,6 +1,7 @@
 package wallet
 
 import (
+	"strings"
 	"testing"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
@@ -11,6 +12,7 @@ import (
 )
 
 func TestVerifyTransactionAndVerifySignature(t *testing.T) {
+	t.Parallel()
 	// Pinned secp256k1 vector from xrpl.js Wallet verification tests.
 	const (
 		xrplJSPubKey     = "030E58CDD076E798C84755590AAF6237CA8FAE821070A59F648B517A30DC6F589D"
@@ -79,6 +81,15 @@ func TestVerifyTransactionAndVerifySignature(t *testing.T) {
 			},
 		}
 	})
+	mixedSigAndSignersNoPubKeyBlob := tamperBlob(t, mixedSigAndSignersBlob, func(m map[string]any) {
+		delete(m, "SigningPubKey")
+	})
+	malformedMultisignedBlob := tamperBlob(t, multisignedBlob, func(m map[string]any) {
+		m["SigningPubKey"] = edWallet1.PublicKey
+	})
+	malformedEmbeddedPubKeyBlob := tamperBlob(t, edBlob, func(m map[string]any) {
+		m["SigningPubKey"] = "AABB"
+	})
 
 	// Build a crafted blob where SigningPubKey names edWallet2, but TxnSignature was produced by edWallet1.
 	forgedTx := basePayment(edWallet1.ClassicAddress)
@@ -91,7 +102,13 @@ func TestVerifyTransactionAndVerifySignature(t *testing.T) {
 	forgedMismatchBlob, err := binarycodec.Encode(forgedTx)
 	require.NoError(t, err)
 
-	// Build a standalone inner Batch transaction that carries a single signature (illegal on xrpld).
+	// Build standalone inner Batch transactions (signed and unsigned, both illegal standalone).
+	unsignedInnerBatchTx := basePayment(edWallet1.ClassicAddress)
+	unsignedInnerBatchTx["Flags"] = uint32(types.TfInnerBatchTxn)
+	unsignedInnerBatchTx["SigningPubKey"] = ""
+	unsignedInnerBatchBlob, err := binarycodec.Encode(unsignedInnerBatchTx)
+	require.NoError(t, err)
+
 	signedInnerBatchTx := basePayment(edWallet1.ClassicAddress)
 	signedInnerBatchTx["Flags"] = uint32(types.TfInnerBatchTxn)
 	signedInnerBatchTx["SigningPubKey"] = edWallet1.PublicKey
@@ -104,6 +121,8 @@ func TestVerifyTransactionAndVerifySignature(t *testing.T) {
 	require.NoError(t, err)
 
 	t.Run("VerifySignature", func(t *testing.T) {
+		t.Parallel()
+
 		testCases := []struct {
 			name      string
 			blob      string
@@ -118,14 +137,28 @@ func TestVerifyTransactionAndVerifySignature(t *testing.T) {
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				valid, err := VerifySignature(tc.blob)
 				require.NoError(t, err)
 				assert.Equal(t, tc.wantValid, valid)
 			})
 		}
+
+		t.Run("fail - malformed embedded SigningPubKey", func(t *testing.T) {
+			t.Parallel()
+
+			valid, err := VerifySignature(malformedEmbeddedPubKeyBlob)
+			require.ErrorIs(t, err, keypairs.ErrInvalidPublicKeyFormat)
+			assert.False(t, valid)
+		})
 	})
 
 	t.Run("VerifyTransaction", func(t *testing.T) {
+		t.Parallel()
+
+		lowercaseXRPLJSWallet := &Wallet{PublicKey: strings.ToLower(xrplJSPubKey)}
+
 		testCases := []struct {
 			name      string
 			wallet    *Wallet
@@ -133,6 +166,7 @@ func TestVerifyTransactionAndVerifySignature(t *testing.T) {
 			wantValid bool
 		}{
 			{name: "pass - pinned xrpl.js secp256k1 wallet", wallet: xrplJSWallet, blob: xrplJSSignedBlob, wantValid: true},
+			{name: "pass - lowercase wallet public key matches embedded SigningPubKey", wallet: lowercaseXRPLJSWallet, blob: xrplJSSignedBlob, wantValid: true},
 			{name: "false - different secp256k1 wallet on pinned xrpl.js blob", wallet: diffSecpWallet, blob: xrplJSSignedBlob, wantValid: false},
 			{name: "pass - ed25519 wallet verifies own blob", wallet: &edWallet1, blob: edBlob, wantValid: true},
 			{name: "false - different ed25519 wallet", wallet: &edWallet2, blob: edBlob, wantValid: false},
@@ -145,6 +179,8 @@ func TestVerifyTransactionAndVerifySignature(t *testing.T) {
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				valid, err := tc.wallet.VerifyTransaction(tc.blob)
 				require.NoError(t, err)
 				assert.Equal(t, tc.wantValid, valid)
@@ -153,21 +189,28 @@ func TestVerifyTransactionAndVerifySignature(t *testing.T) {
 	})
 
 	t.Run("shared malformed and incomplete blob errors", func(t *testing.T) {
+		t.Parallel()
+
 		testCases := []struct {
 			name        string
 			blob        string
 			expectedErr error
 		}{
+			{name: "fail - empty blob", blob: "", expectedErr: ErrEmptyTransactionBlob},
 			{name: "fail - missing TxnSignature", blob: missingSigBlob, expectedErr: ErrMissingTxnSignature},
 			{name: "fail - multisigned blob has no TxnSignature", blob: multisignedBlob, expectedErr: ErrMissingTxnSignature},
 			{name: "fail - missing SigningPubKey", blob: missingPubKeyBlob, expectedErr: ErrMissingSigningPubKey},
 			{name: "fail - mixed TxnSignature and Signers", blob: mixedSigAndSignersBlob, expectedErr: ErrInvalidSignedTransaction},
+			{name: "fail - mixed TxnSignature and Signers without SigningPubKey", blob: mixedSigAndSignersNoPubKeyBlob, expectedErr: ErrInvalidSignedTransaction},
+			{name: "fail - malformed multisigned blob with non-empty SigningPubKey", blob: malformedMultisignedBlob, expectedErr: ErrInvalidSignedTransaction},
 			{name: "fail - standalone signed TfInnerBatchTxn", blob: signedInnerBatchBlob, expectedErr: ErrInvalidSignedTransaction},
-			{name: "fail - empty blob", blob: "", expectedErr: ErrMissingTxnSignature},
+			{name: "fail - standalone unsigned TfInnerBatchTxn", blob: unsignedInnerBatchBlob, expectedErr: ErrInvalidSignedTransaction},
 		}
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				valid, err := VerifySignature(tc.blob)
 				require.ErrorIs(t, err, tc.expectedErr)
 				assert.False(t, valid)
@@ -179,6 +222,8 @@ func TestVerifyTransactionAndVerifySignature(t *testing.T) {
 		}
 
 		t.Run("fail - malformed hex blob", func(t *testing.T) {
+			t.Parallel()
+
 			valid, err := VerifySignature("not-valid-hex")
 			require.Error(t, err)
 			assert.False(t, valid)
@@ -190,6 +235,8 @@ func TestVerifyTransactionAndVerifySignature(t *testing.T) {
 	})
 
 	t.Run("issued currency round-trip", func(t *testing.T) {
+		t.Parallel()
+
 		currencies := []string{
 			"USD",
 			"usd",
@@ -209,6 +256,8 @@ func TestVerifyTransactionAndVerifySignature(t *testing.T) {
 		for _, w := range wallets {
 			for _, currency := range currencies {
 				t.Run(w.name+"/"+currency, func(t *testing.T) {
+					t.Parallel()
+
 					tx := basePayment(w.wallet.ClassicAddress)
 					tx["Amount"] = map[string]any{
 						"value":    "10",
@@ -232,18 +281,26 @@ func TestVerifyTransactionAndVerifySignature(t *testing.T) {
 	})
 
 	t.Run("VerifyTransaction invalid wallet public keys", func(t *testing.T) {
+		t.Parallel()
+
 		testCases := []struct {
-			name   string
-			wallet *Wallet
+			name        string
+			wallet      *Wallet
+			blob        string
+			expectedErr error
 		}{
-			{name: "empty PublicKey", wallet: &Wallet{}},
-			{name: "malformed PublicKey", wallet: &Wallet{PublicKey: "not-a-valid-key"}},
+			{name: "empty PublicKey", wallet: &Wallet{}, blob: xrplJSSignedBlob, expectedErr: keypairs.ErrInvalidPublicKeyFormat},
+			{name: "malformed PublicKey", wallet: &Wallet{PublicKey: "not-a-valid-key"}, blob: xrplJSSignedBlob, expectedErr: keypairs.ErrInvalidPublicKeyFormat},
+			{name: "invalid PublicKey with empty blob returns blob error first", wallet: &Wallet{}, blob: "", expectedErr: ErrEmptyTransactionBlob},
+			{name: "invalid PublicKey with unsigned blob returns blob error first", wallet: &Wallet{}, blob: missingSigBlob, expectedErr: ErrMissingTxnSignature},
 		}
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
-				valid, err := tc.wallet.VerifyTransaction(xrplJSSignedBlob)
-				require.ErrorIs(t, err, keypairs.ErrInvalidPublicKeyFormat)
+				t.Parallel()
+
+				valid, err := tc.wallet.VerifyTransaction(tc.blob)
+				require.ErrorIs(t, err, tc.expectedErr)
 				assert.False(t, valid)
 			})
 		}

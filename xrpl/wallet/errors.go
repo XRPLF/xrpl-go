@@ -35,6 +35,8 @@ var (
 
 	// verification
 
+	// ErrEmptyTransactionBlob is returned when verifying an empty transaction blob.
+	ErrEmptyTransactionBlob = errors.New("transaction blob cannot be empty")
 	// ErrMissingTxnSignature is returned when verifying a transaction that has no TxnSignature.
 	ErrMissingTxnSignature = errors.New("transaction is missing a signature, TxnSignature")
 	// ErrMissingSigningPubKey is returned when verifying a transaction without a SigningPubKey.

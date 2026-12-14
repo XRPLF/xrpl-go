@@ -12,6 +12,8 @@ import (
 )
 
 func TestNewWalletFromMnemonic(t *testing.T) {
+	t.Parallel()
+
 	testCases := []struct {
 		name           string
 		mnemonic       string
@@ -86,6 +88,8 @@ func TestNewWalletFromMnemonic(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			wallet, err := FromMnemonic(tc.mnemonic, nil)
 			require.NoError(t, err)
 			require.Equal(t, tc.publicKey, wallet.PublicKey)
@@ -96,6 +100,8 @@ func TestNewWalletFromMnemonic(t *testing.T) {
 }
 
 func TestFromMnemonicNonCanonicalWhitespace(t *testing.T) {
+	t.Parallel()
+
 	const mnemonic = "midnight help already frost arena force omit physical please dwarf envelope royal dice surge eight often muscle tired blast begin waste fat rescue debate"
 
 	testCases := []struct {
@@ -113,6 +119,8 @@ func TestFromMnemonicNonCanonicalWhitespace(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			wallet, err := FromMnemonic(tc.mnemonic, nil)
 			require.ErrorIs(t, err, ErrNonCanonicalMnemonic)
 			require.ErrorIs(t, err, bip39.ErrInvalidMnemonic)
@@ -124,33 +132,41 @@ func TestFromMnemonicNonCanonicalWhitespace(t *testing.T) {
 func TestFromMnemonicLegacy(t *testing.T) {
 	const mnemonic = "midnight help already frost arena force omit physical please dwarf envelope royal dice surge eight often muscle tired blast begin waste fat rescue debate"
 
-	testCases := []struct {
-		name           string
-		mnemonic       string
-		classicAddress types.Address
-		privateKey     string
-	}{
-		{name: "canonical", mnemonic: mnemonic, classicAddress: "rpa9S5fRbS2ZAf2cdFGtezhGYgom1iD4yh", privateKey: "00C503FC86436D384F37F946E8DE3B8D9B4D09961424B7ABEF47DEE229A499D557"},
-		{name: "trailing newline", mnemonic: mnemonic + "\n", classicAddress: "r3a3m8U8huGvkCUG99hxNak5nVpsn85Qto", privateKey: "0037AA4A01917A8CF0D10C0ACB0B7B1BE2A23D122236F17C7A8E9925B00B9B78FC"},
-		{name: "double space", mnemonic: "midnight  " + mnemonic[len("midnight "):], classicAddress: "rsdSCQE6dZjYCEFDJiATVdrsi3WdDBpQG1", privateKey: "00D1D00BA1638C95E84107FEACDFC80913675E33064AE33437D70F38246BC7A89E"},
-		{name: "tab", mnemonic: "midnight\t" + mnemonic[len("midnight "):], classicAddress: "rPvF4c1rQEGTZGNt4efQDXP9s22j8pgQVT", privateKey: "00C644DB0E1ECEA3AD16A7CD45A918A58A4AA825F12E6828569CDA78FF919D5361"},
-		{name: "no-break spaces", mnemonic: strings.ReplaceAll(mnemonic, " ", "\u00a0"), classicAddress: "rKqSYdnPTaahcj8gdQERU7jAkmmDWHRzcj", privateKey: "0020EA403FEA685437C1ED53773AA00CCF42485FC15FA2E98C7A49AD9877000C13"},
-		{name: "leading-zero intermediate key at m/44'", mnemonic: "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon cool", classicAddress: "rE9aZSewjccTJL5oJAMfovnF2y4Fmch2E2", privateKey: "006A08C214A9411FDF4CE738CF7EB0F4CFD8CC7AD10FC1C7EF6664701E408A4316"},
-	}
+	// Keep the top-level test non-parallel so the custom-wordlist subtest below
+	// never mutates bip39's global wordlist concurrently with parallel tests.
+	t.Run("vectors", func(t *testing.T) {
+		testCases := []struct {
+			name           string
+			mnemonic       string
+			classicAddress types.Address
+			privateKey     string
+		}{
+			{name: "canonical", mnemonic: mnemonic, classicAddress: "rpa9S5fRbS2ZAf2cdFGtezhGYgom1iD4yh", privateKey: "00C503FC86436D384F37F946E8DE3B8D9B4D09961424B7ABEF47DEE229A499D557"},
+			{name: "trailing newline", mnemonic: mnemonic + "\n", classicAddress: "r3a3m8U8huGvkCUG99hxNak5nVpsn85Qto", privateKey: "0037AA4A01917A8CF0D10C0ACB0B7B1BE2A23D122236F17C7A8E9925B00B9B78FC"},
+			{name: "double space", mnemonic: "midnight  " + mnemonic[len("midnight "):], classicAddress: "rsdSCQE6dZjYCEFDJiATVdrsi3WdDBpQG1", privateKey: "00D1D00BA1638C95E84107FEACDFC80913675E33064AE33437D70F38246BC7A89E"},
+			{name: "tab", mnemonic: "midnight\t" + mnemonic[len("midnight "):], classicAddress: "rPvF4c1rQEGTZGNt4efQDXP9s22j8pgQVT", privateKey: "00C644DB0E1ECEA3AD16A7CD45A918A58A4AA825F12E6828569CDA78FF919D5361"},
+			{name: "no-break spaces", mnemonic: strings.ReplaceAll(mnemonic, " ", "\u00a0"), classicAddress: "rKqSYdnPTaahcj8gdQERU7jAkmmDWHRzcj", privateKey: "0020EA403FEA685437C1ED53773AA00CCF42485FC15FA2E98C7A49AD9877000C13"},
+			{name: "leading-zero intermediate key at m/44'", mnemonic: "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon cool", classicAddress: "rE9aZSewjccTJL5oJAMfovnF2y4Fmch2E2", privateKey: "006A08C214A9411FDF4CE738CF7EB0F4CFD8CC7AD10FC1C7EF6664701E408A4316"},
+		}
 
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			wallet, err := FromMnemonicLegacy(tc.mnemonic)
-			require.NoError(t, err)
-			require.Equal(t, tc.classicAddress, wallet.ClassicAddress)
-			require.Equal(t, tc.privateKey, wallet.PrivateKey)
+		for _, tc := range testCases {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
+				wallet, err := FromMnemonicLegacy(tc.mnemonic)
+				require.NoError(t, err)
+				require.Equal(t, tc.classicAddress, wallet.ClassicAddress)
+				require.Equal(t, tc.privateKey, wallet.PrivateKey)
+			})
+		}
+
+		t.Run("full-width letters rejected", func(t *testing.T) {
+			t.Parallel()
+
+			wallet, err := FromMnemonicLegacy("ａｓｓａｕｌｔ rare scout seed design extend noble drink talk control guitar quote")
+			require.ErrorIs(t, err, bip39.ErrInvalidMnemonic)
+			require.Equal(t, Wallet{}, wallet)
 		})
-	}
-
-	t.Run("full-width letters rejected", func(t *testing.T) {
-		wallet, err := FromMnemonicLegacy("ａｓｓａｕｌｔ rare scout seed design extend noble drink talk control guitar quote")
-		require.ErrorIs(t, err, bip39.ErrInvalidMnemonic)
-		require.Equal(t, Wallet{}, wallet)
 	})
 
 	t.Run("custom composed wordlist accepted literally", func(t *testing.T) {
@@ -170,6 +186,8 @@ func TestFromMnemonicLegacy(t *testing.T) {
 }
 
 func TestFromMnemonicInvalidWords(t *testing.T) {
+	t.Parallel()
+
 	testCases := []struct {
 		name     string
 		mnemonic string
@@ -181,6 +199,8 @@ func TestFromMnemonicInvalidWords(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			_, err := FromMnemonic(tc.mnemonic, nil)
 			require.ErrorIs(t, err, bip39.ErrInvalidMnemonic)
 			_, err = FromMnemonicLegacy(tc.mnemonic)
@@ -190,6 +210,8 @@ func TestFromMnemonicInvalidWords(t *testing.T) {
 }
 
 func TestFromMnemonicOptions(t *testing.T) {
+	t.Parallel()
+
 	const (
 		bip39Mnemonic = "assault rare scout seed design extend noble drink talk control guitar quote"
 		bip39Pub      = "035953FCD81D001CF634EB44A87940F3F98ADF2483D09C914BAED0539BE50F385D"
@@ -205,6 +227,8 @@ func TestFromMnemonicOptions(t *testing.T) {
 	}
 
 	t.Run("BIP39 default, custom paths, and MasterAddress", func(t *testing.T) {
+		t.Parallel()
+
 		testCases := []struct {
 			name     string
 			opts     *MnemonicOptions
@@ -283,6 +307,8 @@ func TestFromMnemonicOptions(t *testing.T) {
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				w, err := FromMnemonic(bip39Mnemonic, tc.opts)
 				require.NoError(t, err)
 				assert.Equal(t, tc.expected, w)
@@ -291,6 +317,8 @@ func TestFromMnemonicOptions(t *testing.T) {
 	})
 
 	t.Run("invalid derivation paths", func(t *testing.T) {
+		t.Parallel()
+
 		testCases := []struct {
 			name string
 			path string
@@ -308,6 +336,8 @@ func TestFromMnemonicOptions(t *testing.T) {
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				w, err := FromMnemonic(bip39Mnemonic, &MnemonicOptions{DerivationPath: tc.path})
 				require.ErrorIs(t, err, ErrInvalidDerivationPath)
 				assert.Equal(t, Wallet{}, w)
@@ -316,6 +346,8 @@ func TestFromMnemonicOptions(t *testing.T) {
 	})
 
 	t.Run("MasterAddress error wiring", func(t *testing.T) {
+		t.Parallel()
+
 		w, err := FromMnemonic(bip39Mnemonic, &MnemonicOptions{MasterAddress: "not-a-valid-address"})
 		require.ErrorIs(t, err, ErrInvalidMasterAddress)
 		assert.Equal(t, Wallet{}, w)

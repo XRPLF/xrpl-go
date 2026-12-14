@@ -10,6 +10,8 @@ import (
 )
 
 func TestFromSecretNumbers(t *testing.T) {
+	t.Parallel()
+
 	const (
 		xrplJSSecretNumbers = "399150 474506 009147 088773 432160 282843 253738 605430"
 		apiVector1          = "002913 177673 352434 527196 002910 177672 352435 527190"
@@ -36,6 +38,8 @@ func TestFromSecretNumbers(t *testing.T) {
 	}
 
 	t.Run("algorithm vectors and seed round-trip", func(t *testing.T) {
+		t.Parallel()
+
 		testCases := []struct {
 			name     string
 			input    string
@@ -92,6 +96,8 @@ func TestFromSecretNumbers(t *testing.T) {
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				w, err := FromSecretNumbers(tc.input, tc.opts)
 				require.NoError(t, err)
 				assert.Equal(t, tc.expected, w)
@@ -104,6 +110,8 @@ func TestFromSecretNumbers(t *testing.T) {
 	})
 
 	t.Run("input format variants match canonical spelling", func(t *testing.T) {
+		t.Parallel()
+
 		testCases := []struct {
 			name     string
 			input    string
@@ -153,6 +161,8 @@ func TestFromSecretNumbers(t *testing.T) {
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				w, err := FromSecretNumbers(tc.input, nil)
 				require.NoError(t, err)
 				assert.Equal(t, tc.expected, w)
@@ -161,6 +171,8 @@ func TestFromSecretNumbers(t *testing.T) {
 	})
 
 	t.Run("MasterAddress overrides", func(t *testing.T) {
+		t.Parallel()
+
 		regularWallet := xrplJSSecpWallet
 		regularWallet.ClassicAddress = "rUAi7pipxGpYfPNg3LtPcf2ApiS8aw9A93"
 
@@ -177,6 +189,8 @@ func TestFromSecretNumbers(t *testing.T) {
 	})
 
 	t.Run("FromSecretNumberBlocks", func(t *testing.T) {
+		t.Parallel()
+
 		xrplJSSlice := []string{
 			"399150", "474506", "009147", "088773",
 			"432160", "282843", "253738", "605430",
@@ -201,6 +215,8 @@ func TestFromSecretNumbers(t *testing.T) {
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				w, err := FromSecretNumberBlocks(xrplJSSlice, tc.opts)
 				require.NoError(t, err)
 				assert.Equal(t, tc.expected, w)
@@ -210,6 +226,8 @@ func TestFromSecretNumbers(t *testing.T) {
 }
 
 func TestFromSecretNumbersErrors(t *testing.T) {
+	t.Parallel()
+
 	digitChunkRe := regexp.MustCompile(`\d{5,}`)
 
 	assertNoSecretDigitsLeaked := func(t *testing.T, input string, err error) {
@@ -221,6 +239,8 @@ func TestFromSecretNumbersErrors(t *testing.T) {
 	}
 
 	t.Run("string errors", func(t *testing.T) {
+		t.Parallel()
+
 		testCases := []struct {
 			name        string
 			input       string
@@ -277,6 +297,8 @@ func TestFromSecretNumbersErrors(t *testing.T) {
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				w, err := FromSecretNumbers(tc.input, tc.opts)
 				require.ErrorIs(t, err, tc.expectedErr)
 				assertNoSecretDigitsLeaked(t, tc.input, err)
@@ -286,6 +308,8 @@ func TestFromSecretNumbersErrors(t *testing.T) {
 	})
 
 	t.Run("block slice errors", func(t *testing.T) {
+		t.Parallel()
+
 		testCases := []struct {
 			name        string
 			blocks      []string
@@ -324,6 +348,8 @@ func TestFromSecretNumbersErrors(t *testing.T) {
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				w, err := FromSecretNumberBlocks(tc.blocks, nil)
 				require.ErrorIs(t, err, tc.expectedErr)
 				for _, b := range tc.blocks {

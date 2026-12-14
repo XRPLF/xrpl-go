@@ -143,7 +143,7 @@ func TestDecodeUntaggedAccount(t *testing.T) {
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
-				gotMaster, err := decodeMasterAddress(tc.input)
+				gotMaster, err := resolveClassicAddress("", tc.input)
 				require.NoError(t, err)
 				assert.Equal(t, types.Address(tc.expected), gotMaster)
 
@@ -152,6 +152,16 @@ func TestDecodeUntaggedAccount(t *testing.T) {
 				assert.Equal(t, tc.expected, gotSigner.Classic)
 			})
 		}
+
+		t.Run("empty masterAddress derives from public key", func(t *testing.T) {
+			const pubKey = "030E58CDD076E798C84755590AAF6237CA8FAE821070A59F648B517A30DC6F589D"
+			expected, err := keypairs.DeriveClassicAddress(pubKey)
+			require.NoError(t, err)
+
+			got, err := resolveClassicAddress(pubKey, "")
+			require.NoError(t, err)
+			assert.Equal(t, types.Address(expected), got)
+		})
 	})
 
 	t.Run("rejected addresses", func(t *testing.T) {
@@ -164,14 +174,14 @@ func TestDecodeUntaggedAccount(t *testing.T) {
 			{
 				name:       "X-address with explicit zero tag",
 				input:      "XV5sbjUmgPpvXv4ixFWZ5ptAYZ6PD2m4Er6SnvjVLpMWPjR",
-				masterErrs: []error{ErrAddressHasTag},
-				signerErrs: []error{ErrAddressHasTag},
+				masterErrs: []error{ErrInvalidMasterAddress, ErrAddressHasTag},
+				signerErrs: []error{xrpl.ErrInvalidSigner, ErrAddressHasTag},
 			},
 			{
 				name:       "X-address with non-zero tag",
 				input:      "X7AcgcsBL6XDcUb289X4mJ8djcdyKaGZMhc9YTE92ehJ2Fu",
-				masterErrs: []error{ErrAddressHasTag},
-				signerErrs: []error{ErrAddressHasTag},
+				masterErrs: []error{ErrInvalidMasterAddress, ErrAddressHasTag},
+				signerErrs: []error{xrpl.ErrInvalidSigner, ErrAddressHasTag},
 			},
 			{
 				name:       "invalid address string",
@@ -195,7 +205,7 @@ func TestDecodeUntaggedAccount(t *testing.T) {
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
-				gotMaster, err := decodeMasterAddress(tc.input)
+				gotMaster, err := resolveClassicAddress("", tc.input)
 				require.Error(t, err)
 				for _, wantErr := range tc.masterErrs {
 					require.ErrorIs(t, err, wantErr)
@@ -208,6 +218,11 @@ func TestDecodeUntaggedAccount(t *testing.T) {
 					require.ErrorIs(t, err, wantErr)
 				}
 				assert.Equal(t, addresscodec.DecodedAddress{}, gotSigner)
+
+				gotBare, err := decodeUntaggedAccount(tc.input, nil, transaction.ErrAccountZero)
+				require.Error(t, err)
+				assert.NotContains(t, err.Error(), "%!")
+				assert.Equal(t, addresscodec.DecodedAddress{}, gotBare)
 			})
 		}
 	})
