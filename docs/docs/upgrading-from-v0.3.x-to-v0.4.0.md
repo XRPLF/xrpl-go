@@ -75,3 +75,16 @@ go get github.com/Peersyst/xrpl-go/xrpl/wallet@v0.1.12
 `v0.1.12` is published only at the previous module path, so this program imports `github.com/Peersyst/xrpl-go/xrpl/wallet`.
 
 In that program, call `wallet.FromMnemonic(string(original))` with the same exact original string, confirm the address, and sign the same migration transactions.
+
+### Transaction validation errors
+
+`ErrInvalidAccount` is now returned only for `BaseTx.Account`. Update any `errors.Is(err, ErrInvalidAccount)` check for these fields to match the field-specific sentinel instead:
+
+| Transaction field | New error |
+| --- | --- |
+| `LoanSet.Counterparty` | `ErrLoanSetCounterpartyInvalid` |
+| `MPTokenAuthorize.Holder`, `MPTokenIssuanceSet.Holder` | `ErrInvalidHolder` |
+| `AMMBid.AuthAccounts[].Account` | `ErrAMMInvalidAuthAccount` |
+| `SignerListSet.SignerEntries[].Account` | `ErrInvalidSignerAccount` |
+| `XChainAccountCreateCommit.Destination` | `ErrInvalidDestination` |
+| `XChainCreateClaimID.OtherChainSource` | `ErrInvalidOtherChainSource` |
