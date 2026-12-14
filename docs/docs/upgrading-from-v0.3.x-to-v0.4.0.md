@@ -148,6 +148,19 @@ go get github.com/Peersyst/xrpl-go/xrpl/wallet@v0.1.12
 
 In that program, call `wallet.FromMnemonic(string(original))` with the same exact original string, confirm the address, and sign the same migration transactions.
 
+### Offline re-signing
+
+`Wallet.Sign` and `Wallet.Multisign` now reject transactions that already carry a non-empty `TxnSignature` or a non-nil `Signers` value (including a non-nil empty slice such as `[]any{}`), returning `wallet.ErrTransactionAlreadySigned` to match xrpl.js. Empty or nil `TxnSignature` and nil `Signers` (including typed nil slices) are stripped on the signing copy.
+
+If your application re-signs a previously signed transaction map after updating fields such as `Fee`, `Sequence`, or `LastLedgerSequence`, start from an unsigned map or delete `TxnSignature` and `Signers` before calling `Sign` or `Multisign`:
+
+```go
+delete(tx, "TxnSignature")
+delete(tx, "Signers")
+tx["Fee"] = newFee
+blob, hash, err := w.Sign(tx)
+```
+
 ### Transaction validation errors
 
 `ErrInvalidAccount` is now returned only for `BaseTx.Account`. Update any `errors.Is(err, ErrInvalidAccount)` check for these fields to match the field-specific sentinel instead:
