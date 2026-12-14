@@ -79,7 +79,7 @@ func (x *XChainCreateClaimID) Validate() (bool, error) {
 	}
 
 	if !addresscodec.IsValidAddress(x.OtherChainSource.String()) {
-		return false, ErrInvalidAccount
+		return false, ErrInvalidOtherChainSource
 	}
 
 	if ok, err := IsAmount(x.SignatureReward, "SignatureReward", true); !ok {

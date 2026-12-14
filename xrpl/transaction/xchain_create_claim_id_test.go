@@ -77,7 +77,7 @@ func TestXChainCreateClaimID_Validate(t *testing.T) {
 				},
 			},
 			expected:    false,
-			expectedErr: ErrInvalidAccount,
+			expectedErr: ErrInvalidOtherChainSource,
 		},
 		{
 			name: "fail - missing signature reward",
