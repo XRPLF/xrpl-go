@@ -163,8 +163,8 @@ var (
 
 	// ErrEmptyPath is returned when the path is empty.
 	ErrEmptyPath = errors.New("path(s) should have at least one path")
-	// ErrInvalidTokenCurrency is returned when the token currency is XRP.
-	ErrInvalidTokenCurrency = errors.New("invalid or missing token currency, it also cannot have a similar standard code as XRP")
+	// ErrInvalidTokenCurrency is returned when an issued currency uses native XRP.
+	ErrInvalidTokenCurrency = errors.New("invalid token currency: issued currency cannot be native XRP")
 	// ErrInvalidTokenFields is returned when the issued currency object does not have the required fields (currency, issuer and value).
 	ErrInvalidTokenFields = errors.New("issued currency object should have 3 fields: currency, issuer, value")
 	// ErrInvalidPathStepCombination is returned when the path step is invalid. The fields combination is invalid.
@@ -188,7 +188,7 @@ var (
 	// ErrMissingAssetCurrency is returned when the currency field is missing for an asset.
 	ErrMissingAssetCurrency = errors.New("currency field is required for an asset")
 	// ErrInvalidAssetIssuer is returned when the issuer field is invalid for an asset.
-	ErrInvalidAssetIssuer = errors.New("issuer field must be a valid XRPL classic address")
+	ErrInvalidAssetIssuer = errors.New("invalid asset issuer")
 	// ErrInvalidMPTIssuanceIDAsset is returned when an MPT asset has invalid fields (non-hex ID, or currency/issuer set).
 	ErrInvalidMPTIssuanceIDAsset = errors.New("MPT asset must have only a valid hex mpt_issuance_id, with no currency or issuer")
 
@@ -507,6 +507,8 @@ var (
 
 	// ErrAMMAtLeastOneAssetMustBeNonXRP is returned when both assets are XRP; at least one asset must be non-XRP.
 	ErrAMMAtLeastOneAssetMustBeNonXRP = errors.New("at least one of the assets must be non-XRP")
+	// ErrAMMDuplicateAssets is returned when both AMM assets identify the same asset.
+	ErrAMMDuplicateAssets = errors.New("AMM assets must be distinct")
 	// ErrAMMAuthAccountsTooMany is returned when more than four AuthAccount objects are provided.
 	ErrAMMAuthAccountsTooMany = errors.New("authAccounts should have at most 4 AuthAccount objects")
 	// ErrAMMInvalidAuthAccount is returned when an AuthAccount entry contains an invalid XRPL address.
