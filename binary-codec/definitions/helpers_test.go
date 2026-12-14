@@ -1,6 +1,7 @@
 package definitions
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -618,6 +619,15 @@ func TestGetDelegatablePermissionValueByName(t *testing.T) {
 				Input:    "InvalidPermission",
 			},
 		},
+		{
+			description: "fail - Invalid sentinel transaction type",
+			input:       "Invalid",
+			expected:    0,
+			expectedError: &NotFoundError{
+				Instance: "DelegatablePermissionName",
+				Input:    "Invalid",
+			},
+		},
 	}
 
 	for _, test := range tt {
@@ -662,6 +672,15 @@ func TestGetDelegatablePermissionNameByValue(t *testing.T) {
 				Input:    99999,
 			},
 		},
+		{
+			description: "zero permission value is not mapped to Invalid",
+			input:       0,
+			expected:    "",
+			expectedError: &NotFoundErrorInt{
+				Instance: "DelegatablePermissionValue",
+				Input:    0,
+			},
+		},
 	}
 
 	for _, test := range tt {
@@ -674,6 +693,40 @@ func TestGetDelegatablePermissionNameByValue(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, test.expected, got)
 			}
+		})
+	}
+}
+
+func TestTransactionTypeName(t *testing.T) {
+	type namedString string
+
+	tt := []struct {
+		description string
+		input       any
+		expected    string
+		ok          bool
+	}{
+		{description: "plain string", input: "Payment", expected: "Payment", ok: true},
+		{description: "named string", input: namedString("UNLModify"), expected: "UNLModify", ok: true},
+		{description: "int zero", input: 0, expected: "Payment", ok: true},
+		{description: "uint16 code", input: uint16(102), expected: "UNLModify", ok: true},
+		{description: "int32 code", input: int32(102), expected: "UNLModify", ok: true},
+		{description: "json.Number code", input: json.Number("102"), expected: "UNLModify", ok: true},
+		{description: "Invalid sentinel name", input: "Invalid", expected: "", ok: false},
+		{description: "removed XChain name", input: "XChainCommit", expected: "", ok: false},
+		{description: "removed XChain code", input: 42, expected: "", ok: false},
+		{description: "out-of-range numeric code", input: 65536, expected: "", ok: false},
+		{description: "negative numeric code", input: -1, expected: "", ok: false},
+		{description: "json.Number text", input: json.Number("Payment"), expected: "", ok: false},
+		{description: "nil", input: nil, expected: "", ok: false},
+		{description: "slice", input: []string{"Payment"}, expected: "", ok: false},
+	}
+
+	for _, test := range tt {
+		t.Run(test.description, func(t *testing.T) {
+			got, ok := definitions.TransactionTypeName(test.input)
+			require.Equal(t, test.ok, ok)
+			require.Equal(t, test.expected, got)
 		})
 	}
 }

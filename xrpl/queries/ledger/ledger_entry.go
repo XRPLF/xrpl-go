@@ -93,20 +93,21 @@ func (r *EntryRequest) Validate() error {
 		{name: "ticket", selected: !r.Ticket.IsZero(), err: r.Ticket.validate()},
 	}
 
+	var selectedName string
+	var selectedErr error
 	selectorCount := 0
 	for _, selector := range selectors {
 		if selector.selected {
 			selectorCount++
+			selectedName = selector.name
+			selectedErr = selector.err
 		}
 	}
 	if selectorCount != 1 {
 		return ErrInvalidEntryRequest
 	}
-
-	for _, selector := range selectors {
-		if selector.selected && selector.err != nil {
-			return fmt.Errorf("%w: %s", ErrInvalidEntrySelector, selector.name)
-		}
+	if selectedErr != nil {
+		return fmt.Errorf("%w: %s", ErrInvalidEntrySelector, selectedName)
 	}
 
 	return nil

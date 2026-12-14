@@ -53,6 +53,8 @@ func TestToString(t *testing.T) {
 		{name: "empty named string", value: namedString(""), expected: "", ok: true},
 		{name: "nil", value: nil},
 		{name: "integer", value: 42},
+		{name: "json number", value: json.Number("35")},
+		{name: "json number text", value: json.Number("Payment")},
 		{name: "byte slice", value: []byte("Payment")},
 		{name: "string pointer", value: new(string)},
 	}

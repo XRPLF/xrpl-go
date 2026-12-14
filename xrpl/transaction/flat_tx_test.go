@@ -85,6 +85,7 @@ func TestFlatTransaction_TxType(t *testing.T) {
 		{name: "slice", tx: FlatTransaction{"TransactionType": []string{"Payment"}}, expected: TxType("")},
 		{name: "map", tx: FlatTransaction{"TransactionType": map[string]any{"type": "Payment"}}, expected: TxType("")},
 		{name: "integer", tx: FlatTransaction{"TransactionType": 42}, expected: TxType("")},
+		{name: "json number", tx: FlatTransaction{"TransactionType": json.Number("35")}, expected: TxType("")},
 	}
 
 	for _, tt := range tests {
@@ -145,6 +146,11 @@ func TestFlatTransaction_RequireTransactionType(t *testing.T) {
 		{
 			name:    "integer",
 			tx:      FlatTransaction{"TransactionType": 42},
+			wantErr: ErrTransactionTypeMissing,
+		},
+		{
+			name:    "json number",
+			tx:      FlatTransaction{"TransactionType": json.Number("35")},
 			wantErr: ErrTransactionTypeMissing,
 		},
 	}

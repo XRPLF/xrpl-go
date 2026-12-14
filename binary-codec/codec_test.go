@@ -507,6 +507,12 @@ func TestEncode(t *testing.T) {
 			output:      "14002A",
 			expectedErr: nil,
 		},
+		{
+			description: "reject Invalid PermissionValue",
+			input:       map[string]any{"PermissionValue": "Invalid"},
+			output:      "",
+			expectedErr: &definitions.NotFoundError{Instance: "DelegatablePermissionName", Input: "Invalid"},
+		},
 	}
 
 	for _, tc := range tt {
@@ -782,6 +788,12 @@ func TestDecode(t *testing.T) {
 			input:       "110069",
 			output:      nil,
 			expectedErr: &definitions.NotFoundErrorInt{Instance: "LedgerEntryTypeCode", Input: 105},
+		},
+		{
+			description: "decode zero PermissionValue as numeric value",
+			input:       "203400000000",
+			output:      map[string]any{"PermissionValue": uint32(0)},
+			expectedErr: nil,
 		},
 	}
 

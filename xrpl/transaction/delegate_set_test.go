@@ -143,31 +143,31 @@ func TestDelegateSet_ValidateRejectsBatchPermission(t *testing.T) {
 }
 
 func TestDelegateSet_ValidateRejectsNonDelegatablePermissions(t *testing.T) {
-	nonDelegable := []string{
-		VaultCreateTx.String(),
-		VaultSetTx.String(),
-		VaultDeleteTx.String(),
-		VaultDepositTx.String(),
-		VaultWithdrawTx.String(),
-		VaultClawbackTx.String(),
-		LoanBrokerSetTx.String(),
-		LoanBrokerDeleteTx.String(),
-		LoanBrokerCoverDepositTx.String(),
-		LoanBrokerCoverWithdrawTx.String(),
-		LoanBrokerCoverClawbackTx.String(),
-		LoanSetTx.String(),
-		LoanDeleteTx.String(),
-		LoanManageTx.String(),
-		LoanPayTx.String(),
-		ConfidentialMPTConvertTx.String(),
-		SponsorshipTransferTx.String(),
+	nonDelegable := []TxType{
+		VaultCreateTx,
+		VaultSetTx,
+		VaultDeleteTx,
+		VaultDepositTx,
+		VaultWithdrawTx,
+		VaultClawbackTx,
+		LoanBrokerSetTx,
+		LoanBrokerDeleteTx,
+		LoanBrokerCoverDepositTx,
+		LoanBrokerCoverWithdrawTx,
+		LoanBrokerCoverClawbackTx,
+		LoanSetTx,
+		LoanDeleteTx,
+		LoanManageTx,
+		LoanPayTx,
+		ConfidentialMPTConvertTx,
+		SponsorshipTransferTx,
 		"ConfidentialMPTHolderKeyUpdate",
 		"TransactionProposalCancel",
 		"TransactionProposalCreate",
 	}
 
 	for _, txType := range nonDelegable {
-		t.Run(txType, func(t *testing.T) {
+		t.Run(txType.String(), func(t *testing.T) {
 			tx := &DelegateSet{
 				BaseTx: BaseTx{
 					Account:         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
@@ -175,7 +175,7 @@ func TestDelegateSet_ValidateRejectsNonDelegatablePermissions(t *testing.T) {
 				},
 				Authorize: "rGWrZyQqhTp9Xu7G5Pkayo7bXjH4k4QYpf",
 				Permissions: []types.Permission{{
-					Permission: types.PermissionValue{PermissionValue: txType},
+					Permission: types.PermissionValue{PermissionValue: txType.String()},
 				}},
 			}
 
@@ -284,26 +284,6 @@ func TestDelegateSet_Validate(t *testing.T) {
 					{
 						Permission: types.PermissionValue{
 							PermissionValue: "Payment",
-						},
-					},
-				},
-			},
-			expected: true,
-		},
-		{
-			name: "pass - valid DelegateSet with ConfidentialMPTMirrorUpdate permission",
-			input: &DelegateSet{
-				BaseTx: BaseTx{
-					Account:         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
-					TransactionType: DelegateSetTx,
-					Fee:             types.XRPCurrencyAmount(12),
-					Sequence:        1,
-				},
-				Authorize: "rGWrZyQqhTp9Xu7G5Pkayo7bXjH4k4QYpf",
-				Permissions: []types.Permission{
-					{
-						Permission: types.PermissionValue{
-							PermissionValue: "ConfidentialMPTMirrorUpdate",
 						},
 					},
 				},

@@ -43,6 +43,7 @@ var NonDelegatableTransactionsMap = map[string]uint8{
 	// rippled defaults ConfidentialMPTHolderKeyUpdate, TransactionProposalCancel, and
 	// TransactionProposalCreate to Delegation::NotDelegable in transactions.macro.
 	// ConfidentialMPTMirrorUpdate is Delegable.
+	// TODO: replace these string literals with TxType constants once those xrpld 3.5.0 transactions are modeled.
 	"ConfidentialMPTHolderKeyUpdate": 0,
 	"TransactionProposalCancel":      0,
 	"TransactionProposalCreate":      0,
@@ -156,7 +157,7 @@ func (d *DelegateSet) Validate() (bool, error) {
 		}
 
 		// Check if it's a recognized delegatable permission
-		if code, err := definitions.Get().GetDelegatablePermissionValueByName(permissionValue); err != nil || code <= 0 {
+		if _, err := definitions.Get().GetDelegatablePermissionValueByName(permissionValue); err != nil {
 			return false, fmt.Errorf("%w: %q", ErrDelegateSetInvalidPermissionValue, permissionValue)
 		}
 

@@ -1,5 +1,11 @@
 package definitions
 
+import (
+	"math"
+
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+)
+
 // GetTypeNameByFieldName returns the serialization data type for the given field name.
 func (d *Definitions) GetTypeNameByFieldName(n string) (string, error) {
 	fi, ok := d.Fields[n]
@@ -129,6 +135,24 @@ func (d *Definitions) GetTransactionTypeNameByTransactionTypeCode(c int32) (stri
 		Instance: "TransactionTypeCode",
 		Input:    c,
 	}
+}
+
+// TransactionTypeName resolves a JSON TransactionType value (a plain or named
+// string excluding json.Number, or a uint16 numeric code) to its canonical
+// transaction type name in d.TransactionTypes. It returns ("", false) for
+// unknown, negative sentinel (such as "Invalid"), or unsupported values.
+func (d *Definitions) TransactionTypeName(value any) (string, bool) {
+	if code, ok := typecheck.ToUint32(value); ok && code <= math.MaxUint16 {
+		name, err := d.GetTransactionTypeNameByTransactionTypeCode(int32(code))
+		return name, err == nil
+	}
+	if name, ok := typecheck.ToString(value); ok {
+		code, err := d.GetTransactionTypeCodeByTransactionTypeName(name)
+		if err == nil && code >= 0 && code <= math.MaxUint16 {
+			return name, true
+		}
+	}
+	return "", false
 }
 
 // GetTransactionResultNameByTransactionResultTypeCode returns the transaction result name associated with the transaction result type code.

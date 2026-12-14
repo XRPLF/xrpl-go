@@ -89,6 +89,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### binary-codec
 
 - Added `definitions.FormatField`, `definitions.FieldOptionality` (`SOEInvalid`, `SOERequired`, `SOEOptional`, `SOEDefault`), and `definitions.Definitions.LedgerEntryFormats`, decoded from `LEDGER_ENTRY_FORMATS` in `definitions.json`.
+- Added `definitions.Definitions.TransactionTypeName` to resolve a JSON `TransactionType` value (string, named string excluding `json.Number`, or `uint16` code) to its canonical name.
 - Added `ErrInvalidSigningClaimAmount`, returned by `EncodeForSigningClaim` when `Amount` is not a non-negative 64-bit integer in drops.
 - Added MPT path hop support (`mpt_issuance_id`, type bit `0x40`) in `PathSet` encoding and decoding. On encode, hops that combine `currency` with `mpt_issuance_id` or specify an `issuer` that does not match the issuer embedded in `mpt_issuance_id` are rejected.
 - Added `types.ErrAccountIDNotString`, returned when an `AccountID` field receives a non-string JSON value.
@@ -188,6 +189,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - `DecodeFixedHex` length errors now start with `invalid hex length: `.
 
+#### pkg/typecheck
+
+- `ToString` no longer treats `json.Number` as a string (returning `("", false)`), so callers such as `FlatTransaction.RequireTransactionType` reject `json.Number` transaction types consistently with built-in integers.
+
 #### xrpl/hash
 
 - `MPTokenIssuance` now returns an error wrapping `ErrInvalidMPTokenIssuanceID` for a 48-character ID that is not valid hex, instead of `failed to decode hex payload: ...`.
@@ -231,6 +236,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Preserved currency code case and non-standard 160-bit hex codes during decoding across `Amount`, `Currency`, `Issue`, and `PathSet` (abbreviating to 3 characters only when the other 17 bytes are zero and the code is not `XRP`), and fixed issued-currency encoding for 3-character codes starting with `0x` and `0x00`-prefixed non-standard hex codes so valid signed transactions with issued currencies round-trip cleanly.
 - Fixed `EncodeForSigningClaim` to serialize claim amounts as raw 8-byte big-endian `uint64` drops (accepting `[0, 2^64-1]` as base-10 ASCII strings) instead of masking a native `Amount`, fixing corruption for amounts at or above 2^56 drops and rejecting non-string, non-integer, negative, overflowing, and non-XRP amount inputs.
 - Fixed `PathSet` decoding to reject missing `0x00` terminators, unknown path hop type bits, empty hop type bytes, empty paths after a separator, and hops that set both currency and MPT bits.
+- Fixed `definitions.DelegatablePermissions` to skip negative sentinel transaction codes such as `"Invalid"` (`-1`), so `binary-codec` rejects `PermissionValue: "Invalid"` and does not decode `0` as `"Invalid"`.
+- Fixed `Encode` to recognize numeric `TransactionType` codes for `UNLModify`, applying the canonical empty-`Account` override and `ErrInvalidUNLModifyAccount` validation consistently with string names.
 
 #### dependencies
 
@@ -245,6 +252,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### pkg/crypto
 
 - Fixed `ED25519CryptoAlgorithm.Validate` to reject weak Ed25519 public keys (small-order points and non-canonical y-coordinates), matching xrpld's `isWeakEd25519Key` check.
+
+#### xrpl/hash
+
+- Fixed `SignTx` to recognize numeric `TransactionType` codes for pseudo-transactions (`EnableAmendment`, `SetFee`, and `UNLModify`), matching `SignTxBlob`.
 
 #### xrpl/ledger-entry-types
 

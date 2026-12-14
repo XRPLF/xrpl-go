@@ -23,11 +23,14 @@ func IsString(str any) bool {
 	return ok
 }
 
-// ToString converts a plain or named string value to a string. The second
-// return value reports whether the value has a string underlying type.
+// ToString converts a plain or named string value to a string, excluding
+// json.Number. The second return value reports whether the value matched.
 func ToString(value any) (string, bool) {
-	if value, ok := value.(string); ok {
-		return value, true
+	switch v := value.(type) {
+	case string:
+		return v, true
+	case json.Number:
+		return "", false
 	}
 
 	reflected := reflect.ValueOf(value)

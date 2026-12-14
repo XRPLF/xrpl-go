@@ -6,6 +6,7 @@ import (
 	"reflect"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -380,23 +381,8 @@ func NormalizePaymentDeliverMax(tx map[string]any) error {
 // either string form ("Payment", including named string types) or any numeric
 // zero form accepted for TransactionType by binary-codec's UInt16 encoder.
 func isPaymentTransaction(tx map[string]any) bool {
-	switch v := tx["TransactionType"].(type) {
-	case string:
-		return v == "Payment"
-	case int:
-		return v == 0
-	case int64:
-		return v == 0
-	case uint16:
-		return v == 0
-	case uint32:
-		return v == 0
-	case float64:
-		return v == 0
-	default:
-		txType, ok := typecheck.ToString(v)
-		return ok && txType == "Payment"
-	}
+	txType, ok := definitions.Get().TransactionTypeName(tx["TransactionType"])
+	return ok && txType == "Payment"
 }
 
 // SubmissionFailHard forces fail_hard for AccountDelete, as recommended by

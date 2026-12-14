@@ -1,6 +1,7 @@
 package client
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -190,7 +191,7 @@ func TestTransactionHelpers(t *testing.T) {
 		type namedTransactionType string
 
 		deliverMax := map[string]any{"currency": "USD", "issuer": "rIssuer", "value": "1"}
-		for _, txType := range []any{"Payment", namedTransactionType("Payment"), 0, int64(0), uint16(0), uint32(0), float64(0)} {
+		for _, txType := range []any{"Payment", namedTransactionType("Payment"), 0, int32(0), int64(0), uint16(0), uint32(0), float64(0), json.Number("0")} {
 			tx := map[string]any{"TransactionType": txType, "DeliverMax": deliverMax}
 			require.NoError(t, NormalizePaymentDeliverMax(tx))
 			require.Equal(t, deliverMax, tx["Amount"])
@@ -199,7 +200,7 @@ func TestTransactionHelpers(t *testing.T) {
 	})
 
 	t.Run("DeliverMax ignored for non-Payment", func(t *testing.T) {
-		for _, txType := range []any{"OfferCreate", 1, uint16(1), nil} {
+		for _, txType := range []any{"OfferCreate", 1, uint16(1), json.Number("1"), json.Number("Payment"), nil} {
 			tx := map[string]any{"TransactionType": txType, "DeliverMax": "15"}
 			require.NoError(t, NormalizePaymentDeliverMax(tx))
 			require.Equal(t, "15", tx["DeliverMax"])

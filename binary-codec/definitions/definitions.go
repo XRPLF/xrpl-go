@@ -166,6 +166,9 @@ func initializePermissions() {
 	maps.Copy(definitions.DelegatablePermissions, definitions.GranularPermissions)
 
 	for txType, value := range definitions.TransactionTypes {
+		if value < 0 {
+			continue
+		}
 		definitions.DelegatablePermissions[txType] = value + 1
 	}
 }

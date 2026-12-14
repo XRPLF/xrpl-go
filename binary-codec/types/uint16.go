@@ -3,7 +3,6 @@ package types
 
 import (
 	"encoding/binary"
-	"encoding/json"
 	"math"
 
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
@@ -24,13 +23,6 @@ func parseUint16(value any) (uint16, error) {
 	return uint16(val), nil
 }
 
-func enumName(value any) (string, bool) {
-	if _, ok := value.(json.Number); ok {
-		return "", false
-	}
-	return typecheck.ToString(value)
-}
-
 func encodeEnumCode(tc int32) ([]byte, error) {
 	if tc < 0 || tc > math.MaxUint16 {
 		return nil, ErrUInt16OutOfRange
@@ -44,12 +36,12 @@ func encodeUint16(val uint16) []byte {
 	return serialized
 }
 
-func (u *UInt16) fromJSONEnum(
+func fromJSONEnum(
 	value any,
 	codeByName func(string) (int32, error),
 	nameByCode func(int32) (string, error),
 ) ([]byte, error) {
-	if stringValue, ok := enumName(value); ok {
+	if stringValue, ok := typecheck.ToString(value); ok {
 		tc, err := codeByName(stringValue)
 		if err != nil {
 			return nil, err
@@ -68,10 +60,10 @@ func (u *UInt16) fromJSONEnum(
 }
 
 // FromJSON converts a JSON value into a serialized byte slice representing a 16-bit unsigned integer.
-// If the input value has a string underlying type, it is treated as a transaction type or ledger entry type name.
+// If the input value is a plain or named string (excluding json.Number), it is treated as a transaction type or ledger entry type name.
 // The method returns an error when the name does not have a corresponding type code.
 func (u *UInt16) FromJSON(value any) ([]byte, error) {
-	if stringValue, ok := enumName(value); ok {
+	if stringValue, ok := typecheck.ToString(value); ok {
 		tc, err := definitions.Get().GetTransactionTypeCodeByTransactionTypeName(stringValue)
 		if err != nil {
 			tc, err = definitions.Get().GetLedgerEntryTypeCodeByLedgerEntryTypeName(stringValue)
@@ -92,13 +84,13 @@ func (u *UInt16) FromJSON(value any) ([]byte, error) {
 func (u *UInt16) fromJSONForField(value any, fieldName string) ([]byte, error) {
 	switch fieldName {
 	case "TransactionType":
-		return u.fromJSONEnum(
+		return fromJSONEnum(
 			value,
 			definitions.Get().GetTransactionTypeCodeByTransactionTypeName,
 			definitions.Get().GetTransactionTypeNameByTransactionTypeCode,
 		)
 	case "LedgerEntryType":
-		return u.fromJSONEnum(
+		return fromJSONEnum(
 			value,
 			definitions.Get().GetLedgerEntryTypeCodeByLedgerEntryTypeName,
 			definitions.Get().GetLedgerEntryTypeNameByLedgerEntryTypeCode,

@@ -1,6 +1,7 @@
 package binarycodec
 
 import (
+	"encoding/json"
 	"maps"
 	"testing"
 
@@ -11,9 +12,18 @@ import (
 type unlModifyNamedString string
 
 func TestTransactionRawFieldValueOverrides(t *testing.T) {
-	overrides, err := transactionRawFieldValueOverrides(map[string]any{"TransactionType": "UNLModify"})
-	require.NoError(t, err)
-	require.Equal(t, types.RawFieldValueOverrides{"Account": []byte{}}, overrides)
+	for _, txType := range []any{
+		"UNLModify",
+		unlModifyNamedString("UNLModify"),
+		uint16(102),
+		int(102),
+		int32(102),
+		json.Number("102"),
+	} {
+		overrides, err := transactionRawFieldValueOverrides(map[string]any{"TransactionType": txType})
+		require.NoError(t, err)
+		require.Equal(t, types.RawFieldValueOverrides{"Account": []byte{}}, overrides)
+	}
 
 	tests := []struct {
 		name            string
@@ -22,7 +32,8 @@ func TestTransactionRawFieldValueOverrides(t *testing.T) {
 		{name: "other string", transactionType: "Payment"},
 		{name: "other pseudo-transaction string", transactionType: "SetFee"},
 		{name: "another pseudo-transaction string", transactionType: "EnableAmendment"},
-		{name: "numeric code", transactionType: uint16(102)},
+		{name: "other numeric code", transactionType: uint16(0)},
+		{name: "invalid json number string", transactionType: json.Number("UNLModify")},
 		{name: "nil", transactionType: nil},
 		{name: "uncomparable slice", transactionType: []any{"UNLModify"}},
 		{name: "uncomparable map", transactionType: map[string]any{"name": "UNLModify"}},
@@ -80,6 +91,34 @@ func TestEncodeUNLModifyAccountOverride(t *testing.T) {
 			account:         unlModifyNamedString(xrplZeroAccount),
 			accountPresent:  true,
 			transactionType: unlModifyNamedString(unlModifyTransactionType),
+			expected:        canonicalBlob,
+		},
+		{
+			name:            "uint16 code",
+			account:         xrplZeroAccount,
+			accountPresent:  true,
+			transactionType: uint16(102),
+			expected:        canonicalBlob,
+		},
+		{
+			name:            "int code",
+			account:         xrplZeroAccount,
+			accountPresent:  true,
+			transactionType: 102,
+			expected:        canonicalBlob,
+		},
+		{
+			name:            "int32 code",
+			account:         xrplZeroAccount,
+			accountPresent:  true,
+			transactionType: int32(102),
+			expected:        canonicalBlob,
+		},
+		{
+			name:            "json.Number code",
+			account:         xrplZeroAccount,
+			accountPresent:  true,
+			transactionType: json.Number("102"),
 			expected:        canonicalBlob,
 		},
 		{name: "absent", expected: absentBlob},
