@@ -498,6 +498,7 @@ func TestMPTokenIssuanceSerialization(t *testing.T) {
 				AuditorEncryptionKey:          "EEFF0011",
 				IssuerKeyEpoch:                2,
 				AuditorKeyEpoch:               1,
+				InitialIssuerEncryptionKey:    "22334455",
 				ConfidentialOutstandingAmount: "500",
 			},
 			expected: `{
@@ -518,6 +519,7 @@ func TestMPTokenIssuanceSerialization(t *testing.T) {
 	"AuditorEncryptionKey": "EEFF0011",
 	"IssuerKeyEpoch": 2,
 	"AuditorKeyEpoch": 1,
+	"InitialIssuerEncryptionKey": "22334455",
 	"ConfidentialOutstandingAmount": "500"
 }`,
 		},
