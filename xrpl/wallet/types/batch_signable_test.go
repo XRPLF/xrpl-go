@@ -181,3 +181,69 @@ func TestBatchSignable_SequenceValue(t *testing.T) {
 		})
 	}
 }
+
+func TestFromBatchTransaction_RawTransactions(t *testing.T) {
+	t.Parallel()
+	const account = "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2"
+	const destination = "rJCxK2hX9tDMzbnn3cg1GU2g19Kfmhzxkp"
+
+	validInner := &transaction.Payment{
+		BaseTx: transaction.BaseTx{
+			Account:         transactiontypes.Address(account),
+			TransactionType: transaction.PaymentTx,
+			Flags:           transactiontypes.TfInnerBatchTxn,
+			Sequence:        6,
+		},
+		Amount:      transactiontypes.XRPCurrencyAmount(1000000),
+		Destination: transactiontypes.Address(destination),
+	}
+
+	makeBatch := func(inners ...transaction.RawTransaction) *transaction.Batch {
+		return &transaction.Batch{
+			BaseTx: transaction.BaseTx{
+				Account:         transactiontypes.Address(account),
+				TransactionType: transaction.BatchTx,
+				Flags:           transaction.TfAllOrNothing,
+				Sequence:        5,
+			},
+			RawTransactions: inners,
+		}
+	}
+
+	t.Run("typed and flat inners produce identical TxIDs", func(t *testing.T) {
+		t.Parallel()
+		fromTyped, err := FromBatchTransaction(makeBatch(
+			transaction.RawTransaction{RawTransaction: validInner},
+		))
+		require.NoError(t, err)
+
+		fromFlat, err := FromBatchTransaction(makeBatch(
+			transaction.RawTransaction{RawTransaction: validInner.Flatten()},
+		))
+		require.NoError(t, err)
+		require.Equal(t, fromTyped.TxIDs, fromFlat.TxIDs)
+	})
+
+	cyclic := makeBatch()
+	cyclic.RawTransactions = []transaction.RawTransaction{{RawTransaction: cyclic}}
+
+	badCases := []struct {
+		name     string
+		batch    *transaction.Batch
+		innerErr error
+	}{
+		{name: "untyped nil inner", batch: makeBatch(transaction.RawTransaction{RawTransaction: nil}), innerErr: transactiontypes.ErrBatchRawTransactionMissing},
+		{name: "typed nil inner", batch: makeBatch(transaction.RawTransaction{RawTransaction: (*transaction.Payment)(nil)}), innerErr: transactiontypes.ErrBatchRawTransactionMissing},
+		{name: "nil FlatTransaction inner", batch: makeBatch(transaction.RawTransaction{RawTransaction: transaction.FlatTransaction(nil)}), innerErr: transactiontypes.ErrBatchRawTransactionMissing},
+		{name: "self-referential nested Batch inner", batch: cyclic, innerErr: transactiontypes.ErrBatchNestedTransaction},
+	}
+
+	for _, tc := range badCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := FromBatchTransaction(tc.batch)
+			require.ErrorIs(t, err, ErrRawTransactionFieldIsNotAnObject)
+			require.ErrorIs(t, err, tc.innerErr)
+		})
+	}
+}
