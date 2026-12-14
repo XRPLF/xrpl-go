@@ -887,7 +887,10 @@ func TestClient_AutomaticReconnectWinsWithoutLifecycleCancellation(t *testing.T)
 		}
 	}()
 
-	require.Eventually(t, client.IsConnected, time.Second, time.Millisecond)
+	require.Eventually(t, func() bool {
+		current := client.conn.currentSocket()
+		return current != nil && current != failedSocket
+	}, time.Second, time.Millisecond)
 	require.ErrorIs(t, client.Connect(), ErrAlreadyConnected)
 	require.NoError(t, ctx.Err())
 
