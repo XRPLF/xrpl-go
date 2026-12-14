@@ -585,10 +585,12 @@ var (
 	ErrLoanSetCloseInterestRateInvalid = errors.New("loanSet: CloseInterestRate must be between 0 and 100000 inclusive")
 	// ErrLoanSetOverpaymentInterestRateInvalid is returned when OverpaymentInterestRate is outside the valid range (0 to 100000 inclusive).
 	ErrLoanSetOverpaymentInterestRateInvalid = errors.New("loanSet: OverpaymentInterestRate must be between 0 and 100000 inclusive")
+	// ErrLoanSetInnerBatchCounterpartyRequired is returned when an inner Batch LoanSet omits Counterparty.
+	ErrLoanSetInnerBatchCounterpartyRequired = errors.New("loanSet: Counterparty is required for inner Batch transactions")
 	// ErrLoanSetPaymentIntervalInvalid is returned when PaymentInterval is less than 60.
 	ErrLoanSetPaymentIntervalInvalid = errors.New("loanSet: PaymentInterval must be greater than or equal to 60")
-	// ErrLoanSetGracePeriodInvalid is returned when GracePeriod is greater than PaymentInterval.
-	ErrLoanSetGracePeriodInvalid = errors.New("loanSet: GracePeriod must not be greater than PaymentInterval")
+	// ErrLoanSetGracePeriodInvalid is returned when GracePeriod is less than 60 or greater than PaymentInterval (60 if omitted).
+	ErrLoanSetGracePeriodInvalid = errors.New("loanSet: GracePeriod must be between 60 and PaymentInterval (60 if omitted) inclusive")
 	// ErrLoanSetPaymentTotalInvalid is returned when PaymentTotal is set to zero.
 	ErrLoanSetPaymentTotalInvalid = errors.New("loanSet: PaymentTotal must be greater than 0")
 	// ErrLoanSetLoanOriginationFeeInvalid is returned when LoanOriginationFee is not a valid XRPL number.
