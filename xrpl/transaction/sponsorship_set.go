@@ -79,17 +79,18 @@ func (tx *SponsorshipSet) Validate() (bool, error) {
 	if tx.TransactionType != tx.TxType() {
 		return false, ErrInvalidTransactionType
 	}
-	if ok, err := tx.BaseTx.Validate(); !ok {
+	accountID, _, err := tx.validateBase()
+	if err != nil {
 		return false, err
 	}
 	if (tx.Sponsee == "") == (tx.CounterpartySponsor == "") {
 		return false, ErrSponsorshipSetCounterpartyConflict
 	}
 	if tx.Sponsee != "" {
-		if err := validateSponsorshipCounterparty(tx.Account, tx.Sponsee); err != nil {
+		if err := validateSponsorshipCounterparty(accountID, tx.Sponsee); err != nil {
 			return false, fmt.Errorf("%w: %w", ErrInvalidSponsee, err)
 		}
-	} else if err := validateSponsorshipCounterparty(tx.Account, tx.CounterpartySponsor); err != nil {
+	} else if err := validateSponsorshipCounterparty(accountID, tx.CounterpartySponsor); err != nil {
 		return false, fmt.Errorf("%w: %w", ErrInvalidCounterpartySponsor, err)
 	}
 	if !flag.ContainsOnly(tx.Flags, sponsorshipSetModifyFlags|TfDeleteObject|types.TfUniversal) ||
@@ -133,12 +134,8 @@ func (tx *SponsorshipSet) Validate() (bool, error) {
 }
 
 // validateSponsorshipCounterparty checks the shared counterparty rules for
-// SponsorshipSet and SponsorshipTransfer after their BaseTx validation.
-func validateSponsorshipCounterparty(account, counterparty types.Address) error {
-	accountID, _, err := decodeAddressAccountID(account)
-	if err != nil {
-		return ErrInvalidAccount
-	}
+// SponsorshipSet and SponsorshipTransfer against the decoded submitting accountID.
+func validateSponsorshipCounterparty(accountID []byte, counterparty types.Address) error {
 	_, same, hasTag, err := decodeCounterparty(accountID, counterparty)
 	if err != nil {
 		return err
