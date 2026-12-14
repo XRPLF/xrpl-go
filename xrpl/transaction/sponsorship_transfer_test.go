@@ -207,7 +207,7 @@ func TestSponsorshipTransfer_CodecRoundTrip(t *testing.T) {
 			Flags: TfSponsorshipCreate | types.TfInnerBatchTxn, Sponsor: sponsor, SponsorFlags: types.SpfSponsorReserve,
 			SponsorSignature: &types.SponsorSignature{},
 		}}, map[string]any{
-			"TransactionType": "SponsorshipTransfer", "Account": account, "Flags": uint32(0x40020000), "Sponsor": sponsor, "SponsorFlags": uint32(2),
+			"TransactionType": "SponsorshipTransfer", "Account": account, "Fee": "0", "Flags": uint32(0x40020000), "Sponsor": sponsor, "SponsorFlags": uint32(2),
 			"SigningPubKey": "", "SponsorSignature": map[string]any{},
 		}},
 	}
