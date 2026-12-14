@@ -5,6 +5,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/XRPLF/xrpl-go/xrpl/currency"
 	"github.com/stretchr/testify/require"
 )
 
@@ -272,6 +273,61 @@ func TestUnmarshalCurrencyAmount_MPT(t *testing.T) {
 	}
 }
 
+func TestUnmarshalCurrencyAmount_EmptyNullAndWhitespace(t *testing.T) {
+	tests := []struct {
+		name  string
+		input []byte
+		want  CurrencyAmount
+	}{
+		{name: "nil input", input: nil, want: nil},
+		{name: "empty input", input: []byte{}, want: nil},
+		{name: "whitespace only", input: []byte(" \t\n "), want: nil},
+		{name: "null", input: []byte("null"), want: nil},
+		{name: "whitespace-padded null", input: []byte(" \n null\t "), want: nil},
+		{
+			name:  "whitespace-padded XRP",
+			input: []byte(`  "1000000"  `),
+			want:  XRPCurrencyAmount(1000000),
+		},
+		{
+			name:  "whitespace-padded IOU",
+			input: []byte(" \n {\"currency\":\"USD\",\"issuer\":\"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh\",\"value\":\"12.5\"} "),
+			want: IssuedCurrencyAmount{
+				Currency: "USD",
+				Issuer:   "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+				Value:    "12.5",
+			},
+		},
+		{
+			name:  "whitespace-padded MPT",
+			input: []byte(" \t {\"mpt_issuance_id\":\"00000001A407AF5856CE97C4D485191ACFDCB37A7DEB3EDC\",\"value\":\"42\"}\n"),
+			want: MPTCurrencyAmount{
+				MPTIssuanceID: "00000001A407AF5856CE97C4D485191ACFDCB37A7DEB3EDC",
+				Value:         "42",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := UnmarshalCurrencyAmount(tt.input)
+			require.NoError(t, err)
+			require.Equal(t, tt.want, got)
+		})
+	}
+
+	t.Run("rejects non-JSON Unicode whitespace", func(t *testing.T) {
+		for _, raw := range [][]byte{
+			[]byte("\u00a0null"),
+			[]byte("\u00a0\"1000000\""),
+		} {
+			got, err := UnmarshalCurrencyAmount(raw)
+			require.Error(t, err)
+			require.Nil(t, got)
+		}
+	})
+}
+
 func TestMPTPlainAmount_IsZeroAndIsValid(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -289,6 +345,26 @@ func TestMPTPlainAmount_IsZeroAndIsValid(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			require.Equal(t, test.isZero, test.amount.IsZero())
+			require.Equal(t, test.isValid, test.amount.IsValid())
+		})
+	}
+}
+
+func TestXRPCurrencyAmount_IsValid(t *testing.T) {
+	tests := []struct {
+		name    string
+		amount  XRPCurrencyAmount
+		isValid bool
+	}{
+		{name: "zero", amount: 0, isValid: true},
+		{name: "one", amount: 1, isValid: true},
+		{name: "maximum", amount: XRPCurrencyAmount(currency.MaxNativeDrops), isValid: true},
+		{name: "above maximum", amount: XRPCurrencyAmount(currency.MaxNativeDrops) + 1},
+		{name: "max uint64", amount: math.MaxUint64},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
 			require.Equal(t, test.isValid, test.amount.IsValid())
 		})
 	}

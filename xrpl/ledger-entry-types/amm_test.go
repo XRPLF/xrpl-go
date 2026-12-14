@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -49,24 +50,37 @@ func TestAuthAccount_Flatten(t *testing.T) {
 }
 
 func TestAMM_Serialization(t *testing.T) {
+	lpTokenBalance := types.IssuedCurrencyAmount{
+		Currency: "039C99CD9AB0B70B32ECDA51EAAE471625608EA2",
+		Issuer:   "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+		Value:    "71150.53584131501",
+	}
+	auctionPrice := types.IssuedCurrencyAmount{
+		Currency: "039C99CD9AB0B70B32ECDA51EAAE471625608EA2",
+		Issuer:   "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+		Value:    "0.8696263565463045",
+	}
+
 	tests := []struct {
 		name     string
 		amm      *AMM
 		expected string
 	}{
 		{
-			name: "pass - non-zero fees and OwnerNode",
+			name: "pass - non-zero fees, OwnerNode, and issued LP amounts",
 			amm: &AMM{
 				LedgerEntryType: "AMM",
 				Flags:           0,
 				Account:         "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
 				Asset:           Asset{Currency: "XRP"},
 				Asset2:          Asset{Currency: "TST", Issuer: "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd"},
+				LPTokenBalance:  lpTokenBalance,
 				OwnerNode:       "0",
 				TradingFee:      600,
 				AuctionSlot: AuctionSlot{
 					Account:       "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 					DiscountedFee: 60,
+					Price:         auctionPrice,
 					Expiration:    721870180,
 				},
 				VoteSlots: []VoteSlots{
@@ -83,15 +97,28 @@ func TestAMM_Serialization(t *testing.T) {
 	"LedgerEntryType": "AMM",
 	"Flags": 0,
 	"Account": "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
-	"Asset": {"currency": "XRP"},
-	"Asset2": {"currency": "TST", "issuer": "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd"},
+	"Asset": {
+		"currency": "XRP"
+	},
+	"Asset2": {
+		"currency": "TST",
+		"issuer": "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd"
+	},
 	"AuctionSlot": {
 		"Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 		"DiscountedFee": 60,
-		"Price": null,
+		"Price": {
+			"currency": "039C99CD9AB0B70B32ECDA51EAAE471625608EA2",
+			"issuer": "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+			"value": "0.8696263565463045"
+		},
 		"Expiration": 721870180
 	},
-	"LPTokenBalance": null,
+	"LPTokenBalance": {
+		"currency": "039C99CD9AB0B70B32ECDA51EAAE471625608EA2",
+		"issuer": "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+		"value": "71150.53584131501"
+	},
 	"OwnerNode": "0",
 	"TradingFee": 600,
 	"VoteSlots": [
@@ -113,9 +140,11 @@ func TestAMM_Serialization(t *testing.T) {
 				Account:         "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
 				Asset:           Asset{Currency: "XRP"},
 				Asset2:          Asset{Currency: "TST", Issuer: "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd"},
+				LPTokenBalance:  lpTokenBalance,
 				OwnerNode:       "0000000000000000",
 				AuctionSlot: AuctionSlot{
 					Account:    "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					Price:      auctionPrice,
 					Expiration: 721870180,
 				},
 				VoteSlots: []VoteSlots{
@@ -131,14 +160,27 @@ func TestAMM_Serialization(t *testing.T) {
 	"LedgerEntryType": "AMM",
 	"Flags": 0,
 	"Account": "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
-	"Asset": {"currency": "XRP"},
-	"Asset2": {"currency": "TST", "issuer": "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd"},
+	"Asset": {
+		"currency": "XRP"
+	},
+	"Asset2": {
+		"currency": "TST",
+		"issuer": "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd"
+	},
 	"AuctionSlot": {
 		"Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-		"Price": null,
+		"Price": {
+			"currency": "039C99CD9AB0B70B32ECDA51EAAE471625608EA2",
+			"issuer": "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+			"value": "0.8696263565463045"
+		},
 		"Expiration": 721870180
 	},
-	"LPTokenBalance": null,
+	"LPTokenBalance": {
+		"currency": "039C99CD9AB0B70B32ECDA51EAAE471625608EA2",
+		"issuer": "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+		"value": "71150.53584131501"
+	},
 	"OwnerNode": "0000000000000000",
 	"VoteSlots": [
 		{
@@ -150,6 +192,30 @@ func TestAMM_Serialization(t *testing.T) {
 	]
 }`,
 		},
+		{
+			name: "pass - zero AuctionSlot omitted and required OwnerNode preserved",
+			amm: &AMM{
+				LedgerEntryType: "AMM",
+				Flags:           0,
+				Account:         "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+				Asset:           Asset{Currency: "XRP"},
+				Asset2:          Asset{Currency: "TST", Issuer: "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd"},
+			},
+			expected: `{
+	"LedgerEntryType": "AMM",
+	"Flags": 0,
+	"Account": "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+	"Asset": {
+		"currency": "XRP"
+	},
+	"Asset2": {
+		"currency": "TST",
+		"issuer": "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd"
+	},
+	"LPTokenBalance": null,
+	"OwnerNode": ""
+}`,
+		},
 	}
 
 	for _, test := range tests {
@@ -158,9 +224,10 @@ func TestAMM_Serialization(t *testing.T) {
 			require.NoError(t, err)
 			require.JSONEq(t, test.expected, string(encoded))
 
-			var decoded AMM
-			require.NoError(t, json.Unmarshal([]byte(test.expected), &decoded))
-			require.Equal(t, *test.amm, decoded)
+			object, err := EmptyLedgerObject("AMM")
+			require.NoError(t, err)
+			require.NoError(t, json.Unmarshal([]byte(test.expected), object))
+			require.Equal(t, test.amm, object)
 		})
 	}
 }

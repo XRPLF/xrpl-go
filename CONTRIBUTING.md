@@ -26,7 +26,7 @@ Before opening an enhancement request, check for duplicates. Include the use cas
 
 ### Prerequisites
 
-For core development, install **Go 1.26.11 or later** and `make`.
+For core development, install **Go 1.26.12 or later** and `make`.
 
 Additional tools depend on your work:
 
@@ -54,6 +54,18 @@ The repository contains a core module at the root and an optional module in `con
 GOWORK=off make lint
 GOWORK=off make test-ci
 ```
+
+### Code generation
+
+Structs with `types.CurrencyAmount` interface fields in `xrpl/transaction`, `xrpl/ledger-entry-types`, and `xrpl/queries/amm` get their `UnmarshalJSON` methods generated into `zz_currency_amount_unmarshal_gen.go` by [`xrpl/internal/cmd/currencyamountgen`](xrpl/internal/cmd/currencyamountgen/main.go). Because `types.CurrencyAmount` is an interface, `encoding/json` cannot decode into it directly.
+
+After adding or changing a `types.CurrencyAmount` field on a covered struct, regenerate the decoders:
+
+```bash
+GOWORK=off make generate
+```
+
+Structs with a handwritten `UnmarshalJSON` (such as `Offer`, which also normalizes `DomainID`) are skipped automatically. Core CI runs `make generate` and verifies the working tree is clean.
 
 ### Work on confidential helpers
 

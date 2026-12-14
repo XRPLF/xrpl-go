@@ -64,11 +64,7 @@ func (a *AMMVote) Validate() (bool, error) {
 		return false, err
 	}
 
-	if ok, err := IsAsset(a.Asset); !ok {
-		return false, err
-	}
-
-	if ok, err := IsAsset(a.Asset2); !ok {
+	if err := validateAMMAssetPair(a.Asset, a.Asset2); err != nil {
 		return false, err
 	}
 

@@ -59,7 +59,7 @@ func (*PermissionedDomain) EntryType() EntryType {
 
 // Flatten converts the PermissionedDomain struct into a flat map representation.
 func (p *PermissionedDomain) Flatten() FlatLedgerObject {
-	flattened := make(FlatLedgerObject)
+	flattened := make(FlatLedgerObject, 9)
 	if p.Index.String() != "" {
 		flattened["index"] = p.Index.String()
 	}

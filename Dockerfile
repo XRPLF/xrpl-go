@@ -1,4 +1,4 @@
-FROM golang:1.26.11-alpine AS install
+FROM golang:1.26.12-alpine AS install
 RUN apk add --no-cache make git ca-certificates
 
 WORKDIR /app

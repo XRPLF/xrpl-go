@@ -1,6 +1,6 @@
 module github.com/XRPLF/xrpl-go/confidential
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/XRPLF/xrpl-go v0.4.0

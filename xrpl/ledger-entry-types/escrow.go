@@ -1,10 +1,6 @@
 package ledger
 
-import (
-	"encoding/json"
-
-	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
-)
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
 // Escrow represents an escrow ledger entry that holds XRP until specified conditions are met. (Added by the Escrow amendment.)
 //
@@ -47,11 +43,11 @@ type Escrow struct {
 	LedgerEntryType EntryType
 	// A set of boolean flags.
 	Flags uint32
+	// The Sequence (or TicketSequence if created with a ticket) of the transaction that created this escrow. (Added by the fixIncludeKeyletFields amendment.)
+	Sequence uint32 `json:",omitempty"`
 	// The address of the owner (sender) of this escrow. This is the account that provided the XRP,
 	// and gets it back if the escrow is canceled.
 	Account types.Address
-	// The Sequence (or TicketSequence if created with a ticket) of the transaction that created this escrow. (Added by the fixIncludeKeyletFields amendment.)
-	Sequence uint32 `json:",omitempty"`
 	// Amount of XRP or fungible tokens to deduct from the sender's balance and escrow.
 	// Once escrowed, the payment can either go to the Destination address (after the FinishAfter time) or be returned to the sender (after the CancelAfter time).
 	Amount types.CurrencyAmount
@@ -93,23 +89,4 @@ type Escrow struct {
 // EntryType returns the ledger entry type for Escrow.
 func (*Escrow) EntryType() EntryType {
 	return EscrowEntry
-}
-
-// UnmarshalJSON implements custom JSON unmarshalling for Escrow.
-func (e *Escrow) UnmarshalJSON(data []byte) error {
-	type escrowFields Escrow
-	var decoded struct {
-		escrowFields
-		Amount json.RawMessage
-	}
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		return err
-	}
-	amount, err := types.UnmarshalCurrencyAmount(decoded.Amount)
-	if err != nil {
-		return err
-	}
-	decoded.escrowFields.Amount = amount
-	*e = Escrow(decoded.escrowFields)
-	return nil
 }

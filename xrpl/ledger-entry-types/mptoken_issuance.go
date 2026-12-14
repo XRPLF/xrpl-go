@@ -96,9 +96,13 @@ type MPTokenIssuance struct {
 	// AuditorEncryptionKey is an optional auditor's compressed ElGamal public key.
 	AuditorEncryptionKey string `json:",omitempty"`
 	// IssuerKeyEpoch is the key rotation epoch for the issuer's encryption key.
+	// Omitted on the ledger when 0 (unrotated); present values are >= 1.
 	IssuerKeyEpoch uint32 `json:",omitempty"`
 	// AuditorKeyEpoch is the key rotation epoch for the auditor's encryption key.
+	// Omitted on the ledger when 0 (unrotated); present values are >= 1.
 	AuditorKeyEpoch uint32 `json:",omitempty"`
+	// InitialIssuerEncryptionKey is the issuer ElGamal public key that was in use at epoch 0.
+	InitialIssuerEncryptionKey string `json:",omitempty"`
 	// ConfidentialOutstandingAmount is the total amount held in confidential balances.
 	ConfidentialOutstandingAmount string `json:",omitempty"`
 	// The account paying this object's owner reserve. Requires the Sponsor amendment.

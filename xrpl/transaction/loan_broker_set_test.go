@@ -64,6 +64,20 @@ func TestLoanBrokerSet_Flatten(t *testing.T) {
 	}
 }
 
+func validLoanBrokerSet(mods ...func(*LoanBrokerSet)) *LoanBrokerSet {
+	tx := &LoanBrokerSet{
+		BaseTx: BaseTx{
+			Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+			TransactionType: LoanBrokerSetTx,
+		},
+		VaultID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+	}
+	for _, mod := range mods {
+		mod(tx)
+	}
+	return tx
+}
+
 func TestLoanBrokerSet_Validate(t *testing.T) {
 	testcases := []struct {
 		name     string
@@ -71,84 +85,76 @@ func TestLoanBrokerSet_Validate(t *testing.T) {
 		expected error
 	}{
 		{
-			name: "fail - base tx invalid",
-			tx: &LoanBrokerSet{
-				BaseTx: BaseTx{
-					TransactionType: LoanBrokerSetTx,
-				},
-			},
+			name:     "fail - base tx invalid",
+			tx:       validLoanBrokerSet(func(tx *LoanBrokerSet) { tx.Account = "" }),
 			expected: ErrInvalidAccount,
 		},
 		{
-			name: "fail - VaultID required",
-			tx: &LoanBrokerSet{
-				BaseTx: BaseTx{
-					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-					TransactionType: LoanBrokerSetTx,
-				},
-				VaultID: "",
-			},
+			name:     "fail - VaultID required",
+			tx:       validLoanBrokerSet(func(tx *LoanBrokerSet) { tx.VaultID = "" }),
 			expected: ErrLoanBrokerSetVaultIDRequired,
 		},
 		{
 			name: "fail - VaultID invalid",
-			tx: &LoanBrokerSet{
-				BaseTx: BaseTx{
-					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-					TransactionType: LoanBrokerSetTx,
-				},
-				VaultID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F43",
-			},
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.VaultID = "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F43"
+			}),
 			expected: ErrLoanBrokerSetVaultIDInvalid,
 		},
 		{
-			name: "fail - Data too long",
-			tx: &LoanBrokerSet{
-				BaseTx: BaseTx{
-					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-					TransactionType: LoanBrokerSetTx,
-				},
-				VaultID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				Data:    func() *types.Data { v := types.Data("A" + strings.Repeat("B", 512)); return &v }(),
-			},
+			name:     "fail - Data too long",
+			tx:       validLoanBrokerSet(func(tx *LoanBrokerSet) { tx.Data = new(types.Data("A" + strings.Repeat("B", 512))) }),
 			expected: ErrLoanBrokerSetDataInvalid,
 		},
 		{
-			name: "fail - ManagementFeeRate too high",
-			tx: &LoanBrokerSet{
-				BaseTx: BaseTx{
-					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-					TransactionType: LoanBrokerSetTx,
-				},
-				VaultID:           "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				ManagementFeeRate: func() *types.InterestRate { v := types.InterestRate(10001); return &v }(),
-			},
+			name:     "fail - ManagementFeeRate too high",
+			tx:       validLoanBrokerSet(func(tx *LoanBrokerSet) { tx.ManagementFeeRate = new(types.InterestRate(10001)) }),
 			expected: ErrLoanBrokerSetManagementFeeRateInvalid,
 		},
 		{
-			name: "fail - CoverRateMinimum too high",
-			tx: &LoanBrokerSet{
-				BaseTx: BaseTx{
-					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-					TransactionType: LoanBrokerSetTx,
-				},
-				VaultID:          "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				CoverRateMinimum: func() *types.InterestRate { v := types.InterestRate(100001); return &v }(),
-			},
+			name:     "fail - CoverRateMinimum too high",
+			tx:       validLoanBrokerSet(func(tx *LoanBrokerSet) { tx.CoverRateMinimum = new(types.InterestRate(100001)) }),
 			expected: ErrLoanBrokerSetCoverRateMinimumInvalid,
 		},
 		{
+			name: "fail - LoanBrokerID invalid",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F43"))
+			}),
+			expected: ErrLoanBrokerSetLoanBrokerIDInvalid,
+		},
+		{
+			name:     "fail - DebtMaximum invalid",
+			tx:       validLoanBrokerSet(func(tx *LoanBrokerSet) { tx.DebtMaximum = new(types.XRPLNumber("invalid")) }),
+			expected: ErrLoanBrokerSetDebtMaximumInvalid,
+		},
+		{
+			name:     "fail - DebtMaximum negative",
+			tx:       validLoanBrokerSet(func(tx *LoanBrokerSet) { tx.DebtMaximum = new(types.XRPLNumber("-1")) }),
+			expected: ErrLoanBrokerSetDebtMaximumNegative,
+		},
+		{
+			name:     "fail - CoverRateLiquidation too high",
+			tx:       validLoanBrokerSet(func(tx *LoanBrokerSet) { tx.CoverRateLiquidation = new(types.InterestRate(100001)) }),
+			expected: ErrLoanBrokerSetCoverRateLiquidationInvalid,
+		},
+		{
+			name:     "fail - CoverRateMinimum without CoverRateLiquidation",
+			tx:       validLoanBrokerSet(func(tx *LoanBrokerSet) { tx.CoverRateMinimum = new(types.InterestRate(5000)) }),
+			expected: ErrLoanBrokerSetCoverRatesMismatch,
+		},
+		{
+			name:     "fail - CoverRateLiquidation without CoverRateMinimum",
+			tx:       validLoanBrokerSet(func(tx *LoanBrokerSet) { tx.CoverRateLiquidation = new(types.InterestRate(1)) }),
+			expected: ErrLoanBrokerSetCoverRatesMismatch,
+		},
+		{
 			name: "pass - complete",
-			tx: &LoanBrokerSet{
-				BaseTx: BaseTx{
-					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-					TransactionType: LoanBrokerSetTx,
-				},
-				VaultID:              "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				ManagementFeeRate:    func() *types.InterestRate { v := types.InterestRate(1000); return &v }(),
-				CoverRateMinimum:     func() *types.InterestRate { v := types.InterestRate(5000); return &v }(),
-				CoverRateLiquidation: func() *types.InterestRate { v := types.InterestRate(1); return &v }(),
-			},
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.ManagementFeeRate = new(types.InterestRate(1000))
+				tx.CoverRateMinimum = new(types.InterestRate(5000))
+				tx.CoverRateLiquidation = new(types.InterestRate(1))
+			}),
 			expected: nil,
 		},
 	}
@@ -158,7 +164,7 @@ func TestLoanBrokerSet_Validate(t *testing.T) {
 			ok, err := testcase.tx.Validate()
 			assert.Equal(t, ok, testcase.expected == nil)
 			if testcase.expected != nil {
-				assert.Contains(t, err.Error(), testcase.expected.Error())
+				require.ErrorIs(t, err, testcase.expected)
 			} else {
 				require.NoError(t, err)
 			}

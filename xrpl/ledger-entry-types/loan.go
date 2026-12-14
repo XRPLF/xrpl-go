@@ -61,9 +61,11 @@ type Loan struct {
 	Borrower types.Address
 	// The total outstanding value of the Loan, including all fees and interest.
 	// Omitted on the ledger when 0 (for example, after full repayment).
+	// In Go, an empty string ("") is omitted while an explicit "0" is encoded.
 	TotalValueOutstanding types.XRPLNumber `json:",omitempty"`
 	// The principal amount requested by the Borrower.
 	// Omitted on the ledger when 0 (for example, after full repayment).
+	// In Go, an empty string ("") is omitted while an explicit "0" is encoded.
 	PrincipalOutstanding types.XRPLNumber `json:",omitempty"`
 	// The remaining Management Fee owed to the LoanBroker.
 	ManagementFeeOutstanding *types.XRPLNumber `json:",omitempty"`

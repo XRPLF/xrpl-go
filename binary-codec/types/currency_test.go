@@ -43,8 +43,36 @@ func TestCurrency_ToJSON(t *testing.T) {
 			},
 		},
 		{
+			name:     "pass - lowercase 3 letter currency code",
+			expected: "usd",
+			err:      nil,
+			setup: func(t *testing.T) (*Currency, *testutil.MockBinaryParser) {
+				ctrl := gomock.NewController(t)
+				mock := testutil.NewMockBinaryParser(ctrl)
+				mock.EXPECT().ReadBytes(20).Return([]byte{
+					0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+					0x00, 0x00, 0x75, 0x73, 0x64, 0x00, 0x00, 0x00, 0x00, 0x00,
+				}, nil)
+				return &Currency{}, mock
+			},
+		},
+		{
+			name:     "pass - mixed-case xrP currency code",
+			expected: "xrP",
+			err:      nil,
+			setup: func(t *testing.T) (*Currency, *testutil.MockBinaryParser) {
+				ctrl := gomock.NewController(t)
+				mock := testutil.NewMockBinaryParser(ctrl)
+				mock.EXPECT().ReadBytes(20).Return([]byte{
+					0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+					0x00, 0x00, 0x78, 0x72, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00,
+				}, nil)
+				return &Currency{}, mock
+			},
+		},
+		{
 			name:     "pass - hex currency code",
-			expected: "0102030405060708090a0b0c0d0e0f1011121314",
+			expected: "0102030405060708090A0B0C0D0E0F1011121314",
 			err:      nil,
 			setup: func(t *testing.T) (*Currency, *testutil.MockBinaryParser) {
 				ctrl := gomock.NewController(t)
@@ -52,6 +80,48 @@ func TestCurrency_ToJSON(t *testing.T) {
 				mock.EXPECT().ReadBytes(20).Return([]byte{
 					0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a,
 					0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14,
+				}, nil)
+				return &Currency{}, mock
+			},
+		},
+		{
+			name:     "pass - non-standard hex with USD in bytes 12..14",
+			expected: "0100000000000000000000005553440000000000",
+			err:      nil,
+			setup: func(t *testing.T) (*Currency, *testutil.MockBinaryParser) {
+				ctrl := gomock.NewController(t)
+				mock := testutil.NewMockBinaryParser(ctrl)
+				mock.EXPECT().ReadBytes(20).Return([]byte{
+					0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+					0x00, 0x00, 0x55, 0x53, 0x44, 0x00, 0x00, 0x00, 0x00, 0x00,
+				}, nil)
+				return &Currency{}, mock
+			},
+		},
+		{
+			name:     "pass - standard-slot XRP stays uppercase hex",
+			expected: "0000000000000000000000005852500000000000",
+			err:      nil,
+			setup: func(t *testing.T) (*Currency, *testutil.MockBinaryParser) {
+				ctrl := gomock.NewController(t)
+				mock := testutil.NewMockBinaryParser(ctrl)
+				mock.EXPECT().ReadBytes(20).Return([]byte{
+					0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+					0x00, 0x00, 0x58, 0x52, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00,
+				}, nil)
+				return &Currency{}, mock
+			},
+		},
+		{
+			name:     "pass - invalid standard-slot characters stay uppercase hex",
+			expected: "00000000000000000000000041442F0000000000",
+			err:      nil,
+			setup: func(t *testing.T) (*Currency, *testutil.MockBinaryParser) {
+				ctrl := gomock.NewController(t)
+				mock := testutil.NewMockBinaryParser(ctrl)
+				mock.EXPECT().ReadBytes(20).Return([]byte{
+					0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+					0x00, 0x00, 0x41, 0x44, 0x2f, 0x00, 0x00, 0x00, 0x00, 0x00,
 				}, nil)
 				return &Currency{}, mock
 			},
