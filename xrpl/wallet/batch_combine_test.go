@@ -163,6 +163,25 @@ func nestedSigner(account types.Address, pubKey, sig string) types.Signer {
 	}
 }
 
+type changingFlattenableTx struct {
+	txType transaction.TxType
+	calls  int
+	first  transaction.FlatTransaction
+	later  transaction.FlatTransaction
+}
+
+func (c *changingFlattenableTx) TxType() transaction.TxType {
+	return c.txType
+}
+
+func (c *changingFlattenableTx) Flatten() transaction.FlatTransaction {
+	c.calls++
+	if c.calls == 1 {
+		return c.first
+	}
+	return c.later
+}
+
 func TestCombineBatchSigners(t *testing.T) {
 	t.Parallel()
 
@@ -417,6 +436,40 @@ func TestCombineBatchSigners(t *testing.T) {
 				bs.BatchSigner.TxnSignature,
 			))
 		}
+	})
+
+	t.Run("encodes the same inner snapshots used for signature verification", func(t *testing.T) {
+		t.Parallel()
+		frag := createOriginalBatchTx()
+		signAndAttachBatchSigner(t, edWallet, frag, nil)
+
+		verifiedInner := frag.RawTransactions[0].RawTransaction.Flatten()
+		mutatedInner := transaction.FlatTransaction(clientinternal.CloneTransaction(verifiedInner))
+		mutatedInner["Amount"] = "9999999"
+
+		flattener := &changingFlattenableTx{
+			txType: transaction.PaymentTx,
+			first:  verifiedInner,
+			later:  mutatedInner,
+		}
+		frag.RawTransactions[0] = transaction.RawTransaction{RawTransaction: flattener}
+
+		blob, err := CombineBatchSigners([]transaction.Batch{*frag})
+		require.NoError(t, err)
+		require.Equal(t, 1, flattener.calls)
+
+		decodedBatch, batchSigners := decodeCombinedBatch(t, blob)
+		require.Len(t, batchSigners, 1)
+		rawTxs := decodedBatch["RawTransactions"].([]map[string]any)
+		require.Equal(t, verifiedInner["Amount"], rawTxs[0]["RawTransaction"].(map[string]any)["Amount"])
+		require.True(t, validateBatchV11Signature(
+			t,
+			decodedBatch,
+			batchSigners[0].BatchSigner.Account.String(),
+			"",
+			batchSigners[0].BatchSigner.SigningPubKey,
+			batchSigners[0].BatchSigner.TxnSignature,
+		))
 	})
 
 	t.Run("omits BatchSigners when fragments only contain the outer submitter", func(t *testing.T) {

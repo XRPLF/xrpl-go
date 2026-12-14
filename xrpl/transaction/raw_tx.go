@@ -140,19 +140,16 @@ func (r *RawTransaction) Validate() (bool, error) {
 		return false, err
 	}
 
-	validatable, isValidatable := r.RawTransaction.(validatableTx)
-	var flatAccountZero bool
-	if !isValidatable {
-		account, _ := flat["Account"].(string)
-		// Defer rejecting ACCOUNT_ZERO on pseudo-transactions until after
-		// validateSponsorFields so sponsored pseudo-transactions still report
-		// ErrPseudoTransactionSponsorship.
-		accountID, _, err := validateAccountAddress(types.Address(account), IsPseudoTransactionType(txType))
-		if err != nil {
-			return false, fmt.Errorf("%w: %w", types.ErrBatchInnerTransactionInvalid, err)
-		}
-		flatAccountZero = addresscodec.IsZeroAccountID(accountID)
+	isPseudo := IsPseudoTransactionType(txType)
+	account, _ := flat["Account"].(string)
+	// Defer rejecting ACCOUNT_ZERO on pseudo-transactions until after
+	// validateSponsorFields so sponsored pseudo-transactions still report
+	// ErrPseudoTransactionSponsorship.
+	accountID, _, err := validateAccountAddress(types.Address(account), isPseudo)
+	if err != nil {
+		return false, fmt.Errorf("%w: %w", types.ErrBatchInnerTransactionInvalid, err)
 	}
+	accountZero := addresscodec.IsZeroAccountID(accountID)
 
 	sponsor, err := sponsorFieldsFromRaw(flat, true)
 	if err != nil {
@@ -162,13 +159,21 @@ func (r *RawTransaction) Validate() (bool, error) {
 		return false, err
 	}
 
+	// Pseudo-transactions are consensus-generated and never valid inside a Batch.
+	if isPseudo {
+		if accountZero {
+			return false, fmt.Errorf("%w: %w", types.ErrBatchInnerTransactionInvalid, ErrAccountZero)
+		}
+		return false, fmt.Errorf("%w: %w", types.ErrBatchInnerTransactionInvalid, ErrInvalidTransactionType)
+	}
+
 	if base, ok := r.RawTransaction.(interface{ baseTxType() TxType }); ok {
 		if stored := base.baseTxType(); stored != txType {
 			return false, fmt.Errorf("%w: %w", types.ErrBatchInnerTransactionInvalid, ErrInvalidTransactionType)
 		}
 	}
 
-	if isValidatable {
+	if validatable, ok := r.RawTransaction.(validatableTx); ok {
 		valid, err := validatable.Validate()
 		if err != nil {
 			return false, fmt.Errorf("%w: %w", types.ErrBatchInnerTransactionInvalid, err)
@@ -176,16 +181,6 @@ func (r *RawTransaction) Validate() (bool, error) {
 		if !valid {
 			return false, types.ErrBatchInnerTransactionInvalid
 		}
-		// BaseTx.Validate permits ACCOUNT_ZERO for pseudo-transactions, which
-		// are never valid inside a Batch.
-		if IsPseudoTransactionType(txType) {
-			account, _ := flat["Account"].(string)
-			if _, _, err := validateAccountAddress(types.Address(account), false); err != nil {
-				return false, fmt.Errorf("%w: %w", types.ErrBatchInnerTransactionInvalid, err)
-			}
-		}
-	} else if flatAccountZero {
-		return false, fmt.Errorf("%w: %w", types.ErrBatchInnerTransactionInvalid, ErrAccountZero)
 	}
 
 	return true, nil

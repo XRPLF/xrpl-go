@@ -204,14 +204,43 @@ func (g *batchSignerGroup) toBatchSigner() types.BatchSigner {
 	}
 }
 
-func validateBatchFragment(tx *transaction.Batch) (*wallettypes.BatchSignable, error) {
+func validateBatchFragment(tx *transaction.Batch, snapshotInners bool) (*wallettypes.BatchSignable, []transaction.RawTransaction, error) {
 	if len(tx.BatchSigners) == 0 {
-		return nil, ErrTxMustIncludeBatchSigner
+		return nil, nil, ErrTxMustIncludeBatchSigner
 	}
 	if tx.TxnSignature != "" || len(tx.Signers) > 0 {
-		return nil, ErrTransactionAlreadySigned
+		return nil, nil, ErrTransactionAlreadySigned
 	}
-	return wallettypes.FromBatchTransaction(tx)
+	if !snapshotInners {
+		signable, err := wallettypes.FromBatchTransaction(tx)
+		return signable, nil, err
+	}
+
+	// Validate outer BatchSignable fields before calling Inner so error
+	// precedence matches FromBatchTransaction.
+	if _, err := wallettypes.FromBatchTransaction(&transaction.Batch{BaseTx: tx.BaseTx}); err != nil {
+		return nil, nil, err
+	}
+
+	var inners []transaction.RawTransaction
+	if len(tx.RawTransactions) > 0 {
+		inners = make([]transaction.RawTransaction, len(tx.RawTransactions))
+		for i := range tx.RawTransactions {
+			inner, err := tx.RawTransactions[i].Inner()
+			if err != nil {
+				return nil, nil, fmt.Errorf("%w: %w", wallettypes.ErrRawTransactionFieldIsNotAnObject, err)
+			}
+			inners[i] = transaction.RawTransaction{RawTransaction: inner}
+		}
+	}
+
+	snapshotted := *tx
+	snapshotted.RawTransactions = inners
+	signable, err := wallettypes.FromBatchTransaction(&snapshotted)
+	if err != nil {
+		return nil, nil, err
+	}
+	return signable, inners, nil
 }
 
 func mergeBatchSigner(
@@ -304,13 +333,14 @@ func CombineBatchSigners(transactions []transaction.Batch) (string, error) {
 	}
 
 	var prevBatchSignable *wallettypes.BatchSignable
+	var firstInners []transaction.RawTransaction
 	var outerAccountID accountID
 	var outerClassic string
 
 	grouped := make(map[accountID]*batchSignerGroup, len(transactions))
 	for i := range transactions {
 		fragment := &transactions[i]
-		batchSignable, err := validateBatchFragment(fragment)
+		batchSignable, inners, err := validateBatchFragment(fragment, i == 0)
 		if err != nil {
 			return "", fmt.Errorf("batch fragment %d: %w", i, err)
 		}
@@ -325,6 +355,7 @@ func CombineBatchSigners(transactions []transaction.Batch) (string, error) {
 			outerAccountID = decodedOuter.AccountID
 			outerClassic = decodedOuter.Classic
 			prevBatchSignable = batchSignable
+			firstInners = inners
 		} else if !prevBatchSignable.Equals(batchSignable) {
 			return "", fmt.Errorf("batch fragment %d: %w", i, ErrBatchSignableNotEqual)
 		}
@@ -347,6 +378,7 @@ func CombineBatchSigners(transactions []transaction.Batch) (string, error) {
 
 	tx := transactions[0]
 	tx.Account = types.Address(outerClassic)
+	tx.RawTransactions = firstInners
 	tx.BatchSigners = uniqueSigners
 
 	return binarycodec.Encode(tx.Flatten())

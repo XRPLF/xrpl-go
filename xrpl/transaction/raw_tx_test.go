@@ -213,6 +213,9 @@ func TestRawTransaction_Validate(t *testing.T) {
 	stalePaymentWithPseudoType.Account = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
 	stalePaymentWithPseudoType.TransactionType = EnableAmendmentTx
 
+	stalePaymentWithMismatchedType := newTestInnerPayment()
+	stalePaymentWithMismatchedType.TransactionType = OfferCreateTx
+
 	customErr := errors.New("custom inner validator error")
 	unsponsoredFlat := minimalValidFlatInner()
 	sponsoredFeeFlat := minimalValidFlatInner()
@@ -340,6 +343,12 @@ func TestRawTransaction_Validate(t *testing.T) {
 			expectedErrs:  []error{ErrPseudoTransactionSponsorship},
 		},
 		{
+			name:          "fail - unsponsored flat pseudo-transaction with nonzero Account",
+			rawTx:         &RawTransaction{RawTransaction: withField("TransactionType", "EnableAmendment")},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrInvalidTransactionType},
+		},
+		{
 			name: "fail - unsponsored BaseTx pseudo-transaction with ACCOUNT_ZERO",
 			rawTx: &RawTransaction{RawTransaction: &BaseTx{
 				Account:         "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
@@ -348,6 +357,16 @@ func TestRawTransaction_Validate(t *testing.T) {
 			}},
 			expectedValid: false,
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrAccountZero},
+		},
+		{
+			name: "fail - unsponsored BaseTx pseudo-transaction with nonzero Account",
+			rawTx: &RawTransaction{RawTransaction: &BaseTx{
+				Account:         batchTestAccount1,
+				TransactionType: EnableAmendmentTx,
+				Flags:           types.TfInnerBatchTxn,
+			}},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrInvalidTransactionType},
 		},
 		{
 			name: "fail - sponsored BaseTx pseudo-transaction with ACCOUNT_ZERO reports ErrPseudoTransactionSponsorship",
@@ -492,6 +511,12 @@ func TestRawTransaction_Validate(t *testing.T) {
 			name:          "fail - Payment with stale EnableAmendment BaseTx.TransactionType cannot bypass AccountZero",
 			rawTx:         &RawTransaction{RawTransaction: stalePaymentWithPseudoType},
 			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrAccountZero},
+		},
+		{
+			name:          "fail - Payment with mismatched BaseTx.TransactionType",
+			rawTx:         &RawTransaction{RawTransaction: stalePaymentWithMismatchedType},
+			expectedValid: false,
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrInvalidTransactionType},
 		},
 		{
@@ -504,6 +529,28 @@ func TestRawTransaction_Validate(t *testing.T) {
 			},
 			expectedValid: false,
 			expectedErrs:  []error{ErrInnerBatchFeeSponsorship},
+		},
+		{
+			name: "fail - custom validator cannot bypass missing Account",
+			rawTx: &RawTransaction{
+				RawTransaction: stubValidatableTx{
+					stubFlattenableTx: stubFlattenableTx{txType: PaymentTx, flat: withoutField("Account")},
+					valid:             true,
+				},
+			},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrInvalidAccount},
+		},
+		{
+			name: "fail - custom validator cannot bypass ACCOUNT_ZERO",
+			rawTx: &RawTransaction{
+				RawTransaction: stubValidatableTx{
+					stubFlattenableTx: stubFlattenableTx{txType: PaymentTx, flat: withField("Account", "rrrrrrrrrrrrrrrrrrrrrhoLvTp")},
+					valid:             true,
+				},
+			},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrAccountZero},
 		},
 		{
 			name: "fail - custom validator returning (true, err) propagates error",
@@ -583,6 +630,26 @@ func TestRawTransaction_JSONRoundTrip(t *testing.T) {
 	valid, err = decoded.Validate()
 	require.True(t, valid)
 	require.NoError(t, err)
+
+	// Verify encoded wire JSON preserves explicit zero Sequence and empty SigningPubKey on ticketed inner.
+	var encodedObj map[string]any
+	dec := json.NewDecoder(strings.NewReader(string(encoded)))
+	dec.UseNumber()
+	require.NoError(t, dec.Decode(&encodedObj))
+	encodedRawTxs, ok := encodedObj["RawTransactions"].([]any)
+	require.True(t, ok)
+	require.Len(t, encodedRawTxs, 3)
+	ticketedWrapper, ok := encodedRawTxs[2].(map[string]any)
+	require.True(t, ok)
+	ticketedInner, ok := ticketedWrapper["RawTransaction"].(map[string]any)
+	require.True(t, ok)
+	seq, hasSeq := ticketedInner["Sequence"]
+	require.True(t, hasSeq, "ticketed inner must encode an explicit Sequence field")
+	require.Equal(t, json.Number("0"), seq)
+	signingPubKey, ok := ticketedInner["SigningPubKey"].(string)
+	require.True(t, ok, "ticketed inner must encode SigningPubKey as a string")
+	require.Empty(t, signingPubKey)
+	require.Equal(t, "0", ticketedInner["Fee"])
 
 	// Verify wire form matches Flatten (including empty SigningPubKey and zero Sequence on ticketed inner).
 	encodedFromFlatten, err := json.Marshal(original.Flatten())
