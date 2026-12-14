@@ -4,14 +4,26 @@ import (
 	"strings"
 	"testing"
 
+	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
+const (
+	loanBrokerSetTestDomainID     = "A738A1E6E8505E1FC77BBB9FEF84FF9A9C609F2739E0F9573CDD6367100A0AA9"
+	loanBrokerSetTestLoanBrokerID = "C91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F431"
+)
+
 func TestLoanBrokerSet_TxType(t *testing.T) {
 	tx := &LoanBrokerSet{}
 	assert.Equal(t, LoanBrokerSetTx, tx.TxType())
+}
+
+func TestLoanBrokerSet_Flags(t *testing.T) {
+	tx := &LoanBrokerSet{}
+	tx.SetLoanBrokerPrivateFlag()
+	assert.Equal(t, TfLoanBrokerPrivate, tx.Flags)
 }
 
 func TestLoanBrokerSet_Flatten(t *testing.T) {
@@ -53,6 +65,42 @@ func TestLoanBrokerSet_Flatten(t *testing.T) {
 				"VaultID":            "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 				"ManagementFeeRate":  uint32(1000),
 				"CoverRateMinimum":   uint32(5000),
+			},
+		},
+		{
+			name: "pass - with TfLoanBrokerPrivate and DomainID",
+			tx: &LoanBrokerSet{
+				BaseTx: BaseTx{
+					Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+					Flags:   TfLoanBrokerPrivate,
+				},
+				VaultID:  "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				DomainID: types.DomainID(loanBrokerSetTestDomainID),
+			},
+			expected: FlatTransaction{
+				"TransactionType": LoanBrokerSetTx.String(),
+				"Account":         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+				"Flags":           TfLoanBrokerPrivate,
+				"VaultID":         "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				"DomainID":        loanBrokerSetTestDomainID,
+			},
+		},
+		{
+			name: "pass - modify clearing DomainID sentinel",
+			tx: &LoanBrokerSet{
+				BaseTx: BaseTx{
+					Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+				},
+				VaultID:      "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				LoanBrokerID: new(types.LoanBrokerID(loanBrokerSetTestLoanBrokerID)),
+				DomainID:     types.DomainID(strings.Repeat("0", 64)),
+			},
+			expected: FlatTransaction{
+				"TransactionType": LoanBrokerSetTx.String(),
+				"Account":         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+				"VaultID":         "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				"LoanBrokerID":    loanBrokerSetTestLoanBrokerID,
+				"DomainID":        strings.Repeat("0", 64),
 			},
 		},
 	}
@@ -157,6 +205,92 @@ func TestLoanBrokerSet_Validate(t *testing.T) {
 			}),
 			expected: nil,
 		},
+		{
+			name: "pass - create private broker without DomainID",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.SetLoanBrokerPrivateFlag()
+			}),
+			expected: nil,
+		},
+		{
+			name: "pass - create private broker with DomainID",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.SetLoanBrokerPrivateFlag()
+				tx.DomainID = types.DomainID(loanBrokerSetTestDomainID)
+			}),
+			expected: nil,
+		},
+		{
+			name: "fail - create with DomainID without TfLoanBrokerPrivate",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.DomainID = types.DomainID(loanBrokerSetTestDomainID)
+			}),
+			expected: ErrLoanBrokerSetDomainIDRequiresPrivateFlag,
+		},
+		{
+			name: "fail - create with zero DomainID",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.SetLoanBrokerPrivateFlag()
+				tx.DomainID = types.DomainID(strings.Repeat("0", 64))
+			}),
+			expected: ErrLoanBrokerSetDomainIDInvalid,
+		},
+		{
+			name: "fail - create with empty DomainID",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.SetLoanBrokerPrivateFlag()
+				tx.DomainID = types.DomainID("")
+			}),
+			expected: ErrLoanBrokerSetDomainIDInvalid,
+		},
+		{
+			name: "fail - create with invalid DomainID",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.SetLoanBrokerPrivateFlag()
+				tx.DomainID = types.DomainID("not-a-valid-domain-id")
+			}),
+			expected: ErrLoanBrokerSetDomainIDInvalid,
+		},
+		{
+			name: "pass - modify with valid DomainID",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID(loanBrokerSetTestLoanBrokerID))
+				tx.DomainID = types.DomainID(loanBrokerSetTestDomainID)
+			}),
+			expected: nil,
+		},
+		{
+			name: "pass - modify with zero DomainID to clear",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID(loanBrokerSetTestLoanBrokerID))
+				tx.DomainID = types.DomainID(strings.Repeat("0", 64))
+			}),
+			expected: nil,
+		},
+		{
+			name: "fail - modify with empty DomainID",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID(loanBrokerSetTestLoanBrokerID))
+				tx.DomainID = types.DomainID("")
+			}),
+			expected: ErrLoanBrokerSetDomainIDInvalid,
+		},
+		{
+			name: "fail - modify with invalid DomainID",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID(loanBrokerSetTestLoanBrokerID))
+				tx.DomainID = types.DomainID("not-a-valid-domain-id")
+			}),
+			expected: ErrLoanBrokerSetDomainIDInvalid,
+		},
+		{
+			name: "fail - modify with TfLoanBrokerPrivate flag",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID(loanBrokerSetTestLoanBrokerID))
+				tx.SetLoanBrokerPrivateFlag()
+			}),
+			expected: ErrLoanBrokerSetPrivateFlagImmutable,
+		},
 	}
 
 	for _, testcase := range testcases {
@@ -170,4 +304,24 @@ func TestLoanBrokerSet_Validate(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLoanBrokerSet_BinaryCodecRoundTrip(t *testing.T) {
+	tx := validLoanBrokerSet(func(tx *LoanBrokerSet) {
+		tx.SetLoanBrokerPrivateFlag()
+		tx.DomainID = types.DomainID(loanBrokerSetTestDomainID)
+	})
+
+	ok, err := tx.Validate()
+	require.NoError(t, err)
+	require.True(t, ok)
+
+	encoded, err := binarycodec.Encode(tx.Flatten())
+	require.NoError(t, err)
+
+	decoded, err := binarycodec.Decode(encoded)
+	require.NoError(t, err)
+	assert.Equal(t, LoanBrokerSetTx.String(), decoded["TransactionType"])
+	assert.Equal(t, TfLoanBrokerPrivate, decoded["Flags"])
+	assert.Equal(t, loanBrokerSetTestDomainID, decoded["DomainID"])
 }

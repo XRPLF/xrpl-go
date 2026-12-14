@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -16,6 +17,10 @@ const (
 	LoanBrokerSetMaxCoverRateMinimum = 100000
 	// LoanBrokerSetMaxCoverRateLiquidation is the maximum value for CoverRateLiquidation (100000 = 100%).
 	LoanBrokerSetMaxCoverRateLiquidation = 100000
+
+	// TfLoanBrokerPrivate indicates that the LoanBroker is private and can restrict access via DomainID.
+	// Requires the LendingProtocolV1_2 amendment.
+	TfLoanBrokerPrivate uint32 = 0x00010000
 )
 
 // LoanBrokerSet creates a new LoanBroker object or updates an existing one.
@@ -47,11 +52,21 @@ type LoanBrokerSet struct {
 	// The 1/10th basis point of minimum required first loss capital liquidated to cover a Loan default.
 	// Valid values are between 0 and 100000 inclusive.
 	CoverRateLiquidation *types.InterestRate `json:",omitempty"`
+	// The PermissionedDomain object ID that restricts access to this private LoanBroker.
+	// Requires the LendingProtocolV1_2 amendment. When modifying an existing private LoanBroker,
+	// a string of 64 zero digits clears the domain.
+	DomainID *string `json:",omitempty"`
 }
 
 // TxType returns the TxType for LoanBrokerSet transactions.
 func (tx *LoanBrokerSet) TxType() TxType {
 	return LoanBrokerSetTx
+}
+
+// SetLoanBrokerPrivateFlag sets the TfLoanBrokerPrivate flag, indicating that the LoanBroker is private.
+// Requires the LendingProtocolV1_2 amendment.
+func (tx *LoanBrokerSet) SetLoanBrokerPrivateFlag() {
+	tx.Flags |= TfLoanBrokerPrivate
 }
 
 // Flatten returns a map representation of the LoanBrokerSet transaction for JSON-RPC submission.
@@ -88,6 +103,10 @@ func (tx *LoanBrokerSet) Flatten() FlatTransaction {
 
 	if tx.CoverRateLiquidation != nil && *tx.CoverRateLiquidation != 0 {
 		flattened["CoverRateLiquidation"] = uint32(*tx.CoverRateLiquidation)
+	}
+
+	if tx.DomainID != nil {
+		flattened["DomainID"] = *tx.DomainID
 	}
 
 	return flattened
@@ -156,6 +175,23 @@ func (tx *LoanBrokerSet) Validate() (bool, error) {
 	if (coverRateMinimumValue == 0 && coverRateLiquidationValue != 0) ||
 		(coverRateMinimumValue != 0 && coverRateLiquidationValue == 0) {
 		return false, ErrLoanBrokerSetCoverRatesMismatch
+	}
+
+	isModify := tx.LoanBrokerID != nil && *tx.LoanBrokerID != ""
+	if isModify {
+		if flag.Contains(tx.Flags, TfLoanBrokerPrivate) {
+			return false, ErrLoanBrokerSetPrivateFlagImmutable
+		}
+		if tx.DomainID != nil && !IsDomainID(*tx.DomainID) {
+			return false, ErrLoanBrokerSetDomainIDInvalid
+		}
+	} else if tx.DomainID != nil {
+		if !IsNonZeroDomainID(*tx.DomainID) {
+			return false, ErrLoanBrokerSetDomainIDInvalid
+		}
+		if !flag.Contains(tx.Flags, TfLoanBrokerPrivate) {
+			return false, ErrLoanBrokerSetDomainIDRequiresPrivateFlag
+		}
 	}
 
 	return true, nil
