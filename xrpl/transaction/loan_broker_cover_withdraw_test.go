@@ -62,7 +62,7 @@ func TestLoanBrokerCoverWithdraw_Flatten(t *testing.T) {
 				},
 				LoanBrokerID:   "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 				Amount:         types.XRPCurrencyAmount(10000),
-				Destination:    func() *types.Address { v := types.Address("rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5"); return &v }(),
+				Destination:    new(types.Address("rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5")),
 				DestinationTag: &destTag,
 			},
 			expected: FlatTransaction{
@@ -86,6 +86,21 @@ func TestLoanBrokerCoverWithdraw_Flatten(t *testing.T) {
 	}
 }
 
+func validLoanBrokerCoverWithdraw(mods ...func(*LoanBrokerCoverWithdraw)) *LoanBrokerCoverWithdraw {
+	tx := &LoanBrokerCoverWithdraw{
+		BaseTx: BaseTx{
+			Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+			TransactionType: LoanBrokerCoverWithdrawTx,
+		},
+		LoanBrokerID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+		Amount:       types.XRPCurrencyAmount(10000),
+	}
+	for _, mod := range mods {
+		mod(tx)
+	}
+	return tx
+}
+
 func TestLoanBrokerCoverWithdraw_Validate(t *testing.T) {
 	testcases := []struct {
 		name     string
@@ -93,74 +108,56 @@ func TestLoanBrokerCoverWithdraw_Validate(t *testing.T) {
 		expected error
 	}{
 		{
-			name: "fail - base tx invalid",
-			tx: &LoanBrokerCoverWithdraw{
-				BaseTx: BaseTx{
-					TransactionType: LoanBrokerCoverWithdrawTx,
-				},
-			},
+			name:     "fail - base tx invalid",
+			tx:       validLoanBrokerCoverWithdraw(func(tx *LoanBrokerCoverWithdraw) { tx.Account = "" }),
 			expected: ErrInvalidAccount,
 		},
 		{
-			name: "fail - LoanBrokerID required",
-			tx: &LoanBrokerCoverWithdraw{
-				BaseTx: BaseTx{
-					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-					TransactionType: LoanBrokerCoverWithdrawTx,
-				},
-				LoanBrokerID: "",
-				Amount:       types.XRPCurrencyAmount(10000),
-			},
+			name:     "fail - LoanBrokerID required",
+			tx:       validLoanBrokerCoverWithdraw(func(tx *LoanBrokerCoverWithdraw) { tx.LoanBrokerID = "" }),
 			expected: ErrLoanBrokerCoverWithdrawLoanBrokerIDRequired,
 		},
 		{
-			name: "fail - Amount required",
-			tx: &LoanBrokerCoverWithdraw{
-				BaseTx: BaseTx{
-					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-					TransactionType: LoanBrokerCoverWithdrawTx,
-				},
-				LoanBrokerID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				Amount:       nil,
-			},
+			name:     "fail - Amount required",
+			tx:       validLoanBrokerCoverWithdraw(func(tx *LoanBrokerCoverWithdraw) { tx.Amount = nil }),
 			expected: ErrLoanBrokerCoverWithdrawAmountRequired,
 		},
 		{
 			name: "fail - LoanBrokerID invalid",
-			tx: &LoanBrokerCoverWithdraw{
-				BaseTx: BaseTx{
-					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-					TransactionType: LoanBrokerCoverWithdrawTx,
-				},
-				LoanBrokerID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F43",
-				Amount:       types.XRPCurrencyAmount(10000),
-			},
+			tx: validLoanBrokerCoverWithdraw(func(tx *LoanBrokerCoverWithdraw) {
+				tx.LoanBrokerID = "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F43"
+			}),
 			expected: ErrLoanBrokerCoverWithdrawLoanBrokerIDInvalid,
 		},
 		{
-			name: "pass - complete",
-			tx: &LoanBrokerCoverWithdraw{
-				BaseTx: BaseTx{
-					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-					TransactionType: LoanBrokerCoverWithdrawTx,
-				},
-				LoanBrokerID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				Amount:       types.XRPCurrencyAmount(10000),
-			},
+			name: "fail - Amount invalid",
+			tx: validLoanBrokerCoverWithdraw(func(tx *LoanBrokerCoverWithdraw) {
+				tx.Amount = types.IssuedCurrencyAmount{
+					Issuer:   types.Address("rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds"),
+					Currency: "FOO",
+					Value:    "-1",
+				}
+			}),
+			expected: ErrInvalidTokenValue,
+		},
+		{
+			name: "fail - Destination invalid",
+			tx: validLoanBrokerCoverWithdraw(func(tx *LoanBrokerCoverWithdraw) {
+				tx.Destination = new(types.Address("invalid"))
+			}),
+			expected: ErrInvalidDestination,
+		},
+		{
+			name:     "pass - complete",
+			tx:       validLoanBrokerCoverWithdraw(),
 			expected: nil,
 		},
 		{
 			name: "pass - with Destination and DestinationTag",
-			tx: &LoanBrokerCoverWithdraw{
-				BaseTx: BaseTx{
-					Account:         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-					TransactionType: LoanBrokerCoverWithdrawTx,
-				},
-				LoanBrokerID:   "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				Amount:         types.XRPCurrencyAmount(10000),
-				Destination:    func() *types.Address { v := types.Address("rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5"); return &v }(),
-				DestinationTag: func() *uint32 { v := uint32(42); return &v }(),
-			},
+			tx: validLoanBrokerCoverWithdraw(func(tx *LoanBrokerCoverWithdraw) {
+				tx.Destination = new(types.Address("rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5"))
+				tx.DestinationTag = new(uint32(42))
+			}),
 			expected: nil,
 		},
 	}
@@ -170,7 +167,7 @@ func TestLoanBrokerCoverWithdraw_Validate(t *testing.T) {
 			ok, err := testcase.tx.Validate()
 			assert.Equal(t, ok, testcase.expected == nil)
 			if testcase.expected != nil {
-				assert.Contains(t, err.Error(), testcase.expected.Error())
+				require.ErrorIs(t, err, testcase.expected)
 			} else {
 				require.NoError(t, err)
 			}
