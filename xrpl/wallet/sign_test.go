@@ -198,7 +198,7 @@ func TestSignAndMultisignPreserveNestedSliceIdentity(t *testing.T) {
 			t.Parallel()
 
 			tx, memosBefore := buildTx()
-			contentsBefore := []any{maps.Clone(memosBefore[0].(map[string]any))}
+			contentsBefore := clientinternal.CloneTransaction(tx)["Memos"]
 
 			_, _, err := method.sign(tx)
 			require.NoError(t, err)
