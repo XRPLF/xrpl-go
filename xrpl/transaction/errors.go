@@ -643,6 +643,14 @@ var (
 	ErrLoanBrokerSetCoverRateLiquidationInvalid = errors.New("loanBrokerSet: CoverRateLiquidation must be between 0 and 100000 inclusive")
 	// ErrLoanBrokerSetCoverRatesMismatch is returned when CoverRateMinimum and CoverRateLiquidation are not both zero or both non-zero.
 	ErrLoanBrokerSetCoverRatesMismatch = errors.New("loanBrokerSet: CoverRateMinimum and CoverRateLiquidation must both be zero or both be non-zero")
+	// ErrLoanBrokerSetDomainIDInvalid is returned when DomainID is not a valid 64-character hexadecimal string
+	// (or is all zeros when creating a new LoanBroker). It wraps ErrInvalidDomainID.
+	ErrLoanBrokerSetDomainIDInvalid = fmt.Errorf("loanBrokerSet: DomainID must be a valid 64-character hexadecimal string (non-zero when creating): %w", ErrInvalidDomainID)
+	// ErrLoanBrokerSetDomainIDRequiresPrivateFlag is returned when DomainID is set on creation without the TfLoanBrokerPrivate flag.
+	ErrLoanBrokerSetDomainIDRequiresPrivateFlag = errors.New("loanBrokerSet: DomainID requires the TfLoanBrokerPrivate flag to be set")
+	// ErrLoanBrokerSetPrivateFlagImmutable is returned when TfLoanBrokerPrivate is set while modifying an existing LoanBroker.
+	// It wraps ErrInvalidFlags.
+	ErrLoanBrokerSetPrivateFlagImmutable = fmt.Errorf("loanBrokerSet: TfLoanBrokerPrivate flag cannot be set when modifying an existing LoanBroker: %w", ErrInvalidFlags)
 
 	// ErrLoanBrokerDeleteLoanBrokerIDRequired is returned when LoanBrokerID is not set on a LoanBrokerDelete transaction.
 	ErrLoanBrokerDeleteLoanBrokerIDRequired = errors.New("loanBrokerDelete: LoanBrokerID is required")

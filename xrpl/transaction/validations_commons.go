@@ -19,6 +19,19 @@ func decodeAddressAccountID(address types.Address) (accountID []byte, hasTag boo
 	return decoded.AccountID[:], decoded.HasTag, nil
 }
 
+// validateAccountAddress validates a transaction Account address and rejects
+// ACCOUNT_ZERO unless allowZero is true (for consensus pseudo-transactions).
+func validateAccountAddress(address types.Address, allowZero bool) (accountID []byte, hasTag bool, err error) {
+	accountID, hasTag, err = decodeAddressAccountID(address)
+	if err != nil {
+		return nil, false, ErrInvalidAccount
+	}
+	if !allowZero && addresscodec.IsZeroAccountID(accountID) {
+		return nil, false, ErrAccountZero
+	}
+	return accountID, hasTag, nil
+}
+
 // sameAccountAddress compares account identity, ignoring X-address tags and network
 // prefixes. Invalid addresses are not equal. Callers retain field-specific address
 // validation and tag policies.
