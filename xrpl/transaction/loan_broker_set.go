@@ -126,10 +126,9 @@ func (tx *LoanBrokerSet) Validate() (bool, error) {
 		return false, ErrLoanBrokerSetVaultIDInvalid
 	}
 
-	if tx.LoanBrokerID != nil && *tx.LoanBrokerID != "" {
-		if !IsLedgerEntryID(tx.LoanBrokerID.Value()) {
-			return false, ErrLoanBrokerSetLoanBrokerIDInvalid
-		}
+	isModify := tx.LoanBrokerID != nil && *tx.LoanBrokerID != ""
+	if isModify && !IsLedgerEntryID(tx.LoanBrokerID.Value()) {
+		return false, ErrLoanBrokerSetLoanBrokerIDInvalid
 	}
 
 	if tx.Data != nil && *tx.Data != "" {
@@ -177,26 +176,19 @@ func (tx *LoanBrokerSet) Validate() (bool, error) {
 		return false, ErrLoanBrokerSetCoverRatesMismatch
 	}
 
-	isModify := tx.LoanBrokerID != nil && *tx.LoanBrokerID != ""
-	isPrivate := flag.Contains(tx.Flags, TfLoanBrokerPrivate)
-
-	if isModify && isPrivate {
+	hasPrivateFlag := flag.Contains(tx.Flags, TfLoanBrokerPrivate)
+	if isModify && hasPrivateFlag {
 		return false, ErrLoanBrokerSetPrivateFlagImmutable
 	}
 
-	if tx.DomainID == nil {
-		return true, nil
+	isValidDomain := IsNonZeroDomainID
+	if isModify {
+		isValidDomain = IsDomainID
 	}
-
-	if isModify && !IsDomainID(*tx.DomainID) {
+	if tx.DomainID != nil && !isValidDomain(*tx.DomainID) {
 		return false, ErrLoanBrokerSetDomainIDInvalid
 	}
-
-	if !isModify && !IsNonZeroDomainID(*tx.DomainID) {
-		return false, ErrLoanBrokerSetDomainIDInvalid
-	}
-
-	if !isModify && !isPrivate {
+	if tx.DomainID != nil && !isModify && !hasPrivateFlag {
 		return false, ErrLoanBrokerSetDomainIDRequiresPrivateFlag
 	}
 

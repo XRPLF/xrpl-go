@@ -13,6 +13,7 @@ import (
 const (
 	loanBrokerSetTestDomainID     = "A738A1E6E8505E1FC77BBB9FEF84FF9A9C609F2739E0F9573CDD6367100A0AA9"
 	loanBrokerSetTestLoanBrokerID = "C91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F431"
+	loanBrokerSetTestZeroDomainID = "0000000000000000000000000000000000000000000000000000000000000000"
 )
 
 func TestLoanBrokerSet_TxType(t *testing.T) {
@@ -97,14 +98,30 @@ func TestLoanBrokerSet_Flatten(t *testing.T) {
 				},
 				VaultID:      "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 				LoanBrokerID: new(types.LoanBrokerID(loanBrokerSetTestLoanBrokerID)),
-				DomainID:     types.DomainID(strings.Repeat("0", 64)),
+				DomainID:     types.DomainID(loanBrokerSetTestZeroDomainID),
 			},
 			expected: FlatTransaction{
 				"TransactionType": LoanBrokerSetTx.String(),
 				"Account":         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
 				"VaultID":         "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 				"LoanBrokerID":    loanBrokerSetTestLoanBrokerID,
-				"DomainID":        strings.Repeat("0", 64),
+				"DomainID":        loanBrokerSetTestZeroDomainID,
+			},
+		},
+		{
+			name: "pass - explicit empty DomainID",
+			tx: &LoanBrokerSet{
+				BaseTx: BaseTx{
+					Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+				},
+				VaultID:  "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				DomainID: types.DomainID(""),
+			},
+			expected: FlatTransaction{
+				"TransactionType": LoanBrokerSetTx.String(),
+				"Account":         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+				"VaultID":         "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				"DomainID":        "",
 			},
 		},
 	}
@@ -235,7 +252,7 @@ func TestLoanBrokerSet_Validate(t *testing.T) {
 			name: "fail - create with zero DomainID",
 			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
 				tx.SetLoanBrokerPrivateFlag()
-				tx.DomainID = types.DomainID(strings.Repeat("0", 64))
+				tx.DomainID = types.DomainID(loanBrokerSetTestZeroDomainID)
 			}),
 			expected: ErrLoanBrokerSetDomainIDInvalid,
 		},
@@ -274,7 +291,7 @@ func TestLoanBrokerSet_Validate(t *testing.T) {
 			name: "pass - modify with zero DomainID to clear",
 			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
 				tx.LoanBrokerID = new(types.LoanBrokerID(loanBrokerSetTestLoanBrokerID))
-				tx.DomainID = types.DomainID(strings.Repeat("0", 64))
+				tx.DomainID = types.DomainID(loanBrokerSetTestZeroDomainID)
 			}),
 			expected: nil,
 		},
@@ -323,12 +340,9 @@ func TestLoanBrokerSet_SharedErrorWrapping(t *testing.T) {
 }
 
 func TestLoanBrokerSet_BinaryCodecRoundTrip(t *testing.T) {
-	zeroDomain := strings.Repeat("0", 64)
 	testcases := []struct {
-		name           string
-		tx             *LoanBrokerSet
-		expectedFlags  any
-		expectedDomain string
+		name string
+		tx   *LoanBrokerSet
 	}{
 		{
 			name: "pass - create private broker with DomainID",
@@ -336,17 +350,13 @@ func TestLoanBrokerSet_BinaryCodecRoundTrip(t *testing.T) {
 				tx.SetLoanBrokerPrivateFlag()
 				tx.DomainID = types.DomainID(loanBrokerSetTestDomainID)
 			}),
-			expectedFlags:  uint32(0x00010000),
-			expectedDomain: loanBrokerSetTestDomainID,
 		},
 		{
 			name: "pass - modify broker clearing DomainID",
 			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
 				tx.LoanBrokerID = new(types.LoanBrokerID(loanBrokerSetTestLoanBrokerID))
-				tx.DomainID = types.DomainID(zeroDomain)
+				tx.DomainID = types.DomainID(loanBrokerSetTestZeroDomainID)
 			}),
-			expectedFlags:  nil,
-			expectedDomain: zeroDomain,
 		},
 	}
 
@@ -356,14 +366,13 @@ func TestLoanBrokerSet_BinaryCodecRoundTrip(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, ok)
 
-			encoded, err := binarycodec.Encode(testcase.tx.Flatten())
+			flat := testcase.tx.Flatten()
+			encoded, err := binarycodec.Encode(flat)
 			require.NoError(t, err)
 
 			decoded, err := binarycodec.Decode(encoded)
 			require.NoError(t, err)
-			assert.Equal(t, LoanBrokerSetTx.String(), decoded["TransactionType"])
-			assert.Equal(t, testcase.expectedFlags, decoded["Flags"])
-			assert.Equal(t, testcase.expectedDomain, decoded["DomainID"])
+			assert.Equal(t, flat, FlatTransaction(decoded))
 		})
 	}
 }
