@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### binary-codec
 
 - `types.SerializedType.ToJSON` now takes a `types.DecodeContext`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
-- Removed `types.XChainBridge` and refreshed the embedded `definitions.json` snapshot from `xrplf/xrpld:develop` (`0F899579...` -> `A5D257C9...`), removing the `XChainBridge` type, XChain ledger entry types, transaction types, fields, flags, and format entries while keeping the `tecXCHAIN_*` and `temXCHAIN_*` result codes and adding the `xrpld 3.5.0` protocol definitions. Encoding or decoding XChain transactions or ledger entries now returns an error. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#xchainbridge-removal).
+- Removed `types.XChainBridge` and refreshed the embedded `definitions.json` snapshot from `xrplf/xrpld:develop` (`0F899579...` -> `A5D257C9...`), removing the `XChainBridge` type, XChain ledger entry types, transaction types, fields, flags, and format entries while keeping the `tecXCHAIN_*` and `temXCHAIN_*` result codes and adding the `xrpld 3.5.0` protocol definitions. Encoding or decoding XChain transactions or ledger entries (by name or numeric code) now returns an error. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#xchainbridge-removal).
 
 #### dependencies
 
@@ -94,6 +94,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - A non-string `AccountID` value now returns `account ID must be a string: got <type>` instead of `expected a string but got <type>`.
 - An unknown field type now returns `unknown field type: type "<type>", field "<field>"` instead of `unknown type "<type>" for field "<field>"`.
 - An unsupported amount value type now returns `unsupported amount value type: <type>` instead of `unsupported type <type> for amount value`.
+- `Encode` now validates `TransactionType` and `LedgerEntryType` against their respective tables in `definitions.json`, rejecting unknown numeric codes (including codes absent from the embedded snapshot), cross-table enum names, and string values in ordinary `UInt16` fields.
 
 #### pkg/hexutil
 

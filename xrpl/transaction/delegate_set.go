@@ -35,8 +35,14 @@ var NonDelegatableTransactionsMap = map[string]uint8{
 	LoanManageTx.String():              0,
 	LoanPayTx.String():                 0,
 	// rippled marks ConfidentialMPTConvert Delegation::NotDelegable in transactions.macro.
-	// The other four confidential MPT types are Delegable. XLS-96 does not specify delegability.
+	// The other four original XLS-96 confidential MPT types are Delegable.
 	ConfidentialMPTConvertTx.String(): 0,
+	// rippled defaults ConfidentialMPTHolderKeyUpdate, TransactionProposalCancel, and
+	// TransactionProposalCreate to Delegation::NotDelegable in transactions.macro.
+	// ConfidentialMPTMirrorUpdate is Delegable.
+	"ConfidentialMPTHolderKeyUpdate": 0,
+	"TransactionProposalCancel":      0,
+	"TransactionProposalCreate":      0,
 	// Pseudo transactions below:
 	EnableAmendmentTx.String(): 0,
 	SetFeeTx.String():          0,

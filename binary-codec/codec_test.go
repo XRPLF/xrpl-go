@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/stretchr/testify/require"
 )
@@ -442,6 +443,54 @@ func TestEncode(t *testing.T) {
 			},
 			output:      "",
 			expectedErr: types.ErrBlobNotString,
+		},
+		{
+			description: "reject removed XChainCommit string TransactionType",
+			input:       map[string]any{"TransactionType": "XChainCommit"},
+			output:      "",
+			expectedErr: &definitions.NotFoundError{Instance: "TransactionTypeName", Input: "XChainCommit"},
+		},
+		{
+			description: "reject removed XChainCommit numeric TransactionType",
+			input: map[string]any{
+				"TransactionType": 42,
+				"Account":         "rMBzp8CgpE441cp5PVyA9rpVV7oT8hP3ys",
+			},
+			output:      "",
+			expectedErr: &definitions.NotFoundErrorInt{Instance: "TransactionTypeCode", Input: 42},
+		},
+		{
+			description: "reject removed Bridge string LedgerEntryType",
+			input:       map[string]any{"LedgerEntryType": "Bridge"},
+			output:      "",
+			expectedErr: &definitions.NotFoundError{Instance: "LedgerEntryTypeName", Input: "Bridge"},
+		},
+		{
+			description: "reject removed Bridge numeric LedgerEntryType",
+			input: map[string]any{
+				"LedgerEntryType": 105,
+				"Account":         "rMBzp8CgpE441cp5PVyA9rpVV7oT8hP3ys",
+			},
+			output:      "",
+			expectedErr: &definitions.NotFoundErrorInt{Instance: "LedgerEntryTypeCode", Input: 105},
+		},
+		{
+			description: "encode valid numeric TransactionType",
+			input:       map[string]any{"TransactionType": 0},
+			output:      "120000",
+			expectedErr: nil,
+		},
+		{
+			description: "encode valid numeric LedgerEntryType",
+			input:       map[string]any{"LedgerEntryType": 114},
+			output:      "110072",
+			expectedErr: nil,
+		},
+		{
+			description: "encode ordinary UInt16 field TransferFee",
+			input:       map[string]any{"TransferFee": 42},
+			output:      "14002A",
+			expectedErr: nil,
 		},
 	}
 
