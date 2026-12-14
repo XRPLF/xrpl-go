@@ -178,7 +178,8 @@ func (c *Client) feeSettings() clientinternal.FeeSettings {
 
 // calculateFeePerTransactionType calculates the fee for a transaction,
 // including special costs for EscrowFinish, owner-reserve transactions, Batch,
-// confidential MPT transactions, LoanSet, and multisigning.
+// confidential MPT transactions, LoanSet, multisigning, and multisigned
+// sponsor signatures.
 func (c *Client) calculateFeePerTransactionType(
 	ctx context.Context,
 	tx *transaction.FlatTransaction,

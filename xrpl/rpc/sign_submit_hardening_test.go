@@ -311,7 +311,7 @@ func TestClientAutofillRawTransactionsRejectsNullSigningFields(t *testing.T) {
 	}{
 		{name: "null Fee", field: "Fee", expectedErr: transactiontypes.ErrBatchInnerTransactionInvalid},
 		{name: "null SigningPubKey", field: "SigningPubKey", expectedErr: ErrSigningPubKeyFieldMustBeEmpty},
-		{name: "null LastLedgerSequence", field: "LastLedgerSequence", expectedErr: ErrLastLedgerSequenceFieldMustBeAbsent},
+		{name: "null LastLedgerSequence", field: "LastLedgerSequence", expectedErr: transactiontypes.ErrBatchInnerTransactionInvalid},
 		{name: "null TxnSignature", field: "TxnSignature", expectedErr: ErrTxnSignatureFieldMustBeEmpty},
 		{name: "null Signers", field: "Signers", expectedErr: ErrSignersFieldMustBeEmpty},
 	}
@@ -375,6 +375,102 @@ func TestClientAutofillMultisignedFee(t *testing.T) {
 		require.ErrorIs(t, cl.AutofillMultisigned(&tx, 2), ErrCouldNotGetBaseFeeXrp)
 		require.Equal(t, original, map[string]any(tx))
 	})
+}
+
+func TestClientAutofillMultisignedSponsorAndBatch(t *testing.T) {
+	serverInfo := `{"result":{"info":{"validated_ledger":{"base_fee_xrp":0.00001},"load_factor":1}}}`
+	tests := []struct {
+		name     string
+		tx       transaction.FlatTransaction
+		nSigners uint64
+		expected string
+	}{
+		{
+			name: "zero signers uses single-sign fee",
+			tx: transaction.FlatTransaction{
+				"TransactionType":    transaction.PaymentTx,
+				"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"Sequence":           uint32(1),
+				"LastLedgerSequence": uint32(20),
+			},
+			nSigners: 0,
+			expected: "10",
+		},
+		{
+			name: "multisigned sponsor adds fee for sponsor signers",
+			tx: transaction.FlatTransaction{
+				"TransactionType":    transaction.PaymentTx,
+				"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"Sponsor":            "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+				"SponsorFlags":       transactiontypes.SpfSponsorFee,
+				"Sequence":           uint32(1),
+				"LastLedgerSequence": uint32(20),
+			},
+			nSigners: 3,
+			expected: "40",
+		},
+		{
+			name: "multisigned account and multisigned sponsor combine",
+			tx: transaction.FlatTransaction{
+				"TransactionType":    transaction.PaymentTx,
+				"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"Sponsor":            "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+				"SponsorFlags":       transactiontypes.SpfSponsorFee,
+				"Sequence":           uint32(1),
+				"LastLedgerSequence": uint32(20),
+			},
+			nSigners: 2 + 3,
+			expected: "60",
+		},
+		{
+			name: "Batch with batch signers and multisigned outer sponsor preserves inner LastLedgerSequence",
+			tx: transaction.FlatTransaction{
+				"TransactionType":    transaction.BatchTx,
+				"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"Sponsor":            "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+				"SponsorFlags":       transactiontypes.SpfSponsorFee,
+				"Sequence":           uint32(1),
+				"LastLedgerSequence": uint32(20),
+				"RawTransactions": []map[string]any{
+					{
+						"RawTransaction": map[string]any{
+							"TransactionType":    "Payment",
+							"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Flags":              transactiontypes.TfInnerBatchTxn,
+							"Sequence":           uint32(2),
+							"LastLedgerSequence": uint32(1000),
+						},
+					},
+					{
+						"RawTransaction": map[string]any{
+							"TransactionType": "Payment",
+							"Account":         "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
+							"Flags":           transactiontypes.TfInnerBatchTxn,
+							"Sequence":        uint32(3),
+						},
+					},
+				},
+			},
+			nSigners: 1 + 2,
+			expected: "70",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cl := setupTestRPCClientForAutofill(t, []string{serverInfo})
+			cl.cfg.feeCushion = 1
+
+			require.NoError(t, cl.AutofillMultisigned(&tt.tx, tt.nSigners))
+			require.Equal(t, tt.expected, tt.tx["Fee"])
+			if rawTxs, ok := tt.tx["RawTransactions"].([]map[string]any); ok {
+				firstInner := rawTxs[0]["RawTransaction"].(map[string]any)
+				secondInner := rawTxs[1]["RawTransaction"].(map[string]any)
+				require.Equal(t, uint32(1000), firstInner["LastLedgerSequence"])
+				require.NotContains(t, secondInner, "LastLedgerSequence")
+			}
+		})
+	}
 }
 
 func TestClientFeeParity(t *testing.T) {

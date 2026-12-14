@@ -32,9 +32,9 @@ type FeeSettings struct {
 
 // CalculateFee sets the Fee field of a transaction and returns the drops it
 // set, including special costs for EscrowFinish, owner-reserve transactions,
-// Batch, confidential MPT transactions, LoanSet, and multisigning. For Batch
-// transactions, when nSigners is zero, entries already present in BatchSigners
-// are counted automatically.
+// Batch, confidential MPT transactions, LoanSet, multisigning, and multisigned
+// sponsor signatures. For Batch transactions, when nSigners is zero, entries
+// already present in BatchSigners are counted automatically.
 func CalculateFee(
 	ctx context.Context,
 	request RequestResultFunc,
@@ -97,11 +97,11 @@ func calculateFeeExact(
 ) (currency.Drops, error) {
 	// baseFeeFactor counts the network base fees this transaction costs, and
 	// extraFee holds the costs that are not a multiple of the network fee.
-	// rippled sums the same factor, one base fee per signer included, and scales
-	// the total for load in one step, so the factor multiplies the exact network
-	// fee and the result is rounded only once.
+	// rippled sums the same factor, one base fee per account or sponsor
+	// multisigner included, and scales the total for load in one step, so each
+	// factor multiplies the exact network fee and the result is rounded only once.
 	transactionType := tx.TxType()
-	baseFeeFactor := saturatingAdd(confidentialFeeFactor(transactionType), nSigners)
+	baseFeeFactor := confidentialFeeFactor(transactionType)
 	var extraFee currency.Drops
 	isSpecialTxCost := transactionType == transaction.AccountDeleteTx ||
 		transactionType == transaction.AMMCreateTx
@@ -110,29 +110,28 @@ func calculateFeeExact(
 	case transaction.EscrowFinishTx:
 		if fulfillment, ok := (*tx)["Fulfillment"].(string); ok {
 			fulfillmentBytesSize := (len(fulfillment) + 1) / 2
-			baseFeeFactor = saturatingAdd(33+uint64(fulfillmentBytesSize)/16, nSigners)
+			baseFeeFactor = 33 + uint64(fulfillmentBytesSize)/16
 		}
 	case transaction.AccountDeleteTx, transaction.AMMCreateTx:
 		reserveFee, reserveErr := ownerReserveFee(ctx, request)
 		if reserveErr != nil {
 			return currency.Drops{}, reserveErr
 		}
-		baseFeeFactor = nSigners
+		baseFeeFactor = 0
 		extraFee = currency.DropsFromUint64(reserveFee)
 	case transaction.BatchTx:
 		rawTxFees, batchErr := batchFees(ctx, request, tx, netFee, maxFee)
 		if batchErr != nil {
 			return currency.Drops{}, batchErr
 		}
-		batchSigners := nSigners
-		if batchSigners == 0 {
-			batchSigners = batchSignersCount((*tx)["BatchSigners"])
+		if nSigners == 0 {
+			nSigners = batchSignersCount((*tx)["BatchSigners"])
 		}
-		baseFeeFactor = saturatingAdd(2, batchSigners)
+		baseFeeFactor = 2
 		extraFee = rawTxFees
 	}
 
-	totalFee := netFee.Mul(baseFeeFactor).Add(extraFee)
+	totalFee := netFee.Mul(baseFeeFactor).Add(netFee.Mul(nSigners)).Add(extraFee)
 	if !isSpecialTxCost {
 		totalFee = totalFee.Min(maxFee)
 	}
