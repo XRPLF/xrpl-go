@@ -106,6 +106,9 @@ type Client struct {
 	orderBookStream    lifecycleStream[*streamtypes.OrderBookStream]
 	bookChangesStream  lifecycleStream[*streamtypes.BookChangesStream]
 	consensusStream    lifecycleStream[*streamtypes.ConsensusStream]
+	manifestStream     lifecycleStream[*streamtypes.ManifestStream]
+	pathFindStream     lifecycleStream[*streamtypes.PathFindStream]
+	serverStatusStream lifecycleStream[*streamtypes.ServerStatusStream]
 
 	// streamHandlerStateMu protects ctx, cancel, detachedHandlerRunners, and
 	// coordinated start/reset operations on the registered lifecycleStream runners.
@@ -990,28 +993,42 @@ func requestContextError(ctx context.Context) error {
 }
 
 func (c *Client) handleMessage(ctx context.Context, message []byte) {
-	var stream wstypes.Message
-	if !c.unmarshalMessage(ctx, message, &stream) {
+	frame, err := decodeFrame(message)
+	if err != nil {
+		c.reportError(ctx, err)
 		return
 	}
-	if stream.IsRequest() {
-		c.handleRequest(ctx, message)
-	} else if stream.IsStream() {
-		c.handleStream(ctx, stream.Type, message)
+	switch frame.kind {
+	case frameError:
+		c.handleErrorResponse(ctx, frame.response)
+	case frameResponse:
+		c.handleResponse(frame.response)
+	case frameStream:
+		c.handleStream(ctx, frame.streamType, message)
+	case frameUnknown:
 	}
 }
 
-func (c *Client) handleRequest(ctx context.Context, message []byte) {
-	var res ClientResponse
-	if !c.unmarshalMessage(ctx, message, &res) {
-		return
-	}
+func (c *Client) handleResponse(res *ClientResponse) {
 	response, ok := c.lookupPendingResponse(res.ID)
 	if !ok {
 		return
 	}
 
-	response.complete(pendingResponseResult{response: &res})
+	response.complete(pendingResponseResult{response: res})
+}
+
+func (c *Client) handleErrorResponse(ctx context.Context, res *ClientResponse) {
+	if id, ok := res.correlatedRequestID(); ok {
+		if response, pending := c.lookupPendingResponse(id); pending {
+			res.ID = id
+			response.complete(pendingResponseResult{response: res})
+			return
+		}
+	}
+	if err := res.CheckError(); err != nil {
+		c.reportError(ctx, err)
+	}
 }
 
 func (c *Client) unmarshalMessage(ctx context.Context, message []byte, v any) bool {
@@ -1022,39 +1039,33 @@ func (c *Client) unmarshalMessage(ctx context.Context, message []byte, v any) bo
 	return true
 }
 
+func dispatchStream[T any](ctx context.Context, c *Client, message []byte, stream *lifecycleStream[*T]) {
+	var v T
+	if c.unmarshalMessage(ctx, message, &v) {
+		stream.Report(ctx, &v)
+	}
+}
+
 func (c *Client) handleStream(ctx context.Context, t streamtypes.Type, message []byte) {
 	switch t {
 	case streamtypes.LedgerStreamType:
-		var ledger streamtypes.LedgerStream
-		if c.unmarshalMessage(ctx, message, &ledger) {
-			c.reportLedgerClosed(ctx, &ledger)
-		}
+		dispatchStream(ctx, c, message, &c.ledgerClosedStream)
 	case streamtypes.TransactionStreamType:
-		var transactionStream streamtypes.TransactionStream
-		if !c.unmarshalMessage(ctx, message, &transactionStream) {
-			return
-		}
-		c.reportTransaction(ctx, &transactionStream)
+		dispatchStream(ctx, c, message, &c.transactionStream)
 	case streamtypes.ValidationStreamType:
-		var validation streamtypes.ValidationStream
-		if c.unmarshalMessage(ctx, message, &validation) {
-			c.reportValidationReceived(ctx, &validation)
-		}
+		dispatchStream(ctx, c, message, &c.validationStream)
 	case streamtypes.PeerStatusStreamType:
-		var peerStatus streamtypes.PeerStatusStream
-		if c.unmarshalMessage(ctx, message, &peerStatus) {
-			c.reportPeerStatusChange(ctx, &peerStatus)
-		}
+		dispatchStream(ctx, c, message, &c.peerStatusStream)
 	case streamtypes.BookChangesStreamType:
-		var bookChanges streamtypes.BookChangesStream
-		if c.unmarshalMessage(ctx, message, &bookChanges) {
-			c.reportBookChanges(ctx, &bookChanges)
-		}
+		dispatchStream(ctx, c, message, &c.bookChangesStream)
 	case streamtypes.ConsensusStreamType:
-		var consensus streamtypes.ConsensusStream
-		if c.unmarshalMessage(ctx, message, &consensus) {
-			c.reportConsensusPhase(ctx, &consensus)
-		}
+		dispatchStream(ctx, c, message, &c.consensusStream)
+	case streamtypes.ManifestStreamType:
+		dispatchStream(ctx, c, message, &c.manifestStream)
+	case streamtypes.PathFindStreamType:
+		dispatchStream(ctx, c, message, &c.pathFindStream)
+	case streamtypes.ServerStatusStreamType:
+		dispatchStream(ctx, c, message, &c.serverStatusStream)
 	default:
 		c.reportError(ctx, ErrUnknownStreamType{
 			Type: t,
