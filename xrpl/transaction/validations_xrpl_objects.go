@@ -67,15 +67,9 @@ func IsSigner(signerData types.SignerData) (bool, error) {
 	return err == nil, err
 }
 
-// validateSignerData preserves the per-entry checks and returns the validated
-// AccountID so list validation can compare identities without decoding twice.
-func validateSignerData(signerData types.SignerData) ([]byte, error) {
-	size := len(maputils.GetKeys(signerData.Flatten()))
-	if size != SignerSize {
-		return nil, ErrSignerShouldHaveThreeFields
-	}
-
-	accountID, hasTag, err := decodeAddressAccountID(signerData.Account)
+// validateSignerAccount applies the Signer.Account rules and returns its AccountID.
+func validateSignerAccount(account types.Address) ([]byte, error) {
+	accountID, hasTag, err := decodeAddressAccountID(account)
 	if err != nil {
 		return nil, ErrSignerAccountShouldBeString
 	}
@@ -89,6 +83,20 @@ func validateSignerData(signerData types.SignerData) ([]byte, error) {
 	// the Signer object rather than rejected, which is why preflight has to reject it.
 	if hasTag {
 		return nil, ErrSignerAccountTagNotAllowed
+	}
+	return accountID, nil
+}
+
+// validateSignerData preserves the per-entry checks and returns the validated
+// AccountID so list validation can compare identities without decoding twice.
+func validateSignerData(signerData types.SignerData) ([]byte, error) {
+	if signerData.Account == "" || signerData.TxnSignature == "" || signerData.SigningPubKey == "" {
+		return nil, ErrSignerShouldHaveThreeFields
+	}
+
+	accountID, err := validateSignerAccount(signerData.Account)
+	if err != nil {
+		return nil, err
 	}
 
 	if strings.TrimSpace(signerData.TxnSignature) == "" {
@@ -281,7 +289,7 @@ func IsDomainID(id string) bool {
 // IsNonZeroDomainID reports whether id is exactly 64 hexadecimal characters
 // other than zero. It does not check ledger existence or permissions.
 func IsNonZeroDomainID(id string) bool {
-	return IsDomainID(id) && strings.TrimLeft(id, "0") != ""
+	return isNonZeroHex256(id)
 }
 
 // IsLedgerEntryID checks if the input is a valid ledger entry id.
@@ -293,6 +301,11 @@ func IsLedgerEntryID(input string) bool {
 // IsHex256 checks if the input is a 256-bit value encoded as hexadecimal.
 func IsHex256(input string) bool {
 	return isValidFixedHexBlob(input, Hex256Length)
+}
+
+// isNonZeroHex256 reports whether input is a non-zero 64-character hexadecimal string.
+func isNonZeroHex256(input string) bool {
+	return IsHex256(input) && strings.TrimLeft(input, "0") != ""
 }
 
 // IsMPTIssuanceID checks if the given hex string is a valid 24-byte MPT issuance ID (48 hex chars).
@@ -339,6 +352,11 @@ func IsTokenAmount(amount types.CurrencyAmount) bool {
 // isValidFixedHexBlob reports whether s is hexadecimal with the exact encoded length.
 func isValidFixedHexBlob(s string, hexLen int) bool {
 	return len(s) == hexLen && typecheck.IsHex(s)
+}
+
+// isOptionalHexBlob reports whether s is empty or whole-byte hex.
+func isOptionalHexBlob(s string) bool {
+	return s == "" || typecheck.IsHexBlob(s)
 }
 
 // isHexBlobUpTo reports whether s is a non-empty, even-length hex string encoding 1 to maxBytes bytes.

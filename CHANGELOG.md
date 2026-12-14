@@ -52,6 +52,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Added `types.ErrMaxNestingDepth`, returned when a serialized field exceeds the maximum nesting depth.
 - Added `types.ErrNumberUnderflow`, returned when a `Number` value is too small to represent.
 
+#### keypairs
+
+- Added `IsValidPublicKey` to report whether a string is a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key.
+
 #### pkg/crypto
 
 - Added `IsWeakEd25519PublicKey` to detect XRPL Ed25519 small-order points and non-canonical y-coordinates (`y >= 2^255 - 19`), matching xrpld's `isWeakEd25519Key`.
@@ -83,7 +87,13 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/transaction
 
+- Added `ErrInvalidFee`, returned by `BaseTx.Validate()` when `Fee` exceeds `currency.MaxNativeDrops`.
+- Added `ErrPaymentChannelClaimConflictingFlags` (wrapping `ErrInvalidFlags`), `ErrPaymentChannelClaimInvalidBalance`, `ErrPaymentChannelClaimInvalidAmount`, `ErrPaymentChannelClaimBalanceExceedsAmount`, `ErrPaymentChannelClaimSignatureRequiresBalance`, `ErrPaymentChannelClaimSignatureRequiresPublicKey`, `ErrPaymentChannelCreateInvalidAmount`, and `ErrPaymentChannelFundInvalidAmount` for payment channel validation errors.
 - Added `PathStep.MPTIssuanceID` (`mpt_issuance_id`) and updated `PathStep.Flatten()` and `IsPath` to support MPT path hops.
+
+#### xrpl/transaction/types
+
+- Added `XRPCurrencyAmount.IsValid`, which reports whether an XRP drops value does not exceed `currency.MaxNativeDrops`.
 
 #### xrpl/wallet
 
@@ -124,6 +134,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/transaction
 
 - `VaultCreate.Validate()` now includes the invalid numeric value in errors wrapping `ErrVaultCreateScaleInvalid`, `ErrVaultCreateKindInvalid`, and `ErrVaultCreateInvestmentPeriodInvalid`, while preserving `errors.Is` matching.
+- `ErrInvalidChannel` now returns `invalid Channel, must be a non-zero 64-character hexadecimal string` instead of `invalid Channel, must be a valid 64-character hexadecimal string`.
+- `ErrInvalidHexPublicKey` now returns `invalid PublicKey, must be a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key` instead of `invalid PublicKey, must be a valid hexadecimal string`.
 
 ### Fixed
 
@@ -160,11 +172,18 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Fixed `GetBalanceChanges` to report exact balance deltas and return errors for malformed balance fields, values longer than 1024 characters, or values with an exponent beyond ±256. `AccountRoot` balances must also be whole, non-negative drops values no greater than `MaxNativeDrops`. Issued currency values use exponential notation below 1e-6 and from 1e21, matching xrpl.js.
 - Fixed `Payment.Validate()` and `CheckCreate.Validate()` to reject malformed non-empty `InvoiceID` values with `ErrInvalidInvoiceID`.
+- `BaseTx.Validate()` caps `Fee` at the native XRP limit. `PaymentChannelClaim.Validate()` requires a non-zero 64-character hex `Channel`, rejects unsupported flags and conflicting `TfClose` and `TfRenew` flags, caps `Balance` and `Amount` at the native XRP limit, rejects `Balance` above a supplied `Amount`, requires `Balance` and `PublicKey` with `Signature`, and validates `PublicKey` on signed claims as a 33-byte Ed25519 or compressed secp256k1 public key. `PaymentChannelFund.Validate()` requires a non-zero 64-character hex `Channel` and a positive `Amount` within the native XRP limit. `PaymentChannelCreate.Validate()` requires a positive `Amount` within the native XRP limit, rejects `Destination` matching `Account`, and validates `PublicKey` as a 33-byte Ed25519 or compressed secp256k1 public key.
 - Fixed `Payment.Flatten()` path serialization so payments with non-empty `Paths` can be encoded and signed without an `invalid path set` error.
 - Standardized concrete transaction `Flatten()` methods on `TxType().String()`, fixing `XChainClaim` to store `TransactionType` as a plain string.
 - Fixed `IsPath` to validate every step in a path instead of returning after the first valid step, to reject hops that combine `Account` with `Currency` and `Issuer`, and to reject MPT hops followed by bare `Account` or `Issuer` hops or with zero/non-classic/mismatched issuers.
+- Fixed `LoanSet.Validate()` to return `ErrInvalidCounterpartySignature` for a malformed `CounterpartySignature`: an unsupported `SigningPubKey`, a signature blob that is not whole-byte hex, a `TxnSignature` without `SigningPubKey`, `Signers` combined with a single-signature field, any signature field on an inner Batch transaction, or an invalid, duplicate, unsorted, or oversized `Signers` list. Unsigned and simulated placeholders are still allowed.
+- Fixed `LoanSet.Validate()` to return `ErrLoanSetPaymentTotalInvalid` for an explicit zero `PaymentTotal`. `LoanSet.Flatten()` now includes any non-nil `PaymentTotal`, instead of dropping zero so that the ledger default applied.
 - Fixed `OracleSet.Validate()` to reject a non-empty `Provider`, `URI`, or `AssetClass` that is not whole-byte hex of at most `OracleSetProviderMaxLength` (256), `OracleSetURIMaxLength` (256), or `OracleSetAssetClassMaxLength` (16) bytes, with `ErrOracleProviderInvalid`, `ErrOracleURIInvalid`, or `ErrOracleAssetClassInvalid`. `Provider` is now measured in decoded bytes, so a hex `Provider` of 129 to 256 bytes is valid. It also rejects a `LastUpdateTime` before the Ripple Epoch (946684800 Unix seconds), which xrpld always rejects with a fee-charging `tecINVALID_UPDATE_TIME`, with `ErrOracleLastUpdateTimeInvalid`.
 - Fixed `VaultCreate.Validate()` to reject a supplied `WithdrawalPolicy` other than `types.VaultStrategyFirstComeFirstServe` (`1`) with `ErrVaultCreateWithdrawalPolicyInvalid`; omitting the field still uses the default.
+
+#### xrpl/transaction/types
+
+- Fixed `Signer.Flatten()` and `SignerData.Flatten()` to always write `Account`, `SigningPubKey`, and `TxnSignature`, including empty placeholder values required for simulation.
 
 #### xrpl/wallet
 
