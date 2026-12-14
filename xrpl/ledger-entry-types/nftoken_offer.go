@@ -1,10 +1,6 @@
 package ledger
 
-import (
-	"encoding/json"
-
-	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
-)
+import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
 // NFTokenOffer entry represents an offer to buy, sell or transfer an NFT.
 // (Added by the NonFungibleTokensV1_1 amendment.)
@@ -49,14 +45,14 @@ type NFTokenOffer struct {
 	// Internal bookkeeping, indicating the page inside the token buy or sell offer directory,
 	// as appropriate, where this token is being tracked. This field allows the efficient
 	// deletion of offers.
-	NFTokenOfferNode string `json:",omitempty"`
+	NFTokenOfferNode string
 	// Owner of the account that is creating and owns the offer. Only the current Owner of an
 	// NFToken can create an offer to sell an NFToken, but any account can create an offer
 	// to buy an NFToken.
 	Owner types.Address
 	// Internal bookkeeping, indicating the page inside the owner directory where this token is
 	// being tracked. This field allows the efficient deletion of offers.
-	OwnerNode string `json:",omitempty"`
+	OwnerNode string
 	// Identifying hash of the transaction that most recently modified this object.
 	PreviousTxnID types.Hash256
 	// Index of the ledger that contains the transaction that most recently modified this object.
@@ -66,23 +62,4 @@ type NFTokenOffer struct {
 // EntryType returns the type of the ledger entry.
 func (*NFTokenOffer) EntryType() EntryType {
 	return NFTokenOfferEntry
-}
-
-// UnmarshalJSON implements custom JSON unmarshalling for NFTokenOffer.
-func (n *NFTokenOffer) UnmarshalJSON(data []byte) error {
-	type nftokenOfferFields NFTokenOffer
-	var decoded struct {
-		nftokenOfferFields
-		Amount json.RawMessage
-	}
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		return err
-	}
-	amount, err := types.UnmarshalCurrencyAmount(decoded.Amount)
-	if err != nil {
-		return err
-	}
-	decoded.nftokenOfferFields.Amount = amount
-	*n = NFTokenOffer(decoded.nftokenOfferFields)
-	return nil
 }

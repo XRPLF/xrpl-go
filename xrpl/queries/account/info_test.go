@@ -167,7 +167,7 @@ func accountInfoResponsePseudoAccountLinksFixtures() []accountInfoResponsePseudo
 			},
 			Validated: true,
 		}
-		j := `{"account_data":{"Account":"rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD","LedgerEntryType":"AccountRoot","Flags":0,"OwnerCount":0,"PreviousTxnID":"","PreviousTxnLgrSeq":0,"Sequence":0` + tt.linkJSON + `},"validated":true}`
+		j := `{"account_data":{"Account":"rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD","Balance":"0","LedgerEntryType":"AccountRoot","Flags":0,"OwnerCount":0,"PreviousTxnID":"","PreviousTxnLgrSeq":0,"Sequence":0` + tt.linkJSON + `},"validated":true}`
 
 		result = append(result, accountInfoResponsePseudoAccountLinksFixture{name: tt.name, want: s, json: j})
 	}

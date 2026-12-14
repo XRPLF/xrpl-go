@@ -1,13 +1,14 @@
 package transaction
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
+	"github.com/XRPLF/xrpl-go/xrpl/currency"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestPaymentChannelFund_TxType(t *testing.T) {
@@ -70,8 +71,6 @@ func TestPaymentChannelFund_Flatten(t *testing.T) {
 }
 
 func TestPaymentChannelFund_Validate(t *testing.T) {
-	validChannel := types.Hash256("C1AE6DDDEEC05CF2978C0BAD6FE302948E9533691DC749DCDD3B9E5992CA6198")
-
 	tests := []struct {
 		name        string
 		tx          *PaymentChannelFund
@@ -80,34 +79,26 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 		expectedErr error
 	}{
 		{
-			name: "pass - valid Transaction",
+			name: "pass - valid Transaction with Expiration",
 			tx: &PaymentChannelFund{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelFundTx,
-				},
-				Channel:    validChannel,
+				BaseTx:     paymentChannelBaseTx(PaymentChannelFundTx),
+				Channel:    testPaymentChannelID,
 				Amount:     types.XRPCurrencyAmount(200000),
 				Expiration: 543171558,
 			},
-			wantValid:   true,
-			wantErr:     false,
-			expectedErr: nil,
+			wantValid: true,
+			wantErr:   false,
 		},
 		{
 			name: "pass - historical Expiration accepted (no wall-clock check)",
 			tx: &PaymentChannelFund{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelFundTx,
-				},
-				Channel:    validChannel,
+				BaseTx:     paymentChannelBaseTx(PaymentChannelFundTx),
+				Channel:    testPaymentChannelID,
 				Amount:     types.XRPCurrencyAmount(300000),
 				Expiration: 1,
 			},
-			wantValid:   true,
-			wantErr:     false,
-			expectedErr: nil,
+			wantValid: true,
+			wantErr:   false,
 		},
 		{
 			name: "fail - invalid BaseTx, missing Account",
@@ -115,35 +106,21 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 				BaseTx: BaseTx{
 					TransactionType: PaymentChannelFundTx,
 				},
-				Channel: validChannel,
+				Channel: testPaymentChannelID,
 				Amount:  types.XRPCurrencyAmount(200000),
 			},
 			wantValid:   false,
 			wantErr:     true,
 			expectedErr: ErrInvalidAccount,
 		},
+
+		// Channel
+
 		{
 			name: "fail - empty Channel",
 			tx: &PaymentChannelFund{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelFundTx,
-				},
+				BaseTx: paymentChannelBaseTx(PaymentChannelFundTx),
 				Amount: types.XRPCurrencyAmount(200000),
-			},
-			wantValid:   false,
-			wantErr:     true,
-			expectedErr: ErrInvalidChannel,
-		},
-		{
-			name: "fail - non-hex Channel",
-			tx: &PaymentChannelFund{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelFundTx,
-				},
-				Channel: types.Hash256(strings.Repeat("G", 64)),
-				Amount:  types.XRPCurrencyAmount(200000),
 			},
 			wantValid:   false,
 			wantErr:     true,
@@ -152,11 +129,19 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 		{
 			name: "fail - short Channel",
 			tx: &PaymentChannelFund{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelFundTx,
-				},
+				BaseTx:  paymentChannelBaseTx(PaymentChannelFundTx),
 				Channel: "ABC123",
+				Amount:  types.XRPCurrencyAmount(200000),
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidChannel,
+		},
+		{
+			name: "fail - non-hex 64-char Channel",
+			tx: &PaymentChannelFund{
+				BaseTx:  paymentChannelBaseTx(PaymentChannelFundTx),
+				Channel: types.Hash256(strings.Repeat("G", 64)),
 				Amount:  types.XRPCurrencyAmount(200000),
 			},
 			wantValid:   false,
@@ -166,10 +151,7 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 		{
 			name: "fail - zero Channel",
 			tx: &PaymentChannelFund{
-				BaseTx: BaseTx{
-					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-					TransactionType: PaymentChannelFundTx,
-				},
+				BaseTx:  paymentChannelBaseTx(PaymentChannelFundTx),
 				Channel: types.Hash256(strings.Repeat("0", 64)),
 				Amount:  types.XRPCurrencyAmount(200000),
 			},
@@ -177,18 +159,62 @@ func TestPaymentChannelFund_Validate(t *testing.T) {
 			wantErr:     true,
 			expectedErr: ErrInvalidChannel,
 		},
+
+		// Amount
+
+		{
+			name: "fail - zero Amount",
+			tx: &PaymentChannelFund{
+				BaseTx:  paymentChannelBaseTx(PaymentChannelFundTx),
+				Channel: testPaymentChannelID,
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrPaymentChannelFundInvalidAmount,
+		},
+		{
+			name: "pass - Amount of one drop",
+			tx: &PaymentChannelFund{
+				BaseTx:  paymentChannelBaseTx(PaymentChannelFundTx),
+				Channel: testPaymentChannelID,
+				Amount:  types.XRPCurrencyAmount(1),
+			},
+			wantValid: true,
+			wantErr:   false,
+		},
+		{
+			name: "pass - Amount at the native XRP limit",
+			tx: &PaymentChannelFund{
+				BaseTx:  paymentChannelBaseTx(PaymentChannelFundTx),
+				Channel: testPaymentChannelID,
+				Amount:  types.XRPCurrencyAmount(currency.MaxNativeDrops),
+			},
+			wantValid: true,
+			wantErr:   false,
+		},
+		{
+			name: "fail - Amount above the native XRP limit",
+			tx: &PaymentChannelFund{
+				BaseTx:  paymentChannelBaseTx(PaymentChannelFundTx),
+				Channel: testPaymentChannelID,
+				Amount:  types.XRPCurrencyAmount(currency.MaxNativeDrops) + 1,
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrPaymentChannelFundInvalidAmount,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			valid, err := tt.tx.Validate()
-
-			assert.Equal(t, tt.wantValid, valid)
-			if (err != nil) && !errors.Is(err, tt.expectedErr) {
-				t.Errorf("Validate() got error message = %v, want error message %v", err, tt.expectedErr)
-				return
+			require.Equal(t, tt.wantValid, valid)
+			require.Equal(t, tt.wantErr, err != nil)
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
+			} else {
+				require.NoError(t, err)
 			}
-			assert.Equal(t, tt.wantErr, err != nil)
 		})
 	}
 }

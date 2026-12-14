@@ -51,6 +51,8 @@ type PayChannel struct {
 	PreviousTxnID types.Hash256
 	// The index of the ledger that contains the transaction that most recently modified this entry.
 	PreviousTxnLgrSeq uint32
+	// The Sequence (or TicketSequence if created with a ticket) of the transaction that created this payment channel. (Added by the fixIncludeKeyletFields amendment.)
+	Sequence uint32 `json:",omitempty"`
 	// Public key, in hexadecimal, of the key pair that can be used to sign claims against this channel.
 	// This can be any valid secp256k1 or Ed25519 public key. This is set by the transaction that created
 	// the channel and must match the public key used in claims against the channel.

@@ -42,10 +42,10 @@ func TestOracleSet_Flatten(t *testing.T) {
 					LastLedgerSequence: 3000000,
 				},
 				OracleDocumentID: 1,
-				Provider:         "Chainlink",
-				URI:              "https://example.com",
+				Provider:         "436861696E6C696E6B",
+				URI:              "68747470733A2F2F6578616D706C652E636F6D",
 				LastUpdateTime:   1715702400,
-				AssetClass:       "currency",
+				AssetClass:       "63757272656E6379",
 				PriceDataSeries: []ledger.PriceDataWrapper{
 					{
 						PriceData: ledger.PriceData{
@@ -64,10 +64,10 @@ func TestOracleSet_Flatten(t *testing.T) {
 				"Sequence":           uint32(1),
 				"LastLedgerSequence": uint32(3000000),
 				"OracleDocumentID":   uint32(1),
-				"Provider":           "Chainlink",
-				"URI":                "https://example.com",
+				"Provider":           "436861696E6C696E6B",
+				"URI":                "68747470733A2F2F6578616D706C652E636F6D",
 				"LastUpdateTime":     uint32(1715702400),
-				"AssetClass":         "currency",
+				"AssetClass":         "63757272656E6379",
 				"PriceDataSeries": []map[string]any{
 					{
 						"PriceData": map[string]any{
@@ -177,6 +177,22 @@ func TestOracleSet_AssetPriceEncoding(t *testing.T) {
 }
 
 func TestOracleSet_Validate(t *testing.T) {
+	const validUpdateTime uint32 = 1715702400
+	baseTx := BaseTx{
+		Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
+		TransactionType: OracleSetTx,
+	}
+	validPriceDataSeries := []ledger.PriceDataWrapper{
+		{
+			PriceData: ledger.PriceData{
+				BaseAsset:  "XRP",
+				QuoteAsset: "USD",
+				AssetPrice: ledger.AssetPrice(740),
+				Scale:      3,
+			},
+		},
+	}
+
 	testcases := []struct {
 		name     string
 		tx       *OracleSet
@@ -188,118 +204,108 @@ func TestOracleSet_Validate(t *testing.T) {
 				BaseTx: BaseTx{
 					TransactionType: OracleSetTx,
 				},
+				LastUpdateTime: validUpdateTime,
 			},
 			expected: ErrInvalidAccount,
 		},
+
+		// Provider
+
 		{
 			name: "fail - provider length",
 			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
-				Provider: strings.Repeat("aa", OracleSetProviderMaxLength+1),
+				BaseTx:         baseTx,
+				Provider:       strings.Repeat("ab", OracleSetProviderMaxLength+1),
+				LastUpdateTime: validUpdateTime,
 			},
-			expected: ErrOracleProviderLength{
-				Length: OracleSetProviderMaxLength + 1,
-				Limit:  OracleSetProviderMaxLength,
-			},
+			expected: ErrOracleProviderInvalid,
 		},
 		{
-			name: "fail - non-hex provider",
+			name: "fail - provider not hex",
 			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
-				Provider: "Chainlink",
+				BaseTx:         baseTx,
+				Provider:       "Chainlink",
+				LastUpdateTime: validUpdateTime,
 			},
-			expected: ErrOracleSetInvalidProvider,
+			expected: ErrOracleProviderInvalid,
 		},
 		{
-			name: "fail - odd-length hex provider",
+			name: "fail - provider odd-length hex",
 			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
-				Provider: "abc",
+				BaseTx:         baseTx,
+				Provider:       "ABC",
+				LastUpdateTime: validUpdateTime,
 			},
-			expected: ErrOracleSetInvalidProvider,
+			expected: ErrOracleProviderInvalid,
+		},
+
+		// URI
+
+		{
+			name: "fail - URI over 256 bytes",
+			tx: &OracleSet{
+				BaseTx:         baseTx,
+				URI:            strings.Repeat("ab", OracleSetURIMaxLength+1),
+				LastUpdateTime: validUpdateTime,
+			},
+			expected: ErrOracleURIInvalid,
 		},
 		{
-			name: "fail - non-hex URI",
+			name: "fail - URI odd-length hex",
 			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
-				URI: "https://example.com",
+				BaseTx:         baseTx,
+				URI:            "ABC",
+				LastUpdateTime: validUpdateTime,
 			},
-			expected: ErrOracleSetInvalidURI,
+			expected: ErrOracleURIInvalid,
 		},
 		{
-			name: "fail - odd-length hex URI",
+			name: "fail - URI not hex",
 			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
-				URI: "123",
+				BaseTx:         baseTx,
+				URI:            "https://example.com",
+				LastUpdateTime: validUpdateTime,
 			},
-			expected: ErrOracleSetInvalidURI,
+			expected: ErrOracleURIInvalid,
+		},
+
+		// AssetClass
+
+		{
+			name: "fail - AssetClass over 16 bytes",
+			tx: &OracleSet{
+				BaseTx:         baseTx,
+				AssetClass:     strings.Repeat("ab", OracleSetAssetClassMaxLength+1),
+				LastUpdateTime: validUpdateTime,
+			},
+			expected: ErrOracleAssetClassInvalid,
 		},
 		{
-			name: "fail - URI exceeds 256 bytes",
+			name: "fail - AssetClass odd-length hex",
 			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
-				URI: strings.Repeat("bb", OracleSetURIMaxLength+1),
+				BaseTx:         baseTx,
+				AssetClass:     "ABC",
+				LastUpdateTime: validUpdateTime,
 			},
-			expected: ErrOracleSetInvalidURI,
+			expected: ErrOracleAssetClassInvalid,
 		},
 		{
-			name: "fail - non-hex AssetClass",
+			name: "fail - AssetClass not hex",
 			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
-				AssetClass: "currency",
+				BaseTx:         baseTx,
+				AssetClass:     "currency",
+				LastUpdateTime: validUpdateTime,
 			},
-			expected: ErrOracleSetInvalidAssetClass,
+			expected: ErrOracleAssetClassInvalid,
 		},
-		{
-			name: "fail - odd-length hex AssetClass",
-			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
-				AssetClass: "abc",
-			},
-			expected: ErrOracleSetInvalidAssetClass,
-		},
-		{
-			name: "fail - AssetClass exceeds 16 bytes",
-			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
-				AssetClass: strings.Repeat("cc", OracleSetAssetClassMaxLength+1),
-			},
-			expected: ErrOracleSetInvalidAssetClass,
-		},
+
+		// PriceDataSeries
+
 		{
 			name: "fail - price data series items",
 			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
+				BaseTx:          baseTx,
+				LastUpdateTime:  validUpdateTime,
 				PriceDataSeries: make([]ledger.PriceDataWrapper, 100),
 			},
 			expected: ErrOraclePriceDataSeriesItems{
@@ -310,10 +316,8 @@ func TestOracleSet_Validate(t *testing.T) {
 		{
 			name: "fail - price data series item invalid",
 			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
+				BaseTx:         baseTx,
+				LastUpdateTime: validUpdateTime,
 				PriceDataSeries: []ledger.PriceDataWrapper{
 					{
 						PriceData: ledger.PriceData{
@@ -327,10 +331,8 @@ func TestOracleSet_Validate(t *testing.T) {
 		{
 			name: "fail - price data series item scale",
 			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
+				BaseTx:         baseTx,
+				LastUpdateTime: validUpdateTime,
 				PriceDataSeries: []ledger.PriceDataWrapper{
 					{
 						PriceData: ledger.PriceData{
@@ -350,10 +352,8 @@ func TestOracleSet_Validate(t *testing.T) {
 		{
 			name: "fail - price data series item asset price and scale",
 			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
+				BaseTx:         baseTx,
+				LastUpdateTime: validUpdateTime,
 				PriceDataSeries: []ledger.PriceDataWrapper{
 					{
 						PriceData: ledger.PriceData{
@@ -366,53 +366,70 @@ func TestOracleSet_Validate(t *testing.T) {
 			},
 			expected: ledger.ErrPriceDataAssetPriceAndScale,
 		},
+
+		// LastUpdateTime
+
+		{
+			name: "fail - LastUpdateTime before the Ripple Epoch",
+			tx: &OracleSet{
+				BaseTx:          baseTx,
+				LastUpdateTime:  946684799,
+				PriceDataSeries: validPriceDataSeries,
+			},
+			expected: ErrOracleLastUpdateTimeInvalid,
+		},
+		{
+			name: "fail - zero LastUpdateTime",
+			tx: &OracleSet{
+				BaseTx:          baseTx,
+				PriceDataSeries: validPriceDataSeries,
+			},
+			expected: ErrOracleLastUpdateTimeInvalid,
+		},
+
+		// Valid transactions
+
 		{
 			name: "pass - complete",
 			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
+				BaseTx:           baseTx,
 				OracleDocumentID: 1,
-				Provider:         "436861696E6C696E6B",
+				Provider:         strings.Repeat("ab", OracleSetProviderMaxLength),
 				URI:              "68747470733A2F2F6578616D706C652E636F6D",
-				LastUpdateTime:   1715702400,
+				LastUpdateTime:   validUpdateTime,
 				AssetClass:       "63757272656E6379",
-				PriceDataSeries: []ledger.PriceDataWrapper{
-					{
-						PriceData: ledger.PriceData{
-							BaseAsset:  "XRP",
-							QuoteAsset: "USD",
-							AssetPrice: ledger.AssetPrice(740),
-							Scale:      3,
-						},
-					},
-				},
+				PriceDataSeries:  validPriceDataSeries,
 			},
 			expected: nil,
 		},
 		{
-			name: "pass - Provider, URI, and AssetClass at max byte lengths",
+			name: "pass - omitted Provider, URI, and AssetClass",
 			tx: &OracleSet{
-				BaseTx: BaseTx{
-					Account:         "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
-					TransactionType: OracleSetTx,
-				},
-				OracleDocumentID: 1,
-				Provider:         strings.Repeat("aa", OracleSetProviderMaxLength),
-				URI:              strings.Repeat("bb", OracleSetURIMaxLength),
-				LastUpdateTime:   1715702400,
-				AssetClass:       strings.Repeat("cc", OracleSetAssetClassMaxLength),
-				PriceDataSeries: []ledger.PriceDataWrapper{
-					{
-						PriceData: ledger.PriceData{
-							BaseAsset:  "XRP",
-							QuoteAsset: "USD",
-							AssetPrice: ledger.AssetPrice(740),
-							Scale:      3,
-						},
-					},
-				},
+				BaseTx:          baseTx,
+				LastUpdateTime:  validUpdateTime,
+				PriceDataSeries: validPriceDataSeries,
+			},
+			expected: nil,
+		},
+		{
+			name: "pass - one-byte URI and AssetClass at the Ripple Epoch",
+			tx: &OracleSet{
+				BaseTx:          baseTx,
+				URI:             "00",
+				AssetClass:      "61",
+				LastUpdateTime:  946684800,
+				PriceDataSeries: validPriceDataSeries,
+			},
+			expected: nil,
+		},
+		{
+			name: "pass - URI and AssetClass at maximum length in lowercase hex",
+			tx: &OracleSet{
+				BaseTx:          baseTx,
+				URI:             strings.Repeat("ab", OracleSetURIMaxLength),
+				AssetClass:      strings.Repeat("ab", OracleSetAssetClassMaxLength),
+				LastUpdateTime:  validUpdateTime,
+				PriceDataSeries: validPriceDataSeries,
 			},
 			expected: nil,
 		},

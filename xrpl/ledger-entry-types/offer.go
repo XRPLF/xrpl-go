@@ -1,7 +1,9 @@
 package ledger
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
@@ -129,8 +131,13 @@ func (o *Offer) SetLsfHybrid() {
 	o.Flags |= LsfHybrid
 }
 
-// UnmarshalJSON unmarshals the offer from a JSON byte slice.
+// UnmarshalJSON decodes TakerPays and TakerGets into their concrete amount types
+// and normalizes an empty DomainID string to nil. JSON objects replace the
+// receiver only on success. Top-level null leaves it unchanged.
 func (o *Offer) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.Trim(data, " \t\r\n"), []byte("null")) {
+		return nil
+	}
 	type offerFields Offer
 	var decoded struct {
 		offerFields
@@ -146,11 +153,11 @@ func (o *Offer) UnmarshalJSON(data []byte) error {
 	}
 	pays, err := types.UnmarshalCurrencyAmount(decoded.TakerPays)
 	if err != nil {
-		return err
+		return fmt.Errorf("Offer.TakerPays: %w", err)
 	}
 	gets, err := types.UnmarshalCurrencyAmount(decoded.TakerGets)
 	if err != nil {
-		return err
+		return fmt.Errorf("Offer.TakerGets: %w", err)
 	}
 	decoded.offerFields.TakerPays = pays
 	decoded.offerFields.TakerGets = gets

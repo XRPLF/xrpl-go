@@ -1,6 +1,9 @@
 package definitions
 
 import (
+	"encoding/json"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -14,6 +17,11 @@ func TestLoadDefinitions(t *testing.T) {
 	require.Equal(t, int32(23), definitions.Types["Hash512"])
 	require.Equal(t, int32(97), definitions.LedgerEntryTypes["AccountRoot"])
 	require.Equal(t, int32(144), definitions.LedgerEntryTypes["Sponsorship"])
+	require.NotEmpty(t, definitions.LedgerEntryFormats)
+	require.Contains(t, definitions.LedgerEntryFormats["common"], FormatField{Name: "LedgerEntryType", Optionality: SOERequired})
+	require.Contains(t, definitions.LedgerEntryFormats["AccountRoot"], FormatField{Name: "Account", Optionality: SOERequired})
+	require.Contains(t, definitions.LedgerEntryFormats["AccountRoot"], FormatField{Name: "Domain", Optionality: SOEOptional})
+	require.Contains(t, definitions.LedgerEntryFormats["AccountRoot"], FormatField{Name: "MintedNFTokens", Optionality: SOEDefault})
 	require.Equal(t, int32(-399), definitions.TransactionResults["telLOCAL_ERROR"])
 	require.Equal(t, int32(-249), definitions.TransactionResults["temBAD_MPT"])
 	require.Equal(t, int32(-248), definitions.TransactionResults["temBAD_CIPHERTEXT"])
@@ -141,4 +149,28 @@ func BenchmarkLoadDefinitions(b *testing.B) {
 func TestGet(t *testing.T) {
 	loadDefinitions()
 	require.Equal(t, definitions, Get())
+}
+
+func TestLedgerEntryFormatsExplicitFields(t *testing.T) {
+	var doc struct {
+		LedgerEntryFormats map[string][]struct {
+			Name        *string           `json:"name"`
+			Optionality *FieldOptionality `json:"optionality"`
+		} `json:"LEDGER_ENTRY_FORMATS"`
+	}
+	require.NoError(t, json.Unmarshal(docBytes, &doc))
+	require.NotEmpty(t, doc.LedgerEntryFormats)
+
+	for _, entryName := range slices.Sorted(maps.Keys(doc.LedgerEntryFormats)) {
+		fields := doc.LedgerEntryFormats[entryName]
+		require.NotEmpty(t, entryName)
+		require.NotEmpty(t, fields, "%s has no format fields", entryName)
+		for i, field := range fields {
+			require.NotNil(t, field.Name, "%s[%d] missing name", entryName, i)
+			require.NotEmpty(t, *field.Name, "%s[%d] empty name", entryName, i)
+			require.NotNil(t, field.Optionality, "%s.%s missing optionality", entryName, *field.Name)
+			require.GreaterOrEqual(t, *field.Optionality, SOERequired, "%s.%s optionality out of range", entryName, *field.Name)
+			require.LessOrEqual(t, *field.Optionality, SOEDefault, "%s.%s optionality out of range", entryName, *field.Name)
+		}
+	}
 }

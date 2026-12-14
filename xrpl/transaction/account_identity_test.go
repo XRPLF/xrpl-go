@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
@@ -75,6 +76,8 @@ func TestTransactionAccountIdentity(t *testing.T) {
 			setBase := base
 			setBase.TransactionType = MPTokenIssuanceSetTx
 			setBase.Flags = TfMPTLock
+			payChanCreateBase := base
+			payChanCreateBase.TransactionType = PaymentChannelCreateTx
 			const issuanceID = "000004C463C52827307480341125DA0577DEFC38405B0E3E"
 			nftID := types.NFTokenID(strings.Repeat("A", 64))
 
@@ -92,8 +95,9 @@ func TestTransactionAccountIdentity(t *testing.T) {
 				{"DelegateSet", &DelegateSet{BaseTx: delegateBase, Authorize: pair.other, Permissions: []types.Permission{}}, ErrDelegateSetAuthorizeAccountConflict, ErrInvalidDestination},
 				{"NFTokenMint", &NFTokenMint{BaseTx: mintBase, Issuer: pair.other}, ErrIssuerAccountConflict, ErrInvalidIssuer},
 				{"NFTokenModify", &NFTokenModify{BaseTx: modifyBase, NFTokenID: nftID, Owner: pair.other}, ErrOwnerAccountConflict, ErrInvalidOwner},
-				{"MPTokenAuthorize", &MPTokenAuthorize{BaseTx: authorizeBase, MPTokenIssuanceID: issuanceID, Holder: &pair.other}, ErrHolderAccountConflict, ErrInvalidAccount},
-				{"MPTokenIssuanceSet", &MPTokenIssuanceSet{BaseTx: setBase, MPTokenIssuanceID: issuanceID, Holder: &pair.other}, ErrHolderAccountConflict, ErrInvalidAccount},
+				{"MPTokenAuthorize", &MPTokenAuthorize{BaseTx: authorizeBase, MPTokenIssuanceID: issuanceID, Holder: &pair.other}, ErrHolderAccountConflict, ErrInvalidHolder},
+				{"MPTokenIssuanceSet", &MPTokenIssuanceSet{BaseTx: setBase, MPTokenIssuanceID: issuanceID, Holder: &pair.other}, ErrHolderAccountConflict, ErrInvalidHolder},
+				{"PaymentChannelCreate Destination", &PaymentChannelCreate{BaseTx: payChanCreateBase, Amount: types.XRPCurrencyAmount(1), Destination: pair.other, SettleDelay: 86400, PublicKey: testPaymentChannelPublicKey}, ErrDestinationAccountConflict, ErrInvalidDestination},
 			}
 			for _, tc := range cases {
 				t.Run(tc.name, func(t *testing.T) {
@@ -124,7 +128,7 @@ func TestAMMClawbackAccountIdentity(t *testing.T) {
 				BaseTx: BaseTx{Account: pair.account, TransactionType: AMMClawbackTx, Fee: 12},
 				Holder: "rs8jBmmfpwgmrSPgwMsh7CvKRmRt1JTVSX",
 				Asset:  types.IssuedCurrency{Currency: "USD", Issuer: pair.other},
-				Asset2: types.XRPCurrencyAmount(1),
+				Asset2: ledger.Asset{Currency: "XRP"},
 			}
 			var wantErr error
 			if !pair.same {

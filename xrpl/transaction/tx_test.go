@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/xrpl/currency"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
@@ -98,6 +99,24 @@ func TestTx_Validate(t *testing.T) {
 				Account: "rhbi7TGHknHCsRrVYmW57tQHmHjmFgjEpU",
 			},
 			wantErr: ErrInvalidTransactionType,
+		},
+		{
+			name: "Fee at the native XRP limit",
+			tx: &BaseTx{
+				Account:         testAddrAccount,
+				TransactionType: PaymentTx,
+				Fee:             types.XRPCurrencyAmount(currency.MaxNativeDrops),
+			},
+			wantErr: nil,
+		},
+		{
+			name: "Fee above the native XRP limit",
+			tx: &BaseTx{
+				Account:         testAddrAccount,
+				TransactionType: PaymentTx,
+				Fee:             types.XRPCurrencyAmount(currency.MaxNativeDrops) + 1,
+			},
+			wantErr: ErrInvalidFee,
 		},
 		{
 			name: "Invalid memos",
@@ -198,7 +217,7 @@ func TestTx_Validate(t *testing.T) {
 			// classic form and carries the tag across, so the transaction reaches the
 			// ledger intact and rejecting it here would refuse input that works today.
 			// The transaction types that resolve the tag themselves check it: see
-			// Clawback and TestConfidentialMPTRejectsDuplicateAccountTag.
+			// Clawback and TestConfidentialMPTAccountValidation.
 			name:    "Tagged X-address Account with SourceTag is left to the transaction type",
 			tx:      &BaseTx{Account: xAddr(t, testAddrAccount, 42, true), SourceTag: 42, TransactionType: PaymentTx, Fee: types.XRPCurrencyAmount(10)},
 			wantErr: nil,

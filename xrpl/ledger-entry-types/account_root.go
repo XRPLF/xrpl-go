@@ -86,7 +86,7 @@ type AccountRoot struct {
 	// Omitted on accounts that are not loan broker pseudo-accounts.
 	LoanBrokerID types.Hash256 `json:",omitempty"`
 	// The account's current XRP balance in drops, represented as a string.
-	Balance types.XRPCurrencyAmount `json:",omitempty"`
+	Balance types.XRPCurrencyAmount
 	// How many total of this account's issued non-fungible tokens have been burned.
 	// This number is always equal or less than MintedNFTokens.
 	BurnedNFTokens uint32 `json:",omitempty"`
