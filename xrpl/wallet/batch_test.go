@@ -716,7 +716,13 @@ func TestCombineBatchSigners(t *testing.T) {
 
 				signAndAttachBatchSigner(edWallet, tx1)
 				signAndAttachBatchSigner(secpWallet, tx2)
-				signAndAttachBatchSigner(submitWallet, tx3)
+				tx3.BatchSigners = []types.BatchSigner{{
+					BatchSigner: types.BatchSignerData{
+						Account:       submitWallet.ClassicAddress,
+						SigningPubKey: submitWallet.PublicKey,
+						TxnSignature:  "AABB",
+					},
+				}}
 
 				return []transaction.Batch{*tx1, *tx2, *tx3}
 			},
@@ -745,6 +751,150 @@ func TestCombineBatchSigners(t *testing.T) {
 				require.True(t, ok)
 				require.Len(t, batchSigners, 1)
 			},
+		},
+		{
+			name: "pass - filters submitter and deduplicates signers by decoded AccountID",
+			setupTxs: func() []transaction.Batch {
+				edXAddr, err := addresscodec.ClassicAddressToXAddress(edWallet.ClassicAddress.String(), 0, false, false)
+				require.NoError(t, err)
+				submitXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 0, false, false)
+				require.NoError(t, err)
+
+				tx1 := createOriginalBatchTx()
+				signAndAttachBatchSigner(edWallet, tx1)
+
+				tx2 := createOriginalBatchTx()
+				tx2.BatchSigners = []types.BatchSigner{{
+					BatchSigner: types.BatchSignerData{
+						Account:       types.Address(edXAddr),
+						SigningPubKey: edWallet.PublicKey,
+						TxnSignature:  "AABB",
+					},
+				}}
+
+				tx3 := createOriginalBatchTx()
+				tx3.BatchSigners = []types.BatchSigner{{
+					BatchSigner: types.BatchSignerData{
+						Account:       types.Address(submitXAddr),
+						SigningPubKey: submitWallet.PublicKey,
+						TxnSignature:  "CCDD",
+					},
+				}}
+
+				return []transaction.Batch{*tx1, *tx2, *tx3}
+			},
+			postCheck: func(t *testing.T, result string, _ error) {
+				decoded, err := binarycodec.Decode(result)
+				require.NoError(t, err)
+				batchSigners, ok := decoded["BatchSigners"].([]any)
+				require.True(t, ok)
+				require.Len(t, batchSigners, 1)
+			},
+		},
+		{
+			name: "pass - combines fragments with equivalent classic and untagged X-addresses",
+			setupTxs: func() []transaction.Batch {
+				submitXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 0, false, false)
+				require.NoError(t, err)
+
+				tx1 := createOriginalBatchTx()
+				signAndAttachBatchSigner(edWallet, tx1)
+
+				tx2 := createOriginalBatchTx()
+				tx2.Account = types.Address(submitXAddr)
+				signAndAttachBatchSigner(secpWallet, tx2)
+
+				return []transaction.Batch{*tx1, *tx2}
+			},
+			postCheck: func(t *testing.T, result string, _ error) {
+				decoded, err := binarycodec.Decode(result)
+				require.NoError(t, err)
+				require.Equal(t, submitWallet.ClassicAddress.String(), decoded["Account"])
+				batchSigners, ok := decoded["BatchSigners"].([]any)
+				require.True(t, ok)
+				require.Len(t, batchSigners, 2)
+			},
+		},
+		{
+			name: "pass - round-trips untagged testnet X-address outer Account",
+			setupTxs: func() []transaction.Batch {
+				submitTestnetXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 0, false, true)
+				require.NoError(t, err)
+
+				tx1 := createOriginalBatchTx()
+				tx1.Account = types.Address(submitTestnetXAddr)
+				signAndAttachBatchSigner(edWallet, tx1)
+
+				tx2 := createOriginalBatchTx()
+				signAndAttachBatchSigner(secpWallet, tx2)
+
+				return []transaction.Batch{*tx1, *tx2}
+			},
+			postCheck: func(t *testing.T, result string, _ error) {
+				decoded, err := binarycodec.Decode(result)
+				require.NoError(t, err)
+				require.Equal(t, submitWallet.ClassicAddress.String(), decoded["Account"])
+				batchSigners, ok := decoded["BatchSigners"].([]any)
+				require.True(t, ok)
+				require.Len(t, batchSigners, 2)
+			},
+		},
+		{
+			name: "fail - rejects tagged X-address outer Account on first fragment",
+			setupTxs: func() []transaction.Batch {
+				submitTaggedXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 42, true, false)
+				require.NoError(t, err)
+
+				tx1 := createOriginalBatchTx()
+				tx1.Account = types.Address(submitTaggedXAddr)
+				tx1.BatchSigners = []types.BatchSigner{{
+					BatchSigner: types.BatchSignerData{
+						Account:       edWallet.ClassicAddress,
+						SigningPubKey: edWallet.PublicKey,
+						TxnSignature:  "AABB",
+					},
+				}}
+				return []transaction.Batch{*tx1}
+			},
+			expectedError: ErrAddressHasTag,
+		},
+		{
+			name: "fail - rejects tagged X-address outer Account on subsequent fragment",
+			setupTxs: func() []transaction.Batch {
+				submitTaggedXAddr, err := addresscodec.ClassicAddressToXAddress(submitWallet.ClassicAddress.String(), 42, true, false)
+				require.NoError(t, err)
+
+				tx1 := createOriginalBatchTx()
+				signAndAttachBatchSigner(edWallet, tx1)
+
+				tx2 := createOriginalBatchTx()
+				tx2.Account = types.Address(submitTaggedXAddr)
+				tx2.BatchSigners = []types.BatchSigner{{
+					BatchSigner: types.BatchSignerData{
+						Account:       secpWallet.ClassicAddress,
+						SigningPubKey: secpWallet.PublicKey,
+						TxnSignature:  "CCDD",
+					},
+				}}
+				return []transaction.Batch{*tx1, *tx2}
+			},
+			expectedError: ErrAddressHasTag,
+		},
+		{
+			name: "fail - rejects ACCOUNT_ZERO outer Account",
+			setupTxs: func() []transaction.Batch {
+				tx1 := createOriginalBatchTx()
+				tx1.Account = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
+				tx1.BatchSigners = []types.BatchSigner{{
+					BatchSigner: types.BatchSignerData{
+						Account:       edWallet.ClassicAddress,
+						SigningPubKey: edWallet.PublicKey,
+						TxnSignature:  "AABB",
+					},
+				}}
+				return []transaction.Batch{*tx1}
+			},
+			expectedError: transaction.ErrAccountZero,
 		},
 		{
 			name: "fail - fails with no transactions provided",

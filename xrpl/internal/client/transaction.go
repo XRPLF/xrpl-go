@@ -208,7 +208,7 @@ func AutofillBatchRawTransactions(
 		account string
 	}
 	inners := make([]validatedInner, 0, len(rawTxs))
-	for _, wrapper := range rawTxs {
+	for i, wrapper := range rawTxs {
 		inner, ok := wrapper["RawTransaction"].(map[string]any)
 		if !ok {
 			return ErrRawTransactionFieldIsNotAnObject
@@ -230,8 +230,10 @@ func AutofillBatchRawTransactions(
 				return ErrSigningPubKeyFieldMustBeEmpty
 			}
 		}
-		if _, exists := inner["LastLedgerSequence"]; exists {
-			return ErrLastLedgerSequenceFieldMustBeAbsent
+		if lastLedgerSequence, exists := inner["LastLedgerSequence"]; exists {
+			if _, ok := typecheck.ToUint32(lastLedgerSequence); !ok {
+				return fmt.Errorf("raw transaction %d LastLedgerSequence: %w", i, types.ErrBatchInnerTransactionInvalid)
+			}
 		}
 		if _, exists := inner["TxnSignature"]; exists {
 			return ErrTxnSignatureFieldMustBeEmpty
