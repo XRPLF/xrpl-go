@@ -304,7 +304,6 @@ func requireInnerShape(t *testing.T, inner transaction.FlatTransaction) {
 	require.Empty(t, signingPubKey)
 	require.NotContains(t, inner, "TxnSignature")
 	require.NotContains(t, inner, "Signers")
-	require.NotContains(t, inner, "LastLedgerSequence")
 }
 
 // decryptField decrypts one ciphertext of a built inner or a prediction.

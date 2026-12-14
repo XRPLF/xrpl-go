@@ -215,7 +215,7 @@ test-confidential:
 
 test-confidential-nocgo:
 	@cd confidential && CGO_ENABLED=0 go build ./...
-	@cd confidential && CGO_ENABLED=0 go test ./mptcrypto -timeout $(TEST_TIMEOUT)
+	@cd confidential && CGO_ENABLED=0 go test ./mptcrypto ./elgamal -timeout $(TEST_TIMEOUT)
 
 update-mpt-crypto:
 	@bash confidential/deps/update.sh

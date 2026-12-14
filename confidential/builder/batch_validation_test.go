@@ -431,6 +431,12 @@ func TestBuildBatchAcceptsOperationPointers(t *testing.T) {
 func TestBuildBatchPreservesInnerLastLedgerSequence(t *testing.T) {
 	const lastLedgerSequence uint32 = 1000
 
+	fixture := newBatchFixture(t).
+		withIssuance(testIssuanceID).
+		withHolder(testAccount, testIssuanceID, holderFixture{spending: amountOf(100)}).
+		withHolder(testDestination, testIssuanceID, holderFixture{inbox: amountOf(0)}).
+		withSequence(testAccount, 40)
+
 	tests := []struct {
 		name string
 		op   TransactionOp
@@ -457,12 +463,6 @@ func TestBuildBatchPreservesInnerLastLedgerSequence(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fixture := newBatchFixture(t).
-				withIssuance(testIssuanceID).
-				withHolder(testAccount, testIssuanceID, holderFixture{spending: amountOf(100)}).
-				withHolder(testDestination, testIssuanceID, holderFixture{inbox: amountOf(0)}).
-				withSequence(testAccount, 40)
-
 			batch, err := BuildBatch(fixture.querier(), BuildBatchParams{
 				Account: testAccount,
 				Operations: []BatchOperation{
@@ -473,21 +473,23 @@ func TestBuildBatchPreservesInnerLastLedgerSequence(t *testing.T) {
 			require.NoError(t, err)
 
 			inner := innerOf(t, batch, 0)
+			requireInnerShape(t, inner)
 			require.Equal(t, lastLedgerSequence, inner["LastLedgerSequence"])
 			require.Equal(t, uint32(41), inner["Sequence"])
-			require.Equal(t, "0", inner["Fee"])
-			signingPubKey, ok := inner["SigningPubKey"].(string)
-			require.True(t, ok)
-			require.Empty(t, signingPubKey)
-			require.NotZero(t, inner["Flags"].(uint32)&types.TfInnerBatchTxn)
-
-			encodedInner, err := binarycodec.Encode(inner)
-			require.NoError(t, err)
-			require.NotEmpty(t, encodedInner)
 
 			encodedBatch, err := binarycodec.Encode(batch.Flatten())
 			require.NoError(t, err)
-			require.NotEmpty(t, encodedBatch)
+			decodedBatch, err := binarycodec.Decode(encodedBatch)
+			require.NoError(t, err)
+
+			rawTxs, ok := decodedBatch["RawTransactions"].([]any)
+			require.True(t, ok)
+			require.Len(t, rawTxs, 2)
+			rawTxWrapper, ok := rawTxs[0].(map[string]any)
+			require.True(t, ok)
+			decodedInner, ok := rawTxWrapper["RawTransaction"].(map[string]any)
+			require.True(t, ok)
+			require.Equal(t, lastLedgerSequence, decodedInner["LastLedgerSequence"])
 		})
 	}
 }
