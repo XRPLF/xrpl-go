@@ -108,6 +108,7 @@ func (t *TrustSet) SetClearDeepFreezeFlag() {
 }
 
 // Validate checks that the TrustSet transaction has valid fields and flags.
+// QualityIn and QualityOut accept the full uint32 range.
 func (t *TrustSet) Validate() (bool, error) {
 	// Validate the base transaction
 	_, err := t.BaseTx.Validate()

@@ -130,7 +130,7 @@ func (s *SignerListSet) Validate() (bool, error) {
 		signerAccount := signerEntry.SignerEntry.Account.String()
 		signerAccount, ok = classicAccountAddress(signerAccount)
 		if !ok {
-			return false, ErrInvalidAccount
+			return false, ErrInvalidSignerAccount
 		}
 
 		if signerAccount == txAccount {

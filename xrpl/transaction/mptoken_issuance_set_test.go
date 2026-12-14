@@ -274,7 +274,7 @@ func TestMPTokenIssuanceSet_Validate(t *testing.T) {
 				Holder:            types.Holder("invalid"),
 			},
 			wantOk:  false,
-			wantErr: ErrInvalidAccount,
+			wantErr: ErrInvalidHolder,
 		},
 		{
 			name: "fail - holder same as account",
