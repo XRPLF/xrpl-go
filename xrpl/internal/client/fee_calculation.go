@@ -2,6 +2,9 @@ package client
 
 import (
 	"context"
+	"fmt"
+	"math"
+	"math/bits"
 
 	"github.com/XRPLF/xrpl-go/xrpl/currency"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
@@ -29,7 +32,9 @@ type FeeSettings struct {
 
 // CalculateFee sets the Fee field of a transaction and returns the drops it
 // set, including special costs for EscrowFinish, owner-reserve transactions,
-// Batch, confidential MPT transactions, LoanSet, and multisigning.
+// Batch, confidential MPT transactions, LoanSet, multisigning, and multisigned
+// sponsor signatures. For Batch transactions, when nSigners is zero, entries
+// already present in BatchSigners are counted automatically.
 func CalculateFee(
 	ctx context.Context,
 	request RequestResultFunc,
@@ -47,6 +52,17 @@ func CalculateFee(
 	netFee, err := networkFeeDropsFor(ctx, request, settings.Cushion, maxFee)
 	if err != nil {
 		return currency.Drops{}, err
+	}
+
+	// A standalone LoanSet carries a CounterpartySignature, and xrpld charges
+	// one base fee per counterparty signature like any other signer. An inner
+	// Batch LoanSet carries none, so batchFees never adds them.
+	if tx.TxType() == transaction.LoanSetTx {
+		counterpartySigners, signerErr := counterPartySignersCount(ctx, request, *tx)
+		if signerErr != nil {
+			return currency.Drops{}, fmt.Errorf("counterparty signers: %w", signerErr)
+		}
+		nSigners = saturatingAdd(nSigners, counterpartySigners)
 	}
 
 	totalFee, err := calculateFeeExact(ctx, request, tx, nSigners, netFee, maxFee)
@@ -81,11 +97,11 @@ func calculateFeeExact(
 ) (currency.Drops, error) {
 	// baseFeeFactor counts the network base fees this transaction costs, and
 	// extraFee holds the costs that are not a multiple of the network fee.
-	// rippled sums the same factor, one base fee per signer included, and scales
-	// the total for load in one step, so the factor multiplies the exact network
-	// fee and the result is rounded only once.
+	// rippled sums the same factor, one base fee per account or sponsor
+	// multisigner included, and scales the total for load in one step, so each
+	// factor multiplies the exact network fee and the result is rounded only once.
 	transactionType := tx.TxType()
-	baseFeeFactor := confidentialFeeFactor(transactionType) + nSigners
+	baseFeeFactor := confidentialFeeFactor(transactionType)
 	var extraFee currency.Drops
 	isSpecialTxCost := transactionType == transaction.AccountDeleteTx ||
 		transactionType == transaction.AMMCreateTx
@@ -94,31 +110,28 @@ func calculateFeeExact(
 	case transaction.EscrowFinishTx:
 		if fulfillment, ok := (*tx)["Fulfillment"].(string); ok {
 			fulfillmentBytesSize := (len(fulfillment) + 1) / 2
-			baseFeeFactor = 33 + uint64(fulfillmentBytesSize)/16 + nSigners
+			baseFeeFactor = 33 + uint64(fulfillmentBytesSize)/16
 		}
 	case transaction.AccountDeleteTx, transaction.AMMCreateTx:
 		reserveFee, reserveErr := ownerReserveFee(ctx, request)
 		if reserveErr != nil {
 			return currency.Drops{}, reserveErr
 		}
-		baseFeeFactor = nSigners
+		baseFeeFactor = 0
 		extraFee = currency.DropsFromUint64(reserveFee)
 	case transaction.BatchTx:
 		rawTxFees, batchErr := batchFees(ctx, request, tx, netFee, maxFee)
 		if batchErr != nil {
 			return currency.Drops{}, batchErr
 		}
-		baseFeeFactor = 2 + nSigners
-		extraFee = rawTxFees
-	case transaction.LoanSetTx:
-		counterPartySignersCount, signerErr := counterPartySignersCount(ctx, request, *tx)
-		if signerErr != nil {
-			return currency.Drops{}, signerErr
+		if nSigners == 0 {
+			nSigners = batchSignersCount((*tx)["BatchSigners"])
 		}
-		baseFeeFactor = 1 + counterPartySignersCount + nSigners
+		baseFeeFactor = 2
+		extraFee = rawTxFees
 	}
 
-	totalFee := netFee.Mul(baseFeeFactor).Add(extraFee)
+	totalFee := netFee.Mul(baseFeeFactor).Add(netFee.Mul(nSigners)).Add(extraFee)
 	if !isSpecialTxCost {
 		totalFee = totalFee.Min(maxFee)
 	}
@@ -184,9 +197,11 @@ func ownerReserveFee(ctx context.Context, request RequestResultFunc) (uint64, er
 }
 
 // batchFees calculates the exact total fees for all inner transactions in a
-// Batch and zeroes each inner Fee, which a Batch requires. The total keeps any
-// fractional drop, because rippled sums the inner base fees into the Batch fee
-// and scales that sum for load once.
+// Batch and zeroes each inner Fee, which a Batch requires. Inner transactions
+// are always priced with zero signers (and without standalone LoanSet
+// counterparty surcharges), because outer BatchSigners carry their signatures.
+// The total keeps any fractional drop, because rippled sums the inner base fees
+// into the Batch fee and scales that sum for load once.
 func batchFees(
 	ctx context.Context,
 	request RequestResultFunc,
@@ -221,6 +236,39 @@ func batchFees(
 	}
 
 	return totalFees, nil
+}
+
+// batchSignersCount counts BatchSigner entries already present in a Batch
+// transaction's BatchSigners array: single-signed entries with a non-empty
+// TxnSignature count as one (ignoring pre-signing single-signer placeholders),
+// while multisigned BatchSigner.Signers arrays count their full length to match
+// xrpld's Batch::calculateBaseFeeImpl, including unsigned simulation placeholders.
+func batchSignersCount(value any) uint64 {
+	entries, ok := SignerEntries(value)
+	if !ok {
+		return 0
+	}
+
+	var count uint64
+	for _, entry := range entries {
+		wrapper, ok := entry.(map[string]any)
+		if !ok {
+			continue
+		}
+		signer, ok := wrapper["BatchSigner"].(map[string]any)
+		if !ok {
+			continue
+		}
+		if sig, ok := signer["TxnSignature"].(string); ok && sig != "" {
+			count++
+			continue
+		}
+		if nestedSigners, ok := SignerEntries(signer["Signers"]); ok {
+			count += uint64(len(nestedSigners))
+		}
+	}
+
+	return count
 }
 
 // counterPartySignersCount resolves how many signers the LoanSet counterparty
@@ -273,4 +321,12 @@ func counterPartySignersCount(
 	}
 
 	return 1, nil
+}
+
+func saturatingAdd(a, b uint64) uint64 {
+	sum, carry := bits.Add64(a, b, 0)
+	if carry != 0 {
+		return math.MaxUint64
+	}
+	return sum
 }

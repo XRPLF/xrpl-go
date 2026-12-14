@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/bsv-blockchain/go-sdk/compat/bip39"
 )
 
@@ -13,23 +14,52 @@ var (
 
 	// ErrNonCanonicalMnemonic is returned when normalized mnemonic words are not separated by single ASCII spaces.
 	ErrNonCanonicalMnemonic = fmt.Errorf("%w: normalized mnemonic must use single ASCII spaces without leading or trailing whitespace", bip39.ErrInvalidMnemonic)
+	// ErrInvalidDerivationPath is returned when a BIP32 derivation path is malformed or contains out-of-range indices.
+	ErrInvalidDerivationPath = errors.New("invalid BIP32 derivation path")
+
+	// secret numbers
+
+	// ErrInvalidSecretNumbers is returned when XLS-12 secret numbers are malformed or out of range.
+	ErrInvalidSecretNumbers = errors.New("invalid secret numbers")
+	// ErrInvalidSecretNumbersChecksum is returned when an XLS-12 secret number block fails its checksum.
+	ErrInvalidSecretNumbersChecksum = fmt.Errorf("%w: checksum mismatch", ErrInvalidSecretNumbers)
 
 	// signing
 
 	// ErrNilTransaction is returned when a nil transaction map is provided.
 	ErrNilTransaction = errors.New("transaction cannot be nil")
-	// ErrAmountAndDeliverMaxMustBeIdentical is returned when sponsor signing receives conflicting Payment amount fields.
+	// ErrAmountAndDeliverMaxMustBeIdentical is returned when signing a Payment with conflicting Amount and DeliverMax fields.
 	ErrAmountAndDeliverMaxMustBeIdentical = clientinternal.ErrAmountAndDeliverMaxMustBeIdentical
+	// ErrInvalidSignedTransaction is returned when signing fields are invalid or an inner Batch transaction is signed standalone.
+	ErrInvalidSignedTransaction = clientinternal.ErrInvalidSignedTransaction
+
+	// verification
+
+	// ErrEmptyTransactionBlob is returned when verifying an empty transaction blob.
+	ErrEmptyTransactionBlob = errors.New("transaction blob cannot be empty")
+	// ErrMissingTxnSignature is returned when verifying a transaction that has no TxnSignature.
+	ErrMissingTxnSignature = errors.New("transaction is missing a signature, TxnSignature")
+	// ErrMissingSigningPubKey is returned when verifying a transaction without a SigningPubKey.
+	ErrMissingSigningPubKey = errors.New("transaction is missing a public key, SigningPubKey")
 
 	// address
 
 	// ErrAddressHasTag is returned when an X-address carries an embedded tag (zero or non-zero).
 	ErrAddressHasTag = errors.New("x-address must not carry a tag")
+	// ErrInvalidMasterAddress is returned when a masterAddress override is not a valid classic or untagged X-address.
+	ErrInvalidMasterAddress = errors.New("invalid master address")
+	// ErrMasterAddressZero is returned when a masterAddress decodes to ACCOUNT_ZERO.
+	// It wraps both ErrInvalidMasterAddress and transaction.ErrZeroAccountID so callers can match either.
+	ErrMasterAddressZero = fmt.Errorf("%w: %w", ErrInvalidMasterAddress, transaction.ErrZeroAccountID)
 
 	// batch
 
 	// ErrBatchAccountNotFound is returned when the batch account is not found in the transaction.
 	ErrBatchAccountNotFound = errors.New("batch account not found in transaction")
+	// ErrBatchOuterAccountSigner is returned when the outer Batch Account tries to sign as a BatchSigner.
+	ErrBatchOuterAccountSigner = fmt.Errorf("%w: outer Batch account signs the Batch itself", ErrBatchAccountNotFound)
+	// ErrBatchMultisignSelf is returned when a multisigned BatchSigner uses the batch account itself as a signer.
+	ErrBatchMultisignSelf = errors.New("multisign account cannot match batch account")
 	// ErrTransactionMustBeBatch is returned when the transaction is not a batch transaction.
 	ErrTransactionMustBeBatch = errors.New("transaction must be a batch transaction")
 	// ErrNoTransactionsProvided is returned when no transactions are provided.
@@ -68,4 +98,11 @@ var (
 	ErrTxMustIncludeCounterpartySigners = errors.New("transaction must include counterparty signers in CounterpartySignature.Signers")
 	// ErrLoanSetTxNotEqual is returned when blobs do not represent equivalent transactions.
 	ErrLoanSetTxNotEqual = errors.New("transactions are not equivalent (excluding CounterpartySignature.Signers)")
+
+	// payment channel
+
+	// ErrInvalidPaymentChannelClaimAmount is returned when a payment channel claim amount is not a whole number of drops in [0, currency.MaxNativeDrops].
+	ErrInvalidPaymentChannelClaimAmount = errors.New("payment channel claim amount must be a whole number of drops between 0 and 100000000000000000")
+	// ErrInvalidPaymentChannelClaimSignature is returned when a payment channel claim signature is not a non-empty hexadecimal byte string.
+	ErrInvalidPaymentChannelClaimSignature = errors.New("payment channel claim signature must be a non-empty hex string")
 )

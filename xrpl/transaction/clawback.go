@@ -2,7 +2,6 @@ package transaction
 
 import (
 	"bytes"
-	"encoding/json"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -45,31 +44,10 @@ func (c *Clawback) Flatten() FlatTransaction {
 	return flattened
 }
 
-// UnmarshalJSON implements custom JSON unmarshalling for Clawback currency amounts.
-func (c *Clawback) UnmarshalJSON(data []byte) error {
-	type clawbackFields Clawback
-	var decoded struct {
-		clawbackFields
-		Amount json.RawMessage
-	}
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		return err
-	}
-
-	amount, err := types.UnmarshalCurrencyAmount(decoded.Amount)
-	if err != nil {
-		return err
-	}
-
-	decoded.clawbackFields.Amount = amount
-	*c = Clawback(decoded.clawbackFields)
-	return nil
-}
-
 // Validate implements the Validate method for the Clawback struct.
 func (c *Clawback) Validate() (bool, error) {
 	// validate the base transaction
-	_, err := c.BaseTx.Validate()
+	accountID, accountHasTag, err := c.validateBase()
 	if err != nil {
 		return false, err
 	}
@@ -79,25 +57,24 @@ func (c *Clawback) Validate() (bool, error) {
 		return false, ErrClawbackMissingAmount
 	}
 
-	accountID, accountHasTag, err := decodeAddressAccountID(c.Account)
-	if err != nil {
-		return false, ErrInvalidAccount
-	}
 	if accountHasTag && c.SourceTag != 0 {
 		return false, ErrDuplicateXAddressTag
 	}
 
 	switch amount := c.Amount.(type) {
 	case types.IssuedCurrencyAmount:
+		issuerID, hasTag, err := decodeAddressAccountID(amount.Issuer)
+		if err != nil {
+			return false, ErrClawbackInvalidAmount
+		}
 		if ok, _ := IsIssuedCurrency(amount); !ok || amount.IsZero() {
 			return false, ErrClawbackInvalidAmount
 		}
 		if c.Holder != "" {
 			return false, ErrClawbackHolderNotAllowed
 		}
-
-		issuerID, hasTag, err := decodeAddressAccountID(amount.Issuer)
-		if err != nil || hasTag {
+		// Issuer has no companion tag field, so a tagged X-address cannot be used.
+		if hasTag {
 			return false, ErrClawbackInvalidAmount
 		}
 		if bytes.Equal(accountID, issuerID) {

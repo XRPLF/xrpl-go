@@ -287,6 +287,11 @@ func TestVerifyMPTValue(t *testing.T) {
 			expErr: nil,
 		},
 		{
+			name:   "pass - valid mpt value - max int64 (2^63 - 1)",
+			input:  "9223372036854775807",
+			expErr: nil,
+		},
+		{
 			name:   "fail - invalid mpt value - decimal point",
 			input:  "100.50",
 			expErr: &InvalidAmountError{Amount: "100.50"},
@@ -297,14 +302,49 @@ func TestVerifyMPTValue(t *testing.T) {
 			expErr: &InvalidAmountError{Amount: "-500"},
 		},
 		{
+			name:   "fail - invalid mpt value - negative one",
+			input:  "-1",
+			expErr: &InvalidAmountError{Amount: "-1"},
+		},
+		{
+			name:   "fail - invalid mpt value - negative 2^63",
+			input:  "-9223372036854775808",
+			expErr: &InvalidAmountError{Amount: "-9223372036854775808"},
+		},
+		{
 			name:   "fail - invalid mpt value - non-numeric characters",
 			input:  "100abc",
 			expErr: &InvalidAmountError{Amount: "100abc"},
 		},
 		{
-			name:   "fail - invalid mpt value - high bit set",
+			name:   "fail - invalid mpt value - hex string",
+			input:  "0x10000000000000005",
+			expErr: &InvalidAmountError{Amount: "0x10000000000000005"},
+		},
+		{
+			name:   "fail - invalid mpt value - high bit set (2^63)",
 			input:  "9223372036854775808", // 2^63 (high bit set)
 			expErr: &InvalidAmountError{Amount: "9223372036854775808"},
+		},
+		{
+			name:   "fail - invalid mpt value - max uint64 (2^64 - 1)",
+			input:  "18446744073709551615",
+			expErr: &InvalidAmountError{Amount: "18446744073709551615"},
+		},
+		{
+			name:   "fail - invalid mpt value - 2^64",
+			input:  "18446744073709551616",
+			expErr: &InvalidAmountError{Amount: "18446744073709551616"},
+		},
+		{
+			name:   "fail - invalid mpt value - 2^64 + 5",
+			input:  "18446744073709551621",
+			expErr: &InvalidAmountError{Amount: "18446744073709551621"},
+		},
+		{
+			name:   "fail - invalid mpt value - 2^128",
+			input:  "340282366920938463463374607431768211456",
+			expErr: &InvalidAmountError{Amount: "340282366920938463463374607431768211456"},
 		},
 	}
 
@@ -628,6 +668,18 @@ func TestSerializeIssuedCurrencyCode(t *testing.T) {
 			name:        "pass - standard currency - valid symbols in currency code - 3 characters - hex",
 			input:       "0x000000000000000000000000412a420000000000",
 			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0x2a, 0x42, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
+			name:        "pass - standard currency - 3 characters starting with 0x",
+			input:       "0xA",
+			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x30, 0x78, 0x41, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
+			name:        "pass - non-standard currency starting with 0x00 and zero bytes 12..14",
+			input:       "0001000000000000000000000000000000000000",
+			expected:    []byte{0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
 			expectedErr: nil,
 		},
 		{
@@ -1371,6 +1423,42 @@ func TestAmount_ToJson(t *testing.T) {
 				return serdes.NewBinaryParser([]byte{0xd8, 0x83, 0x8d, 0x7e, 0xa4, 0xc6, 0x80, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x55, 0x53, 0x44, 0x0, 0x0, 0x0, 0x0, 0x0, 0x69, 0xd3, 0x3b, 0x18, 0xd5, 0x33, 0x85, 0xf8, 0xa3, 0x18, 0x55, 0x16, 0xc2, 0xed, 0xa5, 0xde, 0xdb, 0x8a, 0xc5, 0xc6}, defs)
 			},
 			expected: map[string]any{"value": "10000000000000000", "currency": "USD", "issuer": "rweYz56rfmQ98cAdRaeTxQS9wVMGnrdsFp"},
+			expPass:  true,
+			err:      nil,
+		},
+		{
+			name: "pass - lowercase issued currency",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				return serdes.NewBinaryParser([]byte{0xd8, 0x83, 0x8d, 0x7e, 0xa4, 0xc6, 0x80, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x75, 0x73, 0x64, 0x0, 0x0, 0x0, 0x0, 0x0, 0x69, 0xd3, 0x3b, 0x18, 0xd5, 0x33, 0x85, 0xf8, 0xa3, 0x18, 0x55, 0x16, 0xc2, 0xed, 0xa5, 0xde, 0xdb, 0x8a, 0xc5, 0xc6}, defs)
+			},
+			expected: map[string]any{"value": "10000000000000000", "currency": "usd", "issuer": "rweYz56rfmQ98cAdRaeTxQS9wVMGnrdsFp"},
+			expPass:  true,
+			err:      nil,
+		},
+		{
+			name: "pass - mixed-case xrP issued currency",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				return serdes.NewBinaryParser([]byte{0xd8, 0x83, 0x8d, 0x7e, 0xa4, 0xc6, 0x80, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x78, 0x72, 0x50, 0x0, 0x0, 0x0, 0x0, 0x0, 0x69, 0xd3, 0x3b, 0x18, 0xd5, 0x33, 0x85, 0xf8, 0xa3, 0x18, 0x55, 0x16, 0xc2, 0xed, 0xa5, 0xde, 0xdb, 0x8a, 0xc5, 0xc6}, defs)
+			},
+			expected: map[string]any{"value": "10000000000000000", "currency": "xrP", "issuer": "rweYz56rfmQ98cAdRaeTxQS9wVMGnrdsFp"},
+			expPass:  true,
+			err:      nil,
+		},
+		{
+			name: "pass - non-standard hex currency with USD in bytes 12..14",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				return serdes.NewBinaryParser([]byte{0xd8, 0x83, 0x8d, 0x7e, 0xa4, 0xc6, 0x80, 0x0, 0x01, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x55, 0x53, 0x44, 0x0, 0x0, 0x0, 0x0, 0x0, 0x69, 0xd3, 0x3b, 0x18, 0xd5, 0x33, 0x85, 0xf8, 0xa3, 0x18, 0x55, 0x16, 0xc2, 0xed, 0xa5, 0xde, 0xdb, 0x8a, 0xc5, 0xc6}, defs)
+			},
+			expected: map[string]any{"value": "10000000000000000", "currency": "0100000000000000000000005553440000000000", "issuer": "rweYz56rfmQ98cAdRaeTxQS9wVMGnrdsFp"},
+			expPass:  true,
+			err:      nil,
+		},
+		{
+			name: "pass - standard-slot XRP bytes stay uppercase hex",
+			malleate: func(t *testing.T) interfaces.BinaryParser {
+				return serdes.NewBinaryParser([]byte{0xd8, 0x83, 0x8d, 0x7e, 0xa4, 0xc6, 0x80, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x58, 0x52, 0x50, 0x0, 0x0, 0x0, 0x0, 0x0, 0x69, 0xd3, 0x3b, 0x18, 0xd5, 0x33, 0x85, 0xf8, 0xa3, 0x18, 0x55, 0x16, 0xc2, 0xed, 0xa5, 0xde, 0xdb, 0x8a, 0xc5, 0xc6}, defs)
+			},
+			expected: map[string]any{"value": "10000000000000000", "currency": "0000000000000000000000005852500000000000", "issuer": "rweYz56rfmQ98cAdRaeTxQS9wVMGnrdsFp"},
 			expPass:  true,
 			err:      nil,
 		},

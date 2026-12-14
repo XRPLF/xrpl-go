@@ -52,7 +52,7 @@ func SignAsSponsor(w Wallet, tx transaction.FlatTransaction, opts *SignAsSponsor
 		signerAddress = opts.MultisignAccount
 	}
 
-	signer, err := sponsorSignerAddress(signerAddress)
+	signer, err := decodeSignerAddress(signerAddress)
 	if err != nil {
 		return nil, "", "", err
 	}
@@ -69,10 +69,8 @@ func SignAsSponsor(w Wallet, tx transaction.FlatTransaction, opts *SignAsSponsor
 	}
 
 	working := transaction.FlatTransaction(clientinternal.CloneTransaction(tx))
-	if working.TxType() == transaction.PaymentTx {
-		if err := clientinternal.NormalizeDeliverMax(working); err != nil {
-			return nil, "", "", err
-		}
+	if err := clientinternal.NormalizePaymentDeliverMax(working); err != nil {
+		return nil, "", "", err
 	}
 	var payload string
 	if multisign {
@@ -175,7 +173,7 @@ func CombineSponsorSigners(transactions []transaction.FlatTransaction) (transact
 		}
 
 		for _, signer := range signers {
-			address, err := sponsorSignerAddress(signer.SignerData.Account.String())
+			address, err := decodeSignerAddress(signer.SignerData.Account.String())
 			if err != nil {
 				return nil, "", err
 			}
@@ -292,21 +290,4 @@ func inspectSponsorTransaction(tx transaction.FlatTransaction) (*types.SponsorSi
 	}
 
 	return transaction.InspectSponsorFields(tx)
-}
-
-func sponsorSignerAddress(address string) (addresscodec.DecodedAddress, error) {
-	decoded, err := addresscodec.DecodeAddress(address)
-	if err != nil {
-		return addresscodec.DecodedAddress{}, fmt.Errorf("%w: %w", xrpl.ErrInvalidSigner, err)
-	}
-
-	if decoded.HasTag {
-		return addresscodec.DecodedAddress{}, ErrAddressHasTag
-	}
-
-	if addresscodec.IsZeroAccountID(decoded.AccountID[:]) {
-		return addresscodec.DecodedAddress{}, transaction.ErrSignerAccountZero
-	}
-
-	return decoded, nil
 }

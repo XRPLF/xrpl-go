@@ -4,10 +4,39 @@ import (
 	"strings"
 	"testing"
 
+	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+const (
+	loanSetTestAccount       = types.Address("rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5")
+	loanSetTestBrokerID      = "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"
+	loanSetTestPrincipal     = types.XRPLNumber("100000")
+	loanSetTestSignerAccount = types.Address("rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD")
+	loanSetTestSecpKey       = "0330E7FC9D56BB25D6893BA3F317AE5BCF33B3291BD63DB32654A313222F7FD020"
+	loanSetTestEdKey         = "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A"
+	loanSetTestSig           = "3045022100D184EB4AE5956FF600E7536EE459345C7BBCF097A84CC61A93B9AF7197EDB98702201CEA8009B7BEEBAA2AACC0359B41C427C1C5B550A4CA4B80CF2174AF2D6D5DCE"
+)
+
+// countersignedLoanSet returns an otherwise valid LoanSet with the given flags and CounterpartySignature.
+func countersignedLoanSet(flags uint32, signature *CounterpartySignature) *LoanSet {
+	tx := &LoanSet{
+		BaseTx: BaseTx{
+			Account:         loanSetTestAccount,
+			TransactionType: LoanSetTx,
+			Flags:           flags,
+		},
+		LoanBrokerID:          loanSetTestBrokerID,
+		PrincipalRequested:    loanSetTestPrincipal,
+		CounterpartySignature: signature,
+	}
+	if types.IsFlagEnabled(flags, types.TfInnerBatchTxn) {
+		tx.Counterparty = new(types.Address("rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds"))
+	}
+	return tx
+}
 
 func TestLoanSet_TxType(t *testing.T) {
 	tx := &LoanSet{}
@@ -40,9 +69,10 @@ func TestLoanSet_Flatten(t *testing.T) {
 				},
 				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 				PrincipalRequested: types.XRPLNumber("100000"),
-				Counterparty:       func() *types.Address { v := types.Address("rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds"); return &v }(),
-				InterestRate:       func() *types.InterestRate { v := types.InterestRate(5000); return &v }(),
-				PaymentInterval:    func() *types.PaymentInterval { v := types.PaymentInterval(2592000); return &v }(),
+				Counterparty:       new(types.Address("rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds")),
+				InterestRate:       new(types.InterestRate(5000)),
+				PaymentInterval:    new(types.PaymentInterval(2592000)),
+				PaymentTotal:       new(types.PaymentTotal(12)),
 			},
 			expected: FlatTransaction{
 				"TransactionType":    LoanSetTx.String(),
@@ -55,6 +85,83 @@ func TestLoanSet_Flatten(t *testing.T) {
 				"Counterparty":       "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
 				"InterestRate":       uint32(5000),
 				"PaymentInterval":    uint32(2592000),
+				"PaymentTotal":       uint32(12),
+			},
+		},
+		{
+			name: "pass - explicit zero PaymentTotal",
+			tx:   &LoanSet{PaymentTotal: new(types.PaymentTotal(0))},
+			expected: FlatTransaction{
+				"TransactionType":    LoanSetTx.String(),
+				"LoanBrokerID":       "",
+				"PrincipalRequested": "",
+				"PaymentTotal":       uint32(0),
+			},
+		},
+		{
+			name: "pass - single CounterpartySignature",
+			tx: &LoanSet{
+				CounterpartySignature: &CounterpartySignature{
+					SigningPubKey: loanSetTestSecpKey,
+					TxnSignature:  loanSetTestSig,
+				},
+			},
+			expected: FlatTransaction{
+				"TransactionType":    LoanSetTx.String(),
+				"LoanBrokerID":       "",
+				"PrincipalRequested": "",
+				"CounterpartySignature": map[string]any{
+					"SigningPubKey": loanSetTestSecpKey,
+					"TxnSignature":  loanSetTestSig,
+				},
+			},
+		},
+		{
+			name: "pass - empty CounterpartySignature",
+			tx:   &LoanSet{CounterpartySignature: &CounterpartySignature{}},
+			expected: FlatTransaction{
+				"TransactionType":       LoanSetTx.String(),
+				"LoanBrokerID":          "",
+				"PrincipalRequested":    "",
+				"CounterpartySignature": map[string]any{},
+			},
+		},
+		{
+			name: "pass - explicit zero PaymentInterval and GracePeriod",
+			tx: &LoanSet{
+				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				PrincipalRequested: types.XRPLNumber("100000"),
+				PaymentInterval:    new(types.PaymentInterval(0)),
+				GracePeriod:        new(types.GracePeriod(0)),
+			},
+			expected: FlatTransaction{
+				"TransactionType":    LoanSetTx.String(),
+				"LoanBrokerID":       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				"PrincipalRequested": "100000",
+				"PaymentInterval":    uint32(0),
+				"GracePeriod":        uint32(0),
+			},
+		},
+		{
+			name: "pass - explicit zero rates and overpayment fee",
+			tx: &LoanSet{
+				LoanBrokerID:            "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				PrincipalRequested:      types.XRPLNumber("100000"),
+				OverpaymentFee:          new(uint32(0)),
+				InterestRate:            new(types.InterestRate(0)),
+				LateInterestRate:        new(types.InterestRate(0)),
+				CloseInterestRate:       new(types.InterestRate(0)),
+				OverpaymentInterestRate: new(types.InterestRate(0)),
+			},
+			expected: FlatTransaction{
+				"TransactionType":         LoanSetTx.String(),
+				"LoanBrokerID":            "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				"PrincipalRequested":      "100000",
+				"OverpaymentFee":          uint32(0),
+				"InterestRate":            uint32(0),
+				"LateInterestRate":        uint32(0),
+				"CloseInterestRate":       uint32(0),
+				"OverpaymentInterestRate": uint32(0),
 			},
 		},
 		{
@@ -108,108 +215,159 @@ func TestLoanSet_Flatten(t *testing.T) {
 	}
 }
 
+func validLoanSet(mods ...func(*LoanSet)) *LoanSet {
+	tx := &LoanSet{
+		BaseTx: BaseTx{
+			Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
+			TransactionType: LoanSetTx,
+		},
+		LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+		PrincipalRequested: types.XRPLNumber("100000"),
+	}
+	for _, mod := range mods {
+		mod(tx)
+	}
+	return tx
+}
+
 func TestLoanSet_Validate(t *testing.T) {
+	signerFor := func(account types.Address, pubKey, signature string) []types.Signer {
+		return []types.Signer{{SignerData: types.SignerData{Account: account, SigningPubKey: pubKey, TxnSignature: signature}}}
+	}
+	signers := func(pubKey, signature string) []types.Signer {
+		return signerFor(loanSetTestSignerAccount, pubKey, signature)
+	}
+	maxSimulatedSigners := orderedTransactionSigners(t, maxTransactionSigners)
+	for i := range maxSimulatedSigners {
+		maxSimulatedSigners[i].SignerData.SigningPubKey = ""
+		maxSimulatedSigners[i].SignerData.TxnSignature = ""
+	}
+
 	testcases := []struct {
 		name     string
 		tx       *LoanSet
 		expected error
 	}{
+		// Base transaction and required fields
+
 		{
-			name: "fail - base tx invalid",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					TransactionType: LoanSetTx,
-				},
-			},
+			name:     "fail - base tx invalid",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.Account = "" }),
 			expected: ErrInvalidAccount,
 		},
 		{
-			name: "fail - LoanBrokerID required",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				PrincipalRequested: types.XRPLNumber("100000"),
-			},
+			name:     "fail - LoanBrokerID required",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.LoanBrokerID = "" }),
 			expected: ErrLoanSetLoanBrokerIDRequired,
 		},
 		{
-			name: "fail - PrincipalRequested required",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-			},
+			name:     "fail - PrincipalRequested required",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.PrincipalRequested = "" }),
 			expected: ErrLoanSetPrincipalRequestedRequired,
 		},
 		{
 			name: "fail - LoanBrokerID invalid",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F43",
-				PrincipalRequested: types.XRPLNumber("100000"),
-			},
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.LoanBrokerID = "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F43"
+			}),
 			expected: ErrLoanSetLoanBrokerIDInvalid,
 		},
 		{
-			name: "fail - PrincipalRequested invalid",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("invalid"),
-			},
+			name:     "fail - PrincipalRequested invalid",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.PrincipalRequested = types.XRPLNumber("invalid") }),
 			expected: ErrLoanSetPrincipalRequestedInvalid,
 		},
 		{
-			name: "fail - Data too long",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				Data:               func() *types.Data { v := types.Data("A" + strings.Repeat("B", 512)); return &v }(),
-			},
+			name:     "fail - Data too long",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.Data = new(types.Data("A" + strings.Repeat("B", 512))) }),
 			expected: ErrLoanSetDataInvalid,
 		},
 		{
-			name: "fail - OverpaymentFee too high",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				OverpaymentFee:     func() *uint32 { v := uint32(100001); return &v }(),
-			},
+			name:     "fail - OverpaymentFee too high",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.OverpaymentFee = new(uint32(100001)) }),
 			expected: ErrLoanSetOverpaymentFeeInvalid,
 		},
 		{
-			name: "fail - PaymentInterval too low",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				PaymentInterval:    func() *types.PaymentInterval { v := types.PaymentInterval(59); return &v }(),
-			},
+			name:     "fail - Counterparty invalid",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.Counterparty = new(types.Address("invalid")) }),
+			expected: ErrLoanSetCounterpartyInvalid,
+		},
+		{
+			name:     "fail - PaymentInterval too low",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.PaymentInterval = new(types.PaymentInterval(59)) }),
 			expected: ErrLoanSetPaymentIntervalInvalid,
 		},
 		{
+			name:     "fail - InterestRate too high",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.InterestRate = new(types.InterestRate(100001)) }),
+			expected: ErrLoanSetInterestRateInvalid,
+		},
+		{
+			name:     "fail - LateInterestRate too high",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.LateInterestRate = new(types.InterestRate(100001)) }),
+			expected: ErrLoanSetLateInterestRateInvalid,
+		},
+		{
+			name:     "fail - CloseInterestRate too high",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.CloseInterestRate = new(types.InterestRate(100001)) }),
+			expected: ErrLoanSetCloseInterestRateInvalid,
+		},
+		{
+			name:     "fail - OverpaymentInterestRate too high",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.OverpaymentInterestRate = new(types.InterestRate(100001)) }),
+			expected: ErrLoanSetOverpaymentInterestRateInvalid,
+		},
+		{
+			name: "fail - GracePeriod longer than PaymentInterval",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.PaymentInterval = new(types.PaymentInterval(60))
+				tx.GracePeriod = new(types.GracePeriod(61))
+			}),
+			expected: ErrLoanSetGracePeriodInvalid,
+		},
+		{
+			name:     "fail - LoanOriginationFee invalid",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.LoanOriginationFee = new(types.XRPLNumber("invalid")) }),
+			expected: ErrLoanSetLoanOriginationFeeInvalid,
+		},
+		{
+			name:     "fail - LoanServiceFee invalid",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.LoanServiceFee = new(types.XRPLNumber("invalid")) }),
+			expected: ErrLoanSetLoanServiceFeeInvalid,
+		},
+		{
+			name:     "fail - LatePaymentFee invalid",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.LatePaymentFee = new(types.XRPLNumber("invalid")) }),
+			expected: ErrLoanSetLatePaymentFeeInvalid,
+		},
+		{
+			name:     "fail - ClosePaymentFee invalid",
+			tx:       validLoanSet(func(tx *LoanSet) { tx.ClosePaymentFee = new(types.XRPLNumber("invalid")) }),
+			expected: ErrLoanSetClosePaymentFeeInvalid,
+		},
+		{
+			name: "pass - interest rates at maximum",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.InterestRate = new(types.InterestRate(100000))
+				tx.LateInterestRate = new(types.InterestRate(100000))
+				tx.CloseInterestRate = new(types.InterestRate(100000))
+				tx.OverpaymentInterestRate = new(types.InterestRate(100000))
+			}),
+			expected: nil,
+		},
+		{
 			name: "pass - complete",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.InterestRate = new(types.InterestRate(5000))
+				tx.PaymentInterval = new(types.PaymentInterval(2592000))
+			}),
+			expected: nil,
+		},
+
+		// PaymentTotal
+
+		{
+			name: "fail - explicit zero PaymentTotal",
 			tx: &LoanSet{
 				BaseTx: BaseTx{
 					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
@@ -217,11 +375,25 @@ func TestLoanSet_Validate(t *testing.T) {
 				},
 				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 				PrincipalRequested: types.XRPLNumber("100000"),
-				InterestRate:       func() *types.InterestRate { v := types.InterestRate(5000); return &v }(),
-				PaymentInterval:    func() *types.PaymentInterval { v := types.PaymentInterval(2592000); return &v }(),
+				PaymentTotal:       new(types.PaymentTotal(0)),
+			},
+			expected: ErrLoanSetPaymentTotalInvalid,
+		},
+		{
+			name: "pass - PaymentTotal of one",
+			tx: &LoanSet{
+				BaseTx: BaseTx{
+					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
+					TransactionType: LoanSetTx,
+				},
+				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				PrincipalRequested: types.XRPLNumber("100000"),
+				PaymentTotal:       new(types.PaymentTotal(1)),
 			},
 			expected: nil,
 		},
+		// LoanBrokerID, PrincipalRequested, fees, and Data
+
 		{
 			name: "fail - zero LoanBrokerID",
 			tx: &LoanSet{
@@ -333,89 +505,6 @@ func TestLoanSet_Validate(t *testing.T) {
 			expected: ErrLoanSetClosePaymentFeeNegative,
 		},
 		{
-			name: "fail - PaymentTotal zero",
-			tx: &LoanSet{
-				BaseTx:             BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				PaymentTotal:       new(types.PaymentTotal(0)),
-			},
-			expected: ErrLoanSetPaymentTotalInvalid,
-		},
-		{
-			name: "fail - PaymentInterval explicit zero",
-			tx: &LoanSet{
-				BaseTx:             BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				PaymentInterval:    new(types.PaymentInterval(0)),
-			},
-			expected: ErrLoanSetPaymentIntervalInvalid,
-		},
-		{
-			name: "fail - GracePeriod explicit zero",
-			tx: &LoanSet{
-				BaseTx:             BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				GracePeriod:        new(types.GracePeriod(0)),
-			},
-			expected: ErrLoanSetGracePeriodInvalid,
-		},
-		{
-			name: "fail - GracePeriod below 60",
-			tx: &LoanSet{
-				BaseTx:             BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				PaymentInterval:    new(types.PaymentInterval(120)),
-				GracePeriod:        new(types.GracePeriod(59)),
-			},
-			expected: ErrLoanSetGracePeriodInvalid,
-		},
-		{
-			name: "pass - GracePeriod 60 when PaymentInterval omitted",
-			tx: &LoanSet{
-				BaseTx:             BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				GracePeriod:        new(types.GracePeriod(60)),
-			},
-			expected: nil,
-		},
-		{
-			name: "fail - GracePeriod above default 60 when PaymentInterval omitted",
-			tx: &LoanSet{
-				BaseTx:             BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				GracePeriod:        new(types.GracePeriod(61)),
-			},
-			expected: ErrLoanSetGracePeriodInvalid,
-		},
-		{
-			name: "fail - GracePeriod exceeds PaymentInterval",
-			tx: &LoanSet{
-				BaseTx:             BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				PaymentInterval:    new(types.PaymentInterval(120)),
-				GracePeriod:        new(types.GracePeriod(121)),
-			},
-			expected: ErrLoanSetGracePeriodInvalid,
-		},
-		{
-			name: "pass - GracePeriod equal to PaymentInterval",
-			tx: &LoanSet{
-				BaseTx:             BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				PaymentInterval:    new(types.PaymentInterval(120)),
-				GracePeriod:        new(types.GracePeriod(120)),
-			},
-			expected: nil,
-		},
-		{
 			name: "pass - explicit empty Data accepted by LoanSet preflight",
 			tx: &LoanSet{
 				BaseTx:             BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
@@ -435,157 +524,52 @@ func TestLoanSet_Validate(t *testing.T) {
 			},
 			expected: ErrLoanSetDataInvalid,
 		},
-		{
-			name: "pass - valid single-signed CounterpartySignature",
-			tx: &LoanSet{
-				BaseTx:             BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				CounterpartySignature: &CounterpartySignature{
-					SigningPubKey: "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A",
-					TxnSignature:  "AABBCC",
-				},
-			},
-			expected: nil,
-		},
-		{
-			name: "pass - valid multisigned CounterpartySignature",
-			tx: &LoanSet{
-				BaseTx:             BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				CounterpartySignature: &CounterpartySignature{
-					Signers: []types.Signer{{SignerData: types.SignerData{
-						Account:       "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-						SigningPubKey: "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A",
-						TxnSignature:  "AABBCC",
-					}}},
-				},
-			},
-			expected: nil,
-		},
-		{
-			name: "fail - empty CounterpartySignature",
-			tx: &LoanSet{
-				BaseTx:                BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:          "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested:    types.XRPLNumber("100000"),
-				CounterpartySignature: &CounterpartySignature{},
-			},
-			expected: ErrLoanSetCounterpartySignatureInvalid,
-		},
-		{
-			name: "fail - CounterpartySignature missing TxnSignature",
-			tx: &LoanSet{
-				BaseTx:                BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:          "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested:    types.XRPLNumber("100000"),
-				CounterpartySignature: &CounterpartySignature{SigningPubKey: "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A"},
-			},
-			expected: ErrLoanSetCounterpartySignatureInvalid,
-		},
-		{
-			name: "fail - CounterpartySignature empty Signers",
-			tx: &LoanSet{
-				BaseTx:                BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:          "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested:    types.XRPLNumber("100000"),
-				CounterpartySignature: &CounterpartySignature{Signers: []types.Signer{}},
-			},
-			expected: ErrLoanSetCounterpartySignatureInvalid,
-		},
-		{
-			name: "fail - CounterpartySignature mixes Signers and SigningPubKey",
-			tx: &LoanSet{
-				BaseTx:             BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				CounterpartySignature: &CounterpartySignature{
-					SigningPubKey: "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A",
-					Signers: []types.Signer{{SignerData: types.SignerData{
-						Account:       "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-						SigningPubKey: "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A",
-						TxnSignature:  "AABBCC",
-					}}},
-				},
-			},
-			expected: ErrLoanSetCounterpartySignatureInvalid,
-		},
-		{
-			name: "fail - CounterpartySignature invalid signer entry",
-			tx: &LoanSet{
-				BaseTx:             BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanSetTx},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				CounterpartySignature: &CounterpartySignature{
-					Signers: []types.Signer{{SignerData: types.SignerData{
-						Account:       "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
-						SigningPubKey: "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A",
-						TxnSignature:  "AABBCC",
-					}}},
-				},
-			},
-			expected: ErrLoanSetCounterpartySignatureInvalid,
-		},
-		{
-			name: "pass - inner Batch LoanSet with empty CounterpartySignature",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-					Flags:           types.TfInnerBatchTxn,
-				},
-				LoanBrokerID:          "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested:    types.XRPLNumber("100000"),
-				CounterpartySignature: &CounterpartySignature{},
-			},
-			expected: nil,
-		},
-		{
-			name: "fail - inner Batch LoanSet with populated single-signed CounterpartySignature",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-					Flags:           types.TfInnerBatchTxn,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				CounterpartySignature: &CounterpartySignature{
-					SigningPubKey: "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A",
-					TxnSignature:  "AABBCC",
-				},
-			},
-			expected: ErrLoanSetCounterpartySignatureInvalid,
-		},
-		{
-			name: "fail - inner Batch LoanSet with multisigned CounterpartySignature",
-			tx: &LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-					Flags:           types.TfInnerBatchTxn,
-				},
-				LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested: types.XRPLNumber("100000"),
-				CounterpartySignature: &CounterpartySignature{
-					Signers: []types.Signer{{SignerData: types.SignerData{
-						Account:       "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
-						SigningPubKey: "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A",
-						TxnSignature:  "AABBCC",
-					}}},
-				},
-			},
-			expected: ErrLoanSetCounterpartySignatureInvalid,
-		},
+
+		// CounterpartySignature: unsigned and single signature
+
+		{name: "pass - empty for simulation", tx: countersignedLoanSet(0, &CounterpartySignature{})},
+		{name: "pass - SigningPubKey without TxnSignature for simulation", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey})},
+		{name: "pass - secp256k1 single signature", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey, TxnSignature: loanSetTestSig})},
+		{name: "pass - secp256k1 02 single signature", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: "02" + loanSetTestSecpKey[2:], TxnSignature: loanSetTestSig})},
+		{name: "pass - ed25519 single signature", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestEdKey, TxnSignature: loanSetTestSig})},
+		{name: "pass - lowercase ed25519 prefix", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: "ed" + loanSetTestEdKey[2:], TxnSignature: loanSetTestSig})},
+		{name: "fail - uncompressed key prefix", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: "04" + loanSetTestSecpKey[2:], TxnSignature: loanSetTestSig}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - 32-byte key", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey[:64], TxnSignature: loanSetTestSig}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - 34-byte key", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey + "00", TxnSignature: loanSetTestSig}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - non-hex key", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey[:64] + "ZZ", TxnSignature: loanSetTestSig}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - odd-length TxnSignature", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey, TxnSignature: loanSetTestSig[1:]}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - non-hex TxnSignature", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey, TxnSignature: "ZZ" + loanSetTestSig[2:]}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - TxnSignature without SigningPubKey", tx: countersignedLoanSet(0, &CounterpartySignature{TxnSignature: loanSetTestSig}), expected: ErrInvalidCounterpartySignature},
+
+		// CounterpartySignature: Signers
+
+		{name: "pass - multisignature", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signers(loanSetTestSecpKey, loanSetTestSig)})},
+		{name: "pass - simulated multisignature without signer signatures", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signers(loanSetTestSecpKey, "")})},
+		{name: "pass - simulated multisignature without signer key or signature", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signers("", "")})},
+		{name: "pass - untagged X-address Signer Account", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signerFor(xAddr(t, string(loanSetTestSignerAccount), 0, false), loanSetTestSecpKey, "")})},
+		{name: "pass - simulated multisignature at maximum signers", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: maxSimulatedSigners})},
+		{name: "fail - SigningPubKey with Signers", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey, Signers: signers(loanSetTestSecpKey, loanSetTestSig)}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - TxnSignature with Signers", tx: countersignedLoanSet(0, &CounterpartySignature{TxnSignature: loanSetTestSig, Signers: signers(loanSetTestSecpKey, loanSetTestSig)}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - SigningPubKey and TxnSignature with Signers", tx: countersignedLoanSet(0, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey, TxnSignature: loanSetTestSig, Signers: signers(loanSetTestSecpKey, loanSetTestSig)}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - odd-length Signer TxnSignature", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signers(loanSetTestSecpKey, loanSetTestSig[1:])}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - non-hex Signer SigningPubKey", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signers("ZZ"+loanSetTestSecpKey[2:], loanSetTestSig)}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - unsupported nonempty Signer SigningPubKey", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signers("00", "AB")}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - Signer TxnSignature without SigningPubKey", tx: countersignedLoanSet(0, &CounterpartySignature{Signers: signers("", loanSetTestSig)}), expected: ErrInvalidCounterpartySignature},
+
+		// CounterpartySignature: inner Batch transaction
+
+		{name: "pass - empty on an inner Batch transaction", tx: countersignedLoanSet(types.TfInnerBatchTxn, &CounterpartySignature{})},
+		{name: "fail - SigningPubKey on an inner Batch transaction", tx: countersignedLoanSet(types.TfInnerBatchTxn, &CounterpartySignature{SigningPubKey: loanSetTestSecpKey}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - TxnSignature on an inner Batch transaction", tx: countersignedLoanSet(types.TfInnerBatchTxn, &CounterpartySignature{TxnSignature: loanSetTestSig}), expected: ErrInvalidCounterpartySignature},
+		{name: "fail - Signers on an inner Batch transaction", tx: countersignedLoanSet(types.TfInnerBatchTxn, &CounterpartySignature{Signers: signers(loanSetTestSecpKey, "")}), expected: ErrInvalidCounterpartySignature},
 	}
 
 	for _, testcase := range testcases {
 		t.Run(testcase.name, func(t *testing.T) {
 			ok, err := testcase.tx.Validate()
-			assert.Equal(t, ok, testcase.expected == nil)
+			assert.Equal(t, testcase.expected == nil, ok)
 			if testcase.expected != nil {
-				assert.ErrorIs(t, err, testcase.expected)
+				require.ErrorIs(t, err, testcase.expected)
 			} else {
 				require.NoError(t, err)
 			}
@@ -593,37 +577,105 @@ func TestLoanSet_Validate(t *testing.T) {
 	}
 }
 
-func TestLoanSet_ValidateInterestRateBounds(t *testing.T) {
-	maxRate := types.InterestRate(100_000)
-	aboveMax := maxRate + 1
+func TestLoanSet_ValidatePaymentSchedule(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
-		name                                   string
-		interest, late, closeRate, overpayment *types.InterestRate
-		wantErr                                error
+		name            string
+		paymentInterval *types.PaymentInterval
+		gracePeriod     *types.GracePeriod
+		wantErr         error
 	}{
-		{name: "all rates at maximum", interest: &maxRate, late: &maxRate, closeRate: &maxRate, overpayment: &maxRate},
-		{name: "interest above maximum", interest: &aboveMax, wantErr: ErrLoanSetInterestRateInvalid},
-		{name: "late interest above maximum", late: &aboveMax, wantErr: ErrLoanSetLateInterestRateInvalid},
-		{name: "close interest above maximum", closeRate: &aboveMax, wantErr: ErrLoanSetCloseInterestRateInvalid},
-		{name: "overpayment interest above maximum", overpayment: &aboveMax, wantErr: ErrLoanSetOverpaymentInterestRateInvalid},
+		{name: "both omitted"},
+		{name: "PaymentInterval zero", paymentInterval: new(types.PaymentInterval(0)), wantErr: ErrLoanSetPaymentIntervalInvalid},
+		{name: "PaymentInterval 59", paymentInterval: new(types.PaymentInterval(59)), wantErr: ErrLoanSetPaymentIntervalInvalid},
+		{name: "PaymentInterval 60", paymentInterval: new(types.PaymentInterval(60))},
+		{name: "PaymentInterval zero with valid GracePeriod", paymentInterval: new(types.PaymentInterval(0)), gracePeriod: new(types.GracePeriod(60)), wantErr: ErrLoanSetPaymentIntervalInvalid},
+		{name: "GracePeriod zero without PaymentInterval", gracePeriod: new(types.GracePeriod(0)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod 59 without PaymentInterval", gracePeriod: new(types.GracePeriod(59)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod 60 without PaymentInterval", gracePeriod: new(types.GracePeriod(60))},
+		{name: "GracePeriod 61 without PaymentInterval", gracePeriod: new(types.GracePeriod(61)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod zero with PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(0)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod 59 with PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(59)), wantErr: ErrLoanSetGracePeriodInvalid},
+		{name: "GracePeriod 60 with PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(60))},
+		{name: "GracePeriod equal to 61s PaymentInterval", paymentInterval: new(types.PaymentInterval(61)), gracePeriod: new(types.GracePeriod(61))},
+		{name: "GracePeriod equal to PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(120))},
+		{name: "GracePeriod above PaymentInterval", paymentInterval: new(types.PaymentInterval(120)), gracePeriod: new(types.GracePeriod(121)), wantErr: ErrLoanSetGracePeriodInvalid},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tx := LoanSet{
-				BaseTx: BaseTx{
-					Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
-					TransactionType: LoanSetTx,
-				},
-				LoanBrokerID:            "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				PrincipalRequested:      "100000",
-				InterestRate:            tt.interest,
-				LateInterestRate:        tt.late,
-				CloseInterestRate:       tt.closeRate,
-				OverpaymentInterestRate: tt.overpayment,
-			}
+			t.Parallel()
+			tx := validLoanSet()
+			tx.PaymentInterval = tt.paymentInterval
+			tx.GracePeriod = tt.gracePeriod
 			ok, err := tx.Validate()
 			require.Equal(t, tt.wantErr == nil, ok)
+			require.ErrorIs(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestLoanSet_ValidateInnerBatchCounterparty(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		flags        uint32
+		counterparty *types.Address
+		wantErr      error
+	}{
+		{name: "inner Batch without Counterparty", flags: types.TfInnerBatchTxn, wantErr: ErrLoanSetInnerBatchCounterpartyRequired},
+		{name: "inner Batch with combined flags and no Counterparty", flags: types.TfInnerBatchTxn | TfLoanOverpayment, wantErr: ErrLoanSetInnerBatchCounterpartyRequired},
+		{name: "inner Batch with empty Counterparty", flags: types.TfInnerBatchTxn, counterparty: new(types.Address("")), wantErr: ErrLoanSetCounterpartyInvalid},
+		{name: "inner Batch with invalid Counterparty", flags: types.TfInnerBatchTxn, counterparty: new(types.Address("invalid")), wantErr: ErrLoanSetCounterpartyInvalid},
+		{name: "inner Batch with valid Counterparty", flags: types.TfInnerBatchTxn | TfLoanOverpayment, counterparty: new(types.Address("rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds"))},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			tx := validLoanSet()
+			tx.Flags = tt.flags
+			tx.Counterparty = tt.counterparty
+			ok, err := tx.Validate()
+			require.Equal(t, tt.wantErr == nil, ok)
+			require.ErrorIs(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestLoanSet_ValidateCounterpartySignerList(t *testing.T) {
+	signerFor := func(account types.Address) []types.Signer {
+		return []types.Signer{{SignerData: types.SignerData{Account: account, SigningPubKey: loanSetTestSecpKey}}}
+	}
+
+	sorted := orderedTransactionSigners(t, maxTransactionSigners+1)
+	for i := range sorted {
+		sorted[i].SignerData.SigningPubKey = ""
+		sorted[i].SignerData.TxnSignature = ""
+	}
+
+	tests := []struct {
+		name    string
+		signers []types.Signer
+		wantErr error
+	}{
+		{name: "too many", signers: sorted, wantErr: errTooManyTransactionSigners},
+		{name: "unsorted", signers: []types.Signer{sorted[1], sorted[0]}, wantErr: errUnsortedTransactionSigners},
+		{name: "duplicate", signers: []types.Signer{sorted[0], sorted[0]}, wantErr: errDuplicateTransactionSigner},
+		{name: "missing Signer Account", signers: signerFor(""), wantErr: ErrSignerAccountShouldBeString},
+		{name: "malformed Signer Account", signers: signerFor("rInvalid"), wantErr: ErrSignerAccountShouldBeString},
+		{name: "tagged X-address Signer Account", signers: signerFor(xAddr(t, string(loanSetTestSignerAccount), 1, true)), wantErr: ErrSignerAccountTagNotAllowed},
+		{name: "ACCOUNT_ZERO Signer Account", signers: signerFor("rrrrrrrrrrrrrrrrrrrrrhoLvTp"), wantErr: ErrSignerAccountZero},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tx := countersignedLoanSet(0, &CounterpartySignature{Signers: tt.signers})
+			ok, err := tx.Validate()
+			require.False(t, ok)
+			require.ErrorIs(t, err, ErrInvalidCounterpartySignature)
 			require.ErrorIs(t, err, tt.wantErr)
 		})
 	}
@@ -651,6 +703,72 @@ func TestLoanSet_Flags(t *testing.T) {
 			if ls.Flags != tt.expected {
 				t.Errorf("Expected LoanSet Flags to be %d, got %d", tt.expected, ls.Flags)
 			}
+		})
+	}
+}
+
+func TestLoanSet_CounterpartySignersEncoding(t *testing.T) {
+	tests := []struct {
+		name               string
+		signerAccount      types.Address
+		signingPubKey, txn string
+	}{
+		{name: "signed multisigner", signerAccount: loanSetTestSignerAccount, signingPubKey: loanSetTestSecpKey, txn: loanSetTestSig},
+		{name: "simulated multisigner without signature", signerAccount: loanSetTestSignerAccount, signingPubKey: loanSetTestSecpKey},
+		{name: "simulated multisigner without key or signature", signerAccount: loanSetTestSignerAccount},
+		{name: "untagged X-address multisigner", signerAccount: xAddr(t, string(loanSetTestSignerAccount), 0, false), signingPubKey: loanSetTestSecpKey, txn: loanSetTestSig},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tx := countersignedLoanSet(0, &CounterpartySignature{Signers: []types.Signer{{SignerData: types.SignerData{
+				Account: tt.signerAccount, SigningPubKey: tt.signingPubKey, TxnSignature: tt.txn,
+			}}}})
+			tx.Fee = types.XRPCurrencyAmount(10)
+			tx.Sequence = 1
+			ok, err := tx.Validate()
+			require.NoError(t, err)
+			require.True(t, ok)
+
+			flatSigner := map[string]any{"Account": tt.signerAccount.String(), "SigningPubKey": tt.signingPubKey, "TxnSignature": tt.txn}
+			flat := tx.Flatten()
+			require.Equal(t, map[string]any{"Signers": []map[string]any{{"Signer": flatSigner}}}, flat["CounterpartySignature"])
+
+			encoded, err := binarycodec.Encode(flat)
+			require.NoError(t, err)
+			decoded, err := binarycodec.Decode(encoded)
+			require.NoError(t, err)
+			decodedSigner := map[string]any{"Account": string(loanSetTestSignerAccount), "SigningPubKey": tt.signingPubKey, "TxnSignature": tt.txn}
+			require.Equal(t, map[string]any{"Signers": []any{map[string]any{"Signer": decodedSigner}}}, decoded["CounterpartySignature"])
+		})
+	}
+}
+
+func TestLoanSet_CounterpartySignaturePlaceholderEncoding(t *testing.T) {
+	tests := []struct {
+		name      string
+		signature *CounterpartySignature
+		expected  string
+	}{
+		{
+			name:      "empty object",
+			signature: &CounterpartySignature{},
+			expected:  "E025E1",
+		},
+		{
+			name: "simulated multisigner without key or signature",
+			signature: &CounterpartySignature{Signers: []types.Signer{{SignerData: types.SignerData{
+				Account: loanSetTestSignerAccount,
+			}}}},
+			expected: "E025F3E010730074008114D28B177E48D9A8D057E70F7E464B498367281B98E1F1E1",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			encoded, err := binarycodec.Encode(map[string]any{"CounterpartySignature": tt.signature.Flatten()})
+			require.NoError(t, err)
+			require.Equal(t, tt.expected, encoded)
 		})
 	}
 }

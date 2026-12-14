@@ -133,7 +133,7 @@ func TestClient_StreamHandlersReceiveReportedStreams(t *testing.T) {
 				})
 			},
 			report: func(c *Client) {
-				c.reportLedgerClosed(c.lifecycleContext(), &streamtypes.LedgerStream{})
+				c.ledgerClosedStream.Report(c.lifecycleContext(), &streamtypes.LedgerStream{})
 			},
 		},
 		{
@@ -144,7 +144,7 @@ func TestClient_StreamHandlersReceiveReportedStreams(t *testing.T) {
 				})
 			},
 			report: func(c *Client) {
-				c.reportValidationReceived(c.lifecycleContext(), &streamtypes.ValidationStream{})
+				c.validationStream.Report(c.lifecycleContext(), &streamtypes.ValidationStream{})
 			},
 		},
 		{
@@ -155,7 +155,7 @@ func TestClient_StreamHandlersReceiveReportedStreams(t *testing.T) {
 				})
 			},
 			report: func(c *Client) {
-				c.reportTransaction(c.lifecycleContext(), &streamtypes.TransactionStream{})
+				c.transactionStream.Report(c.lifecycleContext(), &streamtypes.TransactionStream{})
 			},
 		},
 		{
@@ -166,7 +166,7 @@ func TestClient_StreamHandlersReceiveReportedStreams(t *testing.T) {
 				})
 			},
 			report: func(c *Client) {
-				c.reportPeerStatusChange(c.lifecycleContext(), &streamtypes.PeerStatusStream{})
+				c.peerStatusStream.Report(c.lifecycleContext(), &streamtypes.PeerStatusStream{})
 			},
 		},
 		{
@@ -179,7 +179,7 @@ func TestClient_StreamHandlersReceiveReportedStreams(t *testing.T) {
 				})
 			},
 			report: func(c *Client) {
-				c.reportOrderBook(c.lifecycleContext(), &streamtypes.OrderBookStream{})
+				c.orderBookStream.Report(c.lifecycleContext(), &streamtypes.OrderBookStream{})
 			},
 		},
 		{
@@ -190,7 +190,7 @@ func TestClient_StreamHandlersReceiveReportedStreams(t *testing.T) {
 				})
 			},
 			report: func(c *Client) {
-				c.reportBookChanges(c.lifecycleContext(), &streamtypes.BookChangesStream{})
+				c.bookChangesStream.Report(c.lifecycleContext(), &streamtypes.BookChangesStream{})
 			},
 		},
 		{
@@ -201,7 +201,40 @@ func TestClient_StreamHandlersReceiveReportedStreams(t *testing.T) {
 				})
 			},
 			report: func(c *Client) {
-				c.reportConsensusPhase(c.lifecycleContext(), &streamtypes.ConsensusStream{})
+				c.consensusStream.Report(c.lifecycleContext(), &streamtypes.ConsensusStream{})
+			},
+		},
+		{
+			name: "manifestReceived",
+			register: func(c *Client, received chan struct{}) {
+				c.OnManifestReceived(func(*streamtypes.ManifestStream) {
+					received <- struct{}{}
+				})
+			},
+			report: func(c *Client) {
+				c.manifestStream.Report(c.lifecycleContext(), &streamtypes.ManifestStream{})
+			},
+		},
+		{
+			name: "path_find",
+			register: func(c *Client, received chan struct{}) {
+				c.OnPathFind(func(*streamtypes.PathFindStream) {
+					received <- struct{}{}
+				})
+			},
+			report: func(c *Client) {
+				c.pathFindStream.Report(c.lifecycleContext(), &streamtypes.PathFindStream{})
+			},
+		},
+		{
+			name: "serverStatus",
+			register: func(c *Client, received chan struct{}) {
+				c.OnServerStatus(func(*streamtypes.ServerStatusStream) {
+					received <- struct{}{}
+				})
+			},
+			report: func(c *Client) {
+				c.serverStatusStream.Report(c.lifecycleContext(), &streamtypes.ServerStatusStream{})
 			},
 		},
 	}
@@ -240,7 +273,7 @@ func TestClient_StreamHandlersReplacePreviousHandler(t *testing.T) {
 				})
 			},
 			report: func(c *Client) {
-				c.reportLedgerClosed(c.lifecycleContext(), &streamtypes.LedgerStream{})
+				c.ledgerClosedStream.Report(c.lifecycleContext(), &streamtypes.LedgerStream{})
 			},
 		},
 		{
@@ -251,7 +284,7 @@ func TestClient_StreamHandlersReplacePreviousHandler(t *testing.T) {
 				})
 			},
 			report: func(c *Client) {
-				c.reportValidationReceived(c.lifecycleContext(), &streamtypes.ValidationStream{})
+				c.validationStream.Report(c.lifecycleContext(), &streamtypes.ValidationStream{})
 			},
 		},
 		{
@@ -262,7 +295,7 @@ func TestClient_StreamHandlersReplacePreviousHandler(t *testing.T) {
 				})
 			},
 			report: func(c *Client) {
-				c.reportTransaction(c.lifecycleContext(), &streamtypes.TransactionStream{})
+				c.transactionStream.Report(c.lifecycleContext(), &streamtypes.TransactionStream{})
 			},
 		},
 		{
@@ -273,7 +306,7 @@ func TestClient_StreamHandlersReplacePreviousHandler(t *testing.T) {
 				})
 			},
 			report: func(c *Client) {
-				c.reportPeerStatusChange(c.lifecycleContext(), &streamtypes.PeerStatusStream{})
+				c.peerStatusStream.Report(c.lifecycleContext(), &streamtypes.PeerStatusStream{})
 			},
 		},
 		{
@@ -286,7 +319,7 @@ func TestClient_StreamHandlersReplacePreviousHandler(t *testing.T) {
 				})
 			},
 			report: func(c *Client) {
-				c.reportOrderBook(c.lifecycleContext(), &streamtypes.OrderBookStream{})
+				c.orderBookStream.Report(c.lifecycleContext(), &streamtypes.OrderBookStream{})
 			},
 		},
 		{
@@ -297,7 +330,7 @@ func TestClient_StreamHandlersReplacePreviousHandler(t *testing.T) {
 				})
 			},
 			report: func(c *Client) {
-				c.reportBookChanges(c.lifecycleContext(), &streamtypes.BookChangesStream{})
+				c.bookChangesStream.Report(c.lifecycleContext(), &streamtypes.BookChangesStream{})
 			},
 		},
 		{
@@ -308,7 +341,40 @@ func TestClient_StreamHandlersReplacePreviousHandler(t *testing.T) {
 				})
 			},
 			report: func(c *Client) {
-				c.reportConsensusPhase(c.lifecycleContext(), &streamtypes.ConsensusStream{})
+				c.consensusStream.Report(c.lifecycleContext(), &streamtypes.ConsensusStream{})
+			},
+		},
+		{
+			name: "manifestReceived",
+			register: func(c *Client, handler func()) {
+				c.OnManifestReceived(func(*streamtypes.ManifestStream) {
+					handler()
+				})
+			},
+			report: func(c *Client) {
+				c.manifestStream.Report(c.lifecycleContext(), &streamtypes.ManifestStream{})
+			},
+		},
+		{
+			name: "path_find",
+			register: func(c *Client, handler func()) {
+				c.OnPathFind(func(*streamtypes.PathFindStream) {
+					handler()
+				})
+			},
+			report: func(c *Client) {
+				c.pathFindStream.Report(c.lifecycleContext(), &streamtypes.PathFindStream{})
+			},
+		},
+		{
+			name: "serverStatus",
+			register: func(c *Client, handler func()) {
+				c.OnServerStatus(func(*streamtypes.ServerStatusStream) {
+					handler()
+				})
+			},
+			report: func(c *Client) {
+				c.serverStatusStream.Report(c.lifecycleContext(), &streamtypes.ServerStatusStream{})
 			},
 		},
 	}
@@ -355,7 +421,7 @@ func TestClient_StreamHandlersCanBeDisabledWithNil(t *testing.T) {
 	})
 	cl.OnLedgerClosed(nil)
 
-	cl.reportLedgerClosed(cl.lifecycleContext(), &streamtypes.LedgerStream{})
+	cl.ledgerClosedStream.Report(cl.lifecycleContext(), &streamtypes.LedgerStream{})
 
 	select {
 	case <-called:
@@ -375,7 +441,7 @@ func TestClient_StreamHandlersSurviveLifecycleReset(t *testing.T) {
 	cl.resetLifecycle()
 	defer cl.cancelLifecycle()
 
-	cl.reportLedgerClosed(cl.lifecycleContext(), &streamtypes.LedgerStream{})
+	cl.ledgerClosedStream.Report(cl.lifecycleContext(), &streamtypes.LedgerStream{})
 
 	select {
 	case <-received:
@@ -392,25 +458,25 @@ func TestClient_ReportStreamSkipsWhenChannelUnset(t *testing.T) {
 		{
 			name: "ledgerClosed",
 			report: func(c *Client) {
-				c.reportLedgerClosed(c.lifecycleContext(), &streamtypes.LedgerStream{})
+				c.ledgerClosedStream.Report(c.lifecycleContext(), &streamtypes.LedgerStream{})
 			},
 		},
 		{
 			name: "validationReceived",
 			report: func(c *Client) {
-				c.reportValidationReceived(c.lifecycleContext(), &streamtypes.ValidationStream{})
+				c.validationStream.Report(c.lifecycleContext(), &streamtypes.ValidationStream{})
 			},
 		},
 		{
 			name: "transaction",
 			report: func(c *Client) {
-				c.reportTransaction(c.lifecycleContext(), &streamtypes.TransactionStream{})
+				c.transactionStream.Report(c.lifecycleContext(), &streamtypes.TransactionStream{})
 			},
 		},
 		{
 			name: "peerStatusChange",
 			report: func(c *Client) {
-				c.reportPeerStatusChange(c.lifecycleContext(), &streamtypes.PeerStatusStream{})
+				c.peerStatusStream.Report(c.lifecycleContext(), &streamtypes.PeerStatusStream{})
 			},
 		},
 		{
@@ -418,19 +484,37 @@ func TestClient_ReportStreamSkipsWhenChannelUnset(t *testing.T) {
 			// case exercises only the retained order-book handler runner.
 			name: "orderBook",
 			report: func(c *Client) {
-				c.reportOrderBook(c.lifecycleContext(), &streamtypes.OrderBookStream{})
+				c.orderBookStream.Report(c.lifecycleContext(), &streamtypes.OrderBookStream{})
 			},
 		},
 		{
 			name: "bookChanges",
 			report: func(c *Client) {
-				c.reportBookChanges(c.lifecycleContext(), &streamtypes.BookChangesStream{})
+				c.bookChangesStream.Report(c.lifecycleContext(), &streamtypes.BookChangesStream{})
 			},
 		},
 		{
 			name: "consensusPhase",
 			report: func(c *Client) {
-				c.reportConsensusPhase(c.lifecycleContext(), &streamtypes.ConsensusStream{})
+				c.consensusStream.Report(c.lifecycleContext(), &streamtypes.ConsensusStream{})
+			},
+		},
+		{
+			name: "manifestReceived",
+			report: func(c *Client) {
+				c.manifestStream.Report(c.lifecycleContext(), &streamtypes.ManifestStream{})
+			},
+		},
+		{
+			name: "path_find",
+			report: func(c *Client) {
+				c.pathFindStream.Report(c.lifecycleContext(), &streamtypes.PathFindStream{})
+			},
+		},
+		{
+			name: "serverStatus",
+			report: func(c *Client) {
+				c.serverStatusStream.Report(c.lifecycleContext(), &streamtypes.ServerStatusStream{})
 			},
 		},
 	}
@@ -648,7 +732,7 @@ func TestClient_ResetLifecycleWaitsForOldStreamRunner(t *testing.T) {
 		close(handlerDone)
 	})
 
-	cl.reportLedgerClosed(cl.lifecycleContext(), &streamtypes.LedgerStream{})
+	cl.ledgerClosedStream.Report(cl.lifecycleContext(), &streamtypes.LedgerStream{})
 	select {
 	case <-handlerStarted:
 	case <-time.After(time.Second):
@@ -696,7 +780,7 @@ func TestClient_ResetLifecycleWaitsForDetachedStreamRunner(t *testing.T) {
 		close(handlerDone)
 	})
 
-	cl.reportLedgerClosed(cl.lifecycleContext(), &streamtypes.LedgerStream{})
+	cl.ledgerClosedStream.Report(cl.lifecycleContext(), &streamtypes.LedgerStream{})
 	select {
 	case <-handlerStarted:
 	case <-time.After(time.Second):
@@ -743,7 +827,7 @@ func TestClient_DisconnectFromStreamHandlerDoesNotDeadlock(t *testing.T) {
 		close(disconnected)
 	})
 
-	cl.reportLedgerClosed(cl.lifecycleContext(), &streamtypes.LedgerStream{})
+	cl.ledgerClosedStream.Report(cl.lifecycleContext(), &streamtypes.LedgerStream{})
 
 	select {
 	case <-disconnected:
@@ -896,7 +980,7 @@ func TestClient_ReportStreamAfterDisconnectDoesNotBlock(t *testing.T) {
 				c.OnLedgerClosed(func(*streamtypes.LedgerStream) {})
 			},
 			report: func(c *Client) {
-				c.reportLedgerClosed(c.lifecycleContext(), &streamtypes.LedgerStream{})
+				c.ledgerClosedStream.Report(c.lifecycleContext(), &streamtypes.LedgerStream{})
 			},
 		},
 		{
@@ -905,7 +989,7 @@ func TestClient_ReportStreamAfterDisconnectDoesNotBlock(t *testing.T) {
 				c.OnValidationReceived(func(*streamtypes.ValidationStream) {})
 			},
 			report: func(c *Client) {
-				c.reportValidationReceived(c.lifecycleContext(), &streamtypes.ValidationStream{})
+				c.validationStream.Report(c.lifecycleContext(), &streamtypes.ValidationStream{})
 			},
 		},
 		{
@@ -914,7 +998,7 @@ func TestClient_ReportStreamAfterDisconnectDoesNotBlock(t *testing.T) {
 				c.OnTransactions(func(*streamtypes.TransactionStream) {})
 			},
 			report: func(c *Client) {
-				c.reportTransaction(c.lifecycleContext(), &streamtypes.TransactionStream{})
+				c.transactionStream.Report(c.lifecycleContext(), &streamtypes.TransactionStream{})
 			},
 		},
 		{
@@ -923,7 +1007,7 @@ func TestClient_ReportStreamAfterDisconnectDoesNotBlock(t *testing.T) {
 				c.OnPeerStatusChange(func(*streamtypes.PeerStatusStream) {})
 			},
 			report: func(c *Client) {
-				c.reportPeerStatusChange(c.lifecycleContext(), &streamtypes.PeerStatusStream{})
+				c.peerStatusStream.Report(c.lifecycleContext(), &streamtypes.PeerStatusStream{})
 			},
 		},
 		{
@@ -934,7 +1018,7 @@ func TestClient_ReportStreamAfterDisconnectDoesNotBlock(t *testing.T) {
 				c.OnOrderBook(func(*streamtypes.OrderBookStream) {})
 			},
 			report: func(c *Client) {
-				c.reportOrderBook(c.lifecycleContext(), &streamtypes.OrderBookStream{})
+				c.orderBookStream.Report(c.lifecycleContext(), &streamtypes.OrderBookStream{})
 			},
 		},
 		{
@@ -943,7 +1027,7 @@ func TestClient_ReportStreamAfterDisconnectDoesNotBlock(t *testing.T) {
 				c.OnBookChanges(func(*streamtypes.BookChangesStream) {})
 			},
 			report: func(c *Client) {
-				c.reportBookChanges(c.lifecycleContext(), &streamtypes.BookChangesStream{})
+				c.bookChangesStream.Report(c.lifecycleContext(), &streamtypes.BookChangesStream{})
 			},
 		},
 		{
@@ -952,7 +1036,34 @@ func TestClient_ReportStreamAfterDisconnectDoesNotBlock(t *testing.T) {
 				c.OnConsensusPhase(func(*streamtypes.ConsensusStream) {})
 			},
 			report: func(c *Client) {
-				c.reportConsensusPhase(c.lifecycleContext(), &streamtypes.ConsensusStream{})
+				c.consensusStream.Report(c.lifecycleContext(), &streamtypes.ConsensusStream{})
+			},
+		},
+		{
+			name: "manifestReceived",
+			register: func(c *Client) {
+				c.OnManifestReceived(func(*streamtypes.ManifestStream) {})
+			},
+			report: func(c *Client) {
+				c.manifestStream.Report(c.lifecycleContext(), &streamtypes.ManifestStream{})
+			},
+		},
+		{
+			name: "path_find",
+			register: func(c *Client) {
+				c.OnPathFind(func(*streamtypes.PathFindStream) {})
+			},
+			report: func(c *Client) {
+				c.pathFindStream.Report(c.lifecycleContext(), &streamtypes.PathFindStream{})
+			},
+		},
+		{
+			name: "serverStatus",
+			register: func(c *Client) {
+				c.OnServerStatus(func(*streamtypes.ServerStatusStream) {})
+			},
+			report: func(c *Client) {
+				c.serverStatusStream.Report(c.lifecycleContext(), &streamtypes.ServerStatusStream{})
 			},
 		},
 	}

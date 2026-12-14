@@ -85,6 +85,10 @@ type XChainOwnedClaimID struct {
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry
 	// should have one unless it's legacy data from very early in the XRP Ledger's history.)
 	Index types.Hash256 `json:"index,omitempty"`
+	// The type of ledger entry.
+	LedgerEntryType EntryType
+	// Set of bit-flags for this ledger entry.
+	Flags uint32
 	// The account that must send the corresponding XChainCommit on the source chain. The destination may be specified
 	// in the XChainCommit transaction, which means that if the OtherChainSource isn't specified, another account can
 	// try to specify a different destination and steal the funds. This also allows tracking only a single set of signatures,
@@ -99,6 +103,12 @@ type XChainOwnedClaimID struct {
 	XChainClaimAttestations []XChainClaimAttestation
 	// The unique sequence number for a cross-chain transfer.
 	XChainClaimID string
+	// A hint indicating which page of the owner directory links to this entry, in case the directory consists of multiple pages.
+	OwnerNode string
+	// The identifying hash of the transaction that most recently modified this entry.
+	PreviousTxnID types.Hash256
+	// The index of the ledger that contains the transaction that most recently modified this entry.
+	PreviousTxnLgrSeq uint32
 }
 
 // EntryType returns the type of the ledger entry.

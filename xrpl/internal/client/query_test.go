@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
+	ledgerentry "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
@@ -110,4 +112,59 @@ func TestDecodeResultRequestError(t *testing.T) {
 			require.Zero(t, decodeCalls)
 		})
 	}
+}
+
+func TestDecodeResultInto_AMMLedgerEntry(t *testing.T) {
+	const payload = `{
+		"Account": "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+		"Asset": {"currency": "XRP"},
+		"Asset2": {"currency": "TST", "issuer": "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd"},
+		"AuctionSlot": {
+			"Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+			"AuthAccounts": [
+				{"AuthAccount": {"Account": "rMKXGCbJ5d8LbrqthdG46q3f969MVK2Qeg"}}
+			],
+			"DiscountedFee": 60,
+			"Expiration": 721870180,
+			"Price": {
+				"currency": "039C99CD9AB0B70B32ECDA51EAAE471625608EA2",
+				"issuer": "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+				"value": "0.8696263565463045"
+			}
+		},
+		"Flags": 0,
+		"LPTokenBalance": {
+			"currency": "039C99CD9AB0B70B32ECDA51EAAE471625608EA2",
+			"issuer": "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+			"value": "71150.53584131501"
+		},
+		"LedgerEntryType": "AMM",
+		"OwnerNode": "0",
+		"TradingFee": 600,
+		"VoteSlots": [
+			{"VoteEntry": {"Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD", "TradingFee": 600, "VoteWeight": 100000}}
+		]
+	}`
+
+	var raw map[string]any
+	dec := json.NewDecoder(strings.NewReader(payload))
+	dec.UseNumber()
+	require.NoError(t, dec.Decode(&raw))
+
+	var got ledgerentry.AMM
+	require.NoError(t, DecodeResultInto(raw, &got))
+
+	require.Equal(t, types.IssuedCurrencyAmount{
+		Currency: "039C99CD9AB0B70B32ECDA51EAAE471625608EA2",
+		Issuer:   "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+		Value:    "71150.53584131501",
+	}, got.LPTokenBalance)
+	require.Equal(t, types.IssuedCurrencyAmount{
+		Currency: "039C99CD9AB0B70B32ECDA51EAAE471625608EA2",
+		Issuer:   "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+		Value:    "0.8696263565463045",
+	}, got.AuctionSlot.Price)
+	require.Equal(t, types.Address("rE54zDvgnghAoPopCgvtiqWNq3dU5y836S"), got.Account)
+	require.Equal(t, uint16(600), got.TradingFee)
+	require.Equal(t, "0", got.OwnerNode)
 }
