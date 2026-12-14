@@ -2,7 +2,6 @@ package transaction
 
 import (
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -88,11 +87,11 @@ func (e *EscrowFinish) Validate() (bool, error) {
 	}
 
 	// Condition and Fulfillment are Blob fields, so the hex string must encode whole bytes (even length).
-	if e.Condition != "" && !typecheck.IsHexBlob(e.Condition) {
+	if !isOptionalHexBlob(e.Condition) {
 		return false, ErrEscrowFinishInvalidCondition
 	}
 
-	if e.Fulfillment != "" && !typecheck.IsHexBlob(e.Fulfillment) {
+	if !isOptionalHexBlob(e.Fulfillment) {
 		return false, ErrEscrowFinishInvalidFulfillment
 	}
 

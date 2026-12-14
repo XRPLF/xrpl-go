@@ -104,7 +104,7 @@ func TestXChainAccountCreateCommit_Validate(t *testing.T) {
 				Destination: "invalid",
 			},
 			expected:    false,
-			expectedErr: ErrInvalidAccount,
+			expectedErr: ErrInvalidDestination,
 		},
 		{
 			name: "fail - invalid signature reward",
