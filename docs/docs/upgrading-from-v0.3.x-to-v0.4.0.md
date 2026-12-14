@@ -27,9 +27,19 @@ If your application also uses a library that still imports `github.com/Peersyst/
 
 `RawTransaction` moved from `xrpl/transaction/types` to `xrpl/transaction`, and `Batch.RawTransactions` changed from `[]types.RawTransaction` to `[]transaction.RawTransaction`. Its `RawTransaction` field now holds a `transaction.FlattenableTx` instead of `map[string]any`.
 
-Replace `types.RawTransaction` with `transaction.RawTransaction` and pass concrete transaction pointers directly instead of calling `.Flatten()`:
+Replace `types.RawTransaction` with `transaction.RawTransaction` and pass concrete transaction pointers directly instead of calling `.Flatten()`. Concrete inner structs must set `BaseTx.TransactionType` to match their type (for example `transaction.PaymentTx`):
 
 ```go
+payment1 := &transaction.Payment{
+	BaseTx: transaction.BaseTx{
+		Account:         sender,
+		TransactionType: transaction.PaymentTx,
+		Flags:           types.TfInnerBatchTxn,
+	},
+	Amount:      types.XRPCurrencyAmount(5000000),
+	Destination: receiver,
+}
+
 batchTx := &transaction.Batch{
 	BaseTx: transaction.BaseTx{
 		Account:         sender,
@@ -43,7 +53,7 @@ batchTx := &transaction.Batch{
 }
 ```
 
-With concrete transaction pointers, `batchTx.Validate()` now runs both the inner Batch envelope and sponsorship rules and each inner transaction's own `Validate()` method. `transaction.FlatTransaction` also implements `FlattenableTx` as an escape hatch for pre-flattened or unmodeled transactions, where `Validate()` checks the inner Batch envelope, a non-empty `TransactionType`, and sponsorship rules only. `Batch.Flatten()` builds a new outer map for `Autofill` and submission; concrete inner structs are not mutated by `Autofill`, whereas `FlatTransaction` inners alias the caller's map.
+With concrete transaction pointers, `batchTx.Validate()` now runs both the inner Batch envelope and sponsorship rules and each inner transaction's own `Validate()` method, and rejects an omitted or mismatched `BaseTx.TransactionType` with `ErrInvalidTransactionType`. `transaction.FlatTransaction` also implements `FlattenableTx` as an escape hatch for pre-flattened or unmodeled transactions (or callers relying on `Flatten()` to supply `TransactionType`), where `Validate()` checks the inner Batch envelope, a non-empty `TransactionType`, and sponsorship rules only. `Batch.Flatten()` builds a new outer map for `Autofill` and submission; concrete inner structs are not mutated by `Autofill`, whereas `FlatTransaction` inners alias the caller's map. When combining multi-account signatures with `wallet.CombineBatchSigners` after `Autofill` fills inner fields such as `Sequence`, build each `transaction.Batch` fragment from the exact autofilled inner `FlatTransaction` maps (or update the concrete inner structs with the same autofilled values) so the combined blob matches the signed inner payloads.
 
 ### Wallet mnemonics
 

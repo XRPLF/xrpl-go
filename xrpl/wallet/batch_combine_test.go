@@ -10,21 +10,33 @@ import (
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/keypairs"
 	"github.com/XRPLF/xrpl-go/xrpl"
+	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	wallettypes "github.com/XRPLF/xrpl-go/xrpl/wallet/types"
 	"github.com/stretchr/testify/require"
 )
 
-func decodeCombinedBatchSigners(t *testing.T, blob string) []types.BatchSigner {
+func decodeCombinedBatch(t *testing.T, blob string) (transaction.FlatTransaction, []types.BatchSigner) {
 	t.Helper()
 
 	decoded, err := binarycodec.Decode(blob)
 	require.NoError(t, err)
 
-	signers, err := parseBatchSignersFromFlat(transaction.FlatTransaction(decoded))
+	rawTxs, ok := toMapSlice(decoded["RawTransactions"])
+	require.True(t, ok, "decoded Batch must contain RawTransactions array")
+	decoded["RawTransactions"] = rawTxs
+
+	flat := transaction.FlatTransaction(decoded)
+	signers, err := parseBatchSignersFromFlat(flat)
 	require.NoError(t, err)
 	require.NotNil(t, signers, "decoded Batch must contain BatchSigners")
+	return flat, signers
+}
+
+func decodeCombinedBatchSigners(t *testing.T, blob string) []types.BatchSigner {
+	t.Helper()
+	_, signers := decodeCombinedBatch(t, blob)
 	return signers
 }
 
@@ -253,6 +265,103 @@ func TestCombineBatchSigners(t *testing.T) {
 		require.Equal(t, edWallet.ClassicAddress, batchSigners[0].BatchSigner.Account)
 		require.NotEqual(t, "AABB", batchSigners[0].BatchSigner.TxnSignature)
 	})
+
+	t.Run("combines typed and flat fragments with explicit zero inner fees", func(t *testing.T) {
+		typedFrag := createOriginalBatchTx()
+		signAndAttachBatchSigner(t, edWallet, typedFrag, nil)
+
+		flatFrag := createOriginalBatchTx()
+		for i, rawTx := range flatFrag.RawTransactions {
+			inner := rawTx.RawTransaction.Flatten()
+			inner["Fee"] = "0"
+			flatFrag.RawTransactions[i] = transaction.RawTransaction{RawTransaction: inner}
+		}
+		signAndAttachBatchSigner(t, secpWallet, flatFrag, nil)
+
+		blob, err := CombineBatchSigners([]transaction.Batch{*typedFrag, *flatFrag})
+		require.NoError(t, err)
+
+		decodedBatch, batchSigners := decodeCombinedBatch(t, blob)
+		require.Len(t, batchSigners, 2)
+
+		rawTxs := decodedBatch["RawTransactions"].([]map[string]any)
+		for _, entry := range rawTxs {
+			inner := entry["RawTransaction"].(map[string]any)
+			require.Equal(t, "0", inner["Fee"])
+		}
+		for _, bs := range batchSigners {
+			require.True(t, validateBatchV11Signature(
+				t,
+				decodedBatch,
+				bs.BatchSigner.Account.String(),
+				"",
+				bs.BatchSigner.SigningPubKey,
+				bs.BatchSigner.TxnSignature,
+			))
+		}
+	})
+
+	t.Run("combines autofilled flat fragments and verifies signatures against decoded blob", func(t *testing.T) {
+		baseBatch := createOriginalBatchTx()
+		for _, rawTx := range baseBatch.RawTransactions {
+			p := rawTx.RawTransaction.(*transaction.Payment)
+			p.Sequence = 0
+		}
+
+		autofilled := baseBatch.Flatten()
+		sequences := map[string]uint32{
+			edWallet.ClassicAddress.String():   215,
+			secpWallet.ClassicAddress.String(): 470,
+		}
+		err := clientinternal.AutofillBatchRawTransactions(autofilled, func(account string) (uint32, error) {
+			return sequences[account], nil
+		})
+		require.NoError(t, err)
+
+		signAutofilledFragment := func(w Wallet) transaction.Batch {
+			signedFlat := transaction.FlatTransaction(clientinternal.CloneTransaction(autofilled))
+			require.NoError(t, SignMultiBatch(w, &signedFlat, nil))
+			signers, parseErr := parseBatchSignersFromFlat(signedFlat)
+			require.NoError(t, parseErr)
+
+			rawTxs := signedFlat["RawTransactions"].([]map[string]any)
+			frag := *baseBatch
+			frag.RawTransactions = make([]transaction.RawTransaction, len(rawTxs))
+			for i, entry := range rawTxs {
+				frag.RawTransactions[i] = transaction.RawTransaction{
+					RawTransaction: transaction.FlatTransaction(entry["RawTransaction"].(map[string]any)),
+				}
+			}
+			frag.BatchSigners = signers
+			return frag
+		}
+
+		frag1 := signAutofilledFragment(edWallet)
+		frag2 := signAutofilledFragment(secpWallet)
+
+		blob, err := CombineBatchSigners([]transaction.Batch{frag1, frag2})
+		require.NoError(t, err)
+
+		decodedBatch, batchSigners := decodeCombinedBatch(t, blob)
+		require.Len(t, batchSigners, 2)
+
+		rawTxs := decodedBatch["RawTransactions"].([]map[string]any)
+		require.Equal(t, uint32(215), rawTxs[0]["RawTransaction"].(map[string]any)["Sequence"])
+		require.Equal(t, uint32(470), rawTxs[1]["RawTransaction"].(map[string]any)["Sequence"])
+		for _, entry := range rawTxs {
+			require.Equal(t, "0", entry["RawTransaction"].(map[string]any)["Fee"])
+		}
+		for _, bs := range batchSigners {
+			require.True(t, validateBatchV11Signature(
+				t,
+				decodedBatch,
+				bs.BatchSigner.Account.String(),
+				"",
+				bs.BatchSigner.SigningPubKey,
+				bs.BatchSigner.TxnSignature,
+			))
+		}
+	})
 }
 
 func TestCombineBatchSigners_RejectsInvalidInput(t *testing.T) {
@@ -452,7 +561,7 @@ func TestCombineBatchSigners_MergesNestedSigners(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, before, input, "input slice must not be mutated")
 
-		batchSigners := decodeCombinedBatchSigners(t, blob)
+		decodedBatch, batchSigners := decodeCombinedBatch(t, blob)
 		require.Len(t, batchSigners, 2)
 		assertStrictAccountIDOrder(t, []types.Address{
 			batchSigners[0].BatchSigner.Account,
@@ -467,7 +576,7 @@ func TestCombineBatchSigners_MergesNestedSigners(t *testing.T) {
 			}
 		}
 		require.NotNil(t, multisigEntry)
-		assertValidNestedBatchSigners(t, newBatch().Flatten(), *multisigEntry, 2)
+		assertValidNestedBatchSigners(t, decodedBatch, *multisigEntry, 2)
 	})
 
 	t.Run("normalizes X-addresses, deduplicates nested signers first-input-wins, and excludes submitter X-address", func(t *testing.T) {
@@ -502,13 +611,13 @@ func TestCombineBatchSigners_MergesNestedSigners(t *testing.T) {
 		blob, err := CombineBatchSigners([]transaction.Batch{*frag1, *frag2, *frag3})
 		require.NoError(t, err)
 
-		batchSigners := decodeCombinedBatchSigners(t, blob)
+		decodedBatch, batchSigners := decodeCombinedBatch(t, blob)
 		require.Len(t, batchSigners, 1)
 		require.Equal(t, innerAccountWallet.ClassicAddress, batchSigners[0].BatchSigner.Account)
 		for _, s := range batchSigners[0].BatchSigner.Signers {
 			require.NotEqual(t, "AABB", s.SignerData.TxnSignature, "first-input signature must win on duplicate nested signer")
 		}
-		assertValidNestedBatchSigners(t, newBatch().Flatten(), batchSigners[0], 2)
+		assertValidNestedBatchSigners(t, decodedBatch, batchSigners[0], 2)
 	})
 
 	t.Run("merges multisigned fragments for co-signed inner Sponsor", func(t *testing.T) {
@@ -582,9 +691,9 @@ func TestCombineBatchSigners_MergesNestedSigners(t *testing.T) {
 		blob, err := CombineBatchSigners([]transaction.Batch{*frag1, *frag2})
 		require.NoError(t, err)
 
-		batchSigners := decodeCombinedBatchSigners(t, blob)
+		decodedBatch, batchSigners := decodeCombinedBatch(t, blob)
 		require.Len(t, batchSigners, 1)
 		require.Equal(t, sponsorAccount, batchSigners[0].BatchSigner.Account)
-		assertValidNestedBatchSigners(t, newSponsoredBatch().Flatten(), batchSigners[0], 2)
+		assertValidNestedBatchSigners(t, decodedBatch, batchSigners[0], 2)
 	})
 }

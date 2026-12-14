@@ -142,7 +142,9 @@ func (tx *BaseTx) Flatten() FlatTransaction {
 	if tx.TransactionType != "" {
 		flattened["TransactionType"] = tx.TransactionType.String()
 	}
-	if tx.Fee != 0 {
+	// Inner Batch transactions must carry an explicit "0" Fee on the wire;
+	// nonzero fees are still emitted so inner validation rejects them.
+	if tx.Fee != 0 || tx.Flags&types.TfInnerBatchTxn != 0 {
 		flattened["Fee"] = tx.Fee.String()
 	}
 	// The XRPL protocol requires Sequence to be exactly 0 when using a ticket.

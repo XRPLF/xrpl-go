@@ -84,6 +84,7 @@ func TestBatchFlatten(t *testing.T) {
 						"RawTransaction": {
 							"Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 							"TransactionType": "Payment",
+							"Fee": "0",
 							"Flags": 1073741824,
 							"Sequence": 5,
 							"SigningPubKey": "",
@@ -124,6 +125,7 @@ func TestBatchFlatten(t *testing.T) {
 						"RawTransaction": {
 							"Account": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
 							"TransactionType": "OfferCreate",
+							"Fee": "0",
 							"Flags": 1073741824,
 							"Sequence": 10,
 							"SigningPubKey": "",
@@ -139,6 +141,7 @@ func TestBatchFlatten(t *testing.T) {
 						"RawTransaction": {
 							"Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 							"TransactionType": "Payment",
+							"Fee": "0",
 							"Flags": 1073741824,
 							"Sequence": 5,
 							"SigningPubKey": "",
@@ -181,6 +184,7 @@ func TestBatchFlatten(t *testing.T) {
 						"RawTransaction": {
 							"Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 							"TransactionType": "Payment",
+							"Fee": "0",
 							"Flags": 1073741824,
 							"Sequence": 5,
 							"SigningPubKey": "",
@@ -232,6 +236,7 @@ func TestBatch_Validate(t *testing.T) {
 	invalidOfferCreate := offerCreateTx
 	invalidOfferCreate.TakerGets = nil
 
+	loanCounterparty := types.Address(batchTestAccount2)
 	invalidPaymentInterval := types.PaymentInterval(10)
 	invalidLoanSet := LoanSet{
 		BaseTx: BaseTx{
@@ -241,6 +246,7 @@ func TestBatch_Validate(t *testing.T) {
 		},
 		LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 		PrincipalRequested: "100000",
+		Counterparty:       &loanCounterparty,
 		PaymentInterval:    &invalidPaymentInterval,
 	}
 
@@ -252,6 +258,7 @@ func TestBatch_Validate(t *testing.T) {
 		},
 		LoanBrokerID:       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 		PrincipalRequested: "100000",
+		Counterparty:       &loanCounterparty,
 	}
 
 	nonEmptySig := "AB"
