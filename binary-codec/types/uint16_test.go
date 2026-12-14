@@ -2,6 +2,7 @@ package types
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -83,6 +84,8 @@ func TestUint16_FromJson(t *testing.T) {
 }
 
 func TestUint16_FromJSONForField(t *testing.T) {
+	type namedString string
+
 	tt := []struct {
 		name        string
 		fieldName   string
@@ -91,38 +94,39 @@ func TestUint16_FromJSONForField(t *testing.T) {
 		expectedErr error
 	}{
 		{
-			name:        "pass - TransactionType valid string",
+			name:        "pass - TransactionType named string",
 			fieldName:   "TransactionType",
-			input:       "Payment",
+			input:       namedString("Payment"),
 			expected:    []byte{0, 0},
 			expectedErr: nil,
 		},
 		{
-			name:        "pass - TransactionType valid numeric code",
+			name:        "pass - TransactionType int32 code",
 			fieldName:   "TransactionType",
-			input:       0,
+			input:       int32(0),
 			expected:    []byte{0, 0},
 			expectedErr: nil,
 		},
 		{
-			name:      "fail - TransactionType removed XChainCommit string",
-			fieldName: "TransactionType",
-			input:     "XChainCommit",
-			expected:  nil,
-			expectedErr: &definitions.NotFoundError{
-				Instance: "TransactionTypeName",
-				Input:    "XChainCommit",
-			},
+			name:        "pass - TransactionType float64 code",
+			fieldName:   "TransactionType",
+			input:       float64(19),
+			expected:    []byte{0, 19},
+			expectedErr: nil,
 		},
 		{
-			name:      "fail - TransactionType removed XChainCommit numeric code",
-			fieldName: "TransactionType",
-			input:     42,
-			expected:  nil,
-			expectedErr: &definitions.NotFoundErrorInt{
-				Instance: "TransactionTypeCode",
-				Input:    42,
-			},
+			name:        "pass - TransactionType json.Number code",
+			fieldName:   "TransactionType",
+			input:       json.Number("0"),
+			expected:    []byte{0, 0},
+			expectedErr: nil,
+		},
+		{
+			name:        "pass - TransactionType shared name DepositPreauth",
+			fieldName:   "TransactionType",
+			input:       "DepositPreauth",
+			expected:    []byte{0, 19},
+			expectedErr: nil,
 		},
 		{
 			name:      "fail - TransactionType rejects ledger entry name",
@@ -135,45 +139,39 @@ func TestUint16_FromJSONForField(t *testing.T) {
 			},
 		},
 		{
-			name:        "fail - TransactionType Invalid sentinel code",
+			name:        "fail - TransactionType Invalid sentinel name",
 			fieldName:   "TransactionType",
 			input:       "Invalid",
 			expected:    nil,
 			expectedErr: ErrUInt16OutOfRange,
 		},
 		{
-			name:        "pass - LedgerEntryType valid string",
+			name:        "fail - TransactionType negative numeric code",
+			fieldName:   "TransactionType",
+			input:       -1,
+			expected:    nil,
+			expectedErr: ErrUInt16OutOfRange,
+		},
+		{
+			name:        "fail - TransactionType out-of-range numeric code",
+			fieldName:   "TransactionType",
+			input:       65536,
+			expected:    nil,
+			expectedErr: ErrUInt16OutOfRange,
+		},
+		{
+			name:        "pass - LedgerEntryType shared name DepositPreauth",
 			fieldName:   "LedgerEntryType",
-			input:       "RippleState",
-			expected:    []byte{0, 114},
+			input:       "DepositPreauth",
+			expected:    []byte{0, 112},
 			expectedErr: nil,
 		},
 		{
-			name:        "pass - LedgerEntryType valid numeric code",
+			name:        "pass - LedgerEntryType json.Number code",
 			fieldName:   "LedgerEntryType",
-			input:       114,
+			input:       json.Number("114"),
 			expected:    []byte{0, 114},
 			expectedErr: nil,
-		},
-		{
-			name:      "fail - LedgerEntryType removed Bridge string",
-			fieldName: "LedgerEntryType",
-			input:     "Bridge",
-			expected:  nil,
-			expectedErr: &definitions.NotFoundError{
-				Instance: "LedgerEntryTypeName",
-				Input:    "Bridge",
-			},
-		},
-		{
-			name:      "fail - LedgerEntryType removed Bridge numeric code",
-			fieldName: "LedgerEntryType",
-			input:     105,
-			expected:  nil,
-			expectedErr: &definitions.NotFoundErrorInt{
-				Instance: "LedgerEntryTypeCode",
-				Input:    105,
-			},
 		},
 		{
 			name:      "fail - LedgerEntryType rejects transaction type name",
@@ -186,16 +184,23 @@ func TestUint16_FromJSONForField(t *testing.T) {
 			},
 		},
 		{
-			name:        "fail - LedgerEntryType Invalid sentinel code",
+			name:        "fail - LedgerEntryType Invalid sentinel name",
 			fieldName:   "LedgerEntryType",
 			input:       "Invalid",
 			expected:    nil,
 			expectedErr: ErrUInt16OutOfRange,
 		},
 		{
-			name:        "pass - TransferFee accepts arbitrary uint16",
+			name:        "pass - TransferFee accepts int32",
 			fieldName:   "TransferFee",
-			input:       42,
+			input:       int32(42),
+			expected:    []byte{0, 42},
+			expectedErr: nil,
+		},
+		{
+			name:        "pass - TransferFee accepts json.Number",
+			fieldName:   "TransferFee",
+			input:       json.Number("42"),
 			expected:    []byte{0, 42},
 			expectedErr: nil,
 		},

@@ -81,5 +81,5 @@ In that program, call `wallet.FromMnemonic(string(original))` with the same exac
 `xrpld` removed the `XChainBridge` amendment in `XRPLF/rippled#8255`, and it was never enabled on Mainnet or Testnet. `v0.4.0` removes all `XChainBridge` support across `binary-codec`, `xrpl/transaction`, `xrpl/transaction/types`, `xrpl/ledger-entry-types`, and `xrpl/queries/ledger`.
 
 - Remove any application code that constructs or decodes XChain transactions (`XChainCreateBridge`, `XChainModifyBridge`, `XChainCreateClaimID`, `XChainCommit`, `XChainClaim`, `XChainAccountCreateCommit`, `XChainAddClaimAttestation`, `XChainAddAccountCreateAttestation`), XChain ledger entries (`Bridge`, `XChainOwnedClaimID`, `XChainOwnedCreateAccountClaimID`), `ledger_entry` XChain selectors, or `binary-codec/types.XChainBridge`.
-- Encoding or decoding an XChain payload with `binary-codec` now returns an error. The `tecXCHAIN_*` and `temXCHAIN_*` result codes remain in `definitions.json` because `xrpld` keeps result code values stable.
+- Encoding or decoding XChain transactions or ledger entries with `binary-codec` now returns an error. The `tecXCHAIN_*` and `temXCHAIN_*` result codes remain in `definitions.json` because `xrpld` keeps result code values stable.
 - Private networks that enabled `XChainBridge` on `xrpld 3.5.0` or older should stay on `github.com/Peersyst/xrpl-go@v0.3.1`.

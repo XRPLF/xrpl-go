@@ -1,7 +1,10 @@
 package transaction
 
 import (
+	"fmt"
+
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -150,6 +153,11 @@ func (d *DelegateSet) Validate() (bool, error) {
 		// Check if it's a non-delegatable transaction
 		if _, isNonDelegatable := NonDelegatableTransactionsMap[permissionValue]; isNonDelegatable {
 			return false, ErrDelegateSetNonDelegatableTransaction
+		}
+
+		// Check if it's a recognized delegatable permission
+		if code, err := definitions.Get().GetDelegatablePermissionValueByName(permissionValue); err != nil || code <= 0 {
+			return false, fmt.Errorf("%w: %q", ErrDelegateSetInvalidPermissionValue, permissionValue)
 		}
 
 		// Add to set for duplicate detection

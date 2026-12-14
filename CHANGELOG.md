@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### binary-codec
 
 - `types.SerializedType.ToJSON` now takes a `types.DecodeContext`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
-- Removed `types.XChainBridge` and refreshed the embedded `definitions.json` snapshot from `xrplf/xrpld:develop` (`0F899579...` -> `A5D257C9...`), removing the `XChainBridge` type, XChain ledger entry types, transaction types, fields, flags, and format entries while keeping the `tecXCHAIN_*` and `temXCHAIN_*` result codes and adding the `xrpld 3.5.0` protocol definitions. Encoding or decoding XChain transactions or ledger entries (by name or numeric code) now returns an error. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#xchainbridge-removal).
+- Removed `types.XChainBridge` and refreshed the embedded `definitions.json` snapshot from `xrplf/xrpld:develop` (`0F899579...` -> `A5D257C9...`), removing the `XChainBridge` type, XChain ledger entry types, transaction types, fields, flags, and format entries while keeping the `tecXCHAIN_*` and `temXCHAIN_*` result codes and adding the `xrpld 3.5.0` protocol definitions. Encoding or decoding XChain transactions or ledger entries (by name or numeric code) now returns an error. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#xchainbridge-removal).
 
 #### dependencies
 
@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### xrpl/ledger-entry-types
 
-- Removed `Bridge`, `XChainOwnedClaimID`, `XChainOwnedCreateAccountClaimID`, their `EntryType` constants (`BridgeEntry`, `XChainOwnedClaimIDEntry`, `XChainOwnedCreateAccountClaimIDEntry`), and their `EmptyLedgerObject` cases because `xrpld` removed `XChainBridge` (XRPLF/rippled#8255).
+- Removed `Bridge`, `XChainOwnedClaimID`, `XChainOwnedCreateAccountClaimID`, their attestation and proof types (`XChainClaimProofSig`, `XChainClaimAttestation`, `XChainCreateAccountProofSig`, `XChainCreateAccountAttestation`), their `EntryType` constants (`BridgeEntry`, `XChainOwnedClaimIDEntry`, `XChainOwnedCreateAccountClaimIDEntry`), and their `EmptyLedgerObject` cases because `xrpld` removed `XChainBridge` (XRPLF/rippled#8255).
 
 #### xrpl/queries/ledger
 
@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### xrpl/transaction, xrpl/transaction/types
 
-- Removed the eight XChain transactions (`XChainAccountCreateCommit`, `XChainAddAccountCreateAttestation`, `XChainAddClaimAttestation`, `XChainClaim`, `XChainCommit`, `XChainCreateBridge`, `XChainCreateClaimID`, `XChainModifyBridge`), their `TxType` constants, `TfClearAccountCreateAmount`, `types.XChainBridge`, and the XChain-only validation error sentinels (`ErrMissingXChainClaimID`, `ErrInvalidXChainClaimID`, `ErrInvalidAttestationRewardAccount`, `ErrInvalidAttestationSignerAccount`, `ErrInvalidOtherChainSource`, `ErrInvalidPublicKey`, `ErrInvalidWasLockingChainSend`, `ErrInvalidXChainAccountCreateCount`, and `types.ErrInvalidIssuingChainDoorAddress`, `types.ErrInvalidIssuingChainIssueAddress`, `types.ErrInvalidLockingChainDoorAddress`, `types.ErrInvalidLockingChainIssueAddress`). `ErrInvalidDestinationAddress` remains because `AccountDelete` uses it.
+- Removed the eight XChain transactions (`XChainAccountCreateCommit`, `XChainAddAccountCreateAttestation`, `XChainAddClaimAttestation`, `XChainClaim`, `XChainCommit`, `XChainCreateBridge`, `XChainCreateClaimID`, `XChainModifyBridge`), their `TxType` constants, `TfClearAccountCreateAmount`, `types.XChainBridge`, `types.FlatXChainBridge`, and the XChain-only validation error sentinels (`ErrMissingXChainClaimID`, `ErrInvalidXChainClaimID`, `ErrInvalidAttestationRewardAccount`, `ErrInvalidAttestationSignerAccount`, `ErrInvalidOtherChainSource`, `ErrInvalidPublicKey`, `ErrInvalidWasLockingChainSend`, `ErrInvalidXChainAccountCreateCount`, and `types.ErrInvalidIssuingChainDoorAddress`, `types.ErrInvalidIssuingChainIssueAddress`, `types.ErrInvalidLockingChainDoorAddress`, `types.ErrInvalidLockingChainIssueAddress`). `ErrInvalidDestinationAddress` remains because `AccountDelete` uses it.
 
 #### xrpl/wallet
 
@@ -81,6 +81,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Added `RequestContext`, a `Request` variant with caller cancellation and deadlines.
 
+#### xrpl/transaction
+
+- Added `ErrDelegateSetInvalidPermissionValue`, returned by `DelegateSet.Validate` for an unrecognized or retired permission name.
+
 #### xrpl/wallet
 
 - Added `ErrNonCanonicalMnemonic`, returned by `FromMnemonic` when the words are not separated by single ASCII spaces after NFKD normalization. It wraps `bip39.ErrInvalidMnemonic`.
@@ -116,6 +120,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - `ErrMissingTxSignatureOrSigningPubKey`, `ErrNilTransaction`, `ErrMissingLastLedgerSequenceInTransaction`, `ErrMissingWallet`, `ErrMissingAccountInTransaction`, `ErrInvalidFulfillmentLength`, `ErrFeeFieldMissing`, `ErrCannotFundWalletWithoutClassicAddress`, `ErrFundWalletBalanceNotUpdated`, `ErrCouldNotFetchLoanBroker`, and `ErrCounterpartyRequired` now share values across both clients, so `errors.Is` matches an error raised by either client. `websocket.ErrCannotFundWalletWithoutClassicAddress` now returns `cannot fund wallet without a classic address` instead of `cannot fund a wallet without a classic address`, matching `rpc`.
 
+#### xrpl/transaction
+
+- `ErrInvalidDestinationAddress` now returns `invalid destination address` instead of `xchain claim: invalid destination address`.
+
 ### Fixed
 
 #### address-codec
@@ -143,6 +151,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `Payment.Validate()` and `CheckCreate.Validate()` to reject malformed non-empty `InvoiceID` values with `ErrInvalidInvoiceID`.
 - Fixed `Payment.Flatten()` path serialization so payments with non-empty `Paths` can be encoded and signed without an `invalid path set` error.
 - Standardized concrete transaction `Flatten()` methods on `TxType().String()`.
+- Updated `NonDelegatableTransactionsMap` and `DelegateSet.Validate()` to reject `ConfidentialMPTHolderKeyUpdate`, `TransactionProposalCancel`, and `TransactionProposalCreate` per `xrpld 3.5.0`, and to reject unrecognized or retired permission names (including removed XChain permissions) with `ErrDelegateSetInvalidPermissionValue`.
 
 #### xrpl/websocket
 

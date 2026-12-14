@@ -133,4 +133,6 @@ func TestAccountDelete_Validate(t *testing.T) {
 			}
 		})
 	}
+
+	require.EqualError(t, ErrInvalidDestinationAddress, "invalid destination address")
 }

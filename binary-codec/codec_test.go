@@ -93,6 +93,20 @@ func TestDefinitionFieldsRoundTrip(t *testing.T) {
 			},
 			expected: "110064031500000002430427B80BD2D09D36B70B969E12801065F22308041500000003430427B80BD2D09D36B70B969E12801065F22308",
 		},
+		{
+			name: "DepositPreauth transaction uses transaction code 19",
+			input: map[string]any{
+				"TransactionType": "DepositPreauth",
+			},
+			expected: "120013",
+		},
+		{
+			name: "DepositPreauth ledger entry uses ledger entry code 112",
+			input: map[string]any{
+				"LedgerEntryType": "DepositPreauth",
+			},
+			expected: "110070",
+		},
 	}
 
 	for _, tt := range tests {
@@ -756,13 +770,25 @@ func TestDecode(t *testing.T) {
 			output:      map[string]any{"Digest": "73734B611DDA23D3F5F62E20A173B78AB8406AC5015094DA53F53D39B9EDB06C"},
 			expectedErr: nil,
 		},
+		{
+			description: "reject removed XChainCommit binary payload",
+			input:       "12002A",
+			output:      nil,
+			expectedErr: &definitions.NotFoundErrorInt{Instance: "TransactionTypeCode", Input: 42},
+		},
+		{
+			description: "reject removed Bridge binary payload",
+			input:       "110069",
+			output:      nil,
+			expectedErr: &definitions.NotFoundErrorInt{Instance: "LedgerEntryTypeCode", Input: 105},
+		},
 	}
 
 	for _, tc := range tt {
 		t.Run(tc.description, func(t *testing.T) {
 			act, err := Decode(tc.input)
 			if tc.expectedErr != nil {
-				require.Error(t, err, tc.expectedErr.Error())
+				require.EqualError(t, err, tc.expectedErr.Error())
 				require.Nil(t, act)
 			} else {
 				require.NoError(t, err)

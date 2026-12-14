@@ -134,7 +134,7 @@ var (
 	ErrInvalidFlags = errors.New("invalid flags")
 
 	// ErrInvalidDestinationAddress is returned when the destination address is invalid.
-	ErrInvalidDestinationAddress = errors.New("xchain claim: invalid destination address")
+	ErrInvalidDestinationAddress = errors.New("invalid destination address")
 
 	// validations
 
@@ -394,6 +394,8 @@ var (
 	ErrDelegateSetPermissionsMaxLength = errors.New("permissions array cannot exceed maximum length")
 	// ErrDelegateSetEmptyPermissionValue is returned when a permission value is empty or undefined.
 	ErrDelegateSetEmptyPermissionValue = errors.New("permission value cannot be empty")
+	// ErrDelegateSetInvalidPermissionValue is returned when a permission value is not a recognized delegatable permission.
+	ErrDelegateSetInvalidPermissionValue = errors.New("invalid permission value")
 	// ErrDelegateSetNonDelegatableTransaction is returned when trying to delegate a non-delegatable transaction type.
 	ErrDelegateSetNonDelegatableTransaction = errors.New("cannot delegate non-delegatable transaction types")
 	// ErrDelegateSetDuplicatePermissions is returned when the same permission is specified multiple times.

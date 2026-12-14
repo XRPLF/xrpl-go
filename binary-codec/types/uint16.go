@@ -3,6 +3,7 @@ package types
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"math"
 
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
@@ -15,43 +16,26 @@ type UInt16 struct{}
 
 var _ fieldAwareEncoder = (*UInt16)(nil)
 
-// checkRange validates that a value fits within the uint16 range (0-65535).
-func (u *UInt16) checkRange(value int64) error {
-	if value < 0 || value > int64(math.MaxUint16) {
-		return ErrUInt16OutOfRange
-	}
-	return nil
-}
-
-func (u *UInt16) parseUint16(value any) (uint16, error) {
-	var int64Value int64
-
-	switch v := value.(type) {
-	case int:
-		int64Value = int64(v)
-	case int64:
-		int64Value = v
-	case uint16:
-		int64Value = int64(v)
-	case uint32:
-		int64Value = int64(v)
-	case float64:
-		// Check if float64 represents a whole number
-		if v != float64(int64(v)) {
-			return 0, ErrUInt16OutOfRange
-		}
-		int64Value = int64(v)
-	default:
+func parseUint16(value any) (uint16, error) {
+	val, ok := typecheck.ToUint32(value)
+	if !ok || val > math.MaxUint16 {
 		return 0, ErrUInt16OutOfRange
 	}
+	return uint16(val), nil
+}
 
-	// Check range before casting
-	if err := u.checkRange(int64Value); err != nil {
-		return 0, err
+func enumName(value any) (string, bool) {
+	if _, ok := value.(json.Number); ok {
+		return "", false
 	}
+	return typecheck.ToString(value)
+}
 
-	//nolint:gosec // G115: integer overflow conversion int64 -> uint16 (gosec)
-	return uint16(int64Value), nil
+func encodeEnumCode(tc int32) ([]byte, error) {
+	if tc < 0 || tc > math.MaxUint16 {
+		return nil, ErrUInt16OutOfRange
+	}
+	return encodeUint16(uint16(tc)), nil
 }
 
 func encodeUint16(val uint16) []byte {
@@ -65,19 +49,15 @@ func (u *UInt16) fromJSONEnum(
 	codeByName func(string) (int32, error),
 	nameByCode func(int32) (string, error),
 ) ([]byte, error) {
-	if stringValue, ok := typecheck.ToString(value); ok {
+	if stringValue, ok := enumName(value); ok {
 		tc, err := codeByName(stringValue)
 		if err != nil {
 			return nil, err
 		}
-		val, err := u.parseUint16(int(tc))
-		if err != nil {
-			return nil, err
-		}
-		return encodeUint16(val), nil
+		return encodeEnumCode(tc)
 	}
 
-	val, err := u.parseUint16(value)
+	val, err := parseUint16(value)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +71,7 @@ func (u *UInt16) fromJSONEnum(
 // If the input value has a string underlying type, it is treated as a transaction type or ledger entry type name.
 // The method returns an error when the name does not have a corresponding type code.
 func (u *UInt16) FromJSON(value any) ([]byte, error) {
-	if stringValue, ok := typecheck.ToString(value); ok {
+	if stringValue, ok := enumName(value); ok {
 		tc, err := definitions.Get().GetTransactionTypeCodeByTransactionTypeName(stringValue)
 		if err != nil {
 			tc, err = definitions.Get().GetLedgerEntryTypeCodeByLedgerEntryTypeName(stringValue)
@@ -99,10 +79,10 @@ func (u *UInt16) FromJSON(value any) ([]byte, error) {
 				return nil, err
 			}
 		}
-		value = int(tc)
+		return encodeEnumCode(tc)
 	}
 
-	val, err := u.parseUint16(value)
+	val, err := parseUint16(value)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +104,7 @@ func (u *UInt16) fromJSONForField(value any, fieldName string) ([]byte, error) {
 			definitions.Get().GetLedgerEntryTypeNameByLedgerEntryTypeCode,
 		)
 	default:
-		val, err := u.parseUint16(value)
+		val, err := parseUint16(value)
 		if err != nil {
 			return nil, err
 		}
