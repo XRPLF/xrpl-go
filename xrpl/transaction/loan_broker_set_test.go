@@ -21,9 +21,13 @@ func TestLoanBrokerSet_TxType(t *testing.T) {
 }
 
 func TestLoanBrokerSet_Flags(t *testing.T) {
-	tx := &LoanBrokerSet{}
+	tx := &LoanBrokerSet{
+		BaseTx: BaseTx{
+			Flags: 0x80000000,
+		},
+	}
 	tx.SetLoanBrokerPrivateFlag()
-	assert.Equal(t, TfLoanBrokerPrivate, tx.Flags)
+	assert.Equal(t, uint32(0x80010000), tx.Flags)
 }
 
 func TestLoanBrokerSet_Flatten(t *testing.T) {
@@ -252,6 +256,13 @@ func TestLoanBrokerSet_Validate(t *testing.T) {
 			expected: ErrLoanBrokerSetDomainIDInvalid,
 		},
 		{
+			name: "fail - create with invalid DomainID without TfLoanBrokerPrivate",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.DomainID = types.DomainID("not-a-valid-domain-id")
+			}),
+			expected: ErrLoanBrokerSetDomainIDInvalid,
+		},
+		{
 			name: "pass - modify with valid DomainID",
 			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
 				tx.LoanBrokerID = new(types.LoanBrokerID(loanBrokerSetTestLoanBrokerID))
@@ -306,22 +317,53 @@ func TestLoanBrokerSet_Validate(t *testing.T) {
 	}
 }
 
+func TestLoanBrokerSet_SharedErrorWrapping(t *testing.T) {
+	require.ErrorIs(t, ErrLoanBrokerSetDomainIDInvalid, ErrInvalidDomainID)
+	require.ErrorIs(t, ErrLoanBrokerSetPrivateFlagImmutable, ErrInvalidFlags)
+}
+
 func TestLoanBrokerSet_BinaryCodecRoundTrip(t *testing.T) {
-	tx := validLoanBrokerSet(func(tx *LoanBrokerSet) {
-		tx.SetLoanBrokerPrivateFlag()
-		tx.DomainID = types.DomainID(loanBrokerSetTestDomainID)
-	})
+	zeroDomain := strings.Repeat("0", 64)
+	testcases := []struct {
+		name           string
+		tx             *LoanBrokerSet
+		expectedFlags  any
+		expectedDomain string
+	}{
+		{
+			name: "pass - create private broker with DomainID",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.SetLoanBrokerPrivateFlag()
+				tx.DomainID = types.DomainID(loanBrokerSetTestDomainID)
+			}),
+			expectedFlags:  uint32(0x00010000),
+			expectedDomain: loanBrokerSetTestDomainID,
+		},
+		{
+			name: "pass - modify broker clearing DomainID",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID(loanBrokerSetTestLoanBrokerID))
+				tx.DomainID = types.DomainID(zeroDomain)
+			}),
+			expectedFlags:  nil,
+			expectedDomain: zeroDomain,
+		},
+	}
 
-	ok, err := tx.Validate()
-	require.NoError(t, err)
-	require.True(t, ok)
+	for _, testcase := range testcases {
+		t.Run(testcase.name, func(t *testing.T) {
+			ok, err := testcase.tx.Validate()
+			require.NoError(t, err)
+			require.True(t, ok)
 
-	encoded, err := binarycodec.Encode(tx.Flatten())
-	require.NoError(t, err)
+			encoded, err := binarycodec.Encode(testcase.tx.Flatten())
+			require.NoError(t, err)
 
-	decoded, err := binarycodec.Decode(encoded)
-	require.NoError(t, err)
-	assert.Equal(t, LoanBrokerSetTx.String(), decoded["TransactionType"])
-	assert.Equal(t, TfLoanBrokerPrivate, decoded["Flags"])
-	assert.Equal(t, loanBrokerSetTestDomainID, decoded["DomainID"])
+			decoded, err := binarycodec.Decode(encoded)
+			require.NoError(t, err)
+			assert.Equal(t, LoanBrokerSetTx.String(), decoded["TransactionType"])
+			assert.Equal(t, testcase.expectedFlags, decoded["Flags"])
+			assert.Equal(t, testcase.expectedDomain, decoded["DomainID"])
+		})
+	}
 }
