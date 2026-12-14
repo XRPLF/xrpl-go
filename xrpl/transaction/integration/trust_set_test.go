@@ -107,33 +107,32 @@ func testIntegrationFrozenTrustlineTrustSet(t *testing.T, client integration.Cli
 	issuer := runner.GetWallet(0)
 	receiver := runner.GetWallet(1)
 
-	t.Run("pass - frozen trustline test", func(t *testing.T) {
-		trustSet := &transaction.TrustSet{
-			BaseTx: transaction.BaseTx{
-				Account: issuer.GetAddress(),
-			},
-			LimitAmount: types.IssuedCurrencyAmount{
-				Currency: "USD",
-				Issuer:   receiver.GetAddress(),
-				Value:    "100000000000000",
-			},
-		}
-		trustSet.SetSetDeepFreezeFlag()
-		trustSet.SetSetFreezeFlag()
-		flatSetupTx := trustSet.Flatten()
-		_, err := runner.TestTransaction(&flatSetupTx, issuer, "tesSUCCESS", nil)
-		require.NoError(t, err)
-
-		accountLines, err := client.GetAccountLines(&account.LinesRequest{
+	trustSet := &transaction.TrustSet{
+		BaseTx: transaction.BaseTx{
 			Account: issuer.GetAddress(),
-		})
-		require.NoError(t, err)
-		require.Len(t, accountLines.Lines, 1)
+		},
+		LimitAmount: types.IssuedCurrencyAmount{
+			Currency: "USD",
+			Issuer:   receiver.GetAddress(),
+			Value:    "100000000000000",
+		},
+	}
+	trustSet.SetSetDeepFreezeFlag()
+	trustSet.SetSetFreezeFlag()
+	flatSetupTx := trustSet.Flatten()
+	_, err = runner.TestSuccessfulTransactionAndWait(&flatSetupTx, issuer, nil)
+	require.NoError(t, err)
 
-		rippleState := accountLines.Lines[0]
-
-		require.True(t, rippleState.Freeze)
+	accountLines, err := client.GetAccountLines(&account.LinesRequest{
+		Account:     issuer.GetAddress(),
+		LedgerIndex: common.Validated,
 	})
+	require.NoError(t, err)
+	require.Len(t, accountLines.Lines, 1)
+
+	rippleState := accountLines.Lines[0]
+
+	require.True(t, rippleState.Freeze)
 }
 
 func TestIntegrationTrustSet_Websocket(t *testing.T) {

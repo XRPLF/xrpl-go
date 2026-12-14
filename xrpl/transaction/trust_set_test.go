@@ -10,6 +10,8 @@ import (
 )
 
 func TestTrustSetSerialization(t *testing.T) {
+	t.Parallel()
+
 	limit := types.IssuedCurrencyAmount{
 		Issuer:   "rsP3mgGb2tcYUrxiLFiHJiQXhsziegtwBc",
 		Currency: "USD",
@@ -47,20 +49,50 @@ func TestTrustSetSerialization(t *testing.T) {
 			wantFlat: FlatTransaction{"TransactionType": "TrustSet", "LimitAmount": flatLimit, "QualityOut": uint32(0)},
 		},
 		{
-			name:     "nonzero qualities encoded",
-			tx:       TrustSet{LimitAmount: limit, QualityIn: new(uint32(100)), QualityOut: new(uint32(200))},
-			wantJSON: `{"Account":"","TransactionType":"",` + jsonLimit + `,"QualityIn":100,"QualityOut":200}`,
+			name:     "both qualities explicit zero encoded",
+			tx:       TrustSet{LimitAmount: limit, QualityIn: new(uint32(0)), QualityOut: new(uint32(0))},
+			wantJSON: `{"Account":"","TransactionType":"",` + jsonLimit + `,"QualityIn":0,"QualityOut":0}`,
 			wantFlat: FlatTransaction{
 				"TransactionType": "TrustSet",
 				"LimitAmount":     flatLimit,
-				"QualityIn":       uint32(100),
-				"QualityOut":      uint32(200),
+				"QualityIn":       uint32(0),
+				"QualityOut":      uint32(0),
+			},
+		},
+		{
+			name: "nonzero qualities encoded",
+			tx: TrustSet{
+				BaseTx: BaseTx{
+					Account:            "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
+					TransactionType:    TrustSetTx,
+					Fee:                types.XRPCurrencyAmount(12),
+					Flags:              262144,
+					Sequence:           12,
+					LastLedgerSequence: 8007750,
+				},
+				LimitAmount: limit,
+				QualityIn:   new(uint32(100)),
+				QualityOut:  new(uint32(200)),
+			},
+			wantJSON: `{"Account":"rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1","TransactionType":"TrustSet","Fee":"12","Flags":262144,"Sequence":12,"LastLedgerSequence":8007750,` + jsonLimit + `,"QualityIn":100,"QualityOut":200}`,
+			wantFlat: FlatTransaction{
+				"Account":            "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
+				"TransactionType":    "TrustSet",
+				"Fee":                "12",
+				"Flags":              uint32(262144),
+				"Sequence":           uint32(12),
+				"LastLedgerSequence": uint32(8007750),
+				"LimitAmount":        flatLimit,
+				"QualityIn":          uint32(100),
+				"QualityOut":         uint32(200),
 			},
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			data, err := json.Marshal(tc.tx)
 			require.NoError(t, err)
 			require.JSONEq(t, tc.wantJSON, string(data))
