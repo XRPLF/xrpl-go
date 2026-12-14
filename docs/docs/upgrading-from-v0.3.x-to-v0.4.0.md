@@ -31,7 +31,9 @@ Several ledger entry models changed to match the xrpld wire format:
 - `FeeSettings.ReferenceFeeUnits`, `FeeSettings.ReserveBase`, and `FeeSettings.ReserveIncrement` changed from `uint32` to `*uint32` with `omitempty` so absent post-`XRPFees` fields are distinct from explicit `0`.
 - `Loan.OverpaymentFee` changed from `*types.XRPLNumber` to `*uint32`, matching xrpld's `UInt32` JSON number encoding and `LoanSet.OverpaymentFee`.
 - `PermissionedDomain.Fee` was removed because `Fee` is a transaction-only field not present on the ledger entry.
+- `AMM.LedgerEntryType` and `Bridge.LedgerEntryType` changed from `string` to `ledger.EntryType`, matching all other ledger entry structs. Untyped string literals still compile; convert typed `string` variables with `ledger.EntryType(...)`.
 - `DepositPreauthObj` now includes the slice-backed `AuthorizeCredentials` field (`types.AuthorizeCredentialList`), so `DepositPreauthObj` is no longer comparable in Go. Direct `==` comparisons fail to compile, and `any(a) == any(b)` panics at runtime.
+- Required fields `AccountRoot.Balance`, `AMM.LedgerEntryType`, `Check.DestinationNode`, `NFTokenOffer.OwnerNode`, and `NFTokenOffer.NFTokenOfferNode` no longer carry `omitempty`, so marshaling zero-value structs now emits them (for example `"Balance":"0"`).
 
 Update references as follows:
 
