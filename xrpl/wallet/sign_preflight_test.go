@@ -14,7 +14,7 @@ import (
 
 type preflightSignMethod struct {
 	name string
-	sign func(map[string]any) (string, string, error)
+	sign func(transaction.FlatTransaction) (string, string, error)
 }
 
 type namedSigners []types.Signer
@@ -23,6 +23,9 @@ func preflightSignMethods(w *Wallet) []preflightSignMethod {
 	return []preflightSignMethod{
 		{name: "Sign", sign: w.Sign},
 		{name: "Multisign", sign: w.Multisign},
+		{name: "MultisignAs", sign: func(tx transaction.FlatTransaction) (string, string, error) {
+			return w.MultisignAs(tx, w.ClassicAddress.String())
+		}},
 	}
 }
 

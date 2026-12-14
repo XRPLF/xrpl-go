@@ -52,7 +52,7 @@ func SignAsSponsor(w Wallet, tx transaction.FlatTransaction, opts *SignAsSponsor
 		signerAddress = opts.MultisignAccount
 	}
 
-	signer, err := sponsorSignerAddress(signerAddress)
+	signer, err := decodeSignerAddress(signerAddress)
 	if err != nil {
 		return nil, "", "", err
 	}
@@ -173,7 +173,7 @@ func CombineSponsorSigners(transactions []transaction.FlatTransaction) (transact
 		}
 
 		for _, signer := range signers {
-			address, err := sponsorSignerAddress(signer.SignerData.Account.String())
+			address, err := decodeSignerAddress(signer.SignerData.Account.String())
 			if err != nil {
 				return nil, "", err
 			}
@@ -290,8 +290,4 @@ func inspectSponsorTransaction(tx transaction.FlatTransaction) (*types.SponsorSi
 	}
 
 	return transaction.InspectSponsorFields(tx)
-}
-
-func sponsorSignerAddress(address string) (addresscodec.DecodedAddress, error) {
-	return decodeTaglessNonZeroAddress(address, xrpl.ErrInvalidSigner, transaction.ErrSignerAccountZero)
 }
