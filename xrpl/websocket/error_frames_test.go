@@ -189,6 +189,59 @@ func TestClientResponse_UnmarshalAndCheckError(t *testing.T) {
 	})
 }
 
+func TestClientResponse_UnmarshalJSONNilEmbeddedPointer(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  string
+	}{
+		{
+			name: "valid JSON object",
+			raw:  `{"id":7,"type":"response","status":"success"}`,
+		},
+		{
+			name: "null JSON",
+			raw:  `null`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			wrapper := &struct {
+				*ClientResponse
+			}{}
+			var err error
+			require.NotPanics(t, func() {
+				err = json.Unmarshal([]byte(tt.raw), wrapper)
+			})
+			var invalidErr *json.InvalidUnmarshalError
+			require.ErrorAs(t, err, &invalidErr)
+		})
+	}
+}
+
+func TestClientResponse_UnmarshalJSONDefinedTypeEmbedding(t *testing.T) {
+	type Fields ClientResponse
+	type wrapper struct {
+		Fields
+		Extra string `json:"extra"`
+	}
+
+	raw := `{"id":7,"type":"response","status":"success","extra":"kept"}`
+
+	var wrapped wrapper
+	require.NoError(t, json.Unmarshal([]byte(raw), &wrapped))
+	require.Equal(t, uint64(7), wrapped.ID)
+	require.Equal(t, "response", wrapped.Type)
+	require.Equal(t, "success", wrapped.Status)
+	require.Equal(t, "kept", wrapped.Extra)
+
+	var direct ClientResponse
+	require.NoError(t, json.Unmarshal([]byte(raw), &direct))
+	require.Equal(t, uint64(7), direct.ID)
+	require.Equal(t, "response", direct.Type)
+	require.Equal(t, "success", direct.Status)
+}
+
 func TestClient_RequestFailsImmediatelyOnTypeErrorFrame(t *testing.T) {
 	tests := []struct {
 		name           string

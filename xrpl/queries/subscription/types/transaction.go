@@ -6,6 +6,7 @@ package types
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	transactions "github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -59,6 +60,9 @@ type TransactionStream struct {
 // API v1 ("transaction", including nested "transaction.hash") wire payloads
 // without mutating the receiver on error.
 func (t *TransactionStream) UnmarshalJSON(data []byte) error {
+	if t == nil {
+		return &json.InvalidUnmarshalError{Type: reflect.TypeFor[*TransactionStream]()}
+	}
 	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
 		return nil
 	}

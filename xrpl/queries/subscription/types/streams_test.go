@@ -299,3 +299,81 @@ func TestOrderBookStreamUnmarshalJSON(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(`null`), &got))
 	require.Equal(t, common.LedgerHash("OBV1HASH"), got.Hash)
 }
+
+func TestTransactionStreamUnmarshalJSONNilEmbeddedPointer(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  string
+	}{
+		{
+			name: "valid JSON object",
+			raw:  `{"type":"transaction","status":"closed","hash":"AABB"}`,
+		},
+		{
+			name: "null JSON",
+			raw:  `null`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run("TransactionStream/"+tt.name, func(t *testing.T) {
+			wrapper := &struct {
+				*TransactionStream
+			}{}
+			var err error
+			require.NotPanics(t, func() {
+				err = json.Unmarshal([]byte(tt.raw), wrapper)
+			})
+			var invalidErr *json.InvalidUnmarshalError
+			require.ErrorAs(t, err, &invalidErr)
+		})
+
+		t.Run("OrderBookStream/"+tt.name, func(t *testing.T) {
+			wrapper := &struct {
+				*OrderBookStream
+			}{}
+			var err error
+			require.NotPanics(t, func() {
+				err = json.Unmarshal([]byte(tt.raw), wrapper)
+			})
+			var invalidErr *json.InvalidUnmarshalError
+			require.ErrorAs(t, err, &invalidErr)
+		})
+	}
+}
+
+func TestTransactionStreamUnmarshalJSONDefinedTypeEmbedding(t *testing.T) {
+	type Fields TransactionStream
+	type wrapper struct {
+		Fields
+		Extra string `json:"extra"`
+	}
+
+	raw := `{
+		"type": "transaction",
+		"status": "closed",
+		"hash": "AABB",
+		"tx_json": {"TransactionType": "Payment"},
+		"extra": "kept"
+	}`
+
+	var wrapped wrapper
+	require.NoError(t, json.Unmarshal([]byte(raw), &wrapped))
+	require.Equal(t, TransactionStreamType, wrapped.Type)
+	require.Equal(t, "closed", wrapped.Status)
+	require.Equal(t, common.LedgerHash("AABB"), wrapped.Hash)
+	require.Equal(t, "Payment", wrapped.Transaction["TransactionType"])
+	require.Equal(t, "kept", wrapped.Extra)
+
+	var directTx TransactionStream
+	require.NoError(t, json.Unmarshal([]byte(raw), &directTx))
+	require.Equal(t, TransactionStreamType, directTx.Type)
+	require.Equal(t, common.LedgerHash("AABB"), directTx.Hash)
+	require.Equal(t, "Payment", directTx.Transaction["TransactionType"])
+
+	var directOB OrderBookStream
+	require.NoError(t, json.Unmarshal([]byte(raw), &directOB))
+	require.Equal(t, TransactionStreamType, directOB.Type)
+	require.Equal(t, common.LedgerHash("AABB"), directOB.Hash)
+	require.Equal(t, "Payment", directOB.Transaction["TransactionType"])
+}

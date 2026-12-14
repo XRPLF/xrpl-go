@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -60,6 +61,9 @@ type ClientResponse struct {
 // Non-string "error" values (such as JSON-RPC 2.0 error objects) are preserved
 // as raw JSON text without failing unmarshaling.
 func (r *ClientResponse) UnmarshalJSON(data []byte) error {
+	if r == nil {
+		return &json.InvalidUnmarshalError{Type: reflect.TypeFor[*ClientResponse]()}
+	}
 	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
 		return nil
 	}
