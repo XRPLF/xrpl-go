@@ -282,6 +282,23 @@ func ensureClassicAddress(account string) (types.Address, error) {
 	return types.Address(account), nil
 }
 
+func decodeTaglessNonZeroAddress(address string, invalidErr, zeroErr error) (addresscodec.DecodedAddress, error) {
+	decoded, err := addresscodec.DecodeAddress(address)
+	if err != nil {
+		if invalidErr != nil {
+			return addresscodec.DecodedAddress{}, fmt.Errorf("%w: %w", invalidErr, err)
+		}
+		return addresscodec.DecodedAddress{}, err
+	}
+	if decoded.HasTag {
+		return addresscodec.DecodedAddress{}, ErrAddressHasTag
+	}
+	if addresscodec.IsZeroAccountID(decoded.AccountID[:]) {
+		return addresscodec.DecodedAddress{}, zeroErr
+	}
+	return decoded, nil
+}
+
 // Verifies a signed transaction offline.
 // Returns a boolean indicating if the transaction is valid and an error if it is not.
 // If the transaction is signed with a public key, the public key must match the one in the transaction.
