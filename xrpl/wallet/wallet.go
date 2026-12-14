@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"maps"
+	"reflect"
 	"strings"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
@@ -304,18 +305,11 @@ func isEmptyOrNilSignature(v any) bool {
 }
 
 func isNilSigners(v any) bool {
-	switch s := v.(type) {
-	case nil:
+	if v == nil {
 		return true
-	case []any:
-		return s == nil
-	case []map[string]any:
-		return s == nil
-	case []types.Signer:
-		return s == nil
-	default:
-		return false
 	}
+	rv := reflect.ValueOf(v)
+	return rv.Kind() == reflect.Slice && rv.IsNil()
 }
 
 // Computes the signature of a transaction.

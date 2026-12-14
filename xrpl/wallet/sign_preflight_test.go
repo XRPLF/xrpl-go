@@ -17,6 +17,8 @@ type preflightSignMethod struct {
 	sign func(map[string]any) (string, string, error)
 }
 
+type namedSigners []types.Signer
+
 func preflightSignMethods(w *Wallet) []preflightSignMethod {
 	return []preflightSignMethod{
 		{name: "Sign", sign: w.Sign},
@@ -264,6 +266,14 @@ func TestSignAndMultisignIgnoreEmptyOrNilSignatureFields(t *testing.T) {
 			extra: map[string]any{"Signers": ([]types.Signer)(nil)},
 		},
 		{
+			name:  "pass - typed nil []*types.Signer Signers",
+			extra: map[string]any{"Signers": ([]*types.Signer)(nil)},
+		},
+		{
+			name:  "pass - typed nil namedSigners Signers",
+			extra: map[string]any{"Signers": namedSigners(nil)},
+		},
+		{
 			name:  "pass - empty TxnSignature and nil Signers with SigningPubKey",
 			extra: map[string]any{"SigningPubKey": "", "TxnSignature": "", "Signers": nil},
 		},
@@ -387,6 +397,12 @@ func TestSignAndMultisignPreflightRejections(t *testing.T) {
 		{
 			name:           "fail - empty Signers []map[string]any slice",
 			tx:             withFields(map[string]any{"SigningPubKey": "", "Signers": []map[string]any{}}),
+			expectedErrs:   []error{ErrTransactionAlreadySigned},
+			unexpectedErrs: []error{ErrInvalidSignedTransaction},
+		},
+		{
+			name:           "fail - empty Signers namedSigners slice",
+			tx:             withFields(map[string]any{"SigningPubKey": "", "Signers": namedSigners{}}),
 			expectedErrs:   []error{ErrTransactionAlreadySigned},
 			unexpectedErrs: []error{ErrInvalidSignedTransaction},
 		},
