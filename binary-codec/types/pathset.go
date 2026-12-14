@@ -299,12 +299,7 @@ func parsePathStep(parser interfaces.BinaryParser) (map[string]any, error) {
 		if err != nil {
 			return nil, fmt.Errorf("path step currency: %w", err)
 		}
-		var currency string
-		currency, err = deserializeCurrencyCode(currencyBytes)
-		if err != nil {
-			return nil, fmt.Errorf("path step currency: %w", err)
-		}
-		step["currency"] = currency
+		step["currency"] = decodeCurrencyCode(currencyBytes)
 	} else if flags.has(typeMPT) {
 		var mptBytes []byte
 		mptBytes, err = parser.ReadBytes(MPTIssuanceIDByteLength)

@@ -51,14 +51,14 @@ func SignMultiBatch(wallet Wallet, tx *transaction.FlatTransaction, opts *SignMu
 		}
 	}
 
-	decodedBatchAccount, err := sponsorSignerAddress(batchAccount)
+	decodedBatchAccount, err := decodeSignerAddress(batchAccount)
 	if err != nil {
 		return fmt.Errorf("batch account: %w", err)
 	}
 	batchAccount = decodedBatchAccount.Classic
 
 	if multisignAddress != "" {
-		decodedMultisign, multisignErr := sponsorSignerAddress(multisignAddress)
+		decodedMultisign, multisignErr := decodeSignerAddress(multisignAddress)
 		if multisignErr != nil {
 			return fmt.Errorf("multisign account: %w", multisignErr)
 		}
@@ -185,7 +185,7 @@ func CombineBatchSigners(transactions []transaction.Batch) (string, error) {
 		// Add signers from this transaction, normalizing to canonical classic
 		// addresses and excluding the batch submitter by decoded AccountID.
 		for _, signer := range tx.BatchSigners {
-			decodedSigner, decodeErr := sponsorSignerAddress(signer.BatchSigner.Account.String())
+			decodedSigner, decodeErr := decodeSignerAddress(signer.BatchSigner.Account.String())
 			if decodeErr != nil {
 				return "", fmt.Errorf("batch signer account: %w", decodeErr)
 			}
@@ -221,7 +221,7 @@ func CombineBatchSigners(transactions []transaction.Batch) (string, error) {
 }
 
 func batchOuterAccount(address string) (addresscodec.DecodedAddress, error) {
-	decoded, err := decodeTaglessNonZeroAddress(address, nil, transaction.ErrAccountZero)
+	decoded, err := decodeUntaggedAccount(address, nil, transaction.ErrAccountZero)
 	if err != nil {
 		return addresscodec.DecodedAddress{}, fmt.Errorf("outer account: %w", err)
 	}
