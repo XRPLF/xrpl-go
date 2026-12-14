@@ -96,7 +96,7 @@ func TestTransactionAccountIdentity(t *testing.T) {
 				{"NFTokenModify", &NFTokenModify{BaseTx: modifyBase, NFTokenID: nftID, Owner: pair.other}, ErrOwnerAccountConflict, ErrInvalidOwner},
 				{"MPTokenAuthorize", &MPTokenAuthorize{BaseTx: authorizeBase, MPTokenIssuanceID: issuanceID, Holder: &pair.other}, ErrHolderAccountConflict, ErrInvalidHolder},
 				{"MPTokenIssuanceSet", &MPTokenIssuanceSet{BaseTx: setBase, MPTokenIssuanceID: issuanceID, Holder: &pair.other}, ErrHolderAccountConflict, ErrInvalidHolder},
-				{"PaymentChannelCreate Destination", &PaymentChannelCreate{BaseTx: payChanCreateBase, Amount: types.XRPCurrencyAmount(1), Destination: pair.other, SettleDelay: 86400, PublicKey: "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A"}, ErrDestinationAccountConflict, ErrInvalidDestination},
+				{"PaymentChannelCreate Destination", &PaymentChannelCreate{BaseTx: payChanCreateBase, Amount: types.XRPCurrencyAmount(1), Destination: pair.other, SettleDelay: 86400, PublicKey: testPaymentChannelPublicKey}, ErrDestinationAccountConflict, ErrInvalidDestination},
 			}
 			for _, tc := range cases {
 				t.Run(tc.name, func(t *testing.T) {

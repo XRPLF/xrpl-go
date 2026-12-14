@@ -2,7 +2,7 @@ package transaction
 
 import (
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/keypairs"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -18,7 +18,7 @@ import (
 //	    "Amount": "10000",
 //	    "Destination": "rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW",
 //	    "SettleDelay": 86400,
-//	    "PublicKey": "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A",
+//	    "PublicKey": "0330E7FC9D56BB25D6893BA3F317AE5BCF33B3291BD63DB32654A313222F7FD020",
 //	    "CancelAfter": 533171558,
 //	    "DestinationTag": 23480,
 //	    "SourceTag": 11747
@@ -92,8 +92,7 @@ func (p *PaymentChannelCreate) Validate() (bool, error) {
 		return false, ErrDestinationAccountConflict
 	}
 
-	// check PublicKey is valid hexademical string
-	if p.PublicKey == "" || !typecheck.IsHex(p.PublicKey) {
+	if !keypairs.IsValidPublicKey(p.PublicKey) {
 		return false, ErrInvalidHexPublicKey
 	}
 

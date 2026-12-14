@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"github.com/XRPLF/xrpl-go/keypairs"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -53,7 +54,7 @@ const (
 //		"Balance": "1000000",
 //		"Amount": "1000000",
 //		"Signature": "30440220718D264EF05CAED7C781FF6DE298DCAC68D002562C9BF3A07C1E721B420C0DAB02203A5A4779EF4D2CCC7BC3EF886676D803A9981B928D3B8ACA483B80ECA3CD7B9B",
-//		"PublicKey": "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A"
+//		"PublicKey": "0330E7FC9D56BB25D6893BA3F317AE5BCF33B3291BD63DB32654A313222F7FD020"
 //	  }
 //
 // ```
@@ -169,19 +170,21 @@ func (p *PaymentChannelClaim) Validate() (bool, error) {
 		return false, ErrPaymentChannelClaimBalanceExceedsAmount
 	}
 
-	if p.Signature != "" && !typecheck.IsHex(p.Signature) {
-		return false, ErrInvalidSignature
-	}
-	if p.PublicKey != "" && !typecheck.IsHex(p.PublicKey) {
-		return false, ErrInvalidHexPublicKey
-	}
 	if p.Signature != "" {
+		if !typecheck.IsHex(p.Signature) {
+			return false, ErrInvalidSignature
+		}
 		if p.Balance.IsZero() {
 			return false, ErrPaymentChannelClaimSignatureRequiresBalance
 		}
 		if p.PublicKey == "" {
 			return false, ErrPaymentChannelClaimSignatureRequiresPublicKey
 		}
+		if !keypairs.IsValidPublicKey(p.PublicKey) {
+			return false, ErrInvalidHexPublicKey
+		}
+	} else if p.PublicKey != "" && !typecheck.IsHex(p.PublicKey) {
+		return false, ErrInvalidHexPublicKey
 	}
 
 	if p.CredentialIDs != nil && !p.CredentialIDs.IsValid() {

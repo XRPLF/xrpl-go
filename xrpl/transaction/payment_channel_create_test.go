@@ -16,7 +16,8 @@ const (
 	testPaymentChannelAccount     = types.Address("rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD")
 	testPaymentChannelDestination = types.Address("rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW")
 	testPaymentChannelID          = types.Hash256("C1AE6DDDEEC05CF2978C0BAD6FE302948E9533691DC749DCDD3B9E5992CA6198")
-	testPaymentChannelPublicKey   = "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A"
+	testPaymentChannelPublicKey   = "0330E7FC9D56BB25D6893BA3F317AE5BCF33B3291BD63DB32654A313222F7FD020"
+	testPaymentChannelEdPublicKey = "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A"
 )
 
 func paymentChannelBaseTx(txType TxType) BaseTx {
@@ -197,6 +198,81 @@ func TestPaymentChannelCreate_Validate(t *testing.T) {
 			wantValid:   false,
 			wantErr:     true,
 			expectedErr: ErrInvalidHexPublicKey,
+		},
+		{
+			name: "fail - Empty public key",
+			tx: &PaymentChannelCreate{
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
+				Amount:      types.XRPCurrencyAmount(10000),
+				Destination: testPaymentChannelDestination,
+				SettleDelay: 86400,
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidHexPublicKey,
+		},
+		{
+			name: "fail - Unsupported public key prefix",
+			tx: &PaymentChannelCreate{
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
+				Amount:      types.XRPCurrencyAmount(10000),
+				Destination: testPaymentChannelDestination,
+				SettleDelay: 86400,
+				PublicKey:   "32D2471DB72B27E3310F355BB33E339BF26F8392D5A93D3BC0FC3B566612DA0F0A",
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidHexPublicKey,
+		},
+		{
+			name: "fail - Short hex public key",
+			tx: &PaymentChannelCreate{
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
+				Amount:      types.XRPCurrencyAmount(10000),
+				Destination: testPaymentChannelDestination,
+				SettleDelay: 86400,
+				PublicKey:   testPaymentChannelPublicKey[:64],
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidHexPublicKey,
+		},
+		{
+			name: "fail - Long hex public key",
+			tx: &PaymentChannelCreate{
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
+				Amount:      types.XRPCurrencyAmount(10000),
+				Destination: testPaymentChannelDestination,
+				SettleDelay: 86400,
+				PublicKey:   testPaymentChannelPublicKey + "00",
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidHexPublicKey,
+		},
+		{
+			name: "pass - Compressed secp256k1 02 public key",
+			tx: &PaymentChannelCreate{
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
+				Amount:      types.XRPCurrencyAmount(10000),
+				Destination: testPaymentChannelDestination,
+				SettleDelay: 86400,
+				PublicKey:   "02" + testPaymentChannelPublicKey[2:],
+			},
+			wantValid: true,
+			wantErr:   false,
+		},
+		{
+			name: "pass - Ed25519 public key",
+			tx: &PaymentChannelCreate{
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
+				Amount:      types.XRPCurrencyAmount(10000),
+				Destination: testPaymentChannelDestination,
+				SettleDelay: 86400,
+				PublicKey:   testPaymentChannelEdPublicKey,
+			},
+			wantValid: true,
+			wantErr:   false,
 		},
 		{
 			name: "fail - Destination matches Account",

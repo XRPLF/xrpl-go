@@ -120,8 +120,8 @@ var (
 	ErrInvalidIssuer = errors.New("invalid xrpl address for Issuer")
 	// ErrInvalidOwner is returned when the Owner field does not meet XRPL address standards.
 	ErrInvalidOwner = errors.New("invalid xrpl address for Owner")
-	// ErrInvalidHexPublicKey is returned when the PublicKey is not a valid hexadecimal string.
-	ErrInvalidHexPublicKey = errors.New("invalid PublicKey, must be a valid hexadecimal string")
+	// ErrInvalidHexPublicKey is returned when PublicKey is not a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key.
+	ErrInvalidHexPublicKey = errors.New("invalid PublicKey, must be a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key")
 	// ErrInvalidTransactionType is returned when the TransactionType field is invalid or missing.
 	ErrInvalidTransactionType = errors.New("invalid or missing TransactionType")
 	// ErrInvalidFee is returned when Fee exceeds the native XRP limit.
