@@ -51,7 +51,7 @@ const (
 type Batch struct {
 	BaseTx
 	// Array of transactions to be executed as part of this batch.
-	RawTransactions []types.RawTransaction `json:"RawTransactions"`
+	RawTransactions []RawTransaction `json:"RawTransactions"`
 	// Optional array of batch signers for multi-signing the batch.
 	BatchSigners []types.BatchSigner `json:"BatchSigners,omitempty"`
 }
@@ -98,21 +98,26 @@ func (b *Batch) SetIndependentFlag() {
 }
 
 // Flatten returns the flattened map of the Batch transaction.
+// Autofill mutates the returned map and replaces RawTransactions with deep copies,
+// so neither concrete inner structs nor caller-held FlatTransaction maps are mutated
+// by Autofill. Direct mutations to inner maps on the returned FlatTransaction do
+// mutate FlatTransaction inners in place because FlatTransaction.Flatten aliases
+// the caller's map.
 func (b *Batch) Flatten() FlatTransaction {
 	flattenedTx := b.BaseTx.Flatten()
 
 	flattenedTx["TransactionType"] = b.TxType().String()
 
 	rawTxs := make([]map[string]any, len(b.RawTransactions))
-	for i, rtw := range b.RawTransactions {
-		rawTxs[i] = rtw.Flatten()
+	for i := range b.RawTransactions {
+		rawTxs[i] = b.RawTransactions[i].Flatten()
 	}
 	flattenedTx["RawTransactions"] = rawTxs
 
 	if len(b.BatchSigners) > 0 {
 		signers := make([]map[string]any, len(b.BatchSigners))
-		for i, bs := range b.BatchSigners {
-			signers[i] = bs.Flatten()
+		for i := range b.BatchSigners {
+			signers[i] = b.BatchSigners[i].Flatten()
 		}
 		flattenedTx["BatchSigners"] = signers
 	}
@@ -122,8 +127,7 @@ func (b *Batch) Flatten() FlatTransaction {
 
 // Validate validates the Batch transaction.
 func (b *Batch) Validate() (bool, error) {
-	_, err := b.BaseTx.Validate()
-	if err != nil {
+	if valid, err := b.BaseTx.Validate(); err != nil || !valid {
 		return false, err
 	}
 
@@ -131,23 +135,18 @@ func (b *Batch) Validate() (bool, error) {
 		return false, fmt.Errorf("%w: got %d", ErrBatchRawTransactionsCount, count)
 	}
 
-	// Validate each RawTransaction
-	for _, rawTx := range b.RawTransactions {
-		if valid, err := rawTx.Validate(); !valid {
-			return false, err
-		}
-
-		sponsor, err := sponsorFieldsFromRaw(rawTx.RawTransaction, true)
+	for i := range b.RawTransactions {
+		valid, err := b.RawTransactions[i].Validate()
 		if err != nil {
-			return false, err
+			return false, fmt.Errorf("RawTransactions[%d]: %w", i, err)
 		}
-		if err := validateSponsorFields(sponsor); err != nil {
-			return false, err
+		if !valid {
+			return false, fmt.Errorf("RawTransactions[%d]: %w", i, types.ErrBatchInnerTransactionInvalid)
 		}
 	}
 
-	for _, batchSigner := range b.BatchSigners {
-		if err := batchSigner.Validate(); err != nil {
+	for i := range b.BatchSigners {
+		if err := b.BatchSigners[i].Validate(); err != nil {
 			return false, err
 		}
 	}

@@ -461,10 +461,10 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 					Flags:           transaction.TfAllOrNothing,
 					Sequence:        5,
 				},
-				RawTransactions: []types.RawTransaction{
-					{RawTransaction: inner},
+				RawTransactions: []transaction.RawTransaction{
+					{RawTransaction: transaction.FlatTransaction(inner)},
 					{
-						RawTransaction: map[string]any{
+						RawTransaction: transaction.FlatTransaction{
 							"Account":         "rPMh7Pi9ct699iZUTWaytJUoHcJ7cgyziK",
 							"TransactionType": "Payment",
 							"Sequence":        uint32(470),

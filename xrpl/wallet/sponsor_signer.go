@@ -6,7 +6,6 @@ import (
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
-	"github.com/XRPLF/xrpl-go/xrpl"
 	"github.com/XRPLF/xrpl-go/xrpl/hash"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -143,8 +142,7 @@ func CombineSponsorSigners(transactions []transaction.FlatTransaction) (transact
 	var combined transaction.FlatTransaction
 	var combinedSignature types.SponsorSignature
 	var reference string
-	var allSigners []types.Signer
-	seen := make(map[[addresscodec.AccountAddressLength]byte]bool)
+	var collected signerSet
 
 	for _, tx := range transactions {
 		signature, err := inspectSponsorTransaction(tx)
@@ -172,28 +170,14 @@ func CombineSponsorSigners(transactions []transaction.FlatTransaction) (transact
 			return nil, "", ErrSponsorTxNotEqual
 		}
 
-		for _, signer := range signers {
-			address, err := decodeSignerAddress(signer.SignerData.Account.String())
-			if err != nil {
+		for j := range signers {
+			if err := collected.add(&signers[j]); err != nil {
 				return nil, "", err
-			}
-
-			// Deduplicate before the unstable sort to preserve first-input wins.
-			if !seen[address.AccountID] {
-				seen[address.AccountID] = true
-				signer.SignerData.Account = types.Address(address.Classic)
-				allSigners = append(allSigners, signer)
 			}
 		}
 	}
 
-	if err := xrpl.SortByAccountID(allSigners, func(signer types.Signer) (string, error) {
-		return signer.SignerData.Account.String(), nil
-	}); err != nil {
-		return nil, "", err
-	}
-
-	combinedSignature.Signers = allSigners
+	combinedSignature.Signers = collected.sorted()
 	combined["SponsorSignature"] = flattenSponsorSignature(combinedSignature)
 	if _, err := transaction.InspectSponsorFields(combined); err != nil {
 		return nil, "", err
