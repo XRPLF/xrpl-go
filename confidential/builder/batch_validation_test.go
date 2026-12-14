@@ -235,6 +235,17 @@ func TestBuildBatchRejectsInvalidOperationsBeforeLedgerAccess(t *testing.T) {
 			wantErr: ErrInvalidTransaction,
 		},
 		{
+			name: "ready-made inner with a fractional LastLedgerSequence",
+			operation: func(_ *batchFixture) BatchOperation {
+				return TransactionOp{Tx: flatInner{flat: transaction.FlatTransaction{
+					"Account":            testAccount,
+					"TransactionType":    transaction.AccountSetTx.String(),
+					"LastLedgerSequence": 1.5,
+				}}}
+			},
+			wantErr: ErrInvalidTransaction,
+		},
+		{
 			name: "ready-made inner with TxnSignature",
 			operation: func(_ *batchFixture) BatchOperation {
 				return TransactionOp{Tx: flatInner{flat: transaction.FlatTransaction{

@@ -418,6 +418,11 @@ func (op TransactionOp) batchStep() (batchStep, error) {
 		return batchStep{}, err
 	}
 
+	flat = shapeBatchInner(flat)
+	if err := validatePreparedTransaction(&transaction.RawTransaction{RawTransaction: flat}); err != nil {
+		return batchStep{}, err
+	}
+
 	step := batchStep{
 		account: account,
 		options: options,
@@ -426,7 +431,7 @@ func (op TransactionOp) batchStep() (batchStep, error) {
 			if nonce.Sequence != 0 {
 				inner["Sequence"] = nonce.Sequence
 			}
-			return shapeBatchInner(inner), nil
+			return inner, nil
 		},
 	}
 	if txType == transaction.TicketCreateTx {
