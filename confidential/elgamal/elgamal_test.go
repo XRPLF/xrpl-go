@@ -29,6 +29,8 @@ func TestGenerateKeypair(t *testing.T) {
 }
 
 func TestDeriveKeypairEncryptDecryptRoundtrip(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		seed   string
@@ -40,6 +42,8 @@ func TestDeriveKeypairEncryptDecryptRoundtrip(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			kp, err := elgamal.DeriveKeypair(tt.seed)
 			require.NoError(t, err)
 

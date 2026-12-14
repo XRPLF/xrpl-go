@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/confidential/elgamal"
-	"github.com/XRPLF/xrpl-go/pkg/mptsizes"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
@@ -243,6 +242,8 @@ func TestBuildBatchClawbackAfterClawbackResetsMirror(t *testing.T) {
 }
 
 func TestBuildBatchSendToClawedBackHolder(t *testing.T) {
+	t.Parallel()
+
 	const (
 		senderBalance = 100
 		clawedBack    = 50
@@ -260,6 +261,8 @@ func TestBuildBatchSendToClawedBackHolder(t *testing.T) {
 	}
 
 	t.Run("clawback then send", func(t *testing.T) {
+		t.Parallel()
+
 		fixture := newFixture(t)
 		batch, err := BuildBatch(fixture.querier(), BuildBatchParams{
 			Account: testAccount,
@@ -284,6 +287,8 @@ func TestBuildBatchSendToClawedBackHolder(t *testing.T) {
 	})
 
 	t.Run("clawback then send then clawback", func(t *testing.T) {
+		t.Parallel()
+
 		fixture := newFixture(t)
 		batch, err := BuildBatch(fixture.querier(), BuildBatchParams{
 			Account: testAccount,
@@ -298,7 +303,8 @@ func TestBuildBatchSendToClawedBackHolder(t *testing.T) {
 		require.Equal(t, types.MPTPlainAmount(sent).String(), innerOf(t, batch, 2)["MPTAmount"])
 
 		send := firstSend(t, batch, 1)
-		challenge := send.ZKProof[:2*mptsizes.BlindingFactorSize]
+		challenge, err := sendChallenge(send.ZKProof)
+		require.NoError(t, err)
 		issuer := fixture.issuerKey(testIssuerIssuanceID)
 		reblind, err := elgamal.Encrypt(0, issuer.PubKeyHex, challenge)
 		require.NoError(t, err)

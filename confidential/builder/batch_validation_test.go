@@ -1,7 +1,6 @@
 package builder
 
 import (
-	"math"
 	"testing"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
@@ -258,61 +257,6 @@ func TestBuildBatchRejectsInvalidOperationsBeforeLedgerAccess(t *testing.T) {
 			wantErr: ErrBatchInnerNotSupported,
 		},
 		{
-			name: "ready-made inner with a negative LastLedgerSequence",
-			operation: func(_ *batchFixture) BatchOperation {
-				return TransactionOp{Tx: flatInner{flat: transaction.FlatTransaction{
-					"Account":            testAccount,
-					"TransactionType":    transaction.AccountSetTx.String(),
-					"LastLedgerSequence": -1,
-				}}}
-			},
-			wantErr: ErrInvalidTransaction,
-		},
-		{
-			name: "ready-made inner with a fractional LastLedgerSequence",
-			operation: func(_ *batchFixture) BatchOperation {
-				return TransactionOp{Tx: flatInner{flat: transaction.FlatTransaction{
-					"Account":            testAccount,
-					"TransactionType":    transaction.AccountSetTx.String(),
-					"LastLedgerSequence": 1000.5,
-				}}}
-			},
-			wantErr: ErrInvalidTransaction,
-		},
-		{
-			name: "ready-made inner with non-numeric LastLedgerSequence",
-			operation: func(_ *batchFixture) BatchOperation {
-				return TransactionOp{Tx: flatInner{flat: transaction.FlatTransaction{
-					"Account":            testAccount,
-					"TransactionType":    transaction.AccountSetTx.String(),
-					"LastLedgerSequence": "1000",
-				}}}
-			},
-			wantErr: ErrInvalidTransaction,
-		},
-		{
-			name: "ready-made inner with overflowing LastLedgerSequence",
-			operation: func(_ *batchFixture) BatchOperation {
-				return TransactionOp{Tx: flatInner{flat: transaction.FlatTransaction{
-					"Account":            testAccount,
-					"TransactionType":    transaction.AccountSetTx.String(),
-					"LastLedgerSequence": float64(math.MaxUint32) + 1,
-				}}}
-			},
-			wantErr: ErrInvalidTransaction,
-		},
-		{
-			name: "ready-made inner with nil LastLedgerSequence",
-			operation: func(_ *batchFixture) BatchOperation {
-				return TransactionOp{Tx: flatInner{flat: transaction.FlatTransaction{
-					"Account":            testAccount,
-					"TransactionType":    transaction.AccountSetTx.String(),
-					"LastLedgerSequence": nil,
-				}}}
-			},
-			wantErr: ErrInvalidTransaction,
-		},
-		{
 			name: "confidential operation with its own sequence",
 			operation: func(f *batchFixture) BatchOperation {
 				op := sendOp(f, testAccount, testDestination, testIssuanceID, 10)
@@ -429,17 +373,23 @@ func TestBuildBatchAcceptsOperationPointers(t *testing.T) {
 }
 
 func TestBuildBatchPreservesInnerLastLedgerSequence(t *testing.T) {
+	t.Parallel()
+
 	const lastLedgerSequence uint32 = 1000
 
-	fixture := newBatchFixture(t).
-		withIssuance(testIssuanceID).
-		withHolder(testAccount, testIssuanceID, holderFixture{spending: amountOf(100)}).
-		withHolder(testDestination, testIssuanceID, holderFixture{inbox: amountOf(0)}).
-		withSequence(testAccount, 40)
+	newFixture := func(t *testing.T) *batchFixture {
+		t.Helper()
+		return newBatchFixture(t).
+			withIssuance(testIssuanceID).
+			withHolder(testAccount, testIssuanceID, holderFixture{spending: amountOf(100)}).
+			withHolder(testDestination, testIssuanceID, holderFixture{inbox: amountOf(0)}).
+			withSequence(testAccount, 40)
+	}
 
 	tests := []struct {
-		name string
-		op   TransactionOp
+		name      string
+		op        TransactionOp
+		wantInner any
 	}{
 		{
 			name: "typed inner transaction",
@@ -450,19 +400,24 @@ func TestBuildBatchPreservesInnerLastLedgerSequence(t *testing.T) {
 					LastLedgerSequence: lastLedgerSequence,
 				},
 			}},
+			wantInner: lastLedgerSequence,
 		},
 		{
-			name: "decoded JSON inner normalizes float64 to uint32",
+			name: "decoded JSON inner preserves float64 through binary encoding",
 			op: TransactionOp{Tx: flatInner{flat: transaction.FlatTransaction{
 				"Account":            testAccount,
 				"TransactionType":    transaction.AccountSetTx.String(),
 				"LastLedgerSequence": float64(lastLedgerSequence),
 			}}},
+			wantInner: float64(lastLedgerSequence),
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			fixture := newFixture(t)
 			batch, err := BuildBatch(fixture.querier(), BuildBatchParams{
 				Account: testAccount,
 				Operations: []BatchOperation{
@@ -474,7 +429,7 @@ func TestBuildBatchPreservesInnerLastLedgerSequence(t *testing.T) {
 
 			inner := innerOf(t, batch, 0)
 			requireInnerShape(t, inner)
-			require.Equal(t, lastLedgerSequence, inner["LastLedgerSequence"])
+			require.Equal(t, tt.wantInner, inner["LastLedgerSequence"])
 			require.Equal(t, uint32(41), inner["Sequence"])
 			require.NotContains(t, innerOf(t, batch, 1), "LastLedgerSequence")
 

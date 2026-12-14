@@ -397,14 +397,14 @@ func (op TransactionOp) batchStep() (batchStep, error) {
 		}
 	}
 	// A Flatten built from decoded JSON carries numbers as float64, so every UInt32 the
-	// assembler reads or passes through is normalized to uint32 rather than silently read as absent.
-	for _, field := range []string{"Sequence", "TicketSequence", "TicketCount", "Flags", "LastLedgerSequence"} {
+	// assembler reads is normalized to uint32 rather than silently read as absent.
+	for _, field := range []string{"Sequence", "TicketSequence", "TicketCount", "Flags"} {
 		value, present := flat[field]
 		if !present {
 			continue
 		}
-		normalized, ok := typecheck.ToUint32(value)
-		if !ok {
+		normalized, valid := typecheck.ToUint32(value)
+		if !valid {
 			return batchStep{}, fmt.Errorf("%w: %s is not a UInt32: %v", ErrInvalidTransaction, field, value)
 		}
 		flat[field] = normalized

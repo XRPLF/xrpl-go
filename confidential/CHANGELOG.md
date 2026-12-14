@@ -28,7 +28,7 @@ and this module follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 #### builder
 
-- Allowed `LastLedgerSequence` on `TransactionOp` inner Batch transactions and normalized it to `uint32`, matching xrpld and `xrpl.js`.
+- Allowed `LastLedgerSequence` on `TransactionOp` inner Batch transactions, matching xrpld and `xrpl.js`.
 
 #### dependencies
 

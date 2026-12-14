@@ -11,6 +11,8 @@ import (
 )
 
 func TestDeriveKeypair(t *testing.T) {
+	t.Parallel()
+
 	entropy := []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
 	secpSeed, err := addresscodec.EncodeSeed(entropy, xrplcrypto.SECP256K1())
 	require.NoError(t, err)
@@ -26,37 +28,39 @@ func TestDeriveKeypair(t *testing.T) {
 		{
 			name:     "secp256k1 family seed matches ripple-keypairs vector",
 			seed:     "sh3pdwcaoo7vt5rtrEZJ7a75LnDo3",
-			wantPriv: "204795BCAB502D01C06B2C700936204B26C58D7048D3D4DBFE890BA05BA1D68D",
-			wantPub:  "03A947D71477652C445B20F5226FAA4DF6CD716786E17D016E9A37FBA5379AF02B",
+			wantPriv: "204795bcab502d01c06b2c700936204b26c58d7048d3d4dbfe890ba05ba1d68d",
+			wantPub:  "03a947d71477652c445b20f5226faa4df6cd716786e17d016e9a37fba5379af02b",
 		},
 		{
 			name:     "ed25519 family seed with same entropy matches secp256k1 vector",
 			seed:     "sEdTjrdnJaPE2NNjmavQqXQdrf71NiH",
-			wantPriv: "204795BCAB502D01C06B2C700936204B26C58D7048D3D4DBFE890BA05BA1D68D",
-			wantPub:  "03A947D71477652C445B20F5226FAA4DF6CD716786E17D016E9A37FBA5379AF02B",
+			wantPriv: "204795bcab502d01c06b2c700936204b26c58d7048d3d4dbfe890ba05ba1d68d",
+			wantPub:  "03a947d71477652c445b20f5226faa4df6cd716786e17d016e9a37fba5379af02b",
 		},
 		{
 			name:     "secp256k1 seed from known entropy",
 			seed:     secpSeed,
-			wantPriv: "D78B9735C3F26501C7337B8A5727FD53A6EFDBC6AA55984F098488561F985E23",
-			wantPub:  "030D58EB48B4420B1F7B9DF55087E0E29FEF0E8468F9A6825B01CA2C361042D435",
+			wantPriv: "d78b9735c3f26501c7337b8a5727fd53a6efdbc6aa55984f098488561f985e23",
+			wantPub:  "030d58eb48b4420b1f7b9df55087e0e29fef0e8468f9a6825b01ca2c361042d435",
 		},
 		{
 			name:     "ed25519 seed with same entropy forces secp256k1",
 			seed:     edSeed,
-			wantPriv: "D78B9735C3F26501C7337B8A5727FD53A6EFDBC6AA55984F098488561F985E23",
-			wantPub:  "030D58EB48B4420B1F7B9DF55087E0E29FEF0E8468F9A6825B01CA2C361042D435",
+			wantPriv: "d78b9735c3f26501c7337b8a5727fd53a6efdbc6aa55984f098488561f985e23",
+			wantPub:  "030d58eb48b4420b1f7b9df55087e0e29fef0e8468f9a6825b01ca2c361042d435",
 		},
 		{
 			name:     "genesis family seed",
 			seed:     "snoPBrXtMeMyMHUVTgbuqAfg1SUTb",
-			wantPriv: "1ACAAEDECE405B2A958212629E16F2EB46B153EEE94CDD350FDEFF52795525B7",
-			wantPub:  "0330E7FC9D56BB25D6893BA3F317AE5BCF33B3291BD63DB32654A313222F7FD020",
+			wantPriv: "1acaaedece405b2a958212629e16f2eb46b153eee94cdd350fdeff52795525b7",
+			wantPub:  "0330e7fc9d56bb25d6893ba3f317ae5bcf33b3291bd63db32654a313222f7fd020",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			kp, err := elgamal.DeriveKeypair(tt.seed)
 			require.NoError(t, err)
 			require.Len(t, kp.PrivKeyHex, mptsizes.PrivKeySize*2)
@@ -74,6 +78,8 @@ func TestDeriveKeypair(t *testing.T) {
 }
 
 func TestDeriveKeypairErrors(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		seed    string
@@ -108,6 +114,8 @@ func TestDeriveKeypairErrors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			kp, err := elgamal.DeriveKeypair(tt.seed)
 			require.Empty(t, kp)
 			require.ErrorIs(t, err, elgamal.ErrInvalidSeed)

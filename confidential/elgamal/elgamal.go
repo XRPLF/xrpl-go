@@ -53,14 +53,17 @@ func GenerateKeypair() (Keypair, error) {
 
 // DeriveKeypair deterministically derives a secp256k1 ElGamal keypair from an XRPL family seed,
 // allowing confidential balances to be recovered from a backed-up secret. Any valid family seed
-// is accepted; secp256k1 derivation is forced even for Ed25519 seeds, matching xrpl.js.
+// is accepted; secp256k1 derivation is forced even for Ed25519 seeds, matching xrpl.js. Returned
+// keys are lowercase hex, matching GenerateKeypair.
 //
 // Prefer a dedicated seed separate from the account's signing seed: for a secp256k1 signing
 // seed at account index 0, reusing the same seed derives the same scalar and shares the trust
 // boundary between transaction signing and confidential decryption and proof generation. Keep
 // signing and encryption seeds separate for Ed25519 accounts as well.
 //
-// Unlike GenerateKeypair, DeriveKeypair runs in pure Go and does not require CGo.
+// Unlike GenerateKeypair, DeriveKeypair runs in pure Go and does not require CGo. Returns
+// ErrInvalidSeed if seed is not a valid XRPL family seed, or ErrInvalidKey if key derivation
+// fails or produces an unexpected key format.
 func DeriveKeypair(seed string) (Keypair, error) {
 	seedBytes, _, err := addresscodec.DecodeSeed(seed)
 	if err != nil {
@@ -75,13 +78,21 @@ func DeriveKeypair(seed string) (Keypair, error) {
 	// SECP256K1().DeriveKeypair prefixes the 32-byte scalar with a leading "00" byte;
 	// ElGamal operations expect the bare 32-byte scalar.
 	barePrivKeyHex, ok := strings.CutPrefix(privKeyHex, "00")
-	if !ok || len(barePrivKeyHex) != mptsizes.PrivKeySize*2 {
+	if !ok {
 		return Keypair{}, fmt.Errorf("%w: unexpected derived private key format", ErrInvalidKey)
+	}
+	privBytes, err := hexutil.DecodeFixedHex(barePrivKeyHex, mptsizes.PrivKeySize)
+	if err != nil {
+		return Keypair{}, fmt.Errorf("%w: unexpected derived private key format: %w", ErrInvalidKey, err)
+	}
+	pubBytes, err := hexutil.DecodeFixedHex(pubKeyHex, mptsizes.PubKeySize)
+	if err != nil {
+		return Keypair{}, fmt.Errorf("%w: unexpected derived public key format: %w", ErrInvalidKey, err)
 	}
 
 	return Keypair{
-		PrivKeyHex: barePrivKeyHex,
-		PubKeyHex:  pubKeyHex,
+		PrivKeyHex: hex.EncodeToString(privBytes),
+		PubKeyHex:  hex.EncodeToString(pubBytes),
 	}, nil
 }
 

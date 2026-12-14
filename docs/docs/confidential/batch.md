@@ -34,7 +34,8 @@ batch, err := builder.BuildBatch(client, builder.BuildBatchParams{
 Each of the five confidential operations wraps the parameters of the standalone builder it
 mirrors, so an inner reads the same as the call it replaces: `ConvertOp`, `ConvertBackOp`,
 `SendOp`, `MergeInboxOp`, and `ClawbackOp`. `TransactionOp` carries a ready-made ordinary
-transaction, which the assembler only shapes as an inner. Each operation can be passed as a
+transaction, which the assembler shapes as an inner while preserving a caller-set
+`LastLedgerSequence`. Each operation can be passed as a
 value or as a non-nil pointer.
 
 The assembler owns five things:
