@@ -68,4 +68,11 @@ var (
 	ErrTxMustIncludeCounterpartySigners = errors.New("transaction must include counterparty signers in CounterpartySignature.Signers")
 	// ErrLoanSetTxNotEqual is returned when blobs do not represent equivalent transactions.
 	ErrLoanSetTxNotEqual = errors.New("transactions are not equivalent (excluding CounterpartySignature.Signers)")
+
+	// payment channel
+
+	// ErrInvalidPaymentChannelClaimAmount is returned when a payment channel claim amount is not a whole number of drops in [0, currency.MaxNativeDrops].
+	ErrInvalidPaymentChannelClaimAmount = errors.New("payment channel claim amount must be a whole number of drops between 0 and 100000000000000000")
+	// ErrInvalidPaymentChannelClaimSignature is returned when a payment channel claim signature is not a non-empty hexadecimal byte string.
+	ErrInvalidPaymentChannelClaimSignature = errors.New("payment channel claim signature must be a non-empty hex string")
 )
