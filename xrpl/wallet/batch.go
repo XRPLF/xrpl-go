@@ -150,6 +150,7 @@ func CombineBatchSigners(transactions []transaction.Batch) (string, error) {
 
 	var prevBatchSignable *wallettypes.BatchSignable
 	var outerAccountID [addresscodec.AccountAddressLength]byte
+	var outerClassic string
 
 	signers := []types.BatchSigner{}
 
@@ -167,12 +168,15 @@ func CombineBatchSigners(transactions []transaction.Batch) (string, error) {
 			return "", err
 		}
 
+		decodedOuter, decodeErr := batchOuterAccount(tx.Account.String())
+		if decodeErr != nil {
+			return "", decodeErr
+		}
+		batchSignable.Account = decodedOuter.Classic
+
 		if index == 0 {
-			decodedOuter, decodeErr := addresscodec.DecodeAddress(tx.Account.String())
-			if decodeErr != nil {
-				return "", fmt.Errorf("outer account: %w", decodeErr)
-			}
 			outerAccountID = decodedOuter.AccountID
+			outerClassic = decodedOuter.Classic
 			prevBatchSignable = batchSignable
 		} else if !prevBatchSignable.Equals(batchSignable) {
 			return "", ErrBatchSignableNotEqual
@@ -210,9 +214,18 @@ func CombineBatchSigners(transactions []transaction.Batch) (string, error) {
 	}
 
 	tx := transactions[0]
+	tx.Account = types.Address(outerClassic)
 	tx.BatchSigners = uniqueSigners
 
 	return binarycodec.Encode(tx.Flatten())
+}
+
+func batchOuterAccount(address string) (addresscodec.DecodedAddress, error) {
+	decoded, err := decodeTaglessNonZeroAddress(address, nil, transaction.ErrAccountZero)
+	if err != nil {
+		return addresscodec.DecodedAddress{}, fmt.Errorf("outer account: %w", err)
+	}
+	return decoded, nil
 }
 
 // batchRequiredSigners validates each inner Batch transaction's flag and
@@ -223,9 +236,9 @@ func batchRequiredSigners(tx transaction.FlatTransaction) (map[[addresscodec.Acc
 	if !ok || outerAccount == "" {
 		return nil, addresscodec.DecodedAddress{}, wallettypes.ErrAccountFieldIsNotAString
 	}
-	decodedOuterAccount, err := addresscodec.DecodeAddress(outerAccount)
+	decodedOuterAccount, err := batchOuterAccount(outerAccount)
 	if err != nil {
-		return nil, addresscodec.DecodedAddress{}, fmt.Errorf("outer account: %w", err)
+		return nil, addresscodec.DecodedAddress{}, err
 	}
 
 	rawTxs, ok := tx["RawTransactions"].([]map[string]any)

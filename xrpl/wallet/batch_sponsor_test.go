@@ -21,6 +21,8 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 
 	outerXAddr, err := addresscodec.ClassicAddressToXAddress(outerWallet.ClassicAddress.String(), 0, false, false)
 	require.NoError(t, err)
+	outerTaggedXAddr, err := addresscodec.ClassicAddressToXAddress(outerWallet.ClassicAddress.String(), 42, true, false)
+	require.NoError(t, err)
 	outerTestnetXAddr, err := addresscodec.ClassicAddressToXAddress(outerWallet.ClassicAddress.String(), 0, false, true)
 	require.NoError(t, err)
 	sponsorXAddr, err := addresscodec.ClassicAddressToXAddress(sponsorWallet.ClassicAddress.String(), 0, false, false)
@@ -398,6 +400,17 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 
 		tx["Account"] = "not-an-address"
 		err = SignMultiBatch(sponsorWallet, &tx, nil)
+		require.ErrorContains(t, err, "outer account:")
+
+		tx["Account"] = outerTaggedXAddr
+		err = SignMultiBatch(sponsorWallet, &tx, nil)
+		require.ErrorIs(t, err, ErrAddressHasTag)
+		require.ErrorContains(t, err, "outer account:")
+
+		tx["Account"] = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
+		err = SignMultiBatch(sponsorWallet, &tx, nil)
+		require.ErrorIs(t, err, transaction.ErrAccountZero)
+		require.ErrorIs(t, err, transaction.ErrZeroAccountID)
 		require.ErrorContains(t, err, "outer account:")
 	})
 
