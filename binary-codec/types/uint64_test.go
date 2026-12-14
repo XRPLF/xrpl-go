@@ -2,6 +2,7 @@ package types
 
 import (
 	"errors"
+	"math"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
@@ -22,6 +23,30 @@ func TestUint64_FromJson(t *testing.T) {
 		{
 			name:        "fail - value is not a string (int)",
 			input:       1,
+			expected:    nil,
+			expectedErr: ErrInvalidUInt64String,
+		},
+		{
+			name:        "fail - value is not a string (negative int)",
+			input:       -1,
+			expected:    nil,
+			expectedErr: ErrInvalidUInt64String,
+		},
+		{
+			name:        "fail - value is not a string (negative int64)",
+			input:       int64(-1),
+			expected:    nil,
+			expectedErr: ErrInvalidUInt64String,
+		},
+		{
+			name:        "fail - value is not a string (uint64)",
+			input:       uint64(1),
+			expected:    nil,
+			expectedErr: ErrInvalidUInt64String,
+		},
+		{
+			name:        "fail - value is not a string (float64 2^64)",
+			input:       math.Pow(2, 64),
 			expected:    nil,
 			expectedErr: ErrInvalidUInt64String,
 		},
@@ -127,8 +152,10 @@ func TestUInt64_DecimalJSON(t *testing.T) {
 	}{
 		{name: "zero", input: "0", expected: []byte{0, 0, 0, 0, 0, 0, 0, 0}},
 		{name: "ten thousand", input: "10000", expected: []byte{0, 0, 0, 0, 0, 0, 0x27, 0x10}},
+		{name: "2^32", input: "4294967296", expected: []byte{0, 0, 0, 1, 0, 0, 0, 0}},
 		{name: "max uint64", input: "18446744073709551615", expected: []byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}},
-		{name: "overflow", input: "18446744073709551616", shouldErr: true},
+		{name: "overflow 2^64", input: "18446744073709551616", shouldErr: true},
+		{name: "overflow 2^64 + 5", input: "18446744073709551621", shouldErr: true},
 		{name: "hex prefix", input: "0x10", shouldErr: true},
 		{name: "negative", input: "-1", shouldErr: true},
 		{name: "empty", input: "", shouldErr: true},

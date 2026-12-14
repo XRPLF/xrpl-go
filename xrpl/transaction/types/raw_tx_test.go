@@ -230,12 +230,56 @@ func TestRawTransaction_Validate(t *testing.T) {
 			expectedError: ErrBatchInnerTransactionInvalid,
 		},
 		{
-			name: "fail - disallowed field - LastLedgerSequence",
+			name: "pass - valid transaction with LastLedgerSequence",
 			rawTx: &RawTransaction{
 				RawTransaction: map[string]any{
 					"TransactionType":    "Payment",
 					"Flags":              TfInnerBatchTxn,
-					"LastLedgerSequence": 12345,
+					"Fee":                "0",
+					"SigningPubKey":      "",
+					"LastLedgerSequence": uint32(12345),
+				},
+			},
+			expectedValid: true,
+			expectedError: nil,
+		},
+		{
+			name: "fail - invalid LastLedgerSequence type",
+			rawTx: &RawTransaction{
+				RawTransaction: map[string]any{
+					"TransactionType":    "Payment",
+					"Flags":              TfInnerBatchTxn,
+					"Fee":                "0",
+					"SigningPubKey":      "",
+					"LastLedgerSequence": "12345",
+				},
+			},
+			expectedValid: false,
+			expectedError: ErrBatchInnerTransactionInvalid,
+		},
+		{
+			name: "fail - nil LastLedgerSequence",
+			rawTx: &RawTransaction{
+				RawTransaction: map[string]any{
+					"TransactionType":    "Payment",
+					"Flags":              TfInnerBatchTxn,
+					"Fee":                "0",
+					"SigningPubKey":      "",
+					"LastLedgerSequence": nil,
+				},
+			},
+			expectedValid: false,
+			expectedError: ErrBatchInnerTransactionInvalid,
+		},
+		{
+			name: "fail - negative LastLedgerSequence",
+			rawTx: &RawTransaction{
+				RawTransaction: map[string]any{
+					"TransactionType":    "Payment",
+					"Flags":              TfInnerBatchTxn,
+					"Fee":                "0",
+					"SigningPubKey":      "",
+					"LastLedgerSequence": -1,
 				},
 			},
 			expectedValid: false,
@@ -271,6 +315,19 @@ func TestRawTransaction_Validate(t *testing.T) {
 				RawTransaction: map[string]any{
 					"TransactionType": "Payment",
 					"Flags":           TfInnerBatchTxn | 0x00020000, // TfInnerBatchTxn + some other flag
+					"Fee":             "0",
+					"SigningPubKey":   "",
+				},
+			},
+			expectedValid: true,
+			expectedError: nil,
+		},
+		{
+			name: "pass - valid transaction with JSON float64 TfInnerBatchTxn flag",
+			rawTx: &RawTransaction{
+				RawTransaction: map[string]any{
+					"TransactionType": "Payment",
+					"Flags":           float64(TfInnerBatchTxn),
 					"Fee":             "0",
 					"SigningPubKey":   "",
 				},
