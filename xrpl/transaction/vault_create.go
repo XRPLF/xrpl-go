@@ -1,6 +1,8 @@
 package transaction
 
 import (
+	"fmt"
+
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
@@ -47,7 +49,9 @@ type VaultCreate struct {
 	// While adherence to the XLS-89 format is not mandatory, non-compliant metadata
 	// may not be discoverable by ecosystem tools such as explorers and indexers.
 	MPTokenMetadata *string `json:",omitempty"`
-	// Indicates the withdrawal strategy used by the Vault.
+	// WithdrawalPolicy indicates the withdrawal strategy used by the Vault.
+	// Omit this field to use the default. First come, first served is the only supported policy;
+	// any other value fails Validate with ErrVaultCreateWithdrawalPolicyInvalid.
 	WithdrawalPolicy *types.VaultWithdrawalPolicy `json:",omitempty"`
 	// The PermissionedDomain object ID associated with the shares of this Vault.
 	DomainID *string `json:",omitempty"`
@@ -155,9 +159,13 @@ func (tx *VaultCreate) Validate() (bool, error) {
 		}
 	}
 
+	if tx.WithdrawalPolicy != nil && !tx.WithdrawalPolicy.IsValid() {
+		return false, fmt.Errorf("%w: got %d", ErrVaultCreateWithdrawalPolicyInvalid, *tx.WithdrawalPolicy)
+	}
+
 	if tx.Scale != nil {
 		if *tx.Scale > VaultCreateMaxScale {
-			return false, ErrVaultCreateScaleInvalid
+			return false, fmt.Errorf("%w: got %d", ErrVaultCreateScaleInvalid, *tx.Scale)
 		}
 		// Scale is only valid for IOU assets (not XRP or MPT)
 		if tx.Asset.Kind() != ledger.AssetIOU {
@@ -190,14 +198,19 @@ func (tx *VaultCreate) Validate() (bool, error) {
 		}
 		// Check ordering first so subtraction cannot wrap around UInt32.
 		if *tx.RedemptionDate < *tx.SubscriptionDate {
-			return false, ErrVaultCreateInvestmentPeriodInvalid
+			return false, fmt.Errorf(
+				"%w: redemption date %d precedes subscription date %d",
+				ErrVaultCreateInvestmentPeriodInvalid,
+				*tx.RedemptionDate,
+				*tx.SubscriptionDate,
+			)
 		}
 		period := *tx.RedemptionDate - *tx.SubscriptionDate
 		if period < 180 || period >= 946708560 {
-			return false, ErrVaultCreateInvestmentPeriodInvalid
+			return false, fmt.Errorf("%w: got %d seconds", ErrVaultCreateInvestmentPeriodInvalid, period)
 		}
 	default:
-		return false, ErrVaultCreateKindInvalid
+		return false, fmt.Errorf("%w: got %d", ErrVaultCreateKindInvalid, kind)
 	}
 
 	return true, nil

@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Raised the minimum Go version from 1.25.13 to 1.26.12 to fix standard-library vulnerabilities in `net/http`, `net/textproto`, and `crypto/tls` (GO-2026-6603, GO-2026-6605, GO-2026-6607, GO-2026-6608, GO-2026-6610, GO-2026-6611, GO-2026-6612, GO-2026-6613, GO-2026-6617, GO-2026-6859). Go 1.25 no longer receives security fixes, and `golang.org/x/crypto` v0.56.0 requires Go 1.26. Modules that build with Go 1.25 must upgrade Go before they use this release.
 
+#### xrpl/transaction
+
+- Removed `ErrOracleProviderLength`. `OracleSet.Validate()` now returns `ErrOracleProviderInvalid` for a `Provider` that is too long or not hex. Replace `errors.As` checks on `ErrOracleProviderLength` with `errors.Is(err, ErrOracleProviderInvalid)`.
+- `OracleSet.Validate()` now rejects a `LastUpdateTime` before the Ripple Epoch (`946684800` Unix seconds), including the zero value (`0`), with `ErrOracleLastUpdateTimeInvalid`. Callers and test fixtures that previously left `LastUpdateTime` unset must now set a Unix timestamp on or after `946684800`.
+- Validation of non-`Account` address fields no longer returns `ErrInvalidAccount`, which is now reserved for `BaseTx.Account`. Callers that match these cases with `errors.Is(err, ErrInvalidAccount)` must update to the field-specific error: `LoanSet.Counterparty` returns the new `ErrLoanSetCounterpartyInvalid`, `MPTokenAuthorize.Holder` and `MPTokenIssuanceSet.Holder` return `ErrInvalidHolder`, `AMMBid.AuthAccounts[].Account` returns the new `ErrAMMInvalidAuthAccount`, `SignerListSet.SignerEntries[].Account` returns the new `ErrInvalidSignerAccount`, `XChainAccountCreateCommit.Destination` returns `ErrInvalidDestination`, and `XChainCreateClaimID.OtherChainSource` returns `ErrInvalidOtherChainSource`.
+
 #### xrpl/wallet
 
 - `FromMnemonic` now normalizes input with NFKD before validation and derivation, matching xrpl.js. Compatibility spaces now derive the same address as the same words separated by single ASCII spaces, instead of the previous address; other noncanonical whitespace is rejected. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#wallet-mnemonics) for recovery steps.
@@ -42,6 +48,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Added the `types.ErrInvalidVector256Length` error type, returned when a `Vector256` byte length is not a multiple of 32. Match it with `errors.As`; its `Got` field holds the byte length.
 - Added `types.ErrMaxNestingDepth`, returned when a serialized field exceeds the maximum nesting depth.
 - Added `types.ErrNumberUnderflow`, returned when a `Number` value is too small to represent.
+
+#### keypairs
+
+- Added `IsValidPublicKey` to report whether a string is a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key.
 
 #### pkg/hexutil
 
@@ -102,6 +112,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - `ErrMissingTxSignatureOrSigningPubKey`, `ErrNilTransaction`, `ErrMissingLastLedgerSequenceInTransaction`, `ErrMissingWallet`, `ErrMissingAccountInTransaction`, `ErrInvalidFulfillmentLength`, `ErrFeeFieldMissing`, `ErrCannotFundWalletWithoutClassicAddress`, `ErrFundWalletBalanceNotUpdated`, `ErrCouldNotFetchLoanBroker`, and `ErrCounterpartyRequired` now share values across both clients, so `errors.Is` matches an error raised by either client. `websocket.ErrCannotFundWalletWithoutClassicAddress` now returns `cannot fund wallet without a classic address` instead of `cannot fund a wallet without a classic address`, matching `rpc`.
 
+#### xrpl/transaction
+
+- `VaultCreate.Validate()` now includes the invalid numeric value in errors wrapping `ErrVaultCreateScaleInvalid`, `ErrVaultCreateKindInvalid`, and `ErrVaultCreateInvestmentPeriodInvalid`, while preserving `errors.Is` matching.
+
 ### Fixed
 
 #### address-codec
@@ -133,8 +147,16 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `Payment.Validate()` and `CheckCreate.Validate()` to reject malformed non-empty `InvoiceID` values with `ErrInvalidInvoiceID`.
 - Fixed `Payment.Flatten()` path serialization so payments with non-empty `Paths` can be encoded and signed without an `invalid path set` error.
 - Standardized concrete transaction `Flatten()` methods on `TxType().String()`, fixing `XChainClaim` to store `TransactionType` as a plain string.
+- Fixed `LoanSet.Validate()` to return `ErrInvalidCounterpartySignature` for a malformed `CounterpartySignature`: an unsupported `SigningPubKey`, a signature blob that is not whole-byte hex, a `TxnSignature` without `SigningPubKey`, `Signers` combined with a single-signature field, any signature field on an inner Batch transaction, or an invalid, duplicate, unsorted, or oversized `Signers` list. Unsigned and simulated placeholders are still allowed.
+- Fixed `LoanSet.Validate()` to return `ErrLoanSetPaymentTotalInvalid` for an explicit zero `PaymentTotal`. `LoanSet.Flatten()` now includes any non-nil `PaymentTotal`, instead of dropping zero so that the ledger default applied.
+- Fixed `OracleSet.Validate()` to reject a non-empty `Provider`, `URI`, or `AssetClass` that is not whole-byte hex of at most `OracleSetProviderMaxLength` (256), `OracleSetURIMaxLength` (256), or `OracleSetAssetClassMaxLength` (16) bytes, with `ErrOracleProviderInvalid`, `ErrOracleURIInvalid`, or `ErrOracleAssetClassInvalid`. `Provider` is now measured in decoded bytes, so a hex `Provider` of 129 to 256 bytes is valid. It also rejects a `LastUpdateTime` before the Ripple Epoch (946684800 Unix seconds), which xrpld always rejects with a fee-charging `tecINVALID_UPDATE_TIME`, with `ErrOracleLastUpdateTimeInvalid`.
+- Fixed `VaultCreate.Validate()` to reject a supplied `WithdrawalPolicy` other than `types.VaultStrategyFirstComeFirstServe` (`1`) with `ErrVaultCreateWithdrawalPolicyInvalid`; omitting the field still uses the default.
 - Fixed `LoanSet.Flatten()` to keep explicit zero values for `PaymentInterval` and `GracePeriod`, instead of omitting them and causing xrpld to apply its default of 60, and fixed `LoanSet.Validate()` to reject an explicit zero `PaymentInterval` with `ErrLoanSetPaymentIntervalInvalid` and a `GracePeriod` below 60 or above `PaymentInterval` (60 when omitted) with `ErrLoanSetGracePeriodInvalid`.
 - Fixed `LoanSet.Validate()` to reject an inner Batch `LoanSet` that omits `Counterparty` with `ErrLoanSetInnerBatchCounterpartyRequired`.
+
+#### xrpl/transaction/types
+
+- Fixed `Signer.Flatten()` and `SignerData.Flatten()` to always write `Account`, `SigningPubKey`, and `TxnSignature`, including empty placeholder values required for simulation.
 
 #### xrpl/websocket
 
