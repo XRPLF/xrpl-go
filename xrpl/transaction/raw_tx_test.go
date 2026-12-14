@@ -3,6 +3,7 @@ package transaction
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -37,6 +38,7 @@ func minimalValidFlatInner() FlatTransaction {
 }
 
 func TestRawTransaction_Flatten(t *testing.T) {
+	t.Parallel()
 	var nilFlat FlatTransaction
 	cyclicBatch := &Batch{
 		BaseTx: BaseTx{Account: batchTestAccount1, TransactionType: BatchTx, Flags: TfAllOrNothing},
@@ -50,14 +52,19 @@ func TestRawTransaction_Flatten(t *testing.T) {
 		expectedMap map[string]any
 	}{
 		{
+			name:      "nil receiver flattens to nil without panicking",
+			rawTx:     nil,
+			expectNil: true,
+		},
+		{
 			name:        "pass - typed payment transaction",
-			rawTx:       &RawTransaction{RawTransaction: &paymentTx},
-			expectedMap: map[string]any(paymentTx.Flatten()),
+			rawTx:       &RawTransaction{RawTransaction: newTestInnerPayment()},
+			expectedMap: map[string]any(newTestInnerPayment().Flatten()),
 		},
 		{
 			name:        "pass - flat payment transaction",
-			rawTx:       &RawTransaction{RawTransaction: paymentTx.Flatten()},
-			expectedMap: map[string]any(paymentTx.Flatten()),
+			rawTx:       &RawTransaction{RawTransaction: newTestInnerPayment().Flatten()},
+			expectedMap: map[string]any(newTestInnerPayment().Flatten()),
 		},
 		{
 			name:        "pass - empty flat transaction",
@@ -98,6 +105,7 @@ func TestRawTransaction_Flatten(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			result := tt.rawTx.Flatten()
 			require.Len(t, result, 1)
 			val, exists := result["RawTransaction"]
@@ -113,7 +121,75 @@ func TestRawTransaction_Flatten(t *testing.T) {
 	}
 }
 
+func TestRawTransaction_Inner(t *testing.T) {
+	t.Parallel()
+	var nilFlat FlatTransaction
+	cyclicBatch := &Batch{
+		BaseTx: BaseTx{Account: batchTestAccount1, TransactionType: BatchTx, Flags: TfAllOrNothing},
+	}
+	cyclicBatch.RawTransactions = []RawTransaction{{RawTransaction: cyclicBatch}}
+
+	tests := []struct {
+		name        string
+		rawTx       *RawTransaction
+		expected    FlatTransaction
+		expectedErr error
+	}{
+		{
+			name:        "nil receiver returns ErrBatchRawTransactionMissing",
+			rawTx:       nil,
+			expectedErr: types.ErrBatchRawTransactionMissing,
+		},
+		{
+			name:     "typed payment returns flattened map",
+			rawTx:    &RawTransaction{RawTransaction: newTestInnerPayment()},
+			expected: newTestInnerPayment().Flatten(),
+		},
+		{
+			name:     "flat payment returns map directly",
+			rawTx:    &RawTransaction{RawTransaction: newTestInnerPayment().Flatten()},
+			expected: newTestInnerPayment().Flatten(),
+		},
+		{
+			name:        "pointer to nil FlatTransaction returns ErrBatchRawTransactionMissing",
+			rawTx:       &RawTransaction{RawTransaction: &nilFlat},
+			expectedErr: types.ErrBatchRawTransactionMissing,
+		},
+		{
+			name:        "nested Batch returns ErrBatchNestedTransaction",
+			rawTx:       &RawTransaction{RawTransaction: cyclicBatch},
+			expectedErr: types.ErrBatchNestedTransaction,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := tt.rawTx.Inner()
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
+				require.Nil(t, got)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.expected, got)
+		})
+	}
+
+	t.Run("flat inner aliases caller map without copying", func(t *testing.T) {
+		t.Parallel()
+		original := newTestInnerPayment().Flatten()
+		rawTx := &RawTransaction{RawTransaction: original}
+
+		got, err := rawTx.Inner()
+		require.NoError(t, err)
+		got["Sequence"] = uint32(99)
+		require.Equal(t, uint32(99), original["Sequence"])
+	})
+}
+
 func TestRawTransaction_Validate(t *testing.T) {
+	t.Parallel()
 	var nilFlat FlatTransaction
 	validFlat := minimalValidFlatInner()
 
@@ -128,12 +204,12 @@ func TestRawTransaction_Validate(t *testing.T) {
 		return m
 	}
 
-	staleOfferWithReserveSponsor := offerCreateTx
+	staleOfferWithReserveSponsor := newTestInnerOfferCreate()
 	staleOfferWithReserveSponsor.TransactionType = PaymentTx
 	staleOfferWithReserveSponsor.Sponsor = batchTestAccount2
 	staleOfferWithReserveSponsor.SponsorFlags = types.SpfSponsorReserve
 
-	stalePaymentWithPseudoType := paymentTx
+	stalePaymentWithPseudoType := newTestInnerPayment()
 	stalePaymentWithPseudoType.Account = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
 	stalePaymentWithPseudoType.TransactionType = EnableAmendmentTx
 
@@ -148,10 +224,11 @@ func TestRawTransaction_Validate(t *testing.T) {
 		rawTx         *RawTransaction
 		expectedValid bool
 		expectedErrs  []error
+		errContains   string
 	}{
 		{
 			name:          "pass - valid flat payment transaction",
-			rawTx:         &RawTransaction{RawTransaction: paymentTx.Flatten()},
+			rawTx:         &RawTransaction{RawTransaction: newTestInnerPayment().Flatten()},
 			expectedValid: true,
 		},
 		{
@@ -168,6 +245,12 @@ func TestRawTransaction_Validate(t *testing.T) {
 			name:          "pass - combined flags",
 			rawTx:         &RawTransaction{RawTransaction: withField("Flags", types.TfInnerBatchTxn|0x00020000)},
 			expectedValid: true,
+		},
+		{
+			name:          "fail - nil receiver",
+			rawTx:         nil,
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchRawTransactionMissing},
 		},
 		{
 			name:          "fail - nil inner transaction",
@@ -198,6 +281,85 @@ func TestRawTransaction_Validate(t *testing.T) {
 			rawTx:         &RawTransaction{RawTransaction: withoutField("TransactionType")},
 			expectedValid: false,
 			expectedErrs:  []error{ErrInvalidTransactionType},
+		},
+		{
+			name:          "fail - flat inner missing Account",
+			rawTx:         &RawTransaction{RawTransaction: withoutField("Account")},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrInvalidAccount},
+		},
+		{
+			name:          "fail - flat inner with invalid Account",
+			rawTx:         &RawTransaction{RawTransaction: withField("Account", "not-an-address")},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrInvalidAccount},
+		},
+		{
+			name:          "fail - flat inner with named string type Account",
+			rawTx:         &RawTransaction{RawTransaction: withField("Account", types.Address(batchTestAccount1))},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrInvalidAccount},
+		},
+		{
+			name: "fail - sponsored flat inner with invalid Account wraps both sentinels",
+			rawTx: &RawTransaction{RawTransaction: func() FlatTransaction {
+				m := withField("Account", "not-an-address")
+				m["Sponsor"] = batchTestAccount2
+				m["SponsorFlags"] = types.SpfSponsorReserve
+				return m
+			}()},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrInvalidAccount},
+		},
+		{
+			name:          "fail - flat inner with ACCOUNT_ZERO",
+			rawTx:         &RawTransaction{RawTransaction: withField("Account", "rrrrrrrrrrrrrrrrrrrrrhoLvTp")},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrAccountZero},
+		},
+		{
+			name: "fail - unsponsored flat pseudo-transaction with ACCOUNT_ZERO",
+			rawTx: &RawTransaction{RawTransaction: func() FlatTransaction {
+				m := withField("TransactionType", "EnableAmendment")
+				m["Account"] = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
+				return m
+			}()},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrAccountZero},
+		},
+		{
+			name: "fail - sponsored flat pseudo-transaction with ACCOUNT_ZERO reports ErrPseudoTransactionSponsorship",
+			rawTx: &RawTransaction{RawTransaction: func() FlatTransaction {
+				m := withField("TransactionType", "EnableAmendment")
+				m["Account"] = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
+				m["Sponsor"] = batchTestAccount2
+				m["SponsorFlags"] = types.SpfSponsorReserve
+				return m
+			}()},
+			expectedValid: false,
+			expectedErrs:  []error{ErrPseudoTransactionSponsorship},
+		},
+		{
+			name: "fail - unsponsored BaseTx pseudo-transaction with ACCOUNT_ZERO",
+			rawTx: &RawTransaction{RawTransaction: &BaseTx{
+				Account:         "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+				TransactionType: EnableAmendmentTx,
+				Flags:           types.TfInnerBatchTxn,
+			}},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrAccountZero},
+		},
+		{
+			name: "fail - sponsored BaseTx pseudo-transaction with ACCOUNT_ZERO reports ErrPseudoTransactionSponsorship",
+			rawTx: &RawTransaction{RawTransaction: &BaseTx{
+				Account:         "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+				TransactionType: EnableAmendmentTx,
+				Flags:           types.TfInnerBatchTxn,
+				Sponsor:         batchTestAccount2,
+				SponsorFlags:    types.SpfSponsorReserve,
+			}},
+			expectedValid: false,
+			expectedErrs:  []error{ErrPseudoTransactionSponsorship},
 		},
 		{
 			name: "fail - mismatched TxType and flattened TransactionType",
@@ -250,30 +412,35 @@ func TestRawTransaction_Validate(t *testing.T) {
 			rawTx:         &RawTransaction{RawTransaction: withoutField("SigningPubKey")},
 			expectedValid: false,
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid},
+			errContains:   "SigningPubKey",
 		},
 		{
 			name:          "fail - non-zero fee",
 			rawTx:         &RawTransaction{RawTransaction: withField("Fee", "100")},
 			expectedValid: false,
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid},
+			errContains:   "Fee",
 		},
 		{
 			name:          "fail - invalid fee type",
 			rawTx:         &RawTransaction{RawTransaction: withField("Fee", 123)},
 			expectedValid: false,
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid},
+			errContains:   "Fee",
 		},
 		{
 			name:          "fail - non-empty signing pub key",
 			rawTx:         &RawTransaction{RawTransaction: withField("SigningPubKey", "ED74D4036C6591A4BDF9C54CEFA39B996A5DCE5F86D11FDA1874481CE9D5A1CDC1")},
 			expectedValid: false,
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid},
+			errContains:   "SigningPubKey",
 		},
 		{
 			name:          "fail - invalid signing pub key type",
 			rawTx:         &RawTransaction{RawTransaction: withField("SigningPubKey", 123)},
 			expectedValid: false,
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid},
+			errContains:   "SigningPubKey",
 		},
 		{
 			name:          "pass - valid LastLedgerSequence",
@@ -285,40 +452,45 @@ func TestRawTransaction_Validate(t *testing.T) {
 			rawTx:         &RawTransaction{RawTransaction: withField("LastLedgerSequence", "12345")},
 			expectedValid: false,
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid},
+			errContains:   "LastLedgerSequence",
 		},
 		{
 			name:          "fail - nil LastLedgerSequence",
 			rawTx:         &RawTransaction{RawTransaction: withField("LastLedgerSequence", nil)},
 			expectedValid: false,
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid},
+			errContains:   "LastLedgerSequence",
 		},
 		{
 			name:          "fail - negative LastLedgerSequence",
 			rawTx:         &RawTransaction{RawTransaction: withField("LastLedgerSequence", -1)},
 			expectedValid: false,
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid},
+			errContains:   "LastLedgerSequence",
 		},
 		{
 			name:          "fail - disallowed field Signers",
 			rawTx:         &RawTransaction{RawTransaction: withField("Signers", []any{})},
 			expectedValid: false,
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid},
+			errContains:   "Signers",
 		},
 		{
 			name:          "fail - disallowed field TxnSignature",
 			rawTx:         &RawTransaction{RawTransaction: withField("TxnSignature", "1234567890ABCDEF")},
 			expectedValid: false,
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid},
+			errContains:   "TxnSignature",
 		},
 		{
 			name:          "fail - OfferCreate with stale Payment BaseTx.TransactionType cannot reserve-sponsor",
-			rawTx:         &RawTransaction{RawTransaction: &staleOfferWithReserveSponsor},
+			rawTx:         &RawTransaction{RawTransaction: staleOfferWithReserveSponsor},
 			expectedValid: false,
 			expectedErrs:  []error{ErrReserveSponsorshipNotAllowed},
 		},
 		{
 			name:          "fail - Payment with stale EnableAmendment BaseTx.TransactionType cannot bypass AccountZero",
-			rawTx:         &RawTransaction{RawTransaction: &stalePaymentWithPseudoType},
+			rawTx:         &RawTransaction{RawTransaction: stalePaymentWithPseudoType},
 			expectedValid: false,
 			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrInvalidTransactionType},
 		},
@@ -360,6 +532,7 @@ func TestRawTransaction_Validate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			valid, err := tt.rawTx.Validate()
 			assert.Equal(t, tt.expectedValid, valid)
 			if len(tt.expectedErrs) == 0 {
@@ -369,12 +542,16 @@ func TestRawTransaction_Validate(t *testing.T) {
 			for _, want := range tt.expectedErrs {
 				require.ErrorIs(t, err, want)
 			}
+			if tt.errContains != "" {
+				require.ErrorContains(t, err, tt.errContains)
+			}
 		})
 	}
 }
 
 func TestRawTransaction_JSONRoundTrip(t *testing.T) {
-	ticketedPayment := paymentTx
+	t.Parallel()
+	ticketedPayment := newTestInnerPayment()
 	ticketedPayment.Sequence = 0
 	ticketedPayment.TicketSequence = 7
 
@@ -387,9 +564,9 @@ func TestRawTransaction_JSONRoundTrip(t *testing.T) {
 			Sequence:        3,
 		},
 		RawTransactions: []RawTransaction{
-			{RawTransaction: &paymentTx},
-			{RawTransaction: &offerCreateTx},
-			{RawTransaction: &ticketedPayment},
+			{RawTransaction: newTestInnerPayment()},
+			{RawTransaction: newTestInnerOfferCreate()},
+			{RawTransaction: ticketedPayment},
 		},
 	}
 
@@ -416,7 +593,9 @@ func TestRawTransaction_JSONRoundTrip(t *testing.T) {
 }
 
 func TestRawTransaction_MarshalAndUnmarshalJSONEdgeCases(t *testing.T) {
+	t.Parallel()
 	t.Run("marshal rejects nested Batch", func(t *testing.T) {
+		t.Parallel()
 		nested := &Batch{
 			BaseTx: BaseTx{Account: batchTestAccount1, TransactionType: BatchTx, Flags: TfAllOrNothing},
 		}
@@ -427,6 +606,7 @@ func TestRawTransaction_MarshalAndUnmarshalJSONEdgeCases(t *testing.T) {
 	})
 
 	t.Run("marshal rejects custom inner whose Flatten emits Batch", func(t *testing.T) {
+		t.Parallel()
 		rawTx := RawTransaction{
 			RawTransaction: stubFlattenableTx{
 				txType: PaymentTx,
@@ -439,24 +619,53 @@ func TestRawTransaction_MarshalAndUnmarshalJSONEdgeCases(t *testing.T) {
 	})
 
 	t.Run("marshal nil inner produces null", func(t *testing.T) {
+		t.Parallel()
 		data, err := json.Marshal(RawTransaction{})
 		require.NoError(t, err)
 		require.JSONEq(t, `{"RawTransaction":null}`, string(data))
 	})
 
-	t.Run("unmarshal null clears populated receiver", func(t *testing.T) {
-		rawTx := RawTransaction{RawTransaction: &paymentTx}
+	t.Run("unmarshal top-level null is a no-op on populated receiver", func(t *testing.T) {
+		t.Parallel()
+		inner := newTestInnerPayment()
+		rawTx := RawTransaction{RawTransaction: inner}
+		require.NoError(t, json.Unmarshal([]byte(` null `), &rawTx))
+		require.Same(t, inner, rawTx.RawTransaction)
+	})
+
+	t.Run("unmarshal Batch embedded in outer struct preserves outer fields and DisallowUnknownFields", func(t *testing.T) {
+		t.Parallel()
+		var envelope struct {
+			Batch
+			Hash string `json:"hash"`
+		}
+		payload := `{"Account":"` + batchTestAccount1 + `","TransactionType":"Batch","Flags":65536,"hash":"DEADBEEF","RawTransactions":[]}`
+		require.NoError(t, json.Unmarshal([]byte(payload), &envelope))
+		require.Equal(t, "DEADBEEF", envelope.Hash)
+		require.Equal(t, types.Address(batchTestAccount1), envelope.Account)
+
+		var strict Batch
+		dec := json.NewDecoder(strings.NewReader(`{"Account":"` + batchTestAccount1 + `","UnknownField":123}`))
+		dec.DisallowUnknownFields()
+		require.Error(t, dec.Decode(&strict))
+	})
+
+	t.Run("unmarshal null field clears populated receiver", func(t *testing.T) {
+		t.Parallel()
+		rawTx := RawTransaction{RawTransaction: newTestInnerPayment()}
 		require.NoError(t, json.Unmarshal([]byte(`{"RawTransaction":null}`), &rawTx))
 		require.Nil(t, rawTx.RawTransaction)
 	})
 
 	t.Run("unmarshal missing key clears receiver", func(t *testing.T) {
-		rawTx := RawTransaction{RawTransaction: &paymentTx}
+		t.Parallel()
+		rawTx := RawTransaction{RawTransaction: newTestInnerPayment()}
 		require.NoError(t, json.Unmarshal([]byte(`{}`), &rawTx))
 		require.Nil(t, rawTx.RawTransaction)
 	})
 
 	t.Run("unmarshal empty object fails Validate with ErrInvalidTransactionType", func(t *testing.T) {
+		t.Parallel()
 		var rawTx RawTransaction
 		require.NoError(t, json.Unmarshal([]byte(`{"RawTransaction":{}}`), &rawTx))
 		require.NotNil(t, rawTx.RawTransaction)
@@ -465,8 +674,12 @@ func TestRawTransaction_MarshalAndUnmarshalJSONEdgeCases(t *testing.T) {
 		require.ErrorIs(t, err, ErrInvalidTransactionType)
 	})
 
-	t.Run("unmarshal non-object returns json error", func(t *testing.T) {
+	t.Run("unmarshal non-object returns wrapped json error", func(t *testing.T) {
+		t.Parallel()
 		var rawTx RawTransaction
-		require.Error(t, json.Unmarshal([]byte(`{"RawTransaction":123}`), &rawTx))
+		err := json.Unmarshal([]byte(`{"RawTransaction":123}`), &rawTx)
+		require.Error(t, err)
+		var typeErr *json.UnmarshalTypeError
+		require.ErrorAs(t, err, &typeErr)
 	})
 }

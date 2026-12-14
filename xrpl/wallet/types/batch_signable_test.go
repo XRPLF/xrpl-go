@@ -183,6 +183,7 @@ func TestBatchSignable_SequenceValue(t *testing.T) {
 }
 
 func TestFromBatchTransaction_RawTransactions(t *testing.T) {
+	t.Parallel()
 	const account = "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2"
 	const destination = "rJCxK2hX9tDMzbnn3cg1GU2g19Kfmhzxkp"
 
@@ -210,6 +211,7 @@ func TestFromBatchTransaction_RawTransactions(t *testing.T) {
 	}
 
 	t.Run("typed and flat inners produce identical TxIDs", func(t *testing.T) {
+		t.Parallel()
 		fromTyped, err := FromBatchTransaction(makeBatch(
 			transaction.RawTransaction{RawTransaction: validInner},
 		))
@@ -226,19 +228,22 @@ func TestFromBatchTransaction_RawTransactions(t *testing.T) {
 	cyclic.RawTransactions = []transaction.RawTransaction{{RawTransaction: cyclic}}
 
 	badCases := []struct {
-		name  string
-		batch *transaction.Batch
+		name     string
+		batch    *transaction.Batch
+		innerErr error
 	}{
-		{name: "untyped nil inner", batch: makeBatch(transaction.RawTransaction{RawTransaction: nil})},
-		{name: "typed nil inner", batch: makeBatch(transaction.RawTransaction{RawTransaction: (*transaction.Payment)(nil)})},
-		{name: "nil FlatTransaction inner", batch: makeBatch(transaction.RawTransaction{RawTransaction: transaction.FlatTransaction(nil)})},
-		{name: "self-referential nested Batch inner", batch: cyclic},
+		{name: "untyped nil inner", batch: makeBatch(transaction.RawTransaction{RawTransaction: nil}), innerErr: transactiontypes.ErrBatchRawTransactionMissing},
+		{name: "typed nil inner", batch: makeBatch(transaction.RawTransaction{RawTransaction: (*transaction.Payment)(nil)}), innerErr: transactiontypes.ErrBatchRawTransactionMissing},
+		{name: "nil FlatTransaction inner", batch: makeBatch(transaction.RawTransaction{RawTransaction: transaction.FlatTransaction(nil)}), innerErr: transactiontypes.ErrBatchRawTransactionMissing},
+		{name: "self-referential nested Batch inner", batch: cyclic, innerErr: transactiontypes.ErrBatchNestedTransaction},
 	}
 
 	for _, tc := range badCases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			_, err := FromBatchTransaction(tc.batch)
 			require.ErrorIs(t, err, ErrRawTransactionFieldIsNotAnObject)
+			require.ErrorIs(t, err, tc.innerErr)
 		})
 	}
 }

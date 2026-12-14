@@ -38,7 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed `ErrOracleProviderLength`. `OracleSet.Validate()` now returns `ErrOracleProviderInvalid` for a `Provider` that is too long or not hex. Replace `errors.As` checks on `ErrOracleProviderLength` with `errors.Is(err, ErrOracleProviderInvalid)`.
 - `OracleSet.Validate()` now rejects a `LastUpdateTime` before the Ripple Epoch (`946684800` Unix seconds), including the zero value (`0`), with `ErrOracleLastUpdateTimeInvalid`. Callers and test fixtures that previously left `LastUpdateTime` unset must now set a Unix timestamp on or after `946684800`.
 - Validation of non-`Account` address fields no longer returns `ErrInvalidAccount`, which is now reserved for `BaseTx.Account`. Callers that match these cases with `errors.Is(err, ErrInvalidAccount)` must update to the field-specific error: `LoanSet.Counterparty` returns the new `ErrLoanSetCounterpartyInvalid`, `MPTokenAuthorize.Holder` and `MPTokenIssuanceSet.Holder` return `ErrInvalidHolder`, `AMMBid.AuthAccounts[].Account` returns the new `ErrAMMInvalidAuthAccount`, `SignerListSet.SignerEntries[].Account` returns the new `ErrInvalidSignerAccount`, `XChainAccountCreateCommit.Destination` returns `ErrInvalidDestination`, and `XChainCreateClaimID.OtherChainSource` returns `ErrInvalidOtherChainSource`.
-- Moved `RawTransaction` from `xrpl/transaction/types` to `xrpl/transaction` and changed `Batch.RawTransactions` from `[]types.RawTransaction` to `[]transaction.RawTransaction`, wrapping `FlattenableTx` instead of `map[string]any`. Pass concrete transaction pointers (such as `*transaction.Payment`, `*transaction.OfferCreate`, or `*transaction.LoanSet`) so `Batch.Validate` runs inner Batch envelope, sponsorship, and concrete type-specific validation (wrapping typed inner errors with `types.ErrBatchInnerTransactionInvalid` and the `RawTransactions[i]` index). `FlatTransaction` remains accepted for pre-flattened or unmodeled transactions, where `RawTransaction.Validate` now requires a non-empty `TransactionType`, accepts integral numeric `Flags` (including JSON-decoded floats), and checks inner Batch envelope and sponsorship rules. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#batch-rawtransactions).
+- Moved `RawTransaction` from `xrpl/transaction/types` to `xrpl/transaction` and changed `Batch.RawTransactions` from `[]types.RawTransaction` to `[]transaction.RawTransaction`, wrapping `FlattenableTx` instead of `map[string]any`. Pass concrete transaction pointers (such as `*transaction.Payment`, `*transaction.OfferCreate`, or `*transaction.LoanSet`) so `Batch.Validate` runs inner Batch envelope, sponsorship, and concrete type-specific validation (wrapping typed inner errors with `types.ErrBatchInnerTransactionInvalid` and the `RawTransactions[i]` index). `FlatTransaction` remains accepted for pre-flattened or unmodeled transactions, where `RawTransaction.Validate` now requires a non-empty `TransactionType` and a valid non-zero `Account`, accepts integral numeric `Flags` (including JSON-decoded floats), and checks inner Batch envelope and sponsorship rules. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#batch-rawtransactions).
 
 #### xrpl/wallet
 
@@ -109,7 +109,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/transaction
 
-- Added the `FlattenableTx` interface (`Tx` plus `Flatten() FlatTransaction`) and `FlatTransaction.Flatten()`.
+- Added the `FlattenableTx` interface (`Tx` plus `Flatten() FlatTransaction`), `FlatTransaction.Flatten()`, and `RawTransaction.Inner()`.
 - Added `ErrInvalidFee`, returned by `BaseTx.Validate()` when `Fee` exceeds `currency.MaxNativeDrops`.
 - Added `ErrPaymentChannelClaimConflictingFlags` (wrapping `ErrInvalidFlags`), `ErrPaymentChannelClaimInvalidBalance`, `ErrPaymentChannelClaimInvalidAmount`, `ErrPaymentChannelClaimBalanceExceedsAmount`, `ErrPaymentChannelClaimSignatureRequiresBalance`, `ErrPaymentChannelClaimSignatureRequiresPublicKey`, `ErrPaymentChannelCreateInvalidAmount`, and `ErrPaymentChannelFundInvalidAmount` for payment channel validation errors.
 - Added `PathStep.MPTIssuanceID` (`mpt_issuance_id`) and updated `PathStep.Flatten()` and `IsPath` to support MPT path hops.
@@ -120,8 +120,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/wallet
 
-- Added `ErrIncompatibleBatchSigners`, returned by `CombineBatchSigners` when single-signed and multisigned `BatchSigner` entries are combined for the same `BatchSigner.Account`.
-- Added `ErrBatchOuterAccountSigner` (wrapping `ErrBatchAccountNotFound`) and `ErrBatchMultisignSelf` for `SignMultiBatch` validation.
+- Added `ErrIncompatibleBatchSigners` and `ErrInvalidBatchSignature`, returned by `CombineBatchSigners` when single-signed and multisigned `BatchSigner` entries are combined for the same `BatchSigner.Account` or when a non-submitter `BatchSigner` signature does not verify against the Batch signing payload.
+- Added `ErrBatchOuterAccountSigner` (wrapping `ErrBatchAccountNotFound`, for `SignMultiBatch`) and `ErrBatchMultisignSelf` (for `SignMultiBatch` and `CombineBatchSigners`).
 - Added `VerifyPaymentChannelClaim` to verify payment channel claim signatures offline, along with `ErrInvalidPaymentChannelClaimAmount` and `ErrInvalidPaymentChannelClaimSignature`.
 - Added `ErrNonCanonicalMnemonic`, returned by `FromMnemonic` when the words are not separated by single ASCII spaces after NFKD normalization. It wraps `bip39.ErrInvalidMnemonic`.
 - Added the deprecated `FromMnemonicLegacy`, which derives a wallet with the `FromMnemonic` behavior of v0.1.13 through v0.3.1, so applications can move funds from the previous address. It is kept in all v0.4.x releases and can be removed in v0.5.0 or any later release.
@@ -228,12 +228,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/wallet
 
 - Fixed `SignMultiBatch` to accept the `Sponsor` of a co-signed inner transaction (carrying a `SponsorSignature` placeholder) as a batch signer, to compare batch signer accounts by decoded `AccountID` for classic and X-address equivalence (including canonical outer `Account` normalization), and to reject nil transactions, self-multisigned `BatchSigner` entries (`ErrBatchMultisignSelf`), missing or invalid outer `Account`, missing `TfInnerBatchTxn` flags, invalid inner sponsor fields, and tagged or zero-account `BatchAccount`/`MultisignAccount` values.
-- Fixed `CombineBatchSigners` to normalize `BatchSigner` accounts to canonical classic addresses and filter the outer submitter and duplicate signers by decoded `AccountID`.
+- Fixed `CombineBatchSigners` to normalize `BatchSigner` accounts to canonical classic addresses, filter the outer submitter and duplicate signers by decoded `AccountID`, merge nested `Signers` across multisigned fragments for the same `BatchSigner.Account`, verify every non-submitter signature against the Batch signing payload (`ErrInvalidBatchSignature`), reject self-multisigned nested `Signers` (`ErrBatchMultisignSelf`), and reject mixed single-signed and multisigned fragments for the same `BatchSigner.Account` with `ErrIncompatibleBatchSigners`.
 - Fixed `AuthorizeChannel` to sign payment channel claims in `[2^56, currency.MaxNativeDrops]` drops accurately (removing the prior `0x40` prefix-mask corruption) while enforcing the `[0, currency.MaxNativeDrops]` (`0` to `100000000000000000` drops) cap with `ErrInvalidPaymentChannelClaimAmount`.
-
-#### xrpl/wallet
-
-- Fixed `CombineBatchSigners` to merge nested `Signers` across multisigned fragments for the same `BatchSigner.Account`, normalize signer accounts and exclude the outer submitter by decoded AccountID, and reject mixed single-signed and multisigned fragments with `ErrIncompatibleBatchSigners`.
 
 #### xrpl/websocket
 

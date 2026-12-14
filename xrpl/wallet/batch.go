@@ -90,20 +90,13 @@ func SignMultiBatch(wallet Wallet, tx *transaction.FlatTransaction, opts *SignMu
 		return err
 	}
 	payload.Account = decodedOuterAccount.Classic
-	payload.BatchAccount = batchAccount
-	payload.SignerAccount = multisignAddress
 
-	encodedBatch, err := binarycodec.EncodeForSigningBatch(payload.Flatten())
+	message, err := encodeBatchSigningMessage(payload, batchAccount, multisignAddress)
 	if err != nil {
 		return err
 	}
 
-	hexBatch, err := hex.DecodeString(encodedBatch)
-	if err != nil {
-		return err
-	}
-
-	signature, err := keypairs.Sign(string(hexBatch), wallet.PrivateKey)
+	signature, err := keypairs.Sign(message, wallet.PrivateKey)
 	if err != nil {
 		return err
 	}
@@ -140,7 +133,38 @@ func SignMultiBatch(wallet Wallet, tx *transaction.FlatTransaction, opts *SignMu
 	return nil
 }
 
-func batchSignerMode(d types.BatchSignerData) (multisigned bool, err error) {
+func encodeBatchSigningMessage(base *wallettypes.BatchSignable, batchAccount, signerAccount string) (string, error) {
+	payload := *base
+	payload.BatchAccount = batchAccount
+	payload.SignerAccount = signerAccount
+
+	encodedBatch, err := binarycodec.EncodeForSigningBatch(payload.Flatten())
+	if err != nil {
+		return "", err
+	}
+	hexBatch, err := hex.DecodeString(encodedBatch)
+	if err != nil {
+		return "", err
+	}
+	return string(hexBatch), nil
+}
+
+func verifyBatchSignature(base *wallettypes.BatchSignable, batchAccount, signerAccount, publicKey, signature string) error {
+	message, err := encodeBatchSigningMessage(base, batchAccount, signerAccount)
+	if err != nil {
+		return err
+	}
+	valid, err := keypairs.Validate(message, publicKey, signature)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidBatchSignature, err)
+	}
+	if !valid {
+		return ErrInvalidBatchSignature
+	}
+	return nil
+}
+
+func batchSignerMode(d *types.BatchSignerData) (multisigned bool, err error) {
 	hasSingle := d.SigningPubKey != "" || d.TxnSignature != ""
 	switch {
 	case len(d.Signers) > 0 && hasSingle:
@@ -190,7 +214,12 @@ func validateBatchFragment(tx *transaction.Batch) (*wallettypes.BatchSignable, e
 	return wallettypes.FromBatchTransaction(tx)
 }
 
-func mergeBatchSigner(grouped map[accountID]*batchSignerGroup, signer types.BatchSigner, outerAccountID accountID) error {
+func mergeBatchSigner(
+	grouped map[accountID]*batchSignerGroup,
+	batchSignable *wallettypes.BatchSignable,
+	signer *types.BatchSigner,
+	outerAccountID accountID,
+) error {
 	decodedSigner, err := decodeSignerAddress(signer.BatchSigner.Account.String())
 	if err != nil {
 		return fmt.Errorf("batch signer account: %w", err)
@@ -199,42 +228,76 @@ func mergeBatchSigner(grouped map[accountID]*batchSignerGroup, signer types.Batc
 		return nil
 	}
 
-	multisigned, err := batchSignerMode(signer.BatchSigner)
+	multisigned, err := batchSignerMode(&signer.BatchSigner)
 	if err != nil {
 		return fmt.Errorf("batch signer %s: %w", decodedSigner.Classic, err)
 	}
 
 	group, exists := grouped[decodedSigner.AccountID]
-	if !exists {
-		group = &batchSignerGroup{
-			account:       types.Address(decodedSigner.Classic),
-			multisigned:   multisigned,
-			signingPubKey: signer.BatchSigner.SigningPubKey,
-			txnSignature:  signer.BatchSigner.TxnSignature,
-		}
-		grouped[decodedSigner.AccountID] = group
-	} else if group.multisigned != multisigned {
+	if exists && group.multisigned != multisigned {
 		return fmt.Errorf("batch signer %s: %w", decodedSigner.Classic, ErrIncompatibleBatchSigners)
 	}
 
 	if !multisigned {
+		if err := verifyBatchSignature(
+			batchSignable,
+			decodedSigner.Classic,
+			"",
+			signer.BatchSigner.SigningPubKey,
+			signer.BatchSigner.TxnSignature,
+		); err != nil {
+			return fmt.Errorf("batch signer %s: %w", decodedSigner.Classic, err)
+		}
+		if !exists {
+			grouped[decodedSigner.AccountID] = &batchSignerGroup{
+				account:       types.Address(decodedSigner.Classic),
+				signingPubKey: signer.BatchSigner.SigningPubKey,
+				txnSignature:  signer.BatchSigner.TxnSignature,
+			}
+		}
 		return nil
 	}
 
-	for _, inner := range signer.BatchSigner.Signers {
-		if err := group.nested.add(inner); err != nil {
-			return fmt.Errorf("batch signer nested signer: %w", err)
+	if !exists {
+		group = &batchSignerGroup{
+			account:     types.Address(decodedSigner.Classic),
+			multisigned: true,
 		}
+		grouped[decodedSigner.AccountID] = group
+	}
+
+	for j := range signer.BatchSigner.Signers {
+		inner := &signer.BatchSigner.Signers[j]
+		decodedInner, err := decodeValidSigner(inner)
+		if err != nil {
+			return fmt.Errorf("batch signer %s nested signer: %w", decodedSigner.Classic, err)
+		}
+		if decodedInner.AccountID == decodedSigner.AccountID {
+			return fmt.Errorf("batch signer %s nested signer %s: %w", decodedSigner.Classic, decodedInner.Classic, ErrBatchMultisignSelf)
+		}
+		if err := verifyBatchSignature(
+			batchSignable,
+			decodedSigner.Classic,
+			decodedInner.Classic,
+			inner.SignerData.SigningPubKey,
+			inner.SignerData.TxnSignature,
+		); err != nil {
+			return fmt.Errorf("batch signer %s nested signer %s: %w", decodedSigner.Classic, decodedInner.Classic, err)
+		}
+		group.nested.insert(decodedInner, inner)
 	}
 	return nil
 }
 
 // CombineBatchSigners combines BatchSigners across unsigned Batch fragments into a single encoded
 // transaction blob. It excludes the outer submitter, normalizes batch and nested signer accounts to
-// canonical classic addresses, merges distinct nested Signers for multisigned fragments of the same
+// canonical classic addresses, verifies every non-submitter signature against the Batch signing
+// payload (returning ErrInvalidBatchSignature on mismatch), rejects self-multisigned nested Signers
+// with ErrBatchMultisignSelf, merges distinct nested Signers for multisigned fragments of the same
 // account (first-input-wins on duplicates), orders outer and nested signers by AccountID bytes, and
 // returns ErrIncompatibleBatchSigners if single-signed and multisigned entries are combined for the
-// same account.
+// same account. It verifies supplied public keys against the signing payload; it does not verify
+// ledger authorization or signer quorum.
 func CombineBatchSigners(transactions []transaction.Batch) (string, error) {
 	if len(transactions) == 0 {
 		return "", ErrNoTransactionsProvided
@@ -244,16 +307,17 @@ func CombineBatchSigners(transactions []transaction.Batch) (string, error) {
 	var outerAccountID accountID
 	var outerClassic string
 
-	grouped := make(map[accountID]*batchSignerGroup)
+	grouped := make(map[accountID]*batchSignerGroup, len(transactions))
 	for i := range transactions {
-		batchSignable, err := validateBatchFragment(&transactions[i])
+		fragment := &transactions[i]
+		batchSignable, err := validateBatchFragment(fragment)
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("batch fragment %d: %w", i, err)
 		}
 
-		decodedOuter, err := batchOuterAccount(transactions[i].Account.String())
+		decodedOuter, err := batchOuterAccount(fragment.Account.String())
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("batch fragment %d: %w", i, err)
 		}
 		batchSignable.Account = decodedOuter.Classic
 
@@ -262,20 +326,23 @@ func CombineBatchSigners(transactions []transaction.Batch) (string, error) {
 			outerClassic = decodedOuter.Classic
 			prevBatchSignable = batchSignable
 		} else if !prevBatchSignable.Equals(batchSignable) {
-			return "", ErrBatchSignableNotEqual
+			return "", fmt.Errorf("batch fragment %d: %w", i, ErrBatchSignableNotEqual)
 		}
 
-		for _, signer := range transactions[i].BatchSigners {
-			if err := mergeBatchSigner(grouped, signer, outerAccountID); err != nil {
-				return "", err
+		for j := range fragment.BatchSigners {
+			if err := mergeBatchSigner(grouped, batchSignable, &fragment.BatchSigners[j], outerAccountID); err != nil {
+				return "", fmt.Errorf("batch fragment %d: %w", i, err)
 			}
 		}
 	}
 
 	ids := sortedAccountIDs(grouped)
-	uniqueSigners := make([]types.BatchSigner, len(ids))
-	for i, id := range ids {
-		uniqueSigners[i] = grouped[id].toBatchSigner()
+	var uniqueSigners []types.BatchSigner
+	if len(ids) > 0 {
+		uniqueSigners = make([]types.BatchSigner, len(ids))
+		for i, id := range ids {
+			uniqueSigners[i] = grouped[id].toBatchSigner()
+		}
 	}
 
 	tx := transactions[0]

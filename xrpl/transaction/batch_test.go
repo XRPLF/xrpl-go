@@ -18,8 +18,8 @@ const (
 )
 
 // Test transaction fixtures.
-var (
-	paymentTx = Payment{
+func newTestInnerPayment() *Payment {
+	return &Payment{
 		BaseTx: BaseTx{
 			Account:         batchTestAccount1,
 			TransactionType: PaymentTx,
@@ -31,8 +31,10 @@ var (
 		Amount:      types.XRPCurrencyAmount(6000000),
 		Destination: batchTestAccount2,
 	}
+}
 
-	offerCreateTx = OfferCreate{
+func newTestInnerOfferCreate() *OfferCreate {
+	return &OfferCreate{
 		BaseTx: BaseTx{
 			Account:         batchTestAccount3,
 			TransactionType: OfferCreateTx,
@@ -48,14 +50,16 @@ var (
 			Value:    "100",
 		},
 	}
-)
+}
 
 func TestBatch_TxType(t *testing.T) {
+	t.Parallel()
 	tx := &Batch{}
 	assert.Equal(t, BatchTx, tx.TxType())
 }
 
 func TestBatchFlatten(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		input    Batch
@@ -71,7 +75,7 @@ func TestBatchFlatten(t *testing.T) {
 					Flags:           TfAllOrNothing,
 				},
 				RawTransactions: []RawTransaction{
-					{RawTransaction: &paymentTx},
+					{RawTransaction: newTestInnerPayment()},
 				},
 			},
 			expected: `{
@@ -108,8 +112,8 @@ func TestBatchFlatten(t *testing.T) {
 					TxnSignature:    "3045022100EC5D367FAE2B461679AD446FBBE7BA260506579AF4ED5EFC3EC25F4DD1885B38022018C2327DB281743B12553C7A6DC0E45B07D3FC6983F261D7BCB474D89A0EC5B8",
 				},
 				RawTransactions: []RawTransaction{
-					{RawTransaction: &offerCreateTx},
-					{RawTransaction: paymentTx.Flatten()},
+					{RawTransaction: newTestInnerOfferCreate()},
+					{RawTransaction: newTestInnerPayment().Flatten()},
 				},
 			},
 			expected: `{
@@ -162,7 +166,7 @@ func TestBatchFlatten(t *testing.T) {
 					Flags:           TfAllOrNothing,
 				},
 				RawTransactions: []RawTransaction{
-					{RawTransaction: &paymentTx},
+					{RawTransaction: newTestInnerPayment()},
 				},
 				BatchSigners: []types.BatchSigner{
 					{
@@ -208,6 +212,7 @@ func TestBatchFlatten(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			result := tt.input.Flatten()
 			err := testutil.CompareFlattenAndExpected(result, []byte(tt.expected))
 			if err != nil {
@@ -227,13 +232,14 @@ func TestBatchFlatten(t *testing.T) {
 }
 
 func TestBatch_Validate(t *testing.T) {
+	t.Parallel()
 	derivePayment := func(mutate func(*Payment)) *Payment {
-		cp := paymentTx
-		mutate(&cp)
-		return &cp
+		cp := newTestInnerPayment()
+		mutate(cp)
+		return cp
 	}
 
-	invalidOfferCreate := offerCreateTx
+	invalidOfferCreate := newTestInnerOfferCreate()
 	invalidOfferCreate.TakerGets = nil
 
 	loanCounterparty := types.Address(batchTestAccount2)
@@ -281,8 +287,8 @@ func TestBatch_Validate(t *testing.T) {
 			input: Batch{
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
-					{RawTransaction: &paymentTx},
-					{RawTransaction: &offerCreateTx},
+					{RawTransaction: newTestInnerPayment()},
+					{RawTransaction: newTestInnerOfferCreate()},
 				},
 			},
 			expected: true,
@@ -311,8 +317,8 @@ func TestBatch_Validate(t *testing.T) {
 			input: Batch{
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
-					{RawTransaction: paymentTx.Flatten()},
-					{RawTransaction: offerCreateTx.Flatten()},
+					{RawTransaction: newTestInnerPayment().Flatten()},
+					{RawTransaction: newTestInnerOfferCreate().Flatten()},
 				},
 			},
 			expected: true,
@@ -324,12 +330,12 @@ func TestBatch_Validate(t *testing.T) {
 				RawTransactions: []RawTransaction{
 					{
 						RawTransaction: func() FlatTransaction {
-							inner := paymentTx.Flatten()
+							inner := newTestInnerPayment().Flatten()
 							inner["LastLedgerSequence"] = uint32(1000)
 							return inner
 						}(),
 					},
-					{RawTransaction: offerCreateTx.Flatten()},
+					{RawTransaction: newTestInnerOfferCreate().Flatten()},
 				},
 			},
 			expected: true,
@@ -349,7 +355,7 @@ func TestBatch_Validate(t *testing.T) {
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
 					{RawTransaction: derivePayment(func(p *Payment) { p.Flags = 0 })},
-					{RawTransaction: &paymentTx},
+					{RawTransaction: newTestInnerPayment()},
 				},
 			},
 			expected:       false,
@@ -362,7 +368,7 @@ func TestBatch_Validate(t *testing.T) {
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
 					{RawTransaction: &Batch{BaseTx: BaseTx{Account: batchTestAccount1, TransactionType: BatchTx, Flags: types.TfInnerBatchTxn}}},
-					{RawTransaction: &paymentTx},
+					{RawTransaction: newTestInnerPayment()},
 				},
 			},
 			expected:       false,
@@ -375,7 +381,7 @@ func TestBatch_Validate(t *testing.T) {
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
 					{RawTransaction: derivePayment(func(p *Payment) { p.Fee = types.XRPCurrencyAmount(12) })},
-					{RawTransaction: &paymentTx},
+					{RawTransaction: newTestInnerPayment()},
 				},
 			},
 			expected:       false,
@@ -390,7 +396,7 @@ func TestBatch_Validate(t *testing.T) {
 					{RawTransaction: derivePayment(func(p *Payment) {
 						p.SigningPubKey = "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A"
 					})},
-					{RawTransaction: &paymentTx},
+					{RawTransaction: newTestInnerPayment()},
 				},
 			},
 			expected:       false,
@@ -403,7 +409,7 @@ func TestBatch_Validate(t *testing.T) {
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
 					{RawTransaction: derivePayment(func(p *Payment) { p.LastLedgerSequence = 100 })},
-					{RawTransaction: &offerCreateTx},
+					{RawTransaction: newTestInnerOfferCreate()},
 				},
 			},
 			expected: true,
@@ -414,7 +420,7 @@ func TestBatch_Validate(t *testing.T) {
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
 					{RawTransaction: derivePayment(func(p *Payment) { p.TxnSignature = "DEADBEEF" })},
-					{RawTransaction: &offerCreateTx},
+					{RawTransaction: newTestInnerOfferCreate()},
 				},
 			},
 			expected:       false,
@@ -433,7 +439,7 @@ func TestBatch_Validate(t *testing.T) {
 							TxnSignature:  "DEADBEEF",
 						}}}
 					})},
-					{RawTransaction: &offerCreateTx},
+					{RawTransaction: newTestInnerOfferCreate()},
 				},
 			},
 			expected:       false,
@@ -446,7 +452,7 @@ func TestBatch_Validate(t *testing.T) {
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
 					{RawTransaction: derivePayment(func(p *Payment) { p.TransactionType = "" })},
-					{RawTransaction: &offerCreateTx},
+					{RawTransaction: newTestInnerOfferCreate()},
 				},
 			},
 			expected:       false,
@@ -458,7 +464,7 @@ func TestBatch_Validate(t *testing.T) {
 			input: Batch{
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
-					{RawTransaction: &offerCreateTx},
+					{RawTransaction: newTestInnerOfferCreate()},
 					{RawTransaction: derivePayment(func(p *Payment) { p.Destination = "not-an-address" })},
 				},
 			},
@@ -472,7 +478,7 @@ func TestBatch_Validate(t *testing.T) {
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
 					{RawTransaction: derivePayment(func(p *Payment) { p.Amount = nil })},
-					{RawTransaction: &offerCreateTx},
+					{RawTransaction: newTestInnerOfferCreate()},
 				},
 			},
 			expected:       false,
@@ -484,8 +490,8 @@ func TestBatch_Validate(t *testing.T) {
 			input: Batch{
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
-					{RawTransaction: &paymentTx},
-					{RawTransaction: &invalidOfferCreate},
+					{RawTransaction: newTestInnerPayment()},
+					{RawTransaction: invalidOfferCreate},
 				},
 			},
 			expected:       false,
@@ -497,7 +503,7 @@ func TestBatch_Validate(t *testing.T) {
 			input: Batch{
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
-					{RawTransaction: &paymentTx},
+					{RawTransaction: newTestInnerPayment()},
 					{RawTransaction: &invalidLoanSet},
 				},
 			},
@@ -514,7 +520,7 @@ func TestBatch_Validate(t *testing.T) {
 						p.Sponsor = batchTestAccount3
 						p.SponsorFlags = types.SpfSponsorFee
 					})},
-					{RawTransaction: &offerCreateTx},
+					{RawTransaction: newTestInnerOfferCreate()},
 				},
 			},
 			expected:       false,
@@ -531,7 +537,7 @@ func TestBatch_Validate(t *testing.T) {
 						p.SponsorFlags = types.SpfSponsorReserve
 						p.SponsorSignature = &types.SponsorSignature{TxnSignature: &nonEmptySig}
 					})},
-					{RawTransaction: &offerCreateTx},
+					{RawTransaction: newTestInnerOfferCreate()},
 				},
 			},
 			expected:       false,
@@ -544,7 +550,7 @@ func TestBatch_Validate(t *testing.T) {
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
 					{RawTransaction: (*Payment)(nil)},
-					{RawTransaction: &offerCreateTx},
+					{RawTransaction: newTestInnerOfferCreate()},
 				},
 			},
 			expected:       false,
@@ -556,8 +562,8 @@ func TestBatch_Validate(t *testing.T) {
 			input: Batch{
 				BaseTx: validBatchBase,
 				RawTransactions: []RawTransaction{
-					{RawTransaction: &paymentTx},
-					{RawTransaction: &offerCreateTx},
+					{RawTransaction: newTestInnerPayment()},
+					{RawTransaction: newTestInnerOfferCreate()},
 				},
 				BatchSigners: []types.BatchSigner{
 					{
@@ -574,6 +580,7 @@ func TestBatch_Validate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			valid, err := tt.input.Validate()
 			assert.Equal(t, tt.expected, valid)
 			if len(tt.expectedErrs) == 0 {
@@ -591,6 +598,7 @@ func TestBatch_Validate(t *testing.T) {
 }
 
 func TestBatch_SelfReferentialNestedBatchDoesNotRecurse(t *testing.T) {
+	t.Parallel()
 	batch := &Batch{
 		BaseTx: BaseTx{
 			Account:         batchTestAccount1,
@@ -600,7 +608,7 @@ func TestBatch_SelfReferentialNestedBatchDoesNotRecurse(t *testing.T) {
 	}
 	batch.RawTransactions = []RawTransaction{
 		{RawTransaction: batch},
-		{RawTransaction: &paymentTx},
+		{RawTransaction: newTestInnerPayment()},
 	}
 
 	valid, err := batch.Validate()
@@ -617,11 +625,13 @@ func TestBatch_SelfReferentialNestedBatchDoesNotRecurse(t *testing.T) {
 }
 
 func TestBatchValidateRawTransactionCount(t *testing.T) {
+	t.Parallel()
 	for _, count := range []int{0, 1, 2, 8, 9} {
 		t.Run(fmt.Sprintf("count %d", count), func(t *testing.T) {
+			t.Parallel()
 			rawTransactions := make([]RawTransaction, count)
 			for i := range rawTransactions {
-				rawTransactions[i] = RawTransaction{RawTransaction: &paymentTx}
+				rawTransactions[i] = RawTransaction{RawTransaction: newTestInnerPayment()}
 			}
 			batch := Batch{
 				BaseTx: BaseTx{
@@ -649,6 +659,7 @@ func TestBatchValidateRawTransactionCount(t *testing.T) {
 }
 
 func TestBatch_Flags(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		setter   func(*Batch)
@@ -696,6 +707,7 @@ func TestBatch_Flags(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			b := &Batch{}
 			tt.setter(b)
 			if b.Flags != tt.expected {

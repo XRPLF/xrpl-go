@@ -172,8 +172,8 @@ func CombineSponsorSigners(transactions []transaction.FlatTransaction) (transact
 			return nil, "", ErrSponsorTxNotEqual
 		}
 
-		for _, signer := range signers {
-			if err := collected.add(signer); err != nil {
+		for j := range signers {
+			if err := collected.add(&signers[j]); err != nil {
 				return nil, "", err
 			}
 		}

@@ -98,22 +98,26 @@ func (b *Batch) SetIndependentFlag() {
 }
 
 // Flatten returns the flattened map of the Batch transaction.
-// Autofill mutates the returned map and does not update concrete inner structs.
+// Autofill mutates the returned map and replaces RawTransactions with deep copies,
+// so neither concrete inner structs nor caller-held FlatTransaction maps are mutated
+// by Autofill. Direct mutations to inner maps on the returned FlatTransaction do
+// mutate FlatTransaction inners in place because FlatTransaction.Flatten aliases
+// the caller's map.
 func (b *Batch) Flatten() FlatTransaction {
 	flattenedTx := b.BaseTx.Flatten()
 
 	flattenedTx["TransactionType"] = b.TxType().String()
 
 	rawTxs := make([]map[string]any, len(b.RawTransactions))
-	for i, rtw := range b.RawTransactions {
-		rawTxs[i] = rtw.Flatten()
+	for i := range b.RawTransactions {
+		rawTxs[i] = b.RawTransactions[i].Flatten()
 	}
 	flattenedTx["RawTransactions"] = rawTxs
 
 	if len(b.BatchSigners) > 0 {
 		signers := make([]map[string]any, len(b.BatchSigners))
-		for i, bs := range b.BatchSigners {
-			signers[i] = bs.Flatten()
+		for i := range b.BatchSigners {
+			signers[i] = b.BatchSigners[i].Flatten()
 		}
 		flattenedTx["BatchSigners"] = signers
 	}
@@ -131,14 +135,18 @@ func (b *Batch) Validate() (bool, error) {
 		return false, fmt.Errorf("%w: got %d", ErrBatchRawTransactionsCount, count)
 	}
 
-	for i, rawTx := range b.RawTransactions {
-		if _, err := rawTx.Validate(); err != nil {
+	for i := range b.RawTransactions {
+		valid, err := b.RawTransactions[i].Validate()
+		if err != nil {
 			return false, fmt.Errorf("RawTransactions[%d]: %w", i, err)
+		}
+		if !valid {
+			return false, fmt.Errorf("RawTransactions[%d]: %w", i, types.ErrBatchInnerTransactionInvalid)
 		}
 	}
 
-	for _, batchSigner := range b.BatchSigners {
-		if err := batchSigner.Validate(); err != nil {
+	for i := range b.BatchSigners {
+		if err := b.BatchSigners[i].Validate(); err != nil {
 			return false, err
 		}
 	}
