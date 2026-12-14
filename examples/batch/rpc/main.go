@@ -94,12 +94,16 @@ func main() {
 			Account:         txnTypes.Address(userWallet.ClassicAddress),
 			TransactionType: transaction.BatchTx,
 		},
-		RawTransactions: []txnTypes.RawTransaction{
-			{RawTransaction: createPaymentTx(&userWallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5000000)).Flatten()},
-			{RawTransaction: createPaymentTx(&userWallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5000000)).Flatten()},
+		RawTransactions: []transaction.RawTransaction{
+			{RawTransaction: createPaymentTx(&userWallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5000000))},
+			{RawTransaction: createPaymentTx(&userWallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5000000))},
 		},
 	}
 	batchTx.SetAllOrNothingFlag()
+	if valid, err := batchTx.Validate(); err != nil || !valid {
+		fmt.Println("Batch validation error:", err)
+		return
+	}
 
 	flattenedBatchTx := batchTx.Flatten()
 	fmt.Println("⏳ Autofilling flattened batch transaction...")
@@ -151,9 +155,9 @@ func main() {
 			Account:         txnTypes.Address(userWallet.ClassicAddress),
 			TransactionType: transaction.BatchTx,
 		},
-		RawTransactions: []txnTypes.RawTransaction{
-			{RawTransaction: createPaymentTx(&userWallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5000000)).Flatten()},
-			{RawTransaction: createPaymentTx(&user2Wallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5000000)).Flatten()},
+		RawTransactions: []transaction.RawTransaction{
+			{RawTransaction: createPaymentTx(&userWallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5000000))},
+			{RawTransaction: createPaymentTx(&user2Wallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5000000))},
 		},
 		BatchSigners: []txnTypes.BatchSigner{
 			{
@@ -165,6 +169,10 @@ func main() {
 		},
 	}
 	multiBatchTx.SetAllOrNothingFlag()
+	if valid, err := multiBatchTx.Validate(); err != nil || !valid {
+		fmt.Println("Multi-batch validation error:", err)
+		return
+	}
 
 	flattenedMultiBatchTx := multiBatchTx.Flatten()
 	fmt.Println("⏳ Autofilling flattened multi batch transaction...")

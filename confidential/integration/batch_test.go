@@ -182,7 +182,7 @@ func testIntegrationConfidentialMPTResetBalanceBatch(t *testing.T, client confid
 		},
 	})
 	require.NoError(t, err)
-	require.Equal(t, types.MPTPlainAmount(holderSpending).String(), second.RawTransactions[0].RawTransaction["MPTAmount"])
+	require.Equal(t, types.MPTPlainAmount(holderSpending).String(), second.RawTransactions[0].RawTransaction.Flatten()["MPTAmount"])
 
 	response = submitBatch(t, runner, client, second, issuer, holder)
 	t.Logf("validated Batch %s in ledger %d with %s", response.Hash, response.LedgerIndex, response.Meta.TransactionResult)
@@ -298,7 +298,7 @@ func innerSequence(t *testing.T, batch *transaction.Batch, index int) uint32 {
 	t.Helper()
 
 	require.Greater(t, len(batch.RawTransactions), index)
-	sequence, ok := batch.RawTransactions[index].RawTransaction["Sequence"].(uint32)
+	sequence, ok := batch.RawTransactions[index].RawTransaction.Flatten()["Sequence"].(uint32)
 	require.True(t, ok, "inner %d must carry a Sequence", index)
 	return sequence
 }
