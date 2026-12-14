@@ -287,6 +287,11 @@ func TestVerifyMPTValue(t *testing.T) {
 			expErr: nil,
 		},
 		{
+			name:   "pass - valid mpt value - max int64 (2^63 - 1)",
+			input:  "9223372036854775807",
+			expErr: nil,
+		},
+		{
 			name:   "fail - invalid mpt value - decimal point",
 			input:  "100.50",
 			expErr: &InvalidAmountError{Amount: "100.50"},
@@ -297,14 +302,49 @@ func TestVerifyMPTValue(t *testing.T) {
 			expErr: &InvalidAmountError{Amount: "-500"},
 		},
 		{
+			name:   "fail - invalid mpt value - negative one",
+			input:  "-1",
+			expErr: &InvalidAmountError{Amount: "-1"},
+		},
+		{
+			name:   "fail - invalid mpt value - negative 2^63",
+			input:  "-9223372036854775808",
+			expErr: &InvalidAmountError{Amount: "-9223372036854775808"},
+		},
+		{
 			name:   "fail - invalid mpt value - non-numeric characters",
 			input:  "100abc",
 			expErr: &InvalidAmountError{Amount: "100abc"},
 		},
 		{
-			name:   "fail - invalid mpt value - high bit set",
+			name:   "fail - invalid mpt value - hex string",
+			input:  "0x10000000000000005",
+			expErr: &InvalidAmountError{Amount: "0x10000000000000005"},
+		},
+		{
+			name:   "fail - invalid mpt value - high bit set (2^63)",
 			input:  "9223372036854775808", // 2^63 (high bit set)
 			expErr: &InvalidAmountError{Amount: "9223372036854775808"},
+		},
+		{
+			name:   "fail - invalid mpt value - max uint64 (2^64 - 1)",
+			input:  "18446744073709551615",
+			expErr: &InvalidAmountError{Amount: "18446744073709551615"},
+		},
+		{
+			name:   "fail - invalid mpt value - 2^64",
+			input:  "18446744073709551616",
+			expErr: &InvalidAmountError{Amount: "18446744073709551616"},
+		},
+		{
+			name:   "fail - invalid mpt value - 2^64 + 5",
+			input:  "18446744073709551621",
+			expErr: &InvalidAmountError{Amount: "18446744073709551621"},
+		},
+		{
+			name:   "fail - invalid mpt value - 2^128",
+			input:  "340282366920938463463374607431768211456",
+			expErr: &InvalidAmountError{Amount: "340282366920938463463374607431768211456"},
 		},
 	}
 
