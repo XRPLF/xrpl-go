@@ -39,7 +39,11 @@ type DepositPreauthObj struct {
 	// The account that granted the preauthorization. (The destination of the preauthorized payments.)
 	Account types.Address
 	// The account that received the preauthorization. (The sender of the preauthorized payments.)
-	Authorize types.Address
+	// Mutually exclusive with AuthorizeCredentials.
+	Authorize types.Address `json:",omitempty"`
+	// The credential(s) that received the preauthorization. (Requires the Credentials amendment.)
+	// Mutually exclusive with Authorize.
+	AuthorizeCredentials types.AuthorizeCredentialList `json:",omitempty"`
 	// A hint indicating which page of the sender's owner directory links to this object, in case the directory
 	// consists of multiple pages. Note: The object does not contain a direct link to the owner directory
 	// containing it, since that value can be derived from the Account.
