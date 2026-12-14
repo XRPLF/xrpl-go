@@ -103,6 +103,38 @@ After:
 - **`Wallet.Sign` and `Wallet.Multisign` parameter type**: both methods now take `transaction.FlatTransaction` (matching `Wallet.MultisignAs` and `SignAsSponsor`). Callers passing a `map[string]any` or `transaction.FlatTransaction` directly do not need changes; update any custom interface or function type that explicitly referenced `func(map[string]any) (string, string, error)`.
 - **Strict `MasterAddress` validation**: `FromSeed`, `FromEntropy`, `FromMnemonic`, `FromSecretNumbers`, and `FromSecretNumberBlocks` now validate `MasterAddress` with `addresscodec.DecodeAddress`. Invalid addresses return `wallet.ErrInvalidMasterAddress` (wrapping `addresscodec.ErrInvalidAddressFormat`), tagged X-addresses return `wallet.ErrInvalidMasterAddress` wrapping `wallet.ErrAddressHasTag`, and `ACCOUNT_ZERO` returns `wallet.ErrMasterAddressZero` (wrapping `wallet.ErrInvalidMasterAddress` and `transaction.ErrZeroAccountID`).
 
+### Batch RawTransactions
+
+`RawTransaction` moved from `xrpl/transaction/types` to `xrpl/transaction`, and `Batch.RawTransactions` changed from `[]types.RawTransaction` to `[]transaction.RawTransaction`. Its `RawTransaction` field now holds a `transaction.FlattenableTx` instead of `map[string]any`.
+
+Replace `types.RawTransaction` with `transaction.RawTransaction` and pass concrete transaction pointers directly instead of calling `.Flatten()`. Concrete inner structs must set `BaseTx.TransactionType` to match their type (for example `transaction.PaymentTx`):
+
+```go
+payment1 := &transaction.Payment{
+	BaseTx: transaction.BaseTx{
+		Account:         sender,
+		TransactionType: transaction.PaymentTx,
+		Flags:           types.TfInnerBatchTxn,
+	},
+	Amount:      types.XRPCurrencyAmount(5000000),
+	Destination: receiver,
+}
+
+batchTx := &transaction.Batch{
+	BaseTx: transaction.BaseTx{
+		Account:         sender,
+		TransactionType: transaction.BatchTx,
+		Flags:           transaction.TfAllOrNothing,
+	},
+	RawTransactions: []transaction.RawTransaction{
+		{RawTransaction: payment1},
+		{RawTransaction: payment2},
+	},
+}
+```
+
+With concrete transaction pointers, `batchTx.Validate()` now runs both the inner Batch envelope and sponsorship rules and each inner transaction's own `Validate()` method, and rejects an omitted or mismatched `BaseTx.TransactionType` with `ErrInvalidTransactionType`. `transaction.FlatTransaction` also implements `FlattenableTx` as an escape hatch for pre-flattened or unmodeled transactions (or callers relying on `Flatten()` to supply `TransactionType`), where `Validate()` checks the inner Batch envelope, a valid non-zero `Account`, a non-empty `TransactionType`, and sponsorship rules only. `Batch.Flatten()` builds a new outer map for `Autofill` and submission; `Autofill` replaces `RawTransactions` with deep copies so neither concrete inner structs nor caller-held `FlatTransaction` maps are mutated by `Autofill` (though direct mutations to inner maps on the returned `FlatTransaction` alias caller-held `FlatTransaction` inners). When combining multi-account signatures with `wallet.CombineBatchSigners` after `Autofill` fills inner fields such as `Sequence`, build each `transaction.Batch` fragment from the exact autofilled inner `FlatTransaction` maps (or update the concrete inner structs with the same autofilled values) so the combined blob matches the signed inner payloads.
+
 ### Wallet mnemonics
 
 Two changes in `v0.4.0` can cause `wallet.FromMnemonic` to derive a different address than `v0.1.13` through `v0.3.1` without returning an error:

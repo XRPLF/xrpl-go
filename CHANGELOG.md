@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### xrpl/transaction
 
+- Added `DomainID` to `LoanBrokerSet`. Unkeyed positional `LoanBrokerSet{...}` struct literals must be updated to keyed literals or include the new ninth field.
 - Added `MPTIssuanceID` (`mpt_issuance_id`) to `PathStep`. Unkeyed positional `PathStep{...}` struct literals must be updated to keyed literals or include the new fourth field.
 - Changed `AMMClawback.Asset2` from `types.CurrencyAmount` to required `ledger.Asset` (always included in `Flatten()` and validated with `IsAsset` in `Validate()`) to match xrpld's required `Asset2` `Issue` field and the other `AMM*` transaction structs (`AMMClawback.Asset` remains `types.IssuedCurrency`).
 - Changed `TrustSet.QualityIn` and `TrustSet.QualityOut` from `uint32` to `*uint32` so callers can encode an explicit `0` to clear a quality on the ledger while `nil` omits the field. Update callers setting `QualityIn` or `QualityOut` to pass a `*uint32` pointer (for example, `new(uint32(100))`). If you migrate a `uint32` variable to a pointer, pass `nil` when the value is `0` and you want to leave the quality unchanged. A pointer to `0` clears it.
@@ -57,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `OracleSet.Validate()` now rejects a `LastUpdateTime` before the Ripple Epoch (`946684800` Unix seconds), including the zero value (`0`), with `ErrOracleLastUpdateTimeInvalid`. Callers and test fixtures that previously left `LastUpdateTime` unset must now set a Unix timestamp on or after `946684800`.
 - Validation of non-`Account` address fields no longer returns `ErrInvalidAccount`, which is now reserved for `BaseTx.Account`. Callers that match these cases with `errors.Is(err, ErrInvalidAccount)` must update to the field-specific error: `LoanSet.Counterparty` returns the new `ErrLoanSetCounterpartyInvalid`, `MPTokenAuthorize.Holder` and `MPTokenIssuanceSet.Holder` return `ErrInvalidHolder`, `AMMBid.AuthAccounts[].Account` returns the new `ErrAMMInvalidAuthAccount`, and `SignerListSet.SignerEntries[].Account` returns the new `ErrInvalidSignerAccount`.
 - Changed the JSON tag on `Balance.Value` from `json:"amount"` to `json:"value"`, matching xrpl.js `getBalanceChanges` output.
+- Moved `RawTransaction` from `xrpl/transaction/types` to `xrpl/transaction` and changed `Batch.RawTransactions` from `[]types.RawTransaction` to `[]transaction.RawTransaction`, wrapping `FlattenableTx` instead of `map[string]any`. Pass concrete transaction pointers (such as `*transaction.Payment`, `*transaction.OfferCreate`, or `*transaction.LoanSet`) so `Batch.Validate` runs inner Batch envelope, sponsorship, and concrete type-specific validation (wrapping typed inner errors with `types.ErrBatchInnerTransactionInvalid` and the `RawTransactions[i]` index). `FlatTransaction` remains accepted for pre-flattened or unmodeled transactions, where `RawTransaction.Validate` now requires a non-empty `TransactionType` and a valid non-zero `Account`, accepts integral numeric `Flags` (including JSON-decoded floats), and checks inner Batch envelope and sponsorship rules. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#batch-rawtransactions).
 
 #### xrpl/transaction, xrpl/transaction/types
 
@@ -141,8 +143,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/transaction
 
+- Added `DomainID`, `TfLoanBrokerPrivate`, and `SetLoanBrokerPrivateFlag()` to `LoanBrokerSet` for private loan brokers (`LendingProtocolV1_2`), along with preflight validation and `ErrLoanBrokerSetDomainIDInvalid` (wrapping `ErrInvalidDomainID`), `ErrLoanBrokerSetDomainIDRequiresPrivateFlag`, and `ErrLoanBrokerSetPrivateFlagImmutable` (wrapping `ErrInvalidFlags`).
 - Added `ErrAMMDuplicateAssets`, returned when `AMMBid`, `AMMVote`, `AMMDelete`, `AMMDeposit`, or `AMMWithdraw` specify two equivalent non-XRP assets.
 - Added `ErrDelegateSetInvalidPermissionValue`, returned by `DelegateSet.Validate` for an unrecognized or retired permission name.
+- Added the `FlattenableTx` interface (`Tx` plus `Flatten() FlatTransaction`), `FlatTransaction.Flatten()`, and `RawTransaction.Inner()`.
 - Added `ErrInvalidFee`, returned by `BaseTx.Validate()` when `Fee` exceeds `currency.MaxNativeDrops`.
 - Added `ErrPaymentChannelClaimConflictingFlags` (wrapping `ErrInvalidFlags`), `ErrPaymentChannelClaimInvalidBalance`, `ErrPaymentChannelClaimInvalidAmount`, `ErrPaymentChannelClaimBalanceExceedsAmount`, `ErrPaymentChannelClaimSignatureRequiresBalance`, `ErrPaymentChannelClaimSignatureRequiresPublicKey`, `ErrPaymentChannelCreateInvalidAmount`, and `ErrPaymentChannelFundInvalidAmount` for payment channel validation errors.
 - Added `PathStep.MPTIssuanceID` (`mpt_issuance_id`) and updated `PathStep.Flatten()` and `IsPath` to support MPT path hops.
@@ -153,7 +157,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/wallet
 
-- Added `ErrBatchOuterAccountSigner` (wrapping `ErrBatchAccountNotFound`) and `ErrBatchMultisignSelf` for `SignMultiBatch` validation.
+- Added `ErrIncompatibleBatchSigners` and `ErrInvalidBatchSignature`, returned by `CombineBatchSigners` when single-signed and multisigned `BatchSigner` entries are combined for the same `BatchSigner.Account` or when a non-submitter `BatchSigner` signature does not verify against the Batch signing payload.
+- Added `ErrBatchOuterAccountSigner` (wrapping `ErrBatchAccountNotFound`, for `SignMultiBatch`) and `ErrBatchMultisignSelf` (for `SignMultiBatch` and `CombineBatchSigners`).
 - Added `ErrInvalidSignedTransaction`, returned by `Wallet.Sign` and `Wallet.Multisign` before signing when a standalone inner Batch transaction carries `TfInnerBatchTxn`.
 - Added `VerifyPaymentChannelClaim` to verify payment channel claim signatures offline, along with `ErrInvalidPaymentChannelClaimAmount` and `ErrInvalidPaymentChannelClaimSignature`.
 - Added `ErrNonCanonicalMnemonic`, returned by `FromMnemonic` when the words are not separated by single ASCII spaces after NFKD normalization. It wraps `bip39.ErrInvalidMnemonic`.
@@ -288,7 +293,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/wallet
 
 - Fixed `SignMultiBatch` to accept the `Sponsor` of a co-signed inner transaction (carrying a `SponsorSignature` placeholder) as a batch signer, to compare batch signer accounts by decoded `AccountID` for classic and X-address equivalence (including canonical outer `Account` normalization), and to reject nil transactions, self-multisigned `BatchSigner` entries (`ErrBatchMultisignSelf`), missing or invalid outer `Account`, missing `TfInnerBatchTxn` flags, invalid inner sponsor fields, and tagged or zero-account `BatchAccount`/`MultisignAccount` values.
-- Fixed `CombineBatchSigners` to normalize `BatchSigner` accounts to canonical classic addresses and filter the outer submitter and duplicate signers by decoded `AccountID`.
+- Fixed `CombineBatchSigners` to normalize `BatchSigner` accounts to canonical classic addresses, filter the outer submitter and duplicate signers by decoded `AccountID`, merge nested `Signers` across multisigned fragments for the same `BatchSigner.Account`, verify every non-submitter signature against the Batch signing payload (`ErrInvalidBatchSignature`), reject self-multisigned nested `Signers` (`ErrBatchMultisignSelf`), and reject mixed single-signed and multisigned fragments for the same `BatchSigner.Account` with `ErrIncompatibleBatchSigners`.
 - Fixed `AuthorizeChannel` to sign payment channel claims in `[2^56, currency.MaxNativeDrops]` drops accurately (removing the prior `0x40` prefix-mask corruption) while enforcing the `[0, currency.MaxNativeDrops]` (`0` to `100000000000000000` drops) cap with `ErrInvalidPaymentChannelClaimAmount`.
 - Fixed `Wallet.Sign` and `Wallet.Multisign` so `Payment` transactions carrying `DeliverMax` normalize `DeliverMax` to `Amount` on the signing copy before encoding (including numeric `TransactionType` `0`, returning `ErrAmountAndDeliverMaxMustBeIdentical` when both differ), instead of signing a blob without an `Amount` field. Payment `DeliverMax` normalization is now shared across `Sign`, `Multisign`, `SignAsSponsor`, `xrpl/rpc`, and `xrpl/websocket`.
 

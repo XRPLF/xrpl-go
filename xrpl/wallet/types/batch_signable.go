@@ -4,6 +4,7 @@
 package types
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
@@ -23,36 +24,80 @@ type BatchSignable struct {
 
 // FromFlatBatchTransaction creates a BatchSignable from a Batch transaction.
 // It returns an error if the transaction is invalid.
-func FromFlatBatchTransaction(transaction *transaction.FlatTransaction) (*BatchSignable, error) {
-	account, ok := typecheck.ToString((*transaction)["Account"])
+func FromFlatBatchTransaction(tx *transaction.FlatTransaction) (*BatchSignable, error) {
+	account, ok := typecheck.ToString((*tx)["Account"])
 	if !ok || account == "" {
 		return nil, ErrAccountFieldIsNotAString
 	}
-	sequence, err := flatBatchSequenceValue(*transaction)
+	sequence, err := flatBatchSequenceValue(*tx)
 	if err != nil {
 		return nil, err
 	}
-	flags, ok := typecheck.ToUint32((*transaction)["Flags"])
+	flags, ok := typecheck.ToUint32((*tx)["Flags"])
 	if !ok {
 		return nil, ErrFlagsFieldIsNotAnUint32
 	}
 
-	rawTxs, ok := (*transaction)["RawTransactions"].([]map[string]any)
+	rawTxs, ok := (*tx)["RawTransactions"].([]map[string]any)
 	if !ok {
 		return nil, ErrRawTransactionsFieldIsNotAnArray
 	}
 
-	batchSignable := &BatchSignable{
+	txIDs, err := hashBatchTxIDs(len(rawTxs), func(i int) (map[string]any, error) {
+		innerRawTx, innerOK := rawTxs[i]["RawTransaction"].(map[string]any)
+		if !innerOK {
+			return nil, ErrRawTransactionFieldIsNotAnObject
+		}
+		return innerRawTx, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &BatchSignable{
 		Account:  account,
 		Sequence: sequence,
 		Flags:    flags,
-		TxIDs:    make([]string, len(rawTxs)),
+		TxIDs:    txIDs,
+	}, nil
+}
+
+// FromBatchTransaction creates a BatchSignable from a Batch transaction.
+// It returns an error if the transaction is invalid.
+func FromBatchTransaction(tx *transaction.Batch) (*BatchSignable, error) {
+	if tx.Account == "" {
+		return nil, ErrAccountFieldIsNotAString
+	}
+	sequence, err := batchSequenceValue(tx.Sequence, tx.TicketSequence)
+	if err != nil {
+		return nil, err
 	}
 
-	for i, rawTx := range rawTxs {
-		innerRawTx, ok := rawTx["RawTransaction"].(map[string]any)
-		if !ok {
-			return nil, ErrRawTransactionFieldIsNotAnObject
+	txIDs, err := hashBatchTxIDs(len(tx.RawTransactions), func(i int) (map[string]any, error) {
+		innerRawTx, innerErr := tx.RawTransactions[i].Inner()
+		if innerErr != nil {
+			return nil, fmt.Errorf("%w: %w", ErrRawTransactionFieldIsNotAnObject, innerErr)
+		}
+		return innerRawTx, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &BatchSignable{
+		Account:  tx.Account.String(),
+		Sequence: sequence,
+		Flags:    tx.Flags,
+		TxIDs:    txIDs,
+	}, nil
+}
+
+func hashBatchTxIDs(count int, innerAt func(int) (map[string]any, error)) ([]string, error) {
+	txIDs := make([]string, count)
+	for i := range count {
+		innerRawTx, err := innerAt(i)
+		if err != nil {
+			return nil, err
 		}
 		txID, err := hash.SignTx(innerRawTx)
 		if err != nil {
@@ -60,42 +105,9 @@ func FromFlatBatchTransaction(transaction *transaction.FlatTransaction) (*BatchS
 				Err: err,
 			}
 		}
-		batchSignable.TxIDs[i] = txID
+		txIDs[i] = txID
 	}
-
-	return batchSignable, nil
-}
-
-// FromBatchTransaction creates a BatchSignable from a Batch transaction.
-// It returns an error if the transaction is invalid.
-func FromBatchTransaction(transaction *transaction.Batch) (*BatchSignable, error) {
-	if transaction.Account == "" {
-		return nil, ErrAccountFieldIsNotAString
-	}
-	sequence, err := batchSequenceValue(transaction.Sequence, transaction.TicketSequence)
-	if err != nil {
-		return nil, err
-	}
-	rawTxs := transaction.RawTransactions
-
-	batchSignable := &BatchSignable{
-		Account:  transaction.Account.String(),
-		Sequence: sequence,
-		Flags:    transaction.Flags,
-		TxIDs:    make([]string, len(rawTxs)),
-	}
-
-	for i, rawTx := range rawTxs {
-		txID, err := hash.SignTx(rawTx.RawTransaction)
-		if err != nil {
-			return nil, ErrFailedToGetTxIDFromRawTransaction{
-				Err: err,
-			}
-		}
-		batchSignable.TxIDs[i] = txID
-	}
-
-	return batchSignable, nil
+	return txIDs, nil
 }
 
 func flatBatchSequenceValue(tx transaction.FlatTransaction) (uint32, error) {

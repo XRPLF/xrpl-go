@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	// raw tx
+	// raw tx (shared with transaction.RawTransaction and client Batch validation)
 
 	// ErrBatchRawTransactionMissing is returned when the RawTransaction field is missing from an array element.
 	ErrBatchRawTransactionMissing = errors.New("batch RawTransaction field is missing")
