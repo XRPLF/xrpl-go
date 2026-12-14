@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### xrpl/ledger-entry-types
 
+- Added fields to `AMM`, `Delegate`, `DepositPreauthObj`, `DirectoryNode`, `Escrow`, `FeeSettings`, `MPTokenIssuance`, `Oracle`, `PayChannel`, and `SignerList`. Existing non-empty unkeyed struct literals for these types no longer compile. Use keyed literals instead.
 - Added `AuthorizeCredentials` (`types.AuthorizeCredentialList`, a slice) to `DepositPreauthObj` and marked `Authorize` with `omitempty`; the new slice field makes `DepositPreauthObj` non-comparable in Go (`a == b` no longer compiles and `any(a) == any(b)` panics at runtime). Use `reflect.DeepEqual` or field-by-field comparison instead.
 - Changed `FeeSettings.ReferenceFeeUnits`, `FeeSettings.ReserveBase`, and `FeeSettings.ReserveIncrement` from `uint32` to `*uint32` with `omitempty` so absent post-`XRPFees` fields remain distinct from explicit `0`.
 - Moved `NFToken` from `xrpl/transaction/types` to `xrpl/ledger-entry-types`, changed `NFTokenPage.NFTokens` from `[]types.NFToken` to `[]NFTokenWrapper` to match the xrpld wire format `[{"NFToken": {"NFTokenID": ..., "URI": ...}}]`, and marked `NFToken.NFTokenURI` with `omitempty`.
