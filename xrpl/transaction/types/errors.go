@@ -68,6 +68,8 @@ var (
 	ErrEmptyCredentials = errors.New("credentials list cannot be empty")
 	// ErrInvalidCredentialCount is returned when the credential list size is out of allowed range.
 	ErrInvalidCredentialCount = errors.New("invalid credential count")
+	// ErrNilCredentialExtractor is returned when ValidateCredentialList is called with a nil extractor callback.
+	ErrNilCredentialExtractor = errors.New("credential extractor cannot be nil")
 	// ErrDuplicateCredentials is returned when duplicate credentials are present in the list.
 	ErrDuplicateCredentials = errors.New("credentials list cannot contain duplicate elements")
 

@@ -7,9 +7,6 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
-// maxCredentialsArraySize is kMaxCredentialsArraySize in rippled Protocol.h.
-const maxCredentialsArraySize = 8
-
 // DepositPreauth gives pre-approval for another account to deliver payments to the sender. (Requires the DepositPreauth amendment)
 //
 // ```json
@@ -124,9 +121,8 @@ func (d *DepositPreauth) Validate() (bool, error) {
 }
 
 func validateDepositPreauthCredentials(creds []types.AuthorizeCredentialsWrapper, fieldErr error) error {
-	if err := types.ValidateCredentialList(len(creds), maxCredentialsArraySize, func(i int) (types.Address, types.CredentialType) {
-		c := creds[i].Credential
-		return c.Issuer, c.CredentialType
+	if err := types.ValidateCredentialList(creds, types.MaxCredentialsArraySize, func(w types.AuthorizeCredentialsWrapper) (types.Address, types.CredentialType) {
+		return w.Credential.Issuer, w.Credential.CredentialType
 	}); err != nil {
 		return fmt.Errorf("%w: %w", fieldErr, err)
 	}

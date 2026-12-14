@@ -218,6 +218,10 @@ func TestIsAmount(t *testing.T) {
 	}
 }
 
+type customCurrencyAmount struct {
+	types.IssuedCurrencyAmount
+}
+
 func TestIsIssuedCurrency(t *testing.T) {
 	// IsIssuedCurrency returns (true, nil) on success and (false, err) on every
 	// failure, so a non-nil expectedErr both selects the failure path and locks
@@ -244,6 +248,11 @@ func TestIsIssuedCurrency(t *testing.T) {
 			},
 		},
 		{
+			name:        "fail - untyped nil",
+			input:       nil,
+			expectedErr: ErrInvalidTokenFields,
+		},
+		{
 			name:        "fail - typed nil IssuedCurrency pointer",
 			input:       (*types.IssuedCurrencyAmount)(nil),
 			expectedErr: ErrInvalidTokenFields,
@@ -251,11 +260,16 @@ func TestIsIssuedCurrency(t *testing.T) {
 		{
 			name:        "fail - typed nil XRP pointer",
 			input:       (*types.XRPCurrencyAmount)(nil),
-			expectedErr: ErrInvalidTokenType,
+			expectedErr: ErrInvalidTokenFields,
 		},
 		{
 			name:        "fail - typed nil MPT pointer",
 			input:       (*types.MPTCurrencyAmount)(nil),
+			expectedErr: ErrInvalidTokenFields,
+		},
+		{
+			name:        "fail - typed nil custom CurrencyAmount pointer",
+			input:       (*customCurrencyAmount)(nil),
 			expectedErr: ErrInvalidTokenFields,
 		},
 		{

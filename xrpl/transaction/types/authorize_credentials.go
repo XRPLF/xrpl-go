@@ -16,6 +16,9 @@ type AuthorizeCredentials struct {
 
 // IsValid returns true if the authorize credentials are valid.
 func (a *AuthorizeCredentials) IsValid() bool {
+	if a == nil {
+		return false
+	}
 	_, err := validateCredential(a.Issuer, a.CredentialType)
 	return err == nil
 }

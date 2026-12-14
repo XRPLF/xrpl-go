@@ -61,7 +61,7 @@ func TestIssuedCurrencyAmount_IsEmpty(t *testing.T) {
 	}
 }
 
-func TestCurrencyAmount_IsZero(t *testing.T) {
+func TestCurrencyAmount_IsZeroAmount(t *testing.T) {
 	tests := []struct {
 		name   string
 		amount CurrencyAmount
@@ -83,7 +83,7 @@ func TestCurrencyAmount_IsZero(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			require.Equal(t, tt.want, tt.amount.IsZero())
+			require.Equal(t, tt.want, tt.amount.IsZeroAmount())
 		})
 	}
 }
@@ -328,7 +328,7 @@ func TestUnmarshalCurrencyAmount_EmptyNullAndWhitespace(t *testing.T) {
 	})
 }
 
-func TestMPTPlainAmount_IsZeroAndIsValid(t *testing.T) {
+func TestMPTPlainAmount_IsZeroAmountAndIsValid(t *testing.T) {
 	tests := []struct {
 		name    string
 		amount  MPTPlainAmount
@@ -344,7 +344,7 @@ func TestMPTPlainAmount_IsZeroAndIsValid(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			require.Equal(t, test.isZero, test.amount.IsZero())
+			require.Equal(t, test.isZero, test.amount.IsZeroAmount())
 			require.Equal(t, test.isValid, test.amount.IsValid())
 		})
 	}
@@ -366,6 +366,43 @@ func TestXRPCurrencyAmount_IsValid(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			require.Equal(t, test.isValid, test.amount.IsValid())
+		})
+	}
+}
+
+func TestIssuedCurrencyAmount_MarshalOmitZero(t *testing.T) {
+	type wrapper struct {
+		Amount IssuedCurrencyAmount `json:"amount,omitzero"`
+	}
+
+	tests := []struct {
+		name     string
+		input    wrapper
+		expected string
+	}{
+		{
+			name:     "empty struct is omitted",
+			input:    wrapper{},
+			expected: `{}`,
+		},
+		{
+			name: "explicit zero value is preserved",
+			input: wrapper{
+				Amount: IssuedCurrencyAmount{
+					Issuer:   "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd",
+					Currency: "USD",
+					Value:    "0",
+				},
+			},
+			expected: `{"amount":{"issuer":"rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd","currency":"USD","value":"0"}}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			raw, err := json.Marshal(tt.input)
+			require.NoError(t, err)
+			require.JSONEq(t, tt.expected, string(raw))
 		})
 	}
 }

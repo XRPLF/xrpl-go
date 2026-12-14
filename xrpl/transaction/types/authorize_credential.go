@@ -1,9 +1,6 @@
 //revive:disable:var-naming
 package types
 
-// MaxAcceptedCredentials is the maximum number of accepted credentials.
-const MaxAcceptedCredentials int = 10
-
 // AuthorizeCredential represents an accepted credential for PermissionedDomainSet transactions.
 type AuthorizeCredential struct {
 	Credential Credential

@@ -44,6 +44,11 @@ func TestAuthorizeCredentials_IsValid(t *testing.T) {
 			require.Equal(t, test.expected, result)
 		})
 	}
+
+	t.Run("fail - nil receiver", func(t *testing.T) {
+		var nilCred *AuthorizeCredentials
+		require.False(t, nilCred.IsValid())
+	})
 }
 
 func TestAuthorizeCredentials_Flatten(t *testing.T) {

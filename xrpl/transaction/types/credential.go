@@ -8,6 +8,15 @@ import (
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 )
 
+const (
+	// MaxCredentialsArraySize is the maximum number of credentials allowed in a DepositPreauth credential list
+	// (kMaxCredentialsArraySize in rippled Protocol.h).
+	MaxCredentialsArraySize int = 8
+	// MaxAcceptedCredentials is the maximum number of accepted credentials in a PermissionedDomainSet
+	// (maxPermissionedDomainCredentialsArraySize in rippled Protocol.h).
+	MaxAcceptedCredentials int = 10
+)
+
 // Credential represents an XRPL credential, including the issuer address and credential type.
 type Credential struct {
 	// The issuer of the credential.
@@ -32,7 +41,7 @@ type credentialKey struct {
 func validateCredential(issuer Address, credType CredentialType) (credentialKey, error) {
 	decoded, err := addresscodec.DecodeAddress(issuer.String())
 	if err != nil {
-		return credentialKey{}, ErrInvalidCredentialIssuer
+		return credentialKey{}, fmt.Errorf("%w: %w", ErrInvalidCredentialIssuer, err)
 	}
 	if addresscodec.IsZeroAccountID(decoded.AccountID[:]) {
 		return credentialKey{}, ErrZeroCredentialIssuer
@@ -53,25 +62,28 @@ func validateCredential(issuer Address, credType CredentialType) (credentialKey,
 // non-empty, at most maxCount entries, each entry having a valid non-zero
 // untagged issuer and valid hex CredentialType, and no canonical duplicates
 // (comparing decoded AccountID and case-insensitive hex CredentialType).
-func ValidateCredentialList(count, maxCount int, entry func(int) (Address, CredentialType)) error {
-	if count < 0 || maxCount <= 0 {
+func ValidateCredentialList[T any](items []T, maxCount int, extract func(T) (Address, CredentialType)) error {
+	if maxCount <= 0 {
 		return ErrInvalidCredentialCount
 	}
-	if count == 0 {
+	if extract == nil {
+		return ErrNilCredentialExtractor
+	}
+	if len(items) == 0 {
 		return ErrEmptyCredentials
 	}
-	if count > maxCount {
+	if len(items) > maxCount {
 		return fmt.Errorf("%w: at most %d credentials are allowed", ErrInvalidCredentialCount, maxCount)
 	}
-	seen := make(map[credentialKey]struct{}, count)
-	for i := range count {
-		issuer, credType := entry(i)
+	seen := make(map[credentialKey]struct{}, len(items))
+	for i, item := range items {
+		issuer, credType := extract(item)
 		key, err := validateCredential(issuer, credType)
 		if err != nil {
-			return err
+			return fmt.Errorf("credential %d: %w", i, err)
 		}
 		if _, exists := seen[key]; exists {
-			return ErrDuplicateCredentials
+			return fmt.Errorf("credential %d: %w", i, ErrDuplicateCredentials)
 		}
 		seen[key] = struct{}{}
 	}

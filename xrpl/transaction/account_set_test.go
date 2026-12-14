@@ -740,7 +740,7 @@ func TestAccountSet_Flatten(t *testing.T) {
 				"SigningPubKey":   "ghijk",
 				"TxnSignature":    "A1B2C3D4E5F6",
 				"Domain":          "",
-				"EmailHash":       zeroHash128,
+				"EmailHash":       "",
 				"TickSize":        uint8(0),
 				"TransferRate":    uint32(0),
 				"NFTokenMinter":   "",

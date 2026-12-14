@@ -266,7 +266,8 @@ func TestDIDSet_Validate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			valid, err := tc.tx.Validate()
 			if tc.expectedErr != nil {
-				require.Equal(t, tc.expectedErr, err)
+				require.False(t, valid)
+				require.ErrorIs(t, err, tc.expectedErr)
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, tc.expected, valid)

@@ -6,9 +6,11 @@ type AuthorizeCredentialList []AuthorizeCredential
 
 // Validate checks that the list is non-empty, within allowed size, has no canonical duplicates, and each credential is valid.
 func (ac *AuthorizeCredentialList) Validate() error {
-	return ValidateCredentialList(len(*ac), MaxAcceptedCredentials, func(i int) (Address, CredentialType) {
-		c := (*ac)[i].Credential
-		return c.Issuer, c.CredentialType
+	if ac == nil {
+		return ErrEmptyCredentials
+	}
+	return ValidateCredentialList(*ac, MaxAcceptedCredentials, func(c AuthorizeCredential) (Address, CredentialType) {
+		return c.Credential.Issuer, c.Credential.CredentialType
 	})
 }
 

@@ -154,6 +154,11 @@ func TestAuthorizeCredentialList_Validate(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("fail - nil receiver", func(t *testing.T) {
+		var nilList *AuthorizeCredentialList
+		require.ErrorIs(t, nilList.Validate(), ErrEmptyCredentials)
+	})
 }
 
 func TestAuthorizeCredentialList_Flatten(t *testing.T) {

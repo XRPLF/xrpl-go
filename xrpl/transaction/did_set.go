@@ -70,15 +70,15 @@ func (tx *DIDSet) Validate() (bool, error) {
 		return false, ErrDIDSetMustSetEitherDataOrDIDDocumentOrURI
 	}
 
-	if tx.Data != "" && !isHexBlobUpTo(tx.Data, DIDSetMaxDataBytes) {
+	if !isOptionalHexBlobUpTo(tx.Data, DIDSetMaxDataBytes) {
 		return false, ErrDIDSetInvalidData
 	}
 
-	if tx.DIDDocument != "" && !isHexBlobUpTo(tx.DIDDocument, DIDSetMaxDIDDocumentBytes) {
+	if !isOptionalHexBlobUpTo(tx.DIDDocument, DIDSetMaxDIDDocumentBytes) {
 		return false, ErrDIDSetInvalidDIDDocument
 	}
 
-	if tx.URI != "" && !isHexBlobUpTo(tx.URI, DIDSetMaxURIBytes) {
+	if !isOptionalHexBlobUpTo(tx.URI, DIDSetMaxURIBytes) {
 		return false, ErrDIDSetInvalidURI
 	}
 

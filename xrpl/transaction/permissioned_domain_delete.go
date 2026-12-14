@@ -34,7 +34,8 @@ func (p *PermissionedDomainDelete) Flatten() FlatTransaction {
 }
 
 // Validate validates the PermissionedDomainDelete transaction.
-// It ensures that the base transaction is valid and that the required DomainID field is present.
+// It ensures that the base transaction is valid and that the required DomainID
+// field is a valid non-zero 64-character hexadecimal string.
 func (p *PermissionedDomainDelete) Validate() (bool, error) {
 	// Validate common transaction fields.
 	if ok, err := p.BaseTx.Validate(); !ok {

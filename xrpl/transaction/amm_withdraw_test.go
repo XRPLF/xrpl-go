@@ -607,6 +607,45 @@ func TestAMMWithdraw_Validate(t *testing.T) {
 			expected:    false,
 			expectedErr: ErrInvalidTokenValue,
 		},
+		{
+			name: "fail - missing LPTokenIn with TfLPToken",
+			input: &AMMWithdraw{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: AMMWithdrawTx,
+					Flags:           TfLPToken,
+				},
+				Asset: ledger.Asset{
+					Currency: "TST",
+					Issuer:   "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd",
+				},
+				Asset2: ledger.Asset{
+					Currency: "XRP",
+				},
+			},
+			expected:    false,
+			expectedErr: ErrInvalidTokenFields,
+		},
+		{
+			name: "fail - missing LPTokenIn with TfOneAssetLPToken",
+			input: &AMMWithdraw{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: AMMWithdrawTx,
+					Flags:           TfOneAssetLPToken,
+				},
+				Asset: ledger.Asset{
+					Currency: "TST",
+					Issuer:   "rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd",
+				},
+				Asset2: ledger.Asset{
+					Currency: "XRP",
+				},
+				Amount: types.XRPCurrencyAmount(1),
+			},
+			expected:    false,
+			expectedErr: ErrInvalidTokenFields,
+		},
 	}
 
 	for _, tt := range tests {

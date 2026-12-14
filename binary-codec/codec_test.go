@@ -348,6 +348,12 @@ func TestEncode(t *testing.T) {
 			expectedErr: nil,
 		},
 		{
+			description: "serialize empty hash 128 as 16 zero bytes",
+			input:       map[string]any{"EmailHash": ""},
+			output:      "4100000000000000000000000000000000",
+			expectedErr: nil,
+		},
+		{
 			description: "hash128 wrong length",
 			input:       map[string]any{"EmailHash": "73734B611DDA23D3F5F62E20A173"},
 			output:      "",
@@ -694,6 +700,12 @@ func TestDecode(t *testing.T) {
 			description: "deserialize hash 128",
 			input:       "4173734B611DDA23D3F5F62E20A173B78A",
 			output:      map[string]any{"EmailHash": "73734B611DDA23D3F5F62E20A173B78A"},
+			expectedErr: nil,
+		},
+		{
+			description: "deserialize zero hash 128 as empty string",
+			input:       "4100000000000000000000000000000000",
+			output:      map[string]any{"EmailHash": ""},
 			expectedErr: nil,
 		},
 		{

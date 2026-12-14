@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"github.com/XRPLF/xrpl-go/keypairs"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
@@ -84,9 +85,6 @@ const (
 	// MaxDomainLength is the maximum decoded byte length for the Domain field (kMaxDomainLength in rippled).
 	MaxDomainLength = 256
 
-	// zeroHash128 is the all-zero 128-bit hash sent to clear EmailHash on the ledger.
-	zeroHash128 = "00000000000000000000000000000000"
-
 	// reservedAccountSetFlagHooks is the asf value (11) reserved by rippled on
 	// mainnet for the Hooks amendment. It currently sits in the otherwise
 	// contiguous Asf* range and is rejected by isValidAccountSetFlag.
@@ -147,11 +145,7 @@ func (s *AccountSet) Flatten() FlatTransaction {
 		flattened["Domain"] = *s.Domain
 	}
 	if s.EmailHash != nil {
-		if *s.EmailHash == "" {
-			flattened["EmailHash"] = zeroHash128
-		} else {
-			flattened["EmailHash"] = s.EmailHash.String()
-		}
+		flattened["EmailHash"] = s.EmailHash.String()
 	}
 	if s.MessageKey != nil {
 		flattened["MessageKey"] = *s.MessageKey
@@ -452,7 +446,7 @@ func (s *AccountSet) Validate() (bool, error) {
 		return false, ErrAccountSetInvalidTickSize
 	}
 
-	if s.Domain != nil && *s.Domain != "" && !isHexBlobUpTo(*s.Domain, MaxDomainLength) {
+	if s.Domain != nil && !isOptionalHexBlobUpTo(*s.Domain, MaxDomainLength) {
 		return false, ErrAccountSetInvalidDomain
 	}
 
@@ -460,7 +454,7 @@ func (s *AccountSet) Validate() (bool, error) {
 		return false, ErrAccountSetInvalidEmailHash
 	}
 
-	if s.MessageKey != nil && *s.MessageKey != "" && !isValidPublicKeyHex(*s.MessageKey) {
+	if s.MessageKey != nil && *s.MessageKey != "" && !keypairs.IsValidPublicKey(*s.MessageKey) {
 		return false, ErrAccountSetInvalidMessageKey
 	}
 

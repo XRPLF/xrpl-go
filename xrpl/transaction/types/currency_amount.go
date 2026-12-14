@@ -27,10 +27,12 @@ const (
 type CurrencyAmount interface {
 	Kind() CurrencyKind
 	Flatten() any
-	// IsZero reports whether the amount's numeric value is zero. For IOU
+	// IsZeroAmount reports whether the amount's numeric value is zero. For IOU
 	// amounts, the check operates on the textual XLS-33 decimal so values
 	// that underflow IEEE-754 are not falsely classified as zero.
-	IsZero() bool
+	// Named IsZeroAmount (not IsZero) so Go's encoding/json omitzero tag uses
+	// structural zero-value checks on amount structs rather than numeric zero.
+	IsZeroAmount() bool
 }
 
 // UnmarshalCurrencyAmount parses JSON data into the appropriate CurrencyAmount implementation.
@@ -109,10 +111,10 @@ func (i IssuedCurrencyAmount) IsEmpty() bool {
 	return i == IssuedCurrencyAmount{}
 }
 
-// IsZero reports whether the issued amount's value is numerically zero.
+// IsZeroAmount reports whether the issued amount's value is numerically zero.
 // The check operates on the textual XLS-33 decimal via math/big.Float so
 // IEEE-754 underflow does not produce a false positive.
-func (i IssuedCurrencyAmount) IsZero() bool {
+func (i IssuedCurrencyAmount) IsZeroAmount() bool {
 	f, _, err := big.ParseFloat(i.Value, 10, 0, big.ToNearestEven)
 	if err != nil {
 		return false
@@ -137,13 +139,13 @@ func (XRPCurrencyAmount) Kind() CurrencyKind {
 	return XRP
 }
 
-// IsZero reports whether the XRP amount is zero drops.
-func (a XRPCurrencyAmount) IsZero() bool {
+// IsZeroAmount reports whether the XRP amount is zero drops.
+func (a XRPCurrencyAmount) IsZeroAmount() bool {
 	return a == 0
 }
 
 // IsValid reports whether the XRP amount does not exceed the native XRP limit.
-// Zero is accepted; callers requiring a positive amount must also check IsZero.
+// Zero is accepted; callers requiring a positive amount must also check IsZeroAmount.
 func (a XRPCurrencyAmount) IsValid() bool {
 	return a.Uint64() <= currency.MaxNativeDrops
 }
@@ -202,8 +204,8 @@ func (MPTPlainAmount) Kind() CurrencyKind {
 	return MPT
 }
 
-// IsZero reports whether the amount is zero.
-func (a MPTPlainAmount) IsZero() bool {
+// IsZeroAmount reports whether the amount is zero.
+func (a MPTPlainAmount) IsZeroAmount() bool {
 	return a == 0
 }
 
@@ -262,10 +264,10 @@ func (m MPTCurrencyAmount) IsValid() bool {
 	return m.MPTIssuanceID != "" && m.Value != ""
 }
 
-// IsZero reports whether the MPT amount's value is numerically zero.
+// IsZeroAmount reports whether the MPT amount's value is numerically zero.
 // MPT values are signed 63-bit integers per the rippled encoding, so
 // strconv.ParseInt is the correct parser.
-func (m MPTCurrencyAmount) IsZero() bool {
+func (m MPTCurrencyAmount) IsZeroAmount() bool {
 	v, err := strconv.ParseInt(m.Value, 10, 64)
 	if err != nil {
 		return false

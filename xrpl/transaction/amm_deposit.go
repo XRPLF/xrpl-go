@@ -164,11 +164,8 @@ func (a *AMMDeposit) Validate() (bool, error) {
 	}
 
 	if a.LPTokenOut != nil {
-		if ok, err := IsIssuedCurrency(a.LPTokenOut); !ok {
+		if ok, err := validateIssuedCurrency(a.LPTokenOut, false); !ok {
 			return false, err
-		}
-		if a.LPTokenOut.IsZero() {
-			return false, ErrInvalidTokenValue
 		}
 	}
 
