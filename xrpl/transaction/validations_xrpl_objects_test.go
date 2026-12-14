@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -1033,6 +1034,34 @@ func TestIsMPTokenIssuer(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			require.Equal(t, test.want, IsMPTokenIssuer(test.issuanceID, test.address))
+		})
+	}
+}
+
+func TestIsHexBlobUpTo(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		maxBytes int
+		want     bool
+	}{
+		{name: "valid one byte", input: "00", maxBytes: 1, want: true},
+		{name: "valid at maxBytes mixed case", input: "0aBc", maxBytes: 2, want: true},
+		{name: "over maxBytes", input: "0aBcDe", maxBytes: 2},
+		{name: "empty", input: "", maxBytes: 2},
+		{name: "odd length hex", input: "ABC", maxBytes: 2},
+		{name: "non-hex", input: "zzzz", maxBytes: 2},
+		{name: "zero maxBytes", input: "00", maxBytes: 0},
+		{name: "negative maxBytes", input: "00", maxBytes: -1},
+		{name: "maxBytes MaxInt", input: "00", maxBytes: math.MaxInt, want: true},
+		{name: "maxBytes over MaxInt/2", input: "00", maxBytes: math.MaxInt/2 + 1, want: true},
+		{name: "maxBytes below MinInt/2", input: "00", maxBytes: math.MinInt/2 - 1},
+		{name: "maxBytes MinInt", input: "00", maxBytes: math.MinInt},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			require.Equal(t, test.want, isHexBlobUpTo(test.input, test.maxBytes))
 		})
 	}
 }
