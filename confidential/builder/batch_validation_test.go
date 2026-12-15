@@ -3,6 +3,7 @@ package builder
 import (
 	"testing"
 
+	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/confidential/elgamal"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -234,6 +235,39 @@ func TestBuildBatchRejectsInvalidOperationsBeforeLedgerAccess(t *testing.T) {
 			wantErr: ErrInvalidTransaction,
 		},
 		{
+			name: "ready-made inner with a fractional LastLedgerSequence",
+			operation: func(_ *batchFixture) BatchOperation {
+				return TransactionOp{Tx: flatInner{flat: transaction.FlatTransaction{
+					"Account":            testAccount,
+					"TransactionType":    transaction.AccountSetTx.String(),
+					"LastLedgerSequence": 1.5,
+				}}}
+			},
+			wantErr: ErrInvalidTransaction,
+		},
+		{
+			name: "ready-made inner with TxnSignature",
+			operation: func(_ *batchFixture) BatchOperation {
+				return TransactionOp{Tx: flatInner{flat: transaction.FlatTransaction{
+					"Account":         testAccount,
+					"TransactionType": transaction.AccountSetTx.String(),
+					"TxnSignature":    "DEADBEEF",
+				}}}
+			},
+			wantErr: ErrBatchInnerNotSupported,
+		},
+		{
+			name: "ready-made inner with Signers",
+			operation: func(_ *batchFixture) BatchOperation {
+				return TransactionOp{Tx: flatInner{flat: transaction.FlatTransaction{
+					"Account":         testAccount,
+					"TransactionType": transaction.AccountSetTx.String(),
+					"Signers":         []any{},
+				}}}
+			},
+			wantErr: ErrBatchInnerNotSupported,
+		},
+		{
 			name: "confidential operation with its own sequence",
 			operation: func(f *batchFixture) BatchOperation {
 				op := sendOp(f, testAccount, testDestination, testIssuanceID, 10)
@@ -347,4 +381,82 @@ func TestBuildBatchAcceptsOperationPointers(t *testing.T) {
 	require.Equal(t, transaction.ConfidentialMPTSendTx.String(), innerOf(t, batch, 0)["TransactionType"])
 	require.Equal(t, uint32(42), innerOf(t, batch, 1)["Sequence"])
 	require.Equal(t, transaction.ConfidentialMPTMergeInboxTx.String(), innerOf(t, batch, 2)["TransactionType"])
+}
+
+func TestBuildBatchPreservesInnerLastLedgerSequence(t *testing.T) {
+	t.Parallel()
+
+	const lastLedgerSequence uint32 = 1000
+
+	newFixture := func(t *testing.T) *batchFixture {
+		t.Helper()
+		return newBatchFixture(t).
+			withIssuance(testIssuanceID).
+			withHolder(testAccount, testIssuanceID, holderFixture{spending: amountOf(100)}).
+			withHolder(testDestination, testIssuanceID, holderFixture{inbox: amountOf(0)}).
+			withSequence(testAccount, 40)
+	}
+
+	tests := []struct {
+		name      string
+		op        TransactionOp
+		wantInner any
+	}{
+		{
+			name: "typed inner transaction",
+			op: TransactionOp{Tx: &transaction.AccountSet{
+				BaseTx: transaction.BaseTx{
+					Account:            types.Address(testAccount),
+					TransactionType:    transaction.AccountSetTx,
+					LastLedgerSequence: lastLedgerSequence,
+				},
+			}},
+			wantInner: lastLedgerSequence,
+		},
+		{
+			name: "decoded JSON inner preserves float64 through binary encoding",
+			op: TransactionOp{Tx: flatInner{flat: transaction.FlatTransaction{
+				"Account":            testAccount,
+				"TransactionType":    transaction.AccountSetTx.String(),
+				"LastLedgerSequence": float64(lastLedgerSequence),
+			}}},
+			wantInner: float64(lastLedgerSequence),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			fixture := newFixture(t)
+			batch, err := BuildBatch(fixture.querier(), BuildBatchParams{
+				Account: testAccount,
+				Operations: []BatchOperation{
+					tt.op,
+					sendOp(fixture, testAccount, testDestination, testIssuanceID, 10),
+				},
+			})
+			require.NoError(t, err)
+
+			inner := innerOf(t, batch, 0)
+			requireInnerShape(t, inner)
+			require.Equal(t, tt.wantInner, inner["LastLedgerSequence"])
+			require.Equal(t, uint32(41), inner["Sequence"])
+			require.NotContains(t, innerOf(t, batch, 1), "LastLedgerSequence")
+
+			encodedBatch, err := binarycodec.Encode(batch.Flatten())
+			require.NoError(t, err)
+			decodedBatch, err := binarycodec.Decode(encodedBatch)
+			require.NoError(t, err)
+
+			rawTxs, ok := decodedBatch["RawTransactions"].([]any)
+			require.True(t, ok)
+			require.Len(t, rawTxs, 2)
+			rawTxWrapper, ok := rawTxs[0].(map[string]any)
+			require.True(t, ok)
+			decodedInner, ok := rawTxWrapper["RawTransaction"].(map[string]any)
+			require.True(t, ok)
+			require.Equal(t, lastLedgerSequence, decodedInner["LastLedgerSequence"])
+		})
+	}
 }

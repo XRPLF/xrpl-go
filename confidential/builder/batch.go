@@ -50,6 +50,7 @@ type ClawbackOp struct {
 }
 
 // TransactionOp carries a ready-made ordinary transaction as an inner.
+// A caller-set LastLedgerSequence is preserved on the shaped inner.
 type TransactionOp struct {
 	Tx BatchInnerTransaction
 }
