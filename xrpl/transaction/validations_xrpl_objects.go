@@ -3,6 +3,7 @@ package transaction
 import (
 	"bytes"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -24,6 +25,8 @@ const (
 	IssuedCurrencySize = 3
 	// StandardCurrencyCodeLen is the required length of a standard three-character currency code.
 	StandardCurrencyCodeLen = 3
+	// Hex128Length is the number of characters in a 128-bit hexadecimal value.
+	Hex128Length = 32
 	// Hex256Length is the number of characters in a 256-bit hexadecimal value.
 	Hex256Length = 64
 	// MPTIssuanceIDLength is the hex-encoded length of an MPT issuance ID (48 hex chars).
@@ -154,12 +157,35 @@ func IsAmount(field types.CurrencyAmount, fieldName string, isFieldRequired bool
 
 // IsIssuedCurrency checks if the given object is a valid IssuedCurrency object.
 func IsIssuedCurrency(input types.CurrencyAmount) (bool, error) {
-	if input.Kind() == types.XRP {
-		return false, ErrInvalidTokenType
+	return validateIssuedCurrency(input, true)
+}
+
+// validateIssuedCurrency validates input as an IssuedCurrencyAmount. When
+// allowZero is false, numerically zero values (such as "0" or "-0") are
+// rejected with ErrInvalidTokenValue.
+func validateIssuedCurrency(input types.CurrencyAmount, allowZero bool) (bool, error) {
+	if input == nil {
+		return false, ErrInvalidTokenFields
 	}
 
-	// Get the size of the IssuedCurrency object.
-	issuedAmount, _ := input.(types.IssuedCurrencyAmount)
+	var issuedAmount types.IssuedCurrencyAmount
+	switch v := input.(type) {
+	case types.IssuedCurrencyAmount:
+		issuedAmount = v
+	case *types.IssuedCurrencyAmount:
+		if v == nil {
+			return false, ErrInvalidTokenFields
+		}
+		issuedAmount = *v
+	default:
+		if rv := reflect.ValueOf(input); rv.Kind() == reflect.Pointer && rv.IsNil() {
+			return false, ErrInvalidTokenFields
+		}
+		if input.Kind() == types.XRP {
+			return false, ErrInvalidTokenType
+		}
+		return false, ErrInvalidTokenFields
+	}
 
 	numOfKeys := len(maputils.GetKeys(issuedAmount.Flatten().(map[string]any)))
 	if numOfKeys != IssuedCurrencySize {
@@ -178,13 +204,13 @@ func IsIssuedCurrency(input types.CurrencyAmount) (bool, error) {
 	}
 
 	// Check that the value is an XRPL String Number (same gate the binary codec
-	// applies at encode time), then reject negative amounts.
-	// Zero is a valid token amount; "-0" parses as zero and is not treated as negative.
+	// applies at encode time), then reject negative amounts (and zero when disallowed).
+	// "-0" parses as zero and is not treated as negative.
 	isZero, err := bctypes.VerifyIOUValue(issuedAmount.Value)
 	if err != nil {
 		return false, fmt.Errorf("%w: %w", ErrInvalidTokenValue, err)
 	}
-	if strings.HasPrefix(issuedAmount.Value, "-") && !isZero {
+	if (!allowZero && isZero) || (strings.HasPrefix(issuedAmount.Value, "-") && !isZero) {
 		return false, ErrInvalidTokenValue
 	}
 
@@ -426,4 +452,9 @@ func isOptionalHexBlob(s string) bool {
 // maxBytes is in decoded bytes, not hex characters (divide a hex-character limit by 2).
 func isHexBlobUpTo(s string, maxBytes int) bool {
 	return len(s) > 0 && len(s)%2 == 0 && len(s)/2 <= maxBytes && typecheck.IsHex(s)
+}
+
+// isOptionalHexBlobUpTo reports whether s is empty or a whole-byte hex string encoding 1 to maxBytes bytes.
+func isOptionalHexBlobUpTo(s string, maxBytes int) bool {
+	return s == "" || isHexBlobUpTo(s, maxBytes)
 }

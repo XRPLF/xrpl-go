@@ -79,7 +79,7 @@ func (p *PaymentChannelCreate) Validate() (bool, error) {
 		return false, err
 	}
 
-	if p.Amount.IsZero() || !p.Amount.IsValid() {
+	if p.Amount.IsZeroAmount() || !p.Amount.IsValid() {
 		return false, ErrPaymentChannelCreateInvalidAmount
 	}
 

@@ -67,7 +67,7 @@ func (c *Clawback) Validate() (bool, error) {
 		if err != nil {
 			return false, ErrClawbackInvalidAmount
 		}
-		if ok, _ := IsIssuedCurrency(amount); !ok || amount.IsZero() {
+		if ok, _ := IsIssuedCurrency(amount); !ok || amount.IsZeroAmount() {
 			return false, ErrClawbackInvalidAmount
 		}
 		if c.Holder != "" {
@@ -81,7 +81,7 @@ func (c *Clawback) Validate() (bool, error) {
 			return false, ErrClawbackSameAccount
 		}
 	case types.MPTCurrencyAmount:
-		if ok, _ := IsMPTCurrency(amount); !ok || amount.IsZero() {
+		if ok, _ := IsMPTCurrency(amount); !ok || amount.IsZeroAmount() {
 			return false, ErrClawbackInvalidAmount
 		}
 

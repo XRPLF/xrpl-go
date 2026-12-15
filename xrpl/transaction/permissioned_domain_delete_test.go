@@ -1,7 +1,7 @@
 package transaction
 
 import (
-	"errors"
+	"strings"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
@@ -47,6 +47,8 @@ func TestPermissionedDomainDelete_Flatten(t *testing.T) {
 }
 
 func TestPermissionedDomainDelete_Validate(t *testing.T) {
+	validDomainID := "77D6234D074E505024D39C04C3F262997B773719AB29ACFA83119E4210328776"
+
 	tests := []struct {
 		name        string
 		tx          *PermissionedDomainDelete
@@ -61,7 +63,7 @@ func TestPermissionedDomainDelete_Validate(t *testing.T) {
 					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 					TransactionType: PermissionedDomainDeleteTx,
 				},
-				DomainID: "domain123",
+				DomainID: validDomainID,
 			},
 			wantValid:   true,
 			wantErr:     false,
@@ -78,7 +80,46 @@ func TestPermissionedDomainDelete_Validate(t *testing.T) {
 			},
 			wantValid:   false,
 			wantErr:     true,
-			expectedErr: errors.New("missing required field: DomainID"),
+			expectedErr: ErrMissingDomainID,
+		},
+		{
+			name: "fail - non-hex DomainID",
+			tx: &PermissionedDomainDelete{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PermissionedDomainDeleteTx,
+				},
+				DomainID: strings.Repeat("z", 64),
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidDomainID,
+		},
+		{
+			name: "fail - short DomainID",
+			tx: &PermissionedDomainDelete{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PermissionedDomainDeleteTx,
+				},
+				DomainID: "ABC123",
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidDomainID,
+		},
+		{
+			name: "fail - zero DomainID",
+			tx: &PermissionedDomainDelete{
+				BaseTx: BaseTx{
+					Account:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+					TransactionType: PermissionedDomainDeleteTx,
+				},
+				DomainID: strings.Repeat("0", 64),
+			},
+			wantValid:   false,
+			wantErr:     true,
+			expectedErr: ErrInvalidDomainID,
 		},
 		{
 			name: "fail - invalid base transaction (missing Account)",
@@ -87,7 +128,7 @@ func TestPermissionedDomainDelete_Validate(t *testing.T) {
 					Account:         "",
 					TransactionType: PermissionedDomainDeleteTx,
 				},
-				DomainID: "domain123",
+				DomainID: validDomainID,
 			},
 			wantValid:   false,
 			wantErr:     true,
@@ -98,8 +139,8 @@ func TestPermissionedDomainDelete_Validate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			valid, err := tt.tx.Validate()
-			if tt.expectedErr != nil && err != nil {
-				require.Equal(t, tt.expectedErr.Error(), err.Error())
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
 			}
 			require.Equal(t, tt.wantValid, valid)
 			require.Equal(t, tt.wantErr, err != nil)
