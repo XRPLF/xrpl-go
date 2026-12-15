@@ -18,12 +18,10 @@ const (
 	badCurrencyHex        = "0000000000000000000000005852500000000000"
 )
 
-var (
-	// ErrMissingCurrencyLengthOption is retained for compatibility.
-	//
-	// Deprecated: Currency.ToJSON reads the fixed-width currency code.
-	ErrMissingCurrencyLengthOption = errors.New("missing length option for Currency.ToJSON")
-)
+// ErrMissingCurrencyLengthOption is retained for compatibility.
+//
+// Deprecated: Currency.ToJSON reads the fixed-width currency code.
+var ErrMissingCurrencyLengthOption = errors.New("missing length option for Currency.ToJSON")
 
 // Currency handles encoding and decoding of currency values in the binary codec.
 type Currency struct{}
