@@ -93,10 +93,26 @@ func TestTxSigning(t *testing.T) {
 			wantErr: ErrAmountAndDeliverMaxMustBeIdentical,
 		},
 		{
+			name:    "fail - nil transaction",
+			tx:      nil,
+			wantErr: ErrNilTransaction,
+		},
+		{
 			name: "fail - invalid field value",
 			tx: map[string]any{
 				"TransactionType": "Payment",
 				"Account":         "not-an-address",
+			},
+			wantError: true,
+		},
+		{
+			name: "fail - unknown non-lowercase field on non-Payment is rejected",
+			tx: map[string]any{
+				"TransactionType": "OfferCreate",
+				"Account":         testAccount,
+				"DeliverMax":      "15",
+				"Fee":             "12",
+				"Sequence":        uint32(1),
 			},
 			wantError: true,
 		},

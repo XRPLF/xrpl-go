@@ -358,30 +358,6 @@ func TestStObject_ToJson(t *testing.T) {
 			},
 			nil,
 		},
-		{
-			"fail - duplicate field in STObject",
-			func(t *testing.T) interfaces.BinaryParser {
-				return serdes.NewBinaryParser([]byte{0x03, 0x10, 0x69, 0x03, 0x10, 0x00}, defs)
-			},
-			nil,
-			ErrDuplicateField,
-		},
-		{
-			"fail - top-level ObjectEndMarker",
-			func(t *testing.T) interfaces.BinaryParser {
-				return serdes.NewBinaryParser([]byte{0x03, 0x10, 0x00, 0xE1, 0xFF}, defs)
-			},
-			nil,
-			ErrUnexpectedEndMarker,
-		},
-		{
-			"fail - top-level ArrayEndMarker",
-			func(t *testing.T) interfaces.BinaryParser {
-				return serdes.NewBinaryParser([]byte{0x03, 0x10, 0x00, 0xF1}, defs)
-			},
-			nil,
-			ErrUnexpectedEndMarker,
-		},
 	}
 
 	for _, tc := range testcases {
@@ -390,15 +366,46 @@ func TestStObject_ToJson(t *testing.T) {
 			stObject := NewSTObject(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get())))
 			got, err := stObject.ToJSON(parser, DecodeContext{})
 			if tc.expectedErr != nil {
-				if errors.Is(tc.expectedErr, ErrDuplicateField) || errors.Is(tc.expectedErr, ErrUnexpectedEndMarker) {
-					require.ErrorIs(t, err, tc.expectedErr)
-				} else {
-					require.EqualError(t, err, tc.expectedErr.Error())
-				}
+				require.EqualError(t, err, tc.expectedErr.Error())
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, tc.output, got)
 			}
+		})
+	}
+}
+
+func TestStObject_ToJSON_StrictErrors(t *testing.T) {
+	defs := definitions.Get()
+	tests := []struct {
+		name    string
+		payload []byte
+		wantErr error
+	}{
+		{
+			name:    "fail - duplicate field in STObject",
+			payload: []byte{0x03, 0x10, 0x69, 0x03, 0x10, 0x00},
+			wantErr: ErrDuplicateField,
+		},
+		{
+			name:    "fail - top-level ObjectEndMarker",
+			payload: []byte{0x03, 0x10, 0x00, 0xE1, 0xFF},
+			wantErr: ErrUnexpectedEndMarker,
+		},
+		{
+			name:    "fail - top-level ArrayEndMarker",
+			payload: []byte{0x03, 0x10, 0x00, 0xF1},
+			wantErr: ErrUnexpectedEndMarker,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			parser := serdes.NewBinaryParser(tt.payload, defs)
+			stObject := NewSTObject(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(defs)))
+			got, err := stObject.ToJSON(parser, DecodeContext{})
+			require.ErrorIs(t, err, tt.wantErr)
+			require.Nil(t, got)
 		})
 	}
 }

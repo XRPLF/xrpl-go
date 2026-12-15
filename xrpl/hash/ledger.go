@@ -2,8 +2,8 @@ package hash
 
 import (
 	"bytes"
+	"crypto/sha512"
 	"encoding/binary"
-	"encoding/hex"
 	"fmt"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
@@ -34,12 +34,7 @@ func AccountRoot(address string) (string, error) {
 		return "", fmt.Errorf("failed to decode address: %w", err)
 	}
 
-	payload := make([]byte, 2+len(accountID))
-	payload[0] = 0x00
-	payload[1] = ledgerSpaceAccountRoot
-	copy(payload[2:], accountID)
-
-	return EncodeToHashString(payload), nil
+	return hashLedgerSpaceHex(ledgerSpaceAccountRoot, accountID), nil
 }
 
 // SignerList computes the ledger entry index hash of a SignerList object.
@@ -95,15 +90,7 @@ func Trustline(address1, address2, currency string) (string, error) {
 		low, high = id2, id1
 	}
 
-	payload := make([]byte, 2+len(low)+len(high)+len(currencyBytes))
-	payload[0] = 0x00
-	payload[1] = ledgerSpaceRippleState
-	offset := 2
-	offset += copy(payload[offset:], low)
-	offset += copy(payload[offset:], high)
-	copy(payload[offset:], currencyBytes)
-
-	return EncodeToHashString(payload), nil
+	return hashLedgerSpaceHex(ledgerSpaceRippleState, low, high, currencyBytes), nil
 }
 
 func hashAccountSequence(space byte, address string, sequence uint32) (string, error) {
@@ -112,13 +99,25 @@ func hashAccountSequence(space byte, address string, sequence uint32) (string, e
 		return "", fmt.Errorf("failed to decode address: %w", err)
 	}
 
-	payload := make([]byte, 2+len(accountID)+4)
-	payload[0] = 0x00
-	payload[1] = space
-	copy(payload[2:], accountID)
-	binary.BigEndian.PutUint32(payload[2+len(accountID):], sequence)
+	var seqBytes [4]byte
+	binary.BigEndian.PutUint32(seqBytes[:], sequence)
+	return hashLedgerSpaceHex(space, accountID, seqBytes[:]), nil
+}
 
-	return EncodeToHashString(payload), nil
+func hashLedgerSpace(space byte, parts ...[]byte) [shamapHashByteLen]byte {
+	h := sha512.New()
+	_, _ = h.Write([]byte{0x00, space})
+	for _, part := range parts {
+		_, _ = h.Write(part)
+	}
+	var full [sha512.Size]byte
+	h.Sum(full[:0])
+	return [shamapHashByteLen]byte(full[:shamapHashByteLen])
+}
+
+func hashLedgerSpaceHex(space byte, parts ...[]byte) string {
+	sum := hashLedgerSpace(space, parts...)
+	return hexutil.EncodeToUpperHex(sum[:])
 }
 
 func encodeTrustlineCurrency(currency string) ([]byte, error) {
@@ -127,7 +126,7 @@ func encodeTrustlineCurrency(currency string) ([]byte, error) {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidCurrencyCode, err)
 	}
 	if bytes.Equal(currencyBytes, bctypes.XRPBytes) {
-		return nil, ErrInvalidCurrencyCode
+		return nil, fmt.Errorf("%w: %w", ErrInvalidCurrencyCode, bctypes.ErrInvalidCurrency)
 	}
 	return currencyBytes, nil
 }
@@ -155,25 +154,18 @@ func LoanBroker(address string, sequence uint32) (string, error) {
 // Loan computes the hash of a Loan ledger entry.
 // The hash is computed as SHA-512Half(0x004C + loanBrokerID + loanSequence).
 //
-// loanBrokerID is the LoanBrokerID of the associated LoanBroker object.
+// loanBrokerID is the 64-character hex-encoded LoanBrokerID (Hash256, 32 bytes) of the associated LoanBroker object.
 // loanSequence is the sequence number of the Loan.
 // Returns the computed hash of the Loan object.
 func Loan(loanBrokerID string, loanSequence uint32) (string, error) {
-	if loanBrokerID == "" {
-		return "", fmt.Errorf("%w: empty loanBrokerID", ErrInvalidHex)
-	}
-	brokerIDBytes, err := hex.DecodeString(loanBrokerID)
+	brokerIDBytes, err := hexutil.DecodeFixedHex(loanBrokerID, shamapHashByteLen)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrInvalidHex, err)
 	}
 
-	payload := make([]byte, 2+len(brokerIDBytes)+4)
-	payload[0] = 0x00
-	payload[1] = ledgerSpaceLoan
-	copy(payload[2:], brokerIDBytes)
-	binary.BigEndian.PutUint32(payload[2+len(brokerIDBytes):], loanSequence)
-
-	return EncodeToHashString(payload), nil
+	var seqBytes [4]byte
+	binary.BigEndian.PutUint32(seqBytes[:], loanSequence)
+	return hashLedgerSpaceHex(ledgerSpaceLoan, brokerIDBytes, seqBytes[:]), nil
 }
 
 // EncodeToHashString computes SHA-512Half of the given bytes and returns it as an uppercase hex string.
@@ -198,14 +190,7 @@ func MPToken(issuanceIDHex string, holder string) (string, error) {
 		return "", fmt.Errorf("failed to decode holder address: %w", err)
 	}
 
-	payload := make([]byte, 2+len(issuanceKeyBytes)+len(accountID))
-	payload[0] = 0x00
-	payload[1] = ledgerSpaceMPToken
-	offset := 2
-	offset += copy(payload[offset:], issuanceKeyBytes)
-	copy(payload[offset:], accountID)
-
-	return EncodeToHashString(payload), nil
+	return hashLedgerSpaceHex(ledgerSpaceMPToken, issuanceKeyBytes[:], accountID), nil
 }
 
 // MPTokenIssuance computes the hash of an MPTokenIssuance ledger entry.
@@ -219,25 +204,16 @@ func MPTokenIssuance(issuanceIDHex string) (string, error) {
 		return "", err
 	}
 
-	return hexutil.EncodeToUpperHex(keyBytes), nil
+	return hexutil.EncodeToUpperHex(keyBytes[:]), nil
 }
 
-func mptokenIssuanceBytes(issuanceIDHex string) ([]byte, error) {
-	if len(issuanceIDHex) != 48 {
-		return nil, fmt.Errorf("%w, got %d", ErrInvalidMPTokenIssuanceID, len(issuanceIDHex))
-	}
-
-	issuanceIDBytes, err := hex.DecodeString(issuanceIDHex)
+func mptokenIssuanceBytes(issuanceIDHex string) ([shamapHashByteLen]byte, error) {
+	issuanceIDBytes, err := hexutil.DecodeFixedHex(issuanceIDHex, 24)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidMPTokenIssuanceID, err)
+		return [shamapHashByteLen]byte{}, fmt.Errorf("%w: %w", ErrInvalidMPTokenIssuanceID, err)
 	}
 
-	payload := make([]byte, 2+len(issuanceIDBytes))
-	payload[0] = 0x00
-	payload[1] = ledgerSpaceMPTokenIssuance
-	copy(payload[2:], issuanceIDBytes)
-
-	return crypto.Sha512Half(payload), nil
+	return hashLedgerSpace(ledgerSpaceMPTokenIssuance, issuanceIDBytes), nil
 }
 
 // PaymentChannel computes the hash (channel ID) of a PaymentChannel ledger entry.
@@ -258,15 +234,9 @@ func PaymentChannel(source, destination string, sequence uint32) (string, error)
 		return "", fmt.Errorf("failed to decode destination classic address: %w", err)
 	}
 
-	payload := make([]byte, 2+len(sourceID)+len(destID)+4)
-	payload[0] = 0x00
-	payload[1] = ledgerSpacePaymentChannel
-	offset := 2
-	offset += copy(payload[offset:], sourceID)
-	offset += copy(payload[offset:], destID)
-	binary.BigEndian.PutUint32(payload[offset:], sequence)
-
-	return EncodeToHashString(payload), nil
+	var seqBytes [4]byte
+	binary.BigEndian.PutUint32(seqBytes[:], sequence)
+	return hashLedgerSpaceHex(ledgerSpacePaymentChannel, sourceID, destID, seqBytes[:]), nil
 }
 
 // MPTID computes the unique identifier for a Multi-Purpose Token (MPT).

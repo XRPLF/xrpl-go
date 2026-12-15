@@ -3,6 +3,7 @@ package hash
 import (
 	"errors"
 
+	"github.com/XRPLF/xrpl-go/binary-codec/serdes"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 )
 
@@ -19,6 +20,8 @@ var (
 	// ErrInvalidSignedTransaction is returned when signing fields are incomplete, empty,
 	// malformed, or mixed between single-sign and multisign forms.
 	ErrInvalidSignedTransaction = clientinternal.ErrInvalidSignedTransaction
+	// ErrNilTransaction is returned when a nil transaction map is passed to TxSigning.
+	ErrNilTransaction = clientinternal.ErrNilTransaction
 	// ErrAmountAndDeliverMaxMustBeIdentical is returned when a Payment carries conflicting Amount and DeliverMax values.
 	ErrAmountAndDeliverMaxMustBeIdentical = clientinternal.ErrAmountAndDeliverMaxMustBeIdentical
 
@@ -40,7 +43,7 @@ var (
 	// ErrDuplicateSHAMapNode is returned when adding a node whose tag already exists in the SHAMap.
 	ErrDuplicateSHAMapNode = errors.New("tried to add a node to a SHAMap that was already in there")
 	// ErrVariableLengthOverflow is returned when an encoded item exceeds the XRPL variable-length prefix limit.
-	ErrVariableLengthOverflow = errors.New("variable integer overflow")
+	ErrVariableLengthOverflow = serdes.ErrLengthPrefixTooLong
 	// ErrMissingLedgerEntryIndex is returned when a ledger state entry omits its index string.
 	ErrMissingLedgerEntryIndex = errors.New("ledger entry is missing string index field")
 	// ErrMissingTransactionMetadata is returned when a transaction in TxTree omits its metadata object.

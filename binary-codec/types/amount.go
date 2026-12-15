@@ -60,6 +60,8 @@ const (
 	maxNativeDrops uint64 = 100_000_000_000_000_000
 
 	// IOUCodeRegex is the regular expression pattern for IOU currency codes.
+	//
+	// Deprecated: Currency validation now uses standardCurrencyChars in currency.go.
 	IOUCodeRegex = `[0-9A-Za-z?!@#$%^&*<>(){}\[\]|]{3}`
 )
 

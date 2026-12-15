@@ -1463,6 +1463,23 @@ func TestEncodeBytesMatchesEncode(t *testing.T) {
 	require.Equal(t, expectedHex, encodedHex)
 }
 
+func TestEncodeForSigningBytesMatchesEncodeForSigning(t *testing.T) {
+	input := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"TxnSignature":    "AABBCC",
+	}
+
+	raw, err := EncodeForSigningBytes(input)
+	require.NoError(t, err)
+
+	encodedHex, err := EncodeForSigning(input)
+	require.NoError(t, err)
+	require.Equal(t, encodedHex, hexutil.EncodeToUpperHex(raw))
+}
+
 func TestEncodeBytesNestedLowercaseAnnotationsAndUnknownProtocolFields(t *testing.T) {
 	memo := map[string]any{
 		"MemoType":         "74657374",
@@ -1490,6 +1507,59 @@ func TestEncodeBytesNestedLowercaseAnnotationsAndUnknownProtocolFields(t *testin
 	})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "UnknownField")
+}
+
+func TestEncodeForSigningUnknownFieldRule(t *testing.T) {
+	const signerAccount = "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2"
+	base := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         signerAccount,
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+	}
+	withAllowedExtras := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         signerAccount,
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"TxnSignature":    "AABBCC",
+		"hash":            "0000000000000000000000000000000000000000000000000000000000000000",
+	}
+	withUnknownField := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         signerAccount,
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"UnknownField":    "value",
+	}
+
+	encoders := []struct {
+		name   string
+		encode func(map[string]any) (string, error)
+	}{
+		{name: "EncodeForSigning", encode: EncodeForSigning},
+		{name: "EncodeForSigningCounterparty", encode: EncodeForSigningCounterparty},
+		{name: "EncodeForSigningSponsor", encode: EncodeForSigningSponsor},
+		{name: "EncodeForMultisigning", encode: func(tx map[string]any) (string, error) { return EncodeForMultisigning(tx, signerAccount) }},
+		{name: "EncodeForMultisigningCounterparty", encode: func(tx map[string]any) (string, error) { return EncodeForMultisigningCounterparty(tx, signerAccount) }},
+		{name: "EncodeForMultisigningSponsor", encode: func(tx map[string]any) (string, error) { return EncodeForMultisigningSponsor(tx, signerAccount) }},
+	}
+
+	for _, enc := range encoders {
+		t.Run(enc.name, func(t *testing.T) {
+			want, err := enc.encode(base)
+			require.NoError(t, err)
+
+			got, err := enc.encode(withAllowedExtras)
+			require.NoError(t, err)
+			require.Equal(t, want, got)
+
+			got, err = enc.encode(withUnknownField)
+			require.Error(t, err)
+			require.ErrorContains(t, err, "UnknownField")
+			require.Empty(t, got)
+		})
+	}
 }
 
 func TestDecodeRejectsDuplicateFieldsAndEndMarkers(t *testing.T) {

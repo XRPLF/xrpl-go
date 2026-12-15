@@ -70,23 +70,17 @@ func DeriveKeypair(seed string, validator bool) (private, public string, err err
 
 // DeriveClassicAddress derives a classic address from a supported public key format.
 func DeriveClassicAddress(pubKey string) (string, error) {
-	alg, decoded, err := getCryptoImplementationFromKey(pubKey, publicKeyType)
+	accountID, err := deriveAccountID(pubKey)
 	if err != nil {
 		return "", err
 	}
-	if _, ok := alg.(xrplcrypto.SECP256K1CryptoAlgorithm); ok {
-		if _, err := secp256k1.ParsePubKey(decoded); err != nil {
-			return "", ErrInvalidPublicKeyFormat
-		}
-	}
-	accountID := addresscodec.Sha256RipeMD160(decoded)
 	return addresscodec.EncodeAccountIDToClassicAddress(accountID)
 }
 
 // DeriveXAddress derives an X-Address from a supported public key format, optional destination tag,
 // and network flag. When tag is nil, no destination tag is encoded in the X-Address.
 func DeriveXAddress(pubKey string, tag *uint32, isTestnet bool) (string, error) {
-	classicAddress, err := DeriveClassicAddress(pubKey)
+	accountID, err := deriveAccountID(pubKey)
 	if err != nil {
 		return "", err
 	}
@@ -97,7 +91,20 @@ func DeriveXAddress(pubKey string, tag *uint32, isTestnet bool) (string, error) 
 		tagValue = *tag
 	}
 
-	return addresscodec.ClassicAddressToXAddress(classicAddress, tagValue, hasTag, isTestnet)
+	return addresscodec.EncodeXAddress(accountID, tagValue, hasTag, isTestnet)
+}
+
+func deriveAccountID(pubKey string) ([]byte, error) {
+	alg, decoded, err := getCryptoImplementationFromKey(pubKey, publicKeyType)
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := alg.(xrplcrypto.SECP256K1CryptoAlgorithm); ok {
+		if _, err := secp256k1.ParsePubKey(decoded); err != nil {
+			return nil, ErrInvalidPublicKeyFormat
+		}
+	}
+	return addresscodec.Sha256RipeMD160(decoded), nil
 }
 
 // DeriveNodeAddress derives a node address from a given public key.

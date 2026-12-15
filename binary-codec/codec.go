@@ -25,11 +25,12 @@ const (
 	sponsorMultiSigPrefix      = "53504D00"
 	txMultiSigPrefix           = "534D5400"
 	paymentChannelClaimPrefix  = "CLM\x00" // 0x434C4D00
-	txSigPrefix                = "53545800"
 	batchPrefix                = "42434800"
 	unlModifyTransactionType   = "UNLModify"
 	xrplZeroAccount            = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
 )
+
+var txSigPrefixBytes = [4]byte{0x53, 0x54, 0x58, 0x00}
 
 // Encode converts a JSON transaction object to a hex string in the canonical binary format.
 // The binary format is defined in XRPL's core codebase.
@@ -110,7 +111,26 @@ func encodeForMultisigning(json map[string]any, xrpAccountID, prefix string) (st
 
 // EncodeForSigning encodes a transaction into binary format in preparation for signing.
 func EncodeForSigning(json map[string]any) (string, error) {
-	return encodeForSigning(json, txSigPrefix)
+	b, err := EncodeForSigningBytes(json)
+	if err != nil {
+		return "", err
+	}
+
+	return hexutil.EncodeToUpperHex(b), nil
+}
+
+// EncodeForSigningBytes encodes a transaction into raw binary bytes in preparation for signing,
+// prefixed with the single-signing prefix ('STX\0').
+func EncodeForSigningBytes(json map[string]any) ([]byte, error) {
+	encoded, err := EncodeBytes(signingFieldsOnly(json))
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]byte, len(txSigPrefixBytes)+len(encoded))
+	copy(out[:len(txSigPrefixBytes)], txSigPrefixBytes[:])
+	copy(out[len(txSigPrefixBytes):], encoded)
+	return out, nil
 }
 
 // EncodeForSigningCounterparty prepares a counterparty signature payload.
@@ -146,14 +166,16 @@ func encodeForSigning(json map[string]any, prefix string) (string, error) {
 	return strings.ToUpper(prefix + encoded), nil
 }
 
-// signingFieldsOnly returns a new map containing only the fields from the JSON transaction that are signing fields.
+// signingFieldsOnly returns a new map excluding known non-signing fields.
+// Unknown fields are preserved so STObject enforces the single unknown-field rule across all encoders.
 func signingFieldsOnly(json map[string]any) map[string]any {
+	defs := definitions.Get()
 	signingFields := make(map[string]any, len(json))
 	for k, v := range json {
-		fi, _ := definitions.Get().GetFieldInstanceByFieldName(k)
-		if fi != nil && fi.IsSigningField {
-			signingFields[k] = v
+		if fi := defs.Fields[k]; fi != nil && !fi.IsSigningField {
+			continue
 		}
+		signingFields[k] = v
 	}
 
 	return signingFields
@@ -289,9 +311,6 @@ func Decode(hexEncoded string) (map[string]any, error) {
 	m, err := st.ToJSON(p, types.DecodeContext{})
 	if err != nil {
 		return nil, err
-	}
-	if p.HasMore() {
-		return nil, types.ErrTrailingBytes
 	}
 
 	return m.(map[string]any), nil

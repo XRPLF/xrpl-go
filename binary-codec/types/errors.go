@@ -22,8 +22,6 @@ var (
 	ErrDuplicateField = errors.New("duplicate field in STObject")
 	// ErrUnexpectedEndMarker is returned when an STObject encounters an ObjectEndMarker at top level or an ArrayEndMarker.
 	ErrUnexpectedEndMarker = errors.New("unexpected end marker in STObject")
-	// ErrTrailingBytes is returned when binary decoding leaves unconsumed trailing bytes.
-	ErrTrailingBytes = errors.New("trailing bytes after STObject")
 	// ErrDuplicateXAddressTag is returned when an X-address contains a tag and the transaction also defines the matching tag field.
 	ErrDuplicateXAddressTag = errors.New("duplicate X-address tag")
 	// ErrAccountIDTagNotAllowed is returned when an AccountID-typed field receives an X-address that carries an embedded tag.

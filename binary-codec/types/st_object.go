@@ -163,6 +163,10 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 	return m, nil
 }
 
+func isLowercaseClientAnnotation(fieldName string) bool {
+	return len(fieldName) > 0 && fieldName[0] >= 'a' && fieldName[0] <= 'z'
+}
+
 // nolint
 // createFieldInstanceMapFromJson creates a map of field instances from a JSON object.
 // Each key-value pair in the JSON object is converted into a field instance, where the key
@@ -171,10 +175,6 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 // Also handles X-addresses by extracting embedded tags.
 //
 //lint:ignore U1000 // ignore this for now
-func isLowercaseClientAnnotation(fieldName string) bool {
-	return len(fieldName) > 0 && fieldName[0] >= 'a' && fieldName[0] <= 'z'
-}
-
 func createFieldInstanceMapFromJson(json map[string]any) (map[definitions.FieldInstance]any, error) {
 	defs := definitions.Get()
 

@@ -1,12 +1,12 @@
 package hash
 
 import (
-	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"maps"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -22,18 +22,17 @@ import (
 // payload returned by binarycodec.EncodeForSigning.
 // To compute a signed transaction ID ('TXN\0'), use SignTx or SignTxBlob instead.
 func TxSigning(tx map[string]any) (string, error) {
+	if tx == nil {
+		return "", ErrNilTransaction
+	}
 	normalizedTx := maps.Clone(tx)
 	if err := clientinternal.NormalizePaymentDeliverMax(normalizedTx); err != nil {
 		return "", err
 	}
 
-	encodedHex, err := binarycodec.EncodeForSigning(normalizedTx)
+	payload, err := binarycodec.EncodeForSigningBytes(normalizedTx)
 	if err != nil {
 		return "", err
-	}
-	payload, err := hex.DecodeString(encodedHex)
-	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrInvalidHex, err)
 	}
 	return EncodeToHashString(payload), nil
 }
@@ -58,7 +57,8 @@ func SignTxBlob(txBlob string) (string, error) {
 		return "", err
 	}
 
-	return encodePrefixedBytes(TransactionPrefix, blobBytes), nil
+	txID := sha512HalfPrefixed(TransactionPrefix, blobBytes)
+	return hexutil.EncodeToUpperHex(txID[:]), nil
 }
 
 // SignTx hashes a signed or pseudo-transaction.
@@ -66,29 +66,30 @@ func SignTxBlob(txBlob string) (string, error) {
 // on a private copy without mutating tx.
 // It returns an error if the transaction is invalid.
 func SignTx(tx map[string]any) (string, error) {
-	normalizedTx := maps.Clone(tx)
-	if err := clientinternal.NormalizePaymentDeliverMax(normalizedTx); err != nil {
-		return "", err
-	}
-
-	if err := validateHashableTransactionForm(normalizedTx); err != nil {
-		return "", err
-	}
-
-	txBytes, err := binarycodec.EncodeBytes(normalizedTx)
+	_, txID, err := encodeHashableTx(tx)
 	if err != nil {
 		return "", err
 	}
 
-	return encodePrefixedBytes(TransactionPrefix, txBytes), nil
+	return hexutil.EncodeToUpperHex(txID[:]), nil
 }
 
-func encodePrefixedBytes(prefix uint32, blobBytes []byte) string {
-	payload := make([]byte, 4+len(blobBytes))
-	binary.BigEndian.PutUint32(payload[:4], prefix)
-	copy(payload[4:], blobBytes)
+func encodeHashableTx(tx map[string]any) ([]byte, [shamapHashByteLen]byte, error) {
+	normalizedTx := maps.Clone(tx)
+	if err := clientinternal.NormalizePaymentDeliverMax(normalizedTx); err != nil {
+		return nil, [shamapHashByteLen]byte{}, err
+	}
 
-	return EncodeToHashString(payload)
+	if err := validateHashableTransactionForm(normalizedTx); err != nil {
+		return nil, [shamapHashByteLen]byte{}, err
+	}
+
+	txBytes, err := binarycodec.EncodeBytes(normalizedTx)
+	if err != nil {
+		return nil, [shamapHashByteLen]byte{}, err
+	}
+
+	return txBytes, sha512HalfPrefixed(TransactionPrefix, txBytes), nil
 }
 
 func validateHashableTransactionForm(tx map[string]any) error {

@@ -17,13 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### binary-codec
 
 - `types.SerializedType.ToJSON` now takes a `types.DecodeContext`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
-<<<<<<< HEAD
-- `Encode`, `EncodeBytes`, and `STObject.FromJSON` now apply one unknown-field rule at every nesting depth (matching `xrpl.js`): unknown lowercase keys (`a-z`, client/RPC annotations) are ignored, while unknown non-lowercase keys (such as typos or `DeliverMax` on non-`Payment` transactions) return an error instead of being silently dropped at the top level.
+- `Encode`, `EncodeBytes`, `EncodeForSigning*`, `EncodeForMultisigning*`, and `STObject.FromJSON` now apply one unknown-field rule at every nesting depth (matching `xrpl.js`): unknown lowercase keys (`a-z`, client/RPC annotations) are ignored, while unknown non-lowercase keys (such as typos or `DeliverMax` on non-`Payment` transactions) return an error instead of being silently dropped at the top level.
 - Currency encoding across `types.EncodeIssuedCurrencyCode`, `types.Currency.FromJSON`, and `PathSet` now accepts only 3-character standard ASCII codes or 40-character hex strings (matching `xrpld` and `xrpl.js`), rejecting legacy 42-character `0x`-prefixed currency codes with `*types.InvalidCodeError` (wrapping `types.ErrInvalidCurrency`).
-- `Decode` and `STObject.ToJSON` now reject duplicate fields (`types.ErrDuplicateField`), top-level `ObjectEndMarker` or `ArrayEndMarker` (`types.ErrUnexpectedEndMarker`), and unconsumed trailing bytes (`types.ErrTrailingBytes`), matching `xrpld`.
-=======
+- `Decode` and `STObject.ToJSON` now reject duplicate fields (`types.ErrDuplicateField`) and top-level `ObjectEndMarker` or `ArrayEndMarker` (`types.ErrUnexpectedEndMarker`), matching `xrpld`.
 - `types.Hash128.ToJSON` now returns `""` instead of `"00000000000000000000000000000000"` when decoding 16 zero bytes (such as a cleared `EmailHash`), matching `xrpl.js` and `xrpl-py`.
->>>>>>> origin/main
 
 #### dependencies
 
@@ -103,8 +100,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Added the `types.ErrInvalidVector256Length` error type, returned when a `Vector256` byte length is not a multiple of 32. Match it with `errors.As`; its `Got` field holds the byte length.
 - Added `types.ErrMaxNestingDepth`, returned when a serialized field exceeds the maximum nesting depth.
 - Added `types.ErrNumberUnderflow`, returned when a `Number` value is too small to represent.
-- Added `types.ErrDuplicateField`, `types.ErrUnexpectedEndMarker`, and `types.ErrTrailingBytes` for strict binary `STObject` decoding.
-- Added `EncodeBytes` to serialize a JSON object directly to canonical XRPL binary bytes.
+- Added `types.ErrDuplicateField` and `types.ErrUnexpectedEndMarker` for strict binary `STObject` decoding.
+- Added `EncodeBytes` and `EncodeForSigningBytes` to serialize a JSON object directly to canonical XRPL binary bytes.
 - Added `definitions.Definitions.TransactionFlags` loaded from `TRANSACTION_FLAGS` in `definitions.json`.
 - Added `serdes.EncodeVariableLength` to encode XRPL variable-length prefixes.
 - Added `types.EncodeIssuedCurrencyCode` to encode 3-character ISO and 40-character hex issued currency codes to 20 bytes.
@@ -131,7 +128,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/hash
 
 - Added `ErrInvalidMPTokenIssuanceID`, returned by `MPTokenIssuance` for an ID that is not 48 hex characters.
-- Added `ErrInvalidHex` (returned by `SignTxBlob` and `Loan` for empty or malformed hex inputs) and re-exported `ErrAmountAndDeliverMaxMustBeIdentical` (for `TxSigning`, `SignTx`, and `TxTree`).
+- Added `ErrInvalidHex` (returned by `SignTxBlob` for empty or malformed hex and by `Loan` for non-64-character or malformed hex inputs) and re-exported `ErrNilTransaction` (for `TxSigning`) and `ErrAmountAndDeliverMaxMustBeIdentical` (for `TxSigning`, `SignTx`, and `TxTree`).
 - Added ledger entry index hash helpers `AccountRoot`, `SignerList`, `Offer`, `Trustline`, and `Escrow`.
 - Added SHAMap and ledger hashing helpers `TxTree`, `StateTree`, `LedgerHeader`, and `Ledger` (with `LedgerIndex`, `LedgerHeaderData`, `LedgerData`, and associated sentinel errors).
 - Added single-signing transaction digest helper `TxSigning` and protocol hash prefix constants (`TxSigningPrefix`, `TransactionNodePrefix`, `InnerNodePrefix`, `LeafNodePrefix`, `LedgerPrefix`), normalizing API v2 `Payment` `DeliverMax` on private copies in `TxSigning` and `SignTx`.
@@ -257,11 +254,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Preserved currency code case and non-standard 160-bit hex codes during decoding across `Amount`, `Currency`, `Issue`, and `PathSet` (abbreviating to 3 characters only when the other 17 bytes are zero and the code is not `XRP`), and fixed issued-currency encoding for 3-character codes starting with `0x` and `0x00`-prefixed non-standard hex codes so valid signed transactions with issued currencies round-trip cleanly.
 - Fixed `EncodeForSigningClaim` to serialize claim amounts as raw 8-byte big-endian `uint64` drops (accepting `[0, 2^64-1]` as base-10 ASCII strings) instead of masking a native `Amount`, fixing corruption for amounts at or above 2^56 drops and rejecting non-string, non-integer, negative, overflowing, and non-XRP amount inputs.
 - Fixed `PathSet` decoding to reject missing `0x00` terminators, unknown path hop type bits, empty hop type bytes, empty paths after a separator, and hops that set both currency and MPT bits.
-<<<<<<< HEAD
 - Fixed 40-character hex currency encoding to accept valid raw 160-bit currencies whose bytes 12-14 fall outside the 3-character ISO alphabet (such as `00000000000000000000000041442F0000000000`), matching `xrpld` and `xrpl.js`.
-=======
 - Fixed `types.Hash128.FromJSON` to accept `""` as 16 zero bytes (matching `xrpl.js` and `xrpl-py`), so clearing `EmailHash` via `AccountSet.Flatten()` or `json.Marshal` encodes cleanly.
->>>>>>> origin/main
 
 #### dependencies
 

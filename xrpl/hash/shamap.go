@@ -11,7 +11,6 @@ import (
 const (
 	shamapBranchFactor = 16
 	shamapHashByteLen  = 32
-	shamapTagHexLen    = 64
 	zeroHashHex        = "0000000000000000000000000000000000000000000000000000000000000000"
 )
 
@@ -32,17 +31,14 @@ func newSHAMap(leafPrefix uint32) *shaMap {
 }
 
 func (m *shaMap) addItem(tagHex string, chunks ...[]byte) error {
-	if len(tagHex) != shamapTagHexLen {
-		return fmt.Errorf("%w: got %d chars", ErrInvalidSHAMapTag, len(tagHex))
-	}
 	tagBytes, err := hexutil.DecodeFixedHex(tagHex, shamapHashByteLen)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidSHAMapTag, err)
 	}
+	return m.addItemBytes([shamapHashByteLen]byte(tagBytes), chunks...)
+}
 
-	var tag [shamapHashByteLen]byte
-	copy(tag[:], tagBytes)
-
+func (m *shaMap) addItemBytes(tag [shamapHashByteLen]byte, chunks ...[]byte) error {
 	leaf := &shaMapLeafNode{
 		tag:    tag,
 		digest: hashLeafChunks(m.leafPrefix, chunks, tag),
@@ -126,6 +122,20 @@ func (n *shaMapLeafNode) hashBytes() [shamapHashByteLen]byte {
 	return n.digest
 }
 
+func sha512HalfPrefixed(prefix uint32, chunks ...[]byte) [shamapHashByteLen]byte {
+	h := sha512.New()
+	var prefixBytes [4]byte
+	binary.BigEndian.PutUint32(prefixBytes[:], prefix)
+	_, _ = h.Write(prefixBytes[:])
+	for _, chunk := range chunks {
+		_, _ = h.Write(chunk)
+	}
+
+	var full [sha512.Size]byte
+	h.Sum(full[:0])
+	return [shamapHashByteLen]byte(full[:shamapHashByteLen])
+}
+
 func hashLeafChunks(prefix uint32, chunks [][]byte, tag [shamapHashByteLen]byte) [shamapHashByteLen]byte {
 	h := sha512.New()
 	var prefixBytes [4]byte
@@ -138,10 +148,7 @@ func hashLeafChunks(prefix uint32, chunks [][]byte, tag [shamapHashByteLen]byte)
 
 	var full [sha512.Size]byte
 	h.Sum(full[:0])
-
-	var out [shamapHashByteLen]byte
-	copy(out[:], full[:shamapHashByteLen])
-	return out
+	return [shamapHashByteLen]byte(full[:shamapHashByteLen])
 }
 
 func nibbleAt(tag [shamapHashByteLen]byte, depth int) int {

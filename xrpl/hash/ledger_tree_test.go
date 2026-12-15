@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/XRPLF/xrpl-go/binary-codec/serdes"
-	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
@@ -312,7 +310,7 @@ func TestTxTree(t *testing.T) {
 		{
 			name:    "fail - API v2 Payment with conflicting Amount and DeliverMax",
 			txs:     []map[string]any{v2ConflictingDeliverMaxTx},
-			wantErr: clientinternal.ErrAmountAndDeliverMaxMustBeIdentical,
+			wantErr: ErrAmountAndDeliverMaxMustBeIdentical,
 		},
 		{
 			name: "pass - modified tx produces xrpl.js corrupt hash",
@@ -468,37 +466,6 @@ func TestStateTree_LedgerFullFixtures(t *testing.T) {
 			gotLedgerHash, err := Ledger(ledgerData)
 			require.NoError(t, err)
 			require.Equal(t, tt.wantLedgerHash, gotLedgerHash)
-		})
-	}
-}
-
-func TestEncodeLengthPrefix(t *testing.T) {
-	tests := []struct {
-		name       string
-		length     int
-		wantPrefix []byte
-		wantErr    error
-	}{
-		{name: "1-byte min", length: 0, wantPrefix: []byte{0x00}},
-		{name: "1-byte max", length: 192, wantPrefix: []byte{0xC0}},
-		{name: "2-byte min", length: 193, wantPrefix: []byte{0xC1, 0x00}},
-		{name: "2-byte max", length: 12480, wantPrefix: []byte{0xF0, 0xFF}},
-		{name: "3-byte min", length: 12481, wantPrefix: []byte{0xF1, 0x00, 0x00}},
-		{name: "3-byte max", length: 918744, wantPrefix: []byte{0xFE, 0xD4, 0x17}},
-		{name: "overflow past max", length: 918745, wantErr: ErrVariableLengthOverflow},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := encodeLengthPrefix(tt.length)
-			if tt.wantErr != nil {
-				require.ErrorIs(t, err, tt.wantErr)
-				require.ErrorIs(t, err, serdes.ErrLengthPrefixTooLong)
-				require.Nil(t, got)
-				return
-			}
-			require.NoError(t, err)
-			require.Equal(t, tt.wantPrefix, got)
 		})
 	}
 }

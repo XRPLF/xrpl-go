@@ -1,6 +1,7 @@
 package types
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
@@ -239,6 +240,143 @@ func TestCurrency_FromJSON(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, tc.expected, actual)
+			}
+		})
+	}
+}
+
+func TestSerializeIssuedCurrencyCode(t *testing.T) {
+	tests := []struct {
+		name        string
+		input       string
+		expected    []byte
+		expectedErr error
+	}{
+		{
+			name:        "pass - valid standard currency - ISO4217 - USD",
+			input:       "USD",
+			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x55, 0x53, 0x44, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
+			name:        "pass - valid standard currency - ISO4217 - USD - hex",
+			input:       "0000000000000000000000005553440000000000",
+			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x55, 0x53, 0x44, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
+			name:        "pass - valid standard currency - non ISO4217 - BTC",
+			input:       "BTC",
+			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x42, 0x54, 0x43, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
+			name:        "pass - valid standard currency - non ISO4217 - BTC - hex",
+			input:       "0000000000000000000000004254430000000000",
+			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x42, 0x54, 0x43, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
+			name:        "fail - disallowed standard currency - XRP",
+			input:       "XRP",
+			expected:    nil,
+			expectedErr: &InvalidCodeError{Disallowed: "XRP uppercase"},
+		},
+		{
+			name:        "fail - disallowed standard currency - XRP - hex",
+			input:       "0000000000000000000000005852500000000000",
+			expected:    nil,
+			expectedErr: &InvalidCodeError{Disallowed: "XRP uppercase"},
+		},
+		{
+			name:        "fail - invalid standard currency - 4 characters",
+			input:       "ABCD",
+			expected:    nil,
+			expectedErr: &InvalidCodeError{Disallowed: "ABCD"},
+		},
+		{
+			name:        "fail - 0x-prefixed 42-char hex currency disallowed",
+			input:       "0x0000000000000000000000005553440000000000",
+			expected:    nil,
+			expectedErr: &InvalidCodeError{Disallowed: "0x0000000000000000000000005553440000000000"},
+		},
+		{
+			name:        "pass - valid non-standard currency - 4 characters - hex",
+			input:       "4142434400000000000000000000000000000000",
+			expected:    []byte{0x41, 0x42, 0x43, 0x44, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
+			name:        "pass - special case - XRP - hex",
+			input:       "0000000000000000000000000000000000000000",
+			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
+			name:        "pass - standard currency - valid symbols in currency code - 3 characters",
+			input:       "A*B",
+			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0x2a, 0x42, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
+			name:        "pass - standard currency - valid symbols in currency code - 3 characters - hex",
+			input:       "000000000000000000000000412a420000000000",
+			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0x2a, 0x42, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
+			name:        "pass - standard currency - 3 characters starting with 0x",
+			input:       "0xA",
+			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x30, 0x78, 0x41, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
+			name:        "pass - non-standard currency starting with 0x00 and zero bytes 12..14",
+			input:       "0001000000000000000000000000000000000000",
+			expected:    []byte{0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
+			name:        "pass - raw 160-bit hex with non-ISO bytes in standard slot",
+			input:       "00000000000000000000000041442F0000000000",
+			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0x44, 0x2f, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
+			name:        "fail - standard currency - invalid characters in currency code",
+			input:       "AD/",
+			expected:    nil,
+			expectedErr: &InvalidCodeError{Disallowed: "AD/"},
+		},
+		{
+			name:        "fail - standard currency - space in currency code",
+			input:       "A A",
+			expected:    nil,
+			expectedErr: &InvalidCodeError{Disallowed: "A A"},
+		},
+		{
+			name:        "fail - 40-char non-hex currency code",
+			input:       "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ",
+			expected:    nil,
+			expectedErr: &InvalidCodeError{Disallowed: "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := EncodeIssuedCurrencyCode(tt.input)
+
+			if tt.expectedErr != nil {
+				require.Error(t, err)
+				require.ErrorIs(t, err, ErrInvalidCurrency)
+				var codeErr *InvalidCodeError
+				require.ErrorAs(t, err, &codeErr)
+				if wantCodeErr, ok := errors.AsType[*InvalidCodeError](tt.expectedErr); ok {
+					require.Equal(t, wantCodeErr.Disallowed, codeErr.Disallowed)
+				}
+				require.Nil(t, got)
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, tt.expected, got)
 			}
 		})
 	}

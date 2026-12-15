@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"strconv"
 	"strings"
 
@@ -13,7 +12,6 @@ import (
 	"github.com/XRPLF/xrpl-go/binary-codec/serdes"
 	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
-	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 )
 
 const ledgerHeaderLen = 4 + 4 + 8 + 32 + 32 + 32 + 4 + 4 + 1 + 1
@@ -150,18 +148,9 @@ func TxTree(transactions []map[string]any) (string, error) {
 			txBody = nested
 		}
 
-		encodedBody := maps.Clone(txBody)
-		if err := clientinternal.NormalizePaymentDeliverMax(encodedBody); err != nil {
-			return "", fmt.Errorf("transactions[%d]: failed to normalize transaction: %w", i, err)
-		}
-
-		if err := validateHashableTransactionForm(encodedBody); err != nil {
-			return "", fmt.Errorf("transactions[%d]: failed to hash signed transaction: %w", i, err)
-		}
-
-		txBytes, err := binarycodec.EncodeBytes(encodedBody)
+		txBytes, txID, err := encodeHashableTx(txBody)
 		if err != nil {
-			return "", fmt.Errorf("transactions[%d]: failed to encode transaction: %w", i, err)
+			return "", fmt.Errorf("transactions[%d]: %w", i, err)
 		}
 
 		metaObj, err := extractTxMetadata(txJSON)
@@ -174,19 +163,17 @@ func TxTree(transactions []map[string]any) (string, error) {
 			return "", fmt.Errorf("transactions[%d]: failed to encode transaction metadata: %w", i, err)
 		}
 
-		txHash := encodePrefixedBytes(TransactionPrefix, txBytes)
-
-		txLenPrefix, err := encodeLengthPrefix(len(txBytes))
+		txLenPrefix, err := serdes.EncodeVariableLength(len(txBytes))
 		if err != nil {
-			return "", fmt.Errorf("transactions[%d] (%s): %w", i, txHash, err)
+			return "", fmt.Errorf("transactions[%d] (%s): %w", i, hexutil.EncodeToUpperHex(txID[:]), err)
 		}
-		metaLenPrefix, err := encodeLengthPrefix(len(metaBytes))
+		metaLenPrefix, err := serdes.EncodeVariableLength(len(metaBytes))
 		if err != nil {
-			return "", fmt.Errorf("transactions[%d] (%s): %w", i, txHash, err)
+			return "", fmt.Errorf("transactions[%d] (%s): %w", i, hexutil.EncodeToUpperHex(txID[:]), err)
 		}
 
-		if err := tree.addItem(txHash, txLenPrefix, txBytes, metaLenPrefix, metaBytes); err != nil {
-			return "", fmt.Errorf("transactions[%d] (%s): %w", i, txHash, err)
+		if err := tree.addItemBytes(txID, txLenPrefix, txBytes, metaLenPrefix, metaBytes); err != nil {
+			return "", fmt.Errorf("transactions[%d] (%s): %w", i, hexutil.EncodeToUpperHex(txID[:]), err)
 		}
 	}
 
@@ -226,6 +213,10 @@ func Ledger(ledger LedgerData) (string, error) {
 	if ledger.Transactions == nil {
 		return "", ErrMissingTransactions
 	}
+	if ledger.AccountState == nil {
+		return "", ErrMissingAccountState
+	}
+
 	computedTxHash, err := TxTree(ledger.Transactions)
 	if err != nil {
 		return "", err
@@ -234,9 +225,6 @@ func Ledger(ledger LedgerData) (string, error) {
 		return "", fmt.Errorf("%w: header=%s computed=%s", ErrTransactionHashMismatch, ledger.TransactionHash, computedTxHash)
 	}
 
-	if ledger.AccountState == nil {
-		return "", ErrMissingAccountState
-	}
 	computedStateHash, err := StateTree(ledger.AccountState)
 	if err != nil {
 		return "", err
@@ -264,12 +252,4 @@ func extractTxMetadata(txJSON map[string]any) (map[string]any, error) {
 		return metaMap, nil
 	}
 	return nil, ErrMissingTransactionMetadata
-}
-
-func encodeLengthPrefix(length int) ([]byte, error) {
-	prefix, err := serdes.EncodeVariableLength(length)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrVariableLengthOverflow, err)
-	}
-	return prefix, nil
 }

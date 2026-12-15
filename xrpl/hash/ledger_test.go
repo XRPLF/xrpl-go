@@ -397,6 +397,12 @@ func TestLoan(t *testing.T) {
 			loanSequence: 1,
 			wantErr:      ErrInvalidHex,
 		},
+		{
+			name:         "fail - short hex loanBrokerID",
+			loanBrokerID: "AA",
+			loanSequence: 1,
+			wantErr:      ErrInvalidHex,
+		},
 	}
 
 	for _, tt := range tests {
