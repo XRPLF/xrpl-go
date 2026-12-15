@@ -7,6 +7,7 @@ import (
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
@@ -64,6 +65,28 @@ func TestSubscribeRequest(t *testing.T) {
 	if err := testutil.SerializeAndDeserialize(t, s, j); err != nil {
 		t.Error(err)
 	}
+	require.NoError(t, s.Validate())
+
+	bad := Request{
+		Books: []streamtypes.OrderBook{{
+			TakerGets: ledger.Asset{Currency: "USD", MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB"},
+			TakerPays: ledger.Asset{Currency: "XRP"},
+		}},
+	}
+	require.ErrorIs(t, bad.Validate(), common.ErrConflictingBookAsset)
+
+	badUnsub := UnsubscribeRequest{
+		Books: []UnsubscribeOrderBook{{
+			TakerGets: ledger.Asset{Currency: "XRP"},
+			TakerPays: ledger.Asset{Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB"},
+		}},
+	}
+	require.ErrorIs(t, badUnsub.Validate(), common.ErrConflictingBookAsset)
+
+	var nilSub *Request
+	require.ErrorIs(t, nilSub.Validate(), streamtypes.ErrInvalidSubscribeRequest)
+	var nilUnsub *UnsubscribeRequest
+	require.ErrorIs(t, nilUnsub.Validate(), streamtypes.ErrInvalidUnsubscribeRequest)
 }
 
 func TestSubscribeResponseBookSnapshotsAndMetadata(t *testing.T) {
@@ -76,9 +99,11 @@ func TestSubscribeResponseBookSnapshotsAndMetadata(t *testing.T) {
     {
       "Account": "rOffer1",
       "LedgerEntryType": "Offer",
+      "TakerGets": "500000",
+      "TakerPays": {"currency": "USD", "issuer": "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", "value": "10"},
       "owner_funds": "500000",
       "taker_gets_funded": "100000",
-      "taker_pays_funded": "50000",
+      "taker_pays_funded": {"currency": "USD", "issuer": "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", "value": "2"},
       "quality": "0.5"
     }
   ],
@@ -86,6 +111,7 @@ func TestSubscribeResponseBookSnapshotsAndMetadata(t *testing.T) {
     {
       "Account": "rBid1",
       "LedgerEntryType": "Offer",
+      "TakerGets": {"mpt_issuance_id": "00000123456789ABCDEF0123456789ABCDEF0123456789AB", "value": "50"},
       "owner_funds": "250000"
     }
   ],
@@ -111,12 +137,15 @@ func TestSubscribeResponseBookSnapshotsAndMetadata(t *testing.T) {
 	require.Equal(t, []pathtypes.BookOffer{{
 		Account:         "rOffer1",
 		LedgerEntryType: ledger.OfferEntry,
+		TakerGets:       types.XRPCurrencyAmount(500000),
+		TakerPays:       types.IssuedCurrencyAmount{Currency: "USD", Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", Value: "10"},
 		OwnerFunds:      "500000",
-		TakerGetsFunded: "100000",
-		TakerPaysFunded: "50000",
+		TakerGetsFunded: types.XRPCurrencyAmount(100000),
+		TakerPaysFunded: types.IssuedCurrencyAmount{Currency: "USD", Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", Value: "2"},
 		Quality:         "0.5",
 	}}, got.Offers)
 	require.Len(t, got.Bids, 1)
+	require.Equal(t, types.MPTCurrencyAmount{MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB", Value: "50"}, got.Bids[0].TakerGets)
 	require.Equal(t, "250000", got.Bids[0].OwnerFunds)
 	require.Len(t, got.Asks, 1)
 	require.Equal(t, "750000", got.Asks[0].OwnerFunds)

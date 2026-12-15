@@ -18,10 +18,10 @@ import (
 func TestBookOffersRequest(t *testing.T) {
 	s := BookOffersRequest{
 		Taker: "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
-		TakerGets: pathtypes.BookOfferCurrency{
+		TakerGets: ledger.Asset{
 			Currency: "XRP",
 		},
-		TakerPays: pathtypes.BookOfferCurrency{
+		TakerPays: ledger.Asset{
 			Currency: "USD",
 			Issuer:   "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
 		},
@@ -48,10 +48,10 @@ func TestBookOffersRequestWithDomain(t *testing.T) {
 	domain := "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
 	s := BookOffersRequest{
 		Taker: "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
-		TakerGets: pathtypes.BookOfferCurrency{
+		TakerGets: ledger.Asset{
 			Currency: "XRP",
 		},
-		TakerPays: pathtypes.BookOfferCurrency{
+		TakerPays: ledger.Asset{
 			Currency: "USD",
 			Issuer:   "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
 		},
@@ -93,12 +93,12 @@ func bookOffersResponseFixture() (BookOffersResponse, string) {
 				PreviousTxnID:     "6956221794397C25A53647182E5C78A439766D600724074C99D78982E37599F1",
 				PreviousTxnLgrSeq: 7022646,
 				Sequence:          264542,
-				TakerGets:         map[string]any{"issuer": "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", "currency": "EUR", "value": "17.90363633316433"},
-				TakerPays:         map[string]any{"issuer": "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", "currency": "USD", "value": "27.05340557506234"},
+				TakerGets:         types.IssuedCurrencyAmount{Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", Currency: "EUR", Value: "17.90363633316433"},
+				TakerPays:         types.IssuedCurrencyAmount{Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", Currency: "USD", Value: "27.05340557506234"},
 				Quality:           "1.511056473200875",
 				OwnerFunds:        "100",
-				TakerGetsFunded:   "1000000",
-				TakerPaysFunded:   "100",
+				TakerGetsFunded:   types.XRPCurrencyAmount(1000000),
+				TakerPaysFunded:   types.XRPCurrencyAmount(100),
 			},
 			{
 				Account:           "rhsxKNyN99q6vyYCTHNTC1TqWCeHr7PNgp",
@@ -110,8 +110,8 @@ func bookOffersResponseFixture() (BookOffersResponse, string) {
 				PreviousTxnID:     "8AD748CD489F7FF34FCD4FB73F77F1901E27A6EFA52CCBB0CCDAAB934E5E754D",
 				PreviousTxnLgrSeq: 7007546,
 				Sequence:          265,
-				TakerGets:         map[string]any{"issuer": "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", "currency": "EUR", "value": "2.542743233917848"},
-				TakerPays:         map[string]any{"issuer": "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", "currency": "USD", "value": "4.19552633596446"},
+				TakerGets:         types.IssuedCurrencyAmount{Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", Currency: "EUR", Value: "2.542743233917848"},
+				TakerPays:         types.IssuedCurrencyAmount{Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", Currency: "USD", Value: "4.19552633596446"},
 				Quality:           "1.65",
 			},
 		},
@@ -176,26 +176,6 @@ func bookOffersResponseFixture() (BookOffersResponse, string) {
 
 func TestBookOffersResponseSerialize(t *testing.T) {
 	value, payload := bookOffersResponseFixture()
-	value.Offers[0].TakerGets = types.IssuedCurrencyAmount{
-		Currency: "EUR",
-		Issuer:   "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
-		Value:    "17.90363633316433",
-	}
-	value.Offers[0].TakerPays = types.IssuedCurrencyAmount{
-		Currency: "USD",
-		Issuer:   "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
-		Value:    "27.05340557506234",
-	}
-	value.Offers[1].TakerGets = types.IssuedCurrencyAmount{
-		Currency: "EUR",
-		Issuer:   "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
-		Value:    "2.542743233917848",
-	}
-	value.Offers[1].TakerPays = types.IssuedCurrencyAmount{
-		Currency: "USD",
-		Issuer:   "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
-		Value:    "4.19552633596446",
-	}
 	require.NoError(t, testutil.Serialize(t, value, payload))
 }
 
@@ -221,10 +201,11 @@ func TestBookOffersResponseClientDecode(t *testing.T) {
 
 func TestBookOffersMPTLedgerSpecifierAndDomainOfferFields(t *testing.T) {
 	req := BookOffersRequest{
-		TakerGets:   pathtypes.BookOfferCurrency{MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB"},
-		TakerPays:   pathtypes.BookOfferCurrency{Currency: "XRP"},
+		TakerGets:   ledger.Asset{MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB"},
+		TakerPays:   ledger.Asset{Currency: "XRP"},
 		LedgerIndex: common.Validated,
 	}
+	require.NoError(t, req.Validate())
 	encoded, err := json.Marshal(req)
 	require.NoError(t, err)
 	require.JSONEq(t, `{
@@ -232,6 +213,15 @@ func TestBookOffersMPTLedgerSpecifierAndDomainOfferFields(t *testing.T) {
 		"taker_pays": {"currency": "XRP"},
 		"ledger_index": "validated"
 	}`, string(encoded))
+
+	badReq := BookOffersRequest{
+		TakerGets: ledger.Asset{
+			Currency:      "USD",
+			MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB",
+		},
+		TakerPays: ledger.Asset{Currency: "XRP"},
+	}
+	require.ErrorIs(t, badReq.Validate(), common.ErrConflictingBookAsset)
 
 	payload := `{
   "ledger_index": 100,
@@ -302,4 +292,20 @@ func TestBookOffersRequestUnmarshalLedgerIndex(t *testing.T) {
 			require.Equal(t, tt.want, got.LedgerIndex)
 		})
 	}
+
+	existing := BookOffersRequest{Taker: "rKeep", LedgerIndex: common.Closed}
+	require.NoError(t, json.Unmarshal([]byte(`null`), &existing))
+	require.Equal(t, BookOffersRequest{Taker: "rKeep", LedgerIndex: common.Closed}, existing)
+
+	var nilReq *BookOffersRequest
+	require.ErrorIs(t, nilReq.Validate(), pathtypes.ErrInvalidBookOffersRequest)
+	var inv *json.InvalidUnmarshalError
+	require.ErrorAs(t, nilReq.UnmarshalJSON([]byte(`{}`)), &inv)
+
+	var nilOffer *pathtypes.BookOffer
+	require.ErrorAs(t, nilOffer.UnmarshalJSON([]byte(`{}`)), &inv)
+
+	existingOffer := pathtypes.BookOffer{Account: "rKeep", TakerGets: types.XRPCurrencyAmount(10)}
+	require.NoError(t, json.Unmarshal([]byte(`null`), &existingOffer))
+	require.Equal(t, pathtypes.BookOffer{Account: "rKeep", TakerGets: types.XRPCurrencyAmount(10)}, existingOffer)
 }

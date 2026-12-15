@@ -2,7 +2,9 @@
 package clio
 
 import (
+	cliotypes "github.com/XRPLF/xrpl-go/xrpl/queries/clio/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -36,10 +38,33 @@ func (*NFTHistoryRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate checks the NFTHistoryRequest parameters for validity.
-// TODO implement V2
-func (*NFTHistoryRequest) Validate() error {
+// Validate checks that NFTHistoryRequest is non-nil and does not combine a point
+// ledger selector with a ledger range. Clio treats "validated" as the unspecified
+// default ledger, so common.Validated may be combined with a range.
+func (r *NFTHistoryRequest) Validate() error {
+	if r == nil {
+		return cliotypes.ErrInvalidNFTHistoryRequest
+	}
+	hasPointLedger := r.LedgerHash != "" || (r.LedgerIndex != nil && r.LedgerIndex != common.Validated)
+	if hasPointLedger && (r.LedgerIndexMin != 0 || r.LedgerIndexMax != 0) {
+		return cliotypes.ErrNFTHistoryLedgerAndRange
+	}
 	return nil
+}
+
+// UnmarshalJSON decodes NFTHistoryRequest, supporting numeric and named ledger_index specifiers.
+func (r *NFTHistoryRequest) UnmarshalJSON(data []byte) error {
+	type fields NFTHistoryRequest
+	var aux struct {
+		fields
+		LedgerIndex queryjson.OptionalLedgerSpecifier `json:"ledger_index"`
+	}
+	return queryjson.UnmarshalStruct(data, r, &aux, func() error {
+		decoded := NFTHistoryRequest(aux.fields)
+		decoded.LedgerIndex = aux.LedgerIndex.Value
+		*r = decoded
+		return nil
+	})
 }
 
 // ############################################################################

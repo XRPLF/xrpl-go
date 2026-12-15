@@ -143,6 +143,21 @@ func TestFeatureOneResponseTopLevelMajorityDecode(t *testing.T) {
   "status": "success"
 }`,
 		},
+		{
+			name: "clio result with ledger metadata and api_version",
+			payload: `{
+  "4C97EBA926031A7CF7D7B36FDE3ED66DDA5421192D63DE53FFB46E43B9DC8373": {
+    "enabled": false,
+    "name": "MultiSignReserve",
+    "supported": true
+  },
+  "majority": 770472000,
+  "ledger_hash": "842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8",
+  "ledger_index": 54300932,
+  "validated": true,
+  "api_version": 2
+}`,
+		},
 	}
 
 	want := server.FeatureResponse{
@@ -170,4 +185,12 @@ func TestFeatureOneResponseTopLevelMajorityDecode(t *testing.T) {
 			require.Equal(t, want, gotClient)
 		})
 	}
+
+	var nilResp *server.FeatureResponse
+	var inv *json.InvalidUnmarshalError
+	require.ErrorAs(t, nilResp.UnmarshalJSON([]byte(`{}`)), &inv)
+
+	nonNil := server.FeatureResponse{"k": {Name: "keep"}}
+	require.NoError(t, json.Unmarshal([]byte(`null`), &nonNil))
+	require.Nil(t, nonNil)
 }

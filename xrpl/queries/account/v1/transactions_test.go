@@ -14,10 +14,10 @@ import (
 
 func TestAccountTransactionsRequest(t *testing.T) {
 	s := TransactionsRequest{
-		Account: "abc",
+		Account: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 		Delegate: &accounttypes.DelegateFilter{
 			DelegateFilter: accounttypes.DelegateFilterActor,
-			CounterParty:   "rDelegate",
+			CounterParty:   "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
 		},
 		LedgerIndexMin: 100,
 		LedgerIndexMax: 120,
@@ -27,10 +27,10 @@ func TestAccountTransactionsRequest(t *testing.T) {
 	}
 
 	j := `{
-	"account": "abc",
+	"account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 	"delegate": {
 		"delegate_filter": "actor",
-		"counter_party": "rDelegate"
+		"counter_party": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe"
 	},
 	"ledger_index_min": 100,
 	"ledger_index_max": 120,
@@ -45,15 +45,27 @@ func TestAccountTransactionsRequest(t *testing.T) {
 	}
 
 	invalid := TransactionsRequest{
-		Account:  "abc",
+		Account:  "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 		Delegate: &accounttypes.DelegateFilter{DelegateFilter: "bad"},
 	}
 	require.ErrorIs(t, invalid.Validate(), accounttypes.ErrInvalidDelegateFilter)
+
+	badCounterParty := TransactionsRequest{
+		Account: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+		Delegate: &accounttypes.DelegateFilter{
+			DelegateFilter: accounttypes.DelegateFilterAuthorizer,
+			CounterParty:   "not_an_account",
+		},
+	}
+	require.ErrorIs(t, badCounterParty.Validate(), accounttypes.ErrInvalidDelegateCounterParty)
+
+	var nilReq *TransactionsRequest
+	require.ErrorIs(t, nilReq.Validate(), accounttypes.ErrInvalidTransactionsRequest)
 }
 
 func TestAccountTransactionsV1BinaryMeta(t *testing.T) {
 	payload := `{
-  "account": "rAccount",
+  "account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
   "ledger_index_min": 1,
   "ledger_index_max": 100,
   "limit": 10,
@@ -66,6 +78,8 @@ func TestAccountTransactionsV1BinaryMeta(t *testing.T) {
       "validated": true
     },
     {
+      "actor": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+      "authorizer": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
       "ledger_index": 51,
       "meta": {"AffectedNodes": [], "TransactionIndex": 1, "TransactionResult": "tesSUCCESS"},
       "tx": {"TransactionType": "Payment"},
@@ -85,8 +99,18 @@ func TestAccountTransactionsV1BinaryMeta(t *testing.T) {
 	require.Equal(t, "201C0000", got.Transactions[0].MetaBlob)
 	require.Equal(t, "tesSUCCESS", got.Transactions[1].Meta.TransactionResult)
 	require.Equal(t, "Payment", got.Transactions[1].Tx["TransactionType"])
+	require.Equal(t, "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe", string(got.Transactions[1].Actor))
+	require.Equal(t, "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh", string(got.Transactions[1].Authorizer))
 
 	encoded, err := json.Marshal(got.Transactions[0])
 	require.NoError(t, err)
 	require.JSONEq(t, `{"ledger_index":50,"meta":"201C0000","tx_blob":"120000","validated":true}`, string(encoded))
+
+	var nilTx *Transaction
+	var inv *json.InvalidUnmarshalError
+	require.ErrorAs(t, nilTx.UnmarshalJSON([]byte(`{}`)), &inv)
+
+	existing := Transaction{LedgerIndex: 50, Validated: true}
+	require.NoError(t, json.Unmarshal([]byte(`null`), &existing))
+	require.Equal(t, Transaction{LedgerIndex: 50, Validated: true}, existing)
 }

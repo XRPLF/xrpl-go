@@ -24,7 +24,7 @@ func TestGetAggregatePriceRequest(t *testing.T) {
 			},
 		},
 		Trim:          10,
-		TrimThreshold: 3600,
+		TimeThreshold: 3600,
 		LedgerIndex:   common.Validated,
 	}
 
@@ -38,10 +38,10 @@ func TestGetAggregatePriceRequest(t *testing.T) {
 		}
 	],
 	"trim": 10,
-	"trim_threshold": 3600,
+	"time_threshold": 3600,
 	"ledger_index": "validated"
 }`
-	if err := testutil.Serialize(t, s, j); err != nil {
+	if err := testutil.SerializeAndDeserialize(t, s, j); err != nil {
 		t.Error(err)
 	}
 }
@@ -67,6 +67,14 @@ func TestGetAggregatePriceRequestLedgerSelectors(t *testing.T) {
 
 	var invalid GetAggregatePriceRequest
 	require.ErrorIs(t, json.Unmarshal([]byte(`{"base_asset":"XRP","quote_asset":"USD","oracles":[],"ledger_index":"bogus"}`), &invalid), common.ErrInvalidLedgerSpecifier)
+
+	existing := GetAggregatePriceRequest{BaseAsset: "KEEP", LedgerIndex: common.Closed}
+	require.NoError(t, json.Unmarshal([]byte(`null`), &existing))
+	require.Equal(t, GetAggregatePriceRequest{BaseAsset: "KEEP", LedgerIndex: common.Closed}, existing)
+
+	var nilReq *GetAggregatePriceRequest
+	var inv *json.InvalidUnmarshalError
+	require.ErrorAs(t, nilReq.UnmarshalJSON([]byte(`{}`)), &inv)
 }
 
 func getAggregatePriceResponseFixture() (GetAggregatePriceResponse, string) {

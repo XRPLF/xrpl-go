@@ -44,6 +44,11 @@ func DecodeResult[T any](response ResponseDecoder, requestErr error) (*T, error)
 
 // DecodeResultInto decodes an unpacked query result using JSON field names and
 // the JSON and text unmarshaling hooks shared by both client transports.
+//
+// Global Squash is intentionally left false: mapstructure's global Squash flattens
+// even explicitly tagged anonymous fields (such as `AccountRoot json:"account_data"`),
+// silently dropping nested JSON objects that encoding/json preserves. Types that
+// want flattened embedded structs should use per-field `json:",squash"` instead.
 func DecodeResultInto(data any, result any) error {
 	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		TagName: "json",

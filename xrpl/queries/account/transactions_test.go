@@ -98,7 +98,6 @@ func accountTransactionsResponseFixture() (account.TransactionsResponse, string)
 				"TxnSignature": "3045022100A7CCD1B5F67D76C7F2C0B6C199C9D2F3721A14A3C69F3CB134E9BF9D9DD6F8B002206A5F974C4F4D07B4F5A99391BF3E93D9B0A7346861E12E924B6451B6D8ED4F09",
 				"hash": "2E2DDBF5B8F29AEED7494CC0A863A93A4BD3C066BF880A577C5C466EE2C637DF"
 			},
-			"tx_blob": "",
 			"validated": true
 		}
 	],
@@ -134,36 +133,48 @@ func TestAccountTransactionsResponseClientDecode(t *testing.T) {
 
 func TestAccountTransactionsRequestDelegateAndBinaryMetaBlob(t *testing.T) {
 	req := account.TransactionsRequest{
-		Account: "rAccount",
+		Account: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 		Delegate: &accounttypes.DelegateFilter{
 			DelegateFilter: accounttypes.DelegateFilterActor,
-			CounterParty:   "rDelegate",
+			CounterParty:   "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
 		},
 		Binary: true,
 	}
 	require.NoError(t, req.Validate())
 	encoded, err := json.Marshal(req)
 	require.NoError(t, err)
-	require.JSONEq(t, `{"account":"rAccount","delegate":{"delegate_filter":"actor","counter_party":"rDelegate"},"binary":true}`, string(encoded))
+	require.JSONEq(t, `{"account":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","delegate":{"delegate_filter":"actor","counter_party":"rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe"},"binary":true}`, string(encoded))
 
 	authReq := account.TransactionsRequest{
-		Account:  "rAccount",
+		Account:  "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 		Delegate: &accounttypes.DelegateFilter{DelegateFilter: accounttypes.DelegateFilterAuthorizer},
 	}
 	require.NoError(t, authReq.Validate())
 	authEncoded, err := json.Marshal(authReq)
 	require.NoError(t, err)
-	require.JSONEq(t, `{"account":"rAccount","delegate":{"delegate_filter":"authorizer"}}`, string(authEncoded))
+	require.JSONEq(t, `{"account":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","delegate":{"delegate_filter":"authorizer"}}`, string(authEncoded))
 
 	invalidReq := account.TransactionsRequest{
-		Account:  "rAccount",
+		Account:  "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 		Delegate: &accounttypes.DelegateFilter{DelegateFilter: "invalid"},
 	}
 	require.ErrorIs(t, invalidReq.Validate(), accounttypes.ErrInvalidDelegateFilter)
-	require.NoError(t, (&account.TransactionsRequest{Account: "rAccount"}).Validate())
+
+	badCounterPartyReq := account.TransactionsRequest{
+		Account: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+		Delegate: &accounttypes.DelegateFilter{
+			DelegateFilter: accounttypes.DelegateFilterActor,
+			CounterParty:   "not_an_account",
+		},
+	}
+	require.ErrorIs(t, badCounterPartyReq.Validate(), accounttypes.ErrInvalidDelegateCounterParty)
+
+	var nilReq *account.TransactionsRequest
+	require.ErrorIs(t, nilReq.Validate(), accounttypes.ErrInvalidTransactionsRequest)
+	require.NoError(t, (&account.TransactionsRequest{Account: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"}).Validate())
 
 	payload := `{
-  "account": "rAccount",
+  "account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
   "ledger_index_min": 1,
   "ledger_index_max": 100,
   "limit": 10,
@@ -173,6 +184,14 @@ func TestAccountTransactionsRequestDelegateAndBinaryMetaBlob(t *testing.T) {
       "ledger_index": 50,
       "meta_blob": "201C0000",
       "tx_blob": "120000",
+      "validated": true
+    },
+    {
+      "actor": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+      "authorizer": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+      "ledger_index": 51,
+      "meta": {"AffectedNodes": [], "TransactionIndex": 0, "TransactionResult": "tesSUCCESS"},
+      "tx_json": {"TransactionType": "Payment"},
       "validated": true
     }
   ]
@@ -184,7 +203,14 @@ func TestAccountTransactionsRequestDelegateAndBinaryMetaBlob(t *testing.T) {
 
 	var got account.TransactionsResponse
 	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
-	require.Len(t, got.Transactions, 1)
+	require.Len(t, got.Transactions, 2)
 	require.Equal(t, "120000", got.Transactions[0].TxBlob)
 	require.Equal(t, "201C0000", got.Transactions[0].MetaBlob)
+
+	binaryEncoded, err := json.Marshal(got.Transactions[0])
+	require.NoError(t, err)
+	require.JSONEq(t, `{"ledger_index":50,"meta_blob":"201C0000","tx_blob":"120000","validated":true}`, string(binaryEncoded))
+
+	require.Equal(t, "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe", string(got.Transactions[1].Actor))
+	require.Equal(t, "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh", string(got.Transactions[1].Authorizer))
 }

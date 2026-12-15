@@ -28,6 +28,8 @@ func TestEntryRequestV1Contract(t *testing.T) {
 
 	empty := &txv1.EntryRequest{}
 	require.ErrorIs(t, empty.Validate(), txv1.ErrNoTxHash)
+	var nilReq *txv1.EntryRequest
+	require.ErrorIs(t, nilReq.Validate(), txv1.ErrNoTxHash)
 }
 
 func TestEntryResponseV1Decode(t *testing.T) {

@@ -4,6 +4,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/server/types"
@@ -83,42 +84,40 @@ func (*FeatureOneRequest) Validate() error {
 // "majority" field alongside the amendment entry, UnmarshalJSON propagates it onto the entry's Majority field.
 type FeatureResponse map[string]types.FeatureStatus
 
-// UnmarshalJSON decodes a single-feature response, handling xrpld's top-level numeric
-// "majority" field without failing map decoding.
+// UnmarshalJSON decodes a single-feature response, decoding object-valued amendment entries,
+// propagating xrpld's top-level numeric "majority" field, and ignoring non-object envelope metadata.
 func (r *FeatureResponse) UnmarshalJSON(data []byte) error {
+	if r == nil {
+		return &json.InvalidUnmarshalError{Type: reflect.TypeFor[*FeatureResponse]()}
+	}
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		*r = nil
+		return nil
+	}
+
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
 
-	var (
-		majority    uint32
-		hasMajority bool
-	)
+	var majority uint32
 	if v, ok := raw["majority"]; ok {
-		trimmed := bytes.TrimSpace(v)
-		if len(trimmed) > 0 && trimmed[0] != '{' {
-			if err := json.Unmarshal(trimmed, &majority); err != nil {
-				return err
-			}
-			hasMajority = true
+		if err := json.Unmarshal(v, &majority); err != nil {
+			return err
 		}
 	}
 
 	decoded := make(FeatureResponse, len(raw))
 	for k, v := range raw {
-		if k == "majority" && hasMajority {
-			continue
-		}
-		switch k {
-		case "status", "warning", "warnings", "forwarded":
+		trimmed := bytes.TrimSpace(v)
+		if len(trimmed) == 0 || trimmed[0] != '{' {
 			continue
 		}
 		var status types.FeatureStatus
-		if err := json.Unmarshal(v, &status); err != nil {
+		if err := json.Unmarshal(trimmed, &status); err != nil {
 			return err
 		}
-		if hasMajority && status.Majority == 0 {
+		if majority != 0 && status.Majority == 0 {
 			status.Majority = majority
 		}
 		decoded[k] = status

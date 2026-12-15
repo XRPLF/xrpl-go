@@ -168,3 +168,45 @@ func TestDecodeResultInto_AMMLedgerEntry(t *testing.T) {
 	require.Equal(t, uint16(600), got.TradingFee)
 	require.Equal(t, "0", got.OwnerNode)
 }
+
+func TestDecodeResultInto_EmbeddedStructs(t *testing.T) {
+	t.Run("explicitly tagged embedded struct stays nested", func(t *testing.T) {
+		type nestedResult struct {
+			ledgerentry.AccountRoot `json:"account_data"`
+			Validated               bool `json:"validated"`
+		}
+		var got nestedResult
+		err := DecodeResultInto(map[string]any{
+			"account_data": map[string]any{
+				"Account":  "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+				"Balance":  "5000",
+				"Sequence": json.Number("42"),
+			},
+			"validated": true,
+		}, &got)
+		require.NoError(t, err)
+		require.Equal(t, types.Address("rE54zDvgnghAoPopCgvtiqWNq3dU5y836S"), got.Account)
+		require.Equal(t, types.XRPCurrencyAmount(5000), got.Balance)
+		require.Equal(t, uint32(42), got.Sequence)
+		require.True(t, got.Validated)
+	})
+
+	t.Run("per-field squash flattens embedded struct", func(t *testing.T) {
+		type flatResult struct {
+			ledgerentry.AccountRoot `json:",squash"`
+			Validated               bool `json:"validated"`
+		}
+		var got flatResult
+		err := DecodeResultInto(map[string]any{
+			"Account":   "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+			"Balance":   "5000",
+			"Sequence":  json.Number("42"),
+			"validated": true,
+		}, &got)
+		require.NoError(t, err)
+		require.Equal(t, types.Address("rE54zDvgnghAoPopCgvtiqWNq3dU5y836S"), got.Account)
+		require.Equal(t, types.XRPCurrencyAmount(5000), got.Balance)
+		require.Equal(t, uint32(42), got.Sequence)
+		require.True(t, got.Validated)
+	})
+}

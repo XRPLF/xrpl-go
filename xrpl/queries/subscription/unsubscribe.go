@@ -3,6 +3,7 @@ package subscribe
 import (
 	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
@@ -33,8 +34,19 @@ func (*UnsubscribeRequest) Method() string {
 	return "unsubscribe"
 }
 
-// Validate ensures the UnsubscribeRequest is valid.
-func (*UnsubscribeRequest) Validate() error {
+// Validate ensures the UnsubscribeRequest is non-nil and its book asset selectors are well-formed.
+func (r *UnsubscribeRequest) Validate() error {
+	if r == nil {
+		return streamtypes.ErrInvalidUnsubscribeRequest
+	}
+	for _, book := range r.Books {
+		if err := common.ValidateBookAsset(book.TakerGets); err != nil {
+			return err
+		}
+		if err := common.ValidateBookAsset(book.TakerPays); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

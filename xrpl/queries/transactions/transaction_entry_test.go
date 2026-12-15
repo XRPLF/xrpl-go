@@ -29,6 +29,8 @@ func TestEntryRequestContract(t *testing.T) {
 
 	empty := &transactions.EntryRequest{}
 	require.ErrorIs(t, empty.Validate(), transactions.ErrNoTxHash)
+	var nilReq *transactions.EntryRequest
+	require.ErrorIs(t, nilReq.Validate(), transactions.ErrNoTxHash)
 }
 
 func TestEntryResponseV2Decode(t *testing.T) {
@@ -40,28 +42,31 @@ func TestEntryResponseV2Decode(t *testing.T) {
   "meta": {
     "AffectedNodes": [],
     "TransactionIndex": 2,
-    "TransactionResult": "tesSUCCESS"
+    "TransactionResult": "tesSUCCESS",
+    "mpt_issuance_id": "00000123456789ABCDEF0123456789ABCDEF0123456789AB"
   },
   "tx_json": {
     "Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
-    "TransactionType": "Payment"
+    "TransactionType": "MPTokenIssuanceCreate"
   },
   "validated": true
 }`
 
+	mptID := types.MPTIssuanceID("00000123456789ABCDEF0123456789ABCDEF0123456789AB")
 	want := transactions.EntryResponse{
 		CloseTimeISO: "2024-06-01T12:00:00Z",
 		Hash:         types.Hash256("E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F"),
 		LedgerHash:   "842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8",
 		LedgerIndex:  54300932,
-		Meta: transaction.TxObjMeta{
+		Meta: transaction.TxMetadataBuilder{
 			AffectedNodes:     []transaction.AffectedNode{},
 			TransactionIndex:  2,
 			TransactionResult: "tesSUCCESS",
+			MPTIssuanceID:     &mptID,
 		},
 		Tx: transaction.FlatTransaction{
 			"Account":         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
-			"TransactionType": "Payment",
+			"TransactionType": "MPTokenIssuanceCreate",
 		},
 		Validated: true,
 	}
@@ -78,4 +83,18 @@ func TestEntryResponseV2Decode(t *testing.T) {
 	var gotClient transactions.EntryResponse
 	require.NoError(t, clientinternal.DecodeResultInto(raw, &gotClient))
 	require.Equal(t, want, gotClient)
+
+	firstTx := want
+	firstTx.Meta.TransactionIndex = 0
+	encoded, err := json.Marshal(firstTx)
+	require.NoError(t, err)
+
+	var encodedMap map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(encoded, &encodedMap))
+	require.JSONEq(t, `{
+  "AffectedNodes": [],
+  "TransactionIndex": 0,
+  "TransactionResult": "tesSUCCESS",
+  "mpt_issuance_id": "00000123456789ABCDEF0123456789ABCDEF0123456789AB"
+}`, string(encodedMap["meta"]))
 }

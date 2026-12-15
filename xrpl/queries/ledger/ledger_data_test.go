@@ -141,3 +141,100 @@ func TestLedgerDataResponseClientDecode(t *testing.T) {
 	require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 	require.Equal(t, want, got)
 }
+
+func TestLedgerDataResponseBinaryFirstPageHeader(t *testing.T) {
+	payload := `{
+  "ledger_hash": "842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8",
+  "ledger_index": 6,
+  "validated": true,
+  "ledger": {
+    "closed": true,
+    "ledger_data": "ABCD1234"
+  },
+  "state": [
+    {
+      "data": "0000000000000000",
+      "index": "1B8590C01B0006EDFA9ED60296DD052DC5E90F99147FE0D93"
+    }
+  ]
+}`
+	var got ledgerquery.DataResponse
+	require.NoError(t, json.Unmarshal([]byte(payload), &got))
+	require.NotNil(t, got.Ledger)
+	require.True(t, got.Ledger.Closed)
+	require.Equal(t, "ABCD1234", got.Ledger.LedgerData)
+
+	encoded, err := json.Marshal(got)
+	require.NoError(t, err)
+	require.JSONEq(t, payload, string(encoded))
+}
+
+func TestStateCodecEdgeCases(t *testing.T) {
+	t.Run("nil receiver returns InvalidUnmarshalError", func(t *testing.T) {
+		var s *ledgertypes.State
+		var inv *json.InvalidUnmarshalError
+		err := s.UnmarshalJSON([]byte(`{"index":"AAA"}`))
+		require.ErrorAs(t, err, &inv)
+	})
+
+	t.Run("top-level null leaves receiver unchanged", func(t *testing.T) {
+		s := ledgertypes.State{Data: "BEEF", Index: "AAA"}
+		require.NoError(t, json.Unmarshal([]byte(`null`), &s))
+		require.Equal(t, ledgertypes.State{Data: "BEEF", Index: "AAA"}, s)
+	})
+
+	t.Run("wrong field types and null fields return error without mutating receiver", func(t *testing.T) {
+		orig := ledgertypes.State{Data: "BEEF", Index: "AAA"}
+		for _, bad := range []string{
+			`{"index":123}`,
+			`{"index":null}`,
+			`{"data":false}`,
+			`{"data":null}`,
+			`{"LedgerEntryType":[]}`,
+			`{"LedgerEntryType":null}`,
+		} {
+			s := orig
+			require.ErrorIs(t, json.Unmarshal([]byte(bad), &s), ledgertypes.ErrInvalidStateField, bad)
+			require.Equal(t, orig, s)
+		}
+	})
+
+	t.Run("empty lowercase data stays binary mode", func(t *testing.T) {
+		var s ledgertypes.State
+		require.NoError(t, json.Unmarshal([]byte(`{"data":"","index":"AAA"}`), &s))
+		require.Equal(t, "AAA", s.Index)
+		require.Empty(t, s.Data)
+		require.Nil(t, s.LedgerObject)
+	})
+
+	t.Run("uppercase Data field on DID stays JSON mode", func(t *testing.T) {
+		payload := `{"Account":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","Data":"ABCD","LedgerEntryType":"DID","index":"AAA"}`
+		var s ledgertypes.State
+		require.NoError(t, json.Unmarshal([]byte(payload), &s))
+		require.Empty(t, s.Data)
+		require.Equal(t, "DID", string(s.LedgerEntryType))
+		require.Equal(t, "ABCD", s.LedgerObject["Data"])
+	})
+
+	t.Run("index-only state round trips", func(t *testing.T) {
+		raw, err := json.Marshal(ledgertypes.State{Index: "AAA"})
+		require.NoError(t, err)
+		require.JSONEq(t, `{"index":"AAA"}`, string(raw))
+		var decoded ledgertypes.State
+		require.NoError(t, json.Unmarshal(raw, &decoded))
+		require.Equal(t, "AAA", decoded.Index)
+	})
+
+	t.Run("struct fields override stale LedgerObject keys on marshal", func(t *testing.T) {
+		var s ledgertypes.State
+		require.NoError(t, json.Unmarshal([]byte(`{"Account":"rA","LedgerEntryType":"AccountRoot","index":"old"}`), &s))
+		s.Index = "new"
+		s.LedgerEntryType = "Offer"
+
+		encoded, err := json.Marshal(s)
+		require.NoError(t, err)
+		require.JSONEq(t, `{"Account":"rA","LedgerEntryType":"Offer","index":"new"}`, string(encoded))
+		require.Equal(t, "old", s.LedgerObject["index"])
+		require.Equal(t, "AccountRoot", s.LedgerObject["LedgerEntryType"])
+	})
+}

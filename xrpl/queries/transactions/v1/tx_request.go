@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
-	"reflect"
 
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -39,6 +39,9 @@ func (*TxRequest) APIVersion() int {
 
 // Validate verifies that exactly one of Transaction or CTID is specified.
 func (r *TxRequest) Validate() error {
+	if r == nil {
+		return ErrInvalidTxRequest
+	}
 	hasTx := r.Transaction != ""
 	hasCTID := r.CTID != ""
 	if hasTx == hasCTID {
@@ -59,6 +62,7 @@ type TxResponse struct {
 	Date        uint                          `json:"date,omitempty"`
 	CtID        string                        `json:"ctid,omitempty"`
 	Hash        types.Hash256                 `json:"hash,omitempty"`
+	InLedger    common.LedgerIndex            `json:"inLedger,omitempty"`
 	LedgerIndex common.LedgerIndex            `json:"ledger_index,omitempty"`
 	Meta        transaction.TxMetadataBuilder `json:"meta,omitzero"`
 	MetaBlob    string                        `json:"-"`
@@ -67,105 +71,98 @@ type TxResponse struct {
 	TxBlob      string                        `json:"-"`
 }
 
+func isTxResponseEnvelopeKey(key string) bool {
+	switch key {
+	case "date", "ctid", "hash", "inLedger", "ledger_index", "meta", "validated", "tx",
+		"status", "warning", "warnings", "forwarded", "api_version":
+		return true
+	default:
+		return false
+	}
+}
+
 // UnmarshalJSON decodes both v1 JSON responses (root-level transaction fields and object meta)
 // and v1 binary responses (hex strings in "tx" and "meta").
 func (r *TxResponse) UnmarshalJSON(data []byte) error {
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
+	type fields TxResponse
+	var aux struct {
+		fields
+		Meta queryjson.MetaField[transaction.TxMetadataBuilder] `json:"meta"`
+		Tx   json.RawMessage                                    `json:"tx"`
 	}
 
-	var decoded TxResponse
-	if v, ok := raw["date"]; ok {
-		if err := json.Unmarshal(v, &decoded.Date); err != nil {
-			return err
-		}
-	}
-	if v, ok := raw["ctid"]; ok {
-		if err := json.Unmarshal(v, &decoded.CtID); err != nil {
-			return err
-		}
-	}
-	if v, ok := raw["hash"]; ok {
-		if err := json.Unmarshal(v, &decoded.Hash); err != nil {
-			return err
-		}
-	}
-	if v, ok := raw["ledger_index"]; ok {
-		if err := json.Unmarshal(v, &decoded.LedgerIndex); err != nil {
-			return err
-		}
-	}
-	if v, ok := raw["validated"]; ok {
-		if err := json.Unmarshal(v, &decoded.Validated); err != nil {
-			return err
-		}
-	}
-	if v, ok := raw["meta"]; ok {
-		if err := common.UnmarshalMetaOrBlob(v, &decoded.Meta, &decoded.MetaBlob); err != nil {
-			return err
-		}
-	}
-	if v, ok := raw["tx"]; ok {
-		trimmed := bytes.TrimSpace(v)
-		if len(trimmed) > 0 && trimmed[0] == '"' {
-			if err := json.Unmarshal(trimmed, &decoded.TxBlob); err != nil {
-				return err
-			}
-		} else if len(trimmed) > 0 && trimmed[0] == '{' {
-			if err := json.Unmarshal(trimmed, &decoded.Tx); err != nil {
-				return err
-			}
-		}
-	}
+	return queryjson.UnmarshalStruct(data, r, &aux, func() error {
+		decoded := TxResponse(aux.fields)
+		decoded.Meta = aux.Meta.Object
+		decoded.MetaBlob = aux.Meta.Blob
 
-	if decoded.TxBlob == "" && decoded.Tx == nil {
-		txFields := make(transaction.FlatTransaction)
-		for k, v := range raw {
-			switch k {
-			case "date", "ctid", "hash", "ledger_index", "inLedger", "meta", "validated", "tx", "status", "warning", "warnings", "forwarded":
-				continue
+		if aux.Tx != nil {
+			trimmed := bytes.TrimSpace(aux.Tx)
+			switch {
+			case len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")):
+				// Explicit null "tx": do not fall back to root-level extraction.
+			case trimmed[0] == '"':
+				if err := json.Unmarshal(trimmed, &decoded.TxBlob); err != nil {
+					return err
+				}
+			default:
+				if err := json.Unmarshal(trimmed, &decoded.Tx); err != nil {
+					return err
+				}
 			}
-			var val any
-			if err := json.Unmarshal(v, &val); err != nil {
+		} else {
+			var raw map[string]json.RawMessage
+			if err := json.Unmarshal(data, &raw); err != nil {
 				return err
 			}
-			txFields[k] = val
+			txFields := make(transaction.FlatTransaction)
+			for k, v := range raw {
+				if isTxResponseEnvelopeKey(k) {
+					continue
+				}
+				var val any
+				if err := json.Unmarshal(v, &val); err != nil {
+					return err
+				}
+				txFields[k] = val
+			}
+			if len(txFields) > 0 {
+				decoded.Tx = txFields
+			}
 		}
-		if len(txFields) > 0 {
-			decoded.Tx = txFields
-		}
-	}
 
-	*r = decoded
-	return nil
+		*r = decoded
+		return nil
+	})
 }
 
 // MarshalJSON encodes TxResponse in v1 wire format (root-level transaction fields or binary "tx"/"meta" strings).
 func (r TxResponse) MarshalJSON() ([]byte, error) {
-	out := make(map[string]any)
-	if r.TxBlob != "" {
-		out["tx"] = r.TxBlob
-	} else {
-		maps.Copy(out, r.Tx)
+	type fields TxResponse
+	envBytes, err := json.Marshal(struct {
+		fields
+		Meta queryjson.MetaField[transaction.TxMetadataBuilder] `json:"meta,omitzero"`
+		Tx   string                                             `json:"tx,omitempty"`
+	}{
+		fields: fields(r),
+		Meta:   queryjson.MetaField[transaction.TxMetadataBuilder]{Object: r.Meta, Blob: r.MetaBlob},
+		Tx:     r.TxBlob,
+	})
+	if err != nil {
+		return nil, err
 	}
-	if r.Date != 0 {
-		out["date"] = r.Date
+	if r.TxBlob != "" || len(r.Tx) == 0 {
+		return envBytes, nil
 	}
-	if r.CtID != "" {
-		out["ctid"] = r.CtID
+
+	var envFields map[string]json.RawMessage
+	if err := json.Unmarshal(envBytes, &envFields); err != nil {
+		return nil, err
 	}
-	if r.Hash != "" {
-		out["hash"] = r.Hash
+	out := make(map[string]any, len(r.Tx)+len(envFields))
+	maps.Copy(out, r.Tx)
+	for k, v := range envFields {
+		out[k] = v
 	}
-	if r.LedgerIndex != 0 {
-		out["ledger_index"] = r.LedgerIndex
-	}
-	if r.MetaBlob != "" {
-		out["meta"] = r.MetaBlob
-	} else if !reflect.ValueOf(r.Meta).IsZero() {
-		out["meta"] = r.Meta
-	}
-	out["validated"] = r.Validated
 	return json.Marshal(out)
 }

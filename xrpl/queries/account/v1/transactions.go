@@ -5,6 +5,7 @@ import (
 
 	accounttypes "github.com/XRPLF/xrpl-go/xrpl/queries/account/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -13,6 +14,8 @@ import (
 // Transaction represents a transaction with metadata and blob returned by account_tx.
 // In v1 binary mode, xrpld returns a hex string in "meta", which is decoded into MetaBlob.
 type Transaction struct {
+	Actor       types.Address               `json:"actor,omitempty"`
+	Authorizer  types.Address               `json:"authorizer,omitempty"`
 	LedgerIndex uint64                      `json:"ledger_index,omitempty"`
 	Meta        transaction.TxObjMeta       `json:"meta,omitzero"`
 	MetaBlob    string                      `json:"-"`
@@ -23,38 +26,31 @@ type Transaction struct {
 
 // UnmarshalJSON decodes both JSON-mode (object "meta") and binary-mode (string "meta") v1 transactions.
 func (t *Transaction) UnmarshalJSON(data []byte) error {
-	type transactionAlias Transaction
+	type fields Transaction
 	var aux struct {
-		transactionAlias
-		Meta json.RawMessage `json:"meta"`
+		fields
+		Meta queryjson.MetaField[transaction.TxObjMeta] `json:"meta"`
 	}
-	if err := json.Unmarshal(data, &aux); err != nil {
-		return err
-	}
-
-	decoded := Transaction(aux.transactionAlias)
-	if err := common.UnmarshalMetaOrBlob(aux.Meta, &decoded.Meta, &decoded.MetaBlob); err != nil {
-		return err
-	}
-
-	*t = decoded
-	return nil
+	return queryjson.UnmarshalStruct(data, t, &aux, func() error {
+		decoded := Transaction(aux.fields)
+		decoded.Meta = aux.Meta.Object
+		decoded.MetaBlob = aux.Meta.Blob
+		*t = decoded
+		return nil
+	})
 }
 
 // MarshalJSON encodes Transaction with either a binary string "meta" (when MetaBlob is set)
 // or object "meta".
 func (t Transaction) MarshalJSON() ([]byte, error) {
-	type transactionAlias Transaction
-	if t.MetaBlob != "" {
-		return json.Marshal(struct {
-			transactionAlias
-			Meta string `json:"meta"`
-		}{
-			transactionAlias: transactionAlias(t),
-			Meta:             t.MetaBlob,
-		})
-	}
-	return json.Marshal(transactionAlias(t))
+	type fields Transaction
+	return json.Marshal(struct {
+		fields
+		Meta queryjson.MetaField[transaction.TxObjMeta] `json:"meta,omitzero"`
+	}{
+		fields: fields(t),
+		Meta:   queryjson.MetaField[transaction.TxObjMeta]{Object: t.Meta, Blob: t.MetaBlob},
+	})
 }
 
 // ############################################################################
@@ -88,6 +84,9 @@ func (*TransactionsRequest) APIVersion() int {
 
 // Validate checks the TransactionsRequest for valid parameters.
 func (r *TransactionsRequest) Validate() error {
+	if r == nil {
+		return accounttypes.ErrInvalidTransactionsRequest
+	}
 	return r.Delegate.Validate()
 }
 

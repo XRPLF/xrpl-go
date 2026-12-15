@@ -8,6 +8,7 @@ import (
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	txv1 "github.com/XRPLF/xrpl-go/xrpl/queries/transactions/v1"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
@@ -15,28 +16,33 @@ import (
 func TestTxRequestV1ValidateAndMarshal(t *testing.T) {
 	tests := []struct {
 		name     string
-		req      txv1.TxRequest
+		req      *txv1.TxRequest
 		wantErr  error
 		wantJSON string
 	}{
 		{
 			name:     "transaction hash only",
-			req:      txv1.TxRequest{Transaction: "ABC"},
+			req:      &txv1.TxRequest{Transaction: "ABC"},
 			wantJSON: `{"transaction":"ABC"}`,
 		},
 		{
 			name:     "ctid only omits transaction",
-			req:      txv1.TxRequest{CTID: "C000000100000000"},
+			req:      &txv1.TxRequest{CTID: "C000000100000000"},
 			wantJSON: `{"ctid":"C000000100000000"}`,
 		},
 		{
 			name:    "neither set",
-			req:     txv1.TxRequest{},
+			req:     &txv1.TxRequest{},
 			wantErr: txv1.ErrInvalidTxRequest,
 		},
 		{
 			name:    "both set",
-			req:     txv1.TxRequest{Transaction: "ABC", CTID: "C000000100000000"},
+			req:     &txv1.TxRequest{Transaction: "ABC", CTID: "C000000100000000"},
+			wantErr: txv1.ErrInvalidTxRequest,
+		},
+		{
+			name:    "nil receiver",
+			req:     nil,
 			wantErr: txv1.ErrInvalidTxRequest,
 		},
 	}
@@ -57,8 +63,29 @@ func TestTxRequestV1ValidateAndMarshal(t *testing.T) {
 }
 
 func TestTxResponseV1JSONAndBinaryDecode(t *testing.T) {
-	t.Run("v1 root-level JSON payload", func(t *testing.T) {
+	t.Run("v1 root-level JSON payload with RPC envelope keys", func(t *testing.T) {
 		payload := `{
+  "Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+  "Amount": "1000000",
+  "Destination": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+  "Fee": "12",
+  "Sequence": 1,
+  "TransactionType": "Payment",
+  "ctid": "C000000100020000",
+  "date": 770472000,
+  "hash": "E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F",
+  "inLedger": 54300932,
+  "ledger_index": 54300932,
+  "meta": {
+    "AffectedNodes": [],
+    "TransactionIndex": 2,
+    "TransactionResult": "tesSUCCESS"
+  },
+  "status": "success",
+  "warning": "load",
+  "validated": true
+}`
+		expectedEncoded := `{
   "Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
   "Amount": "1000000",
   "Destination": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
@@ -83,10 +110,17 @@ func TestTxResponseV1JSONAndBinaryDecode(t *testing.T) {
 		require.Equal(t, uint(770472000), gotJSON.Date)
 		require.Equal(t, "C000000100020000", gotJSON.CtID)
 		require.Equal(t, types.Hash256("E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F"), gotJSON.Hash)
+		require.Equal(t, common.LedgerIndex(54300932), gotJSON.InLedger)
 		require.Equal(t, common.LedgerIndex(54300932), gotJSON.LedgerIndex)
 		require.Equal(t, "tesSUCCESS", gotJSON.Meta.TransactionResult)
-		require.Equal(t, "Payment", gotJSON.Tx["TransactionType"])
-		require.Equal(t, "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh", gotJSON.Tx["Account"])
+		require.Equal(t, transaction.FlatTransaction{
+			"Account":         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+			"Amount":          "1000000",
+			"Destination":     "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+			"Fee":             "12",
+			"Sequence":        float64(1),
+			"TransactionType": "Payment",
+		}, gotJSON.Tx)
 		require.Empty(t, gotJSON.TxBlob)
 		require.Empty(t, gotJSON.MetaBlob)
 		require.True(t, gotJSON.Validated)
@@ -99,6 +133,10 @@ func TestTxResponseV1JSONAndBinaryDecode(t *testing.T) {
 		var gotClient txv1.TxResponse
 		require.NoError(t, clientinternal.DecodeResultInto(raw, &gotClient))
 		require.Equal(t, gotJSON, gotClient)
+
+		roundTrip, err := json.Marshal(gotJSON)
+		require.NoError(t, err)
+		require.JSONEq(t, expectedEncoded, string(roundTrip))
 	})
 
 	t.Run("v1 binary payload", func(t *testing.T) {
@@ -132,5 +170,42 @@ func TestTxResponseV1JSONAndBinaryDecode(t *testing.T) {
 		roundTrip, err := json.Marshal(gotJSON)
 		require.NoError(t, err)
 		require.JSONEq(t, payload, string(roundTrip))
+	})
+
+	t.Run("edge cases: nil receiver, null, empty tx string, malformed tx", func(t *testing.T) {
+		var nilResp *txv1.TxResponse
+		var inv *json.InvalidUnmarshalError
+		require.ErrorAs(t, nilResp.UnmarshalJSON([]byte(`{}`)), &inv)
+
+		existing := txv1.TxResponse{CtID: "KEEP", Validated: true}
+		require.NoError(t, json.Unmarshal([]byte(`null`), &existing))
+		require.Equal(t, txv1.TxResponse{CtID: "KEEP", Validated: true}, existing)
+
+		var emptyTx txv1.TxResponse
+		require.NoError(t, json.Unmarshal([]byte(`{"tx":"","Account":"rA","validated":true}`), &emptyTx))
+		require.Empty(t, emptyTx.TxBlob)
+		require.Nil(t, emptyTx.Tx)
+
+		for _, bad := range []string{`{"tx":42,"validated":true}`, `{"tx":true,"validated":true}`, `{"tx":[],"validated":true}`} {
+			resp := existing
+			require.Error(t, json.Unmarshal([]byte(bad), &resp), bad)
+			require.Equal(t, existing, resp)
+		}
+	})
+
+	t.Run("MarshalJSON preserves 64-bit integer precision in envelope meta", func(t *testing.T) {
+		resp := txv1.TxResponse{
+			Meta: transaction.TxMetadataBuilder{
+				TransactionIndex:  9007199254740993,
+				TransactionResult: "tesSUCCESS",
+			},
+			Tx: transaction.FlatTransaction{
+				"TransactionType": "Payment",
+			},
+			Validated: true,
+		}
+		encoded, err := json.Marshal(resp)
+		require.NoError(t, err)
+		require.Contains(t, string(encoded), `"TransactionIndex":9007199254740993`)
 	})
 }

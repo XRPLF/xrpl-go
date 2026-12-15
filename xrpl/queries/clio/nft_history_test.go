@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
+	cliotypes "github.com/XRPLF/xrpl-go/xrpl/queries/clio/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -13,22 +14,18 @@ import (
 )
 
 func TestNFTHistoryRequest(t *testing.T) {
-	s := NFTHistoryRequest{
-		NFTokenID:      "0000000000000000000000000000000000000000000000000000000000000000",
-		LedgerHash:     "842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8",
-		LedgerIndex:    common.Validated,
-		LedgerIndexMin: 100,
-		LedgerIndexMax: 200,
-		Binary:         true,
-		Forward:        true,
-		Limit:          100,
-		Marker:         "marker",
-	}
-
-	j := `{
+	t.Run("range selector", func(t *testing.T) {
+		s := NFTHistoryRequest{
+			NFTokenID:      "0000000000000000000000000000000000000000000000000000000000000000",
+			LedgerIndexMin: 100,
+			LedgerIndexMax: 200,
+			Binary:         true,
+			Forward:        true,
+			Limit:          100,
+			Marker:         "marker",
+		}
+		j := `{
 	"nft_id": "0000000000000000000000000000000000000000000000000000000000000000",
-	"ledger_hash": "842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8",
-	"ledger_index": "validated",
 	"ledger_index_min": 100,
 	"ledger_index_max": 200,
 	"binary": true,
@@ -36,9 +33,72 @@ func TestNFTHistoryRequest(t *testing.T) {
 	"limit": 100,
 	"marker": "marker"
 }`
+		require.NoError(t, s.Validate())
+		require.NoError(t, testutil.SerializeAndDeserialize(t, s, j))
+	})
 
-	if err := testutil.Serialize(t, s, j); err != nil {
-		t.Fatal(err)
+	t.Run("named point selector", func(t *testing.T) {
+		s := NFTHistoryRequest{
+			NFTokenID:   "0000000000000000000000000000000000000000000000000000000000000000",
+			LedgerIndex: common.Validated,
+		}
+		j := `{
+	"nft_id": "0000000000000000000000000000000000000000000000000000000000000000",
+	"ledger_index": "validated"
+}`
+		require.NoError(t, s.Validate())
+		require.NoError(t, testutil.SerializeAndDeserialize(t, s, j))
+	})
+
+	t.Run("numeric point selector, null, and invalid specifier", func(t *testing.T) {
+		var numeric NFTHistoryRequest
+		require.NoError(t, json.Unmarshal([]byte(`{"nft_id":"ABC","ledger_index":10}`), &numeric))
+		require.Equal(t, common.LedgerIndex(10), numeric.LedgerIndex)
+
+		existing := NFTHistoryRequest{NFTokenID: "KEEP", LedgerIndex: common.Closed}
+		require.NoError(t, json.Unmarshal([]byte(`null`), &existing))
+		require.Equal(t, NFTHistoryRequest{NFTokenID: "KEEP", LedgerIndex: common.Closed}, existing)
+
+		var withNullIndex NFTHistoryRequest
+		require.NoError(t, json.Unmarshal([]byte(`{"nft_id":"ABC","ledger_index":null}`), &withNullIndex))
+		require.Nil(t, withNullIndex.LedgerIndex)
+
+		var bad NFTHistoryRequest
+		require.ErrorIs(t, json.Unmarshal([]byte(`{"nft_id":"ABC","ledger_index":"unknown"}`), &bad), common.ErrInvalidLedgerSpecifier)
+
+		var nilReq *NFTHistoryRequest
+		var inv *json.InvalidUnmarshalError
+		require.ErrorAs(t, nilReq.UnmarshalJSON([]byte(`{}`)), &inv)
+	})
+}
+
+func TestNFTHistoryRequestValidate(t *testing.T) {
+	tests := []struct {
+		name    string
+		req     *NFTHistoryRequest
+		wantErr error
+	}{
+		{name: "nil request", req: nil, wantErr: cliotypes.ErrInvalidNFTHistoryRequest},
+		{name: "point index only", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.LedgerIndex(10)}},
+		{name: "point hash only", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerHash: "HASH"}},
+		{name: "range only", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndexMin: 11, LedgerIndexMax: 20}},
+		{name: "validated with range", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.Validated, LedgerIndexMin: 11, LedgerIndexMax: 20}},
+		{name: "index with min", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.LedgerIndex(10), LedgerIndexMin: 11}, wantErr: cliotypes.ErrNFTHistoryLedgerAndRange},
+		{name: "index with max", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.LedgerIndex(10), LedgerIndexMax: 20}, wantErr: cliotypes.ErrNFTHistoryLedgerAndRange},
+		{name: "closed with max", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.Closed, LedgerIndexMax: 20}, wantErr: cliotypes.ErrNFTHistoryLedgerAndRange},
+		{name: "hash with min", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerHash: "HASH", LedgerIndexMin: 11}, wantErr: cliotypes.ErrNFTHistoryLedgerAndRange},
+		{name: "hash with max", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerHash: "HASH", LedgerIndexMax: 20}, wantErr: cliotypes.ErrNFTHistoryLedgerAndRange},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.req.Validate()
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+		})
 	}
 }
 

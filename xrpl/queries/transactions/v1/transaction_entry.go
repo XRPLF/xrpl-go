@@ -28,9 +28,9 @@ func (*EntryRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate verifies the EntryRequest parameters, returning ErrNoTxHash if TxHash is empty.
+// Validate verifies the EntryRequest parameters, returning ErrNoTxHash if r is nil or TxHash is empty.
 func (r *EntryRequest) Validate() error {
-	if r.TxHash == "" {
+	if r == nil || r.TxHash == "" {
 		return ErrNoTxHash
 	}
 	return nil

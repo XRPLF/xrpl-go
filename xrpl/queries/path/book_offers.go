@@ -2,10 +2,9 @@
 package path
 
 import (
-	"bytes"
-	"encoding/json"
-
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -18,13 +17,13 @@ import (
 // BookOffersRequest retrieves a list of offers (order book) between two currencies.
 type BookOffersRequest struct {
 	common.BaseRequest
-	TakerGets   pathtypes.BookOfferCurrency `json:"taker_gets"`
-	TakerPays   pathtypes.BookOfferCurrency `json:"taker_pays"`
-	Taker       types.Address               `json:"taker,omitempty"`
-	LedgerHash  common.LedgerHash           `json:"ledger_hash,omitempty"`
-	LedgerIndex common.LedgerSpecifier      `json:"ledger_index,omitempty"`
-	Limit       int                         `json:"limit,omitempty"`
-	Domain      *string                     `json:"domain,omitempty"`
+	TakerGets   ledger.Asset           `json:"taker_gets"`
+	TakerPays   ledger.Asset           `json:"taker_pays"`
+	Taker       types.Address          `json:"taker,omitempty"`
+	LedgerHash  common.LedgerHash      `json:"ledger_hash,omitempty"`
+	LedgerIndex common.LedgerSpecifier `json:"ledger_index,omitempty"`
+	Limit       int                    `json:"limit,omitempty"`
+	Domain      *string                `json:"domain,omitempty"`
 }
 
 // Method returns the JSON-RPC method name for the BookOffersRequest.
@@ -37,33 +36,30 @@ func (*BookOffersRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate checks that the BookOffersRequest is correctly formed.
-// TODO implement V2
-func (*BookOffersRequest) Validate() error {
-	return nil
+// Validate checks that the BookOffersRequest is non-nil and its book asset selectors are well-formed.
+func (r *BookOffersRequest) Validate() error {
+	if r == nil {
+		return pathtypes.ErrInvalidBookOffersRequest
+	}
+	if err := common.ValidateBookAsset(r.TakerGets); err != nil {
+		return err
+	}
+	return common.ValidateBookAsset(r.TakerPays)
 }
 
 // UnmarshalJSON decodes BookOffersRequest, supporting numeric and named ledger_index specifiers.
 func (r *BookOffersRequest) UnmarshalJSON(data []byte) error {
-	type bookOffersRequestAlias BookOffersRequest
+	type fields BookOffersRequest
 	var aux struct {
-		bookOffersRequestAlias
-		LedgerIndex json.RawMessage `json:"ledger_index,omitempty"`
+		fields
+		LedgerIndex queryjson.OptionalLedgerSpecifier `json:"ledger_index"`
 	}
-	if err := json.Unmarshal(data, &aux); err != nil {
-		return err
-	}
-	decoded := BookOffersRequest(aux.bookOffersRequestAlias)
-	trimmed := bytes.TrimSpace(aux.LedgerIndex)
-	if len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
-		spec, err := common.UnmarshalLedgerSpecifier(trimmed)
-		if err != nil {
-			return err
-		}
-		decoded.LedgerIndex = spec
-	}
-	*r = decoded
-	return nil
+	return queryjson.UnmarshalStruct(data, r, &aux, func() error {
+		decoded := BookOffersRequest(aux.fields)
+		decoded.LedgerIndex = aux.LedgerIndex.Value
+		*r = decoded
+		return nil
+	})
 }
 
 // ############################################################################

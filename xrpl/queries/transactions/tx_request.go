@@ -34,6 +34,9 @@ func (*TxRequest) APIVersion() int {
 
 // Validate verifies that exactly one of Transaction or CTID is specified.
 func (r *TxRequest) Validate() error {
+	if r == nil {
+		return ErrInvalidTxRequest
+	}
 	hasTx := r.Transaction != ""
 	hasCTID := r.CTID != ""
 	if hasTx == hasCTID {

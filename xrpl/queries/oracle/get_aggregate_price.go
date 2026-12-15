@@ -2,10 +2,8 @@
 package oracle
 
 import (
-	"bytes"
-	"encoding/json"
-
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/oracle/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 )
@@ -29,7 +27,7 @@ type GetAggregatePriceRequest struct {
 	Trim uint32 `json:"trim,omitempty"`
 	// Defines a time range in seconds for filtering out older price data. Default value is 0,
 	// which doesn't filter any data.
-	TrimThreshold uint32 `json:"trim_threshold,omitempty"`
+	TimeThreshold uint32 `json:"time_threshold,omitempty"`
 	// A 32-byte hex string for the ledger version to use.
 	LedgerHash common.LedgerHash `json:"ledger_hash,omitempty"`
 	// The ledger index of the ledger to use, or a shortcut string to choose a ledger automatically.
@@ -53,25 +51,17 @@ func (r *GetAggregatePriceRequest) Validate() error {
 
 // UnmarshalJSON decodes GetAggregatePriceRequest, supporting numeric and named ledger_index specifiers.
 func (r *GetAggregatePriceRequest) UnmarshalJSON(data []byte) error {
-	type getAggregatePriceRequestAlias GetAggregatePriceRequest
+	type fields GetAggregatePriceRequest
 	var aux struct {
-		getAggregatePriceRequestAlias
-		LedgerIndex json.RawMessage `json:"ledger_index,omitempty"`
+		fields
+		LedgerIndex queryjson.OptionalLedgerSpecifier `json:"ledger_index"`
 	}
-	if err := json.Unmarshal(data, &aux); err != nil {
-		return err
-	}
-	decoded := GetAggregatePriceRequest(aux.getAggregatePriceRequestAlias)
-	trimmed := bytes.TrimSpace(aux.LedgerIndex)
-	if len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
-		spec, err := common.UnmarshalLedgerSpecifier(trimmed)
-		if err != nil {
-			return err
-		}
-		decoded.LedgerIndex = spec
-	}
-	*r = decoded
-	return nil
+	return queryjson.UnmarshalStruct(data, r, &aux, func() error {
+		decoded := GetAggregatePriceRequest(aux.fields)
+		decoded.LedgerIndex = aux.LedgerIndex.Value
+		*r = decoded
+		return nil
+	})
 }
 
 // ############################################################################

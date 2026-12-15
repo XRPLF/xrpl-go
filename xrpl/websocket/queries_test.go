@@ -14,7 +14,6 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/queries/nft"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/oracle"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/path"
-	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/server"
 	servertypes "github.com/XRPLF/xrpl-go/xrpl/queries/server/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/utility"
@@ -299,11 +298,11 @@ func TestClient_GetBookOffers(t *testing.T) {
 	}
 	client, request := setupQueryTestClient(t, expected)
 	response, err := client.GetBookOffers(&path.BookOffersRequest{
-		TakerGets: pathtypes.BookOfferCurrency{
+		TakerGets: ledger.Asset{
 			Currency: "USD",
 			Issuer:   "rLpSRZ1MyZkCkCuXhyXmFKXdvuZDZP3XKt",
 		},
-		TakerPays: pathtypes.BookOfferCurrency{
+		TakerPays: ledger.Asset{
 			Currency: "USD",
 			Issuer:   "rLpSRZ1MyZkCkCuXhyXmFKXdvuZDZP3XKt",
 		},

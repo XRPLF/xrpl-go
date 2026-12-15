@@ -4,7 +4,9 @@ package v1
 import (
 	"encoding/json"
 
+	cliotypes "github.com/XRPLF/xrpl-go/xrpl/queries/clio/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
@@ -37,10 +39,33 @@ func (*NFTHistoryRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate checks the NFTHistoryRequest for correctness.
-// TODO: Implement V2
-func (*NFTHistoryRequest) Validate() error {
+// Validate checks that NFTHistoryRequest is non-nil and does not combine a point
+// ledger selector with a ledger range. Clio treats "validated" as the unspecified
+// default ledger, so common.Validated may be combined with a range.
+func (r *NFTHistoryRequest) Validate() error {
+	if r == nil {
+		return cliotypes.ErrInvalidNFTHistoryRequest
+	}
+	hasPointLedger := r.LedgerHash != "" || (r.LedgerIndex != nil && r.LedgerIndex != common.Validated)
+	if hasPointLedger && (r.LedgerIndexMin != 0 || r.LedgerIndexMax != 0) {
+		return cliotypes.ErrNFTHistoryLedgerAndRange
+	}
 	return nil
+}
+
+// UnmarshalJSON decodes NFTHistoryRequest, supporting numeric and named ledger_index specifiers.
+func (r *NFTHistoryRequest) UnmarshalJSON(data []byte) error {
+	type fields NFTHistoryRequest
+	var aux struct {
+		fields
+		LedgerIndex queryjson.OptionalLedgerSpecifier `json:"ledger_index"`
+	}
+	return queryjson.UnmarshalStruct(data, r, &aux, func() error {
+		decoded := NFTHistoryRequest(aux.fields)
+		decoded.LedgerIndex = aux.LedgerIndex.Value
+		*r = decoded
+		return nil
+	})
 }
 
 // ############################################################################
@@ -61,38 +86,31 @@ type NFTHistoryTransactions struct {
 
 // UnmarshalJSON decodes both JSON-mode (object "meta") and binary-mode (string "meta") v1 entries.
 func (t *NFTHistoryTransactions) UnmarshalJSON(data []byte) error {
-	type nftHistoryTxAlias NFTHistoryTransactions
+	type fields NFTHistoryTransactions
 	var aux struct {
-		nftHistoryTxAlias
-		Meta json.RawMessage `json:"meta"`
+		fields
+		Meta queryjson.MetaField[transaction.TxObjMeta] `json:"meta"`
 	}
-	if err := json.Unmarshal(data, &aux); err != nil {
-		return err
-	}
-
-	decoded := NFTHistoryTransactions(aux.nftHistoryTxAlias)
-	if err := common.UnmarshalMetaOrBlob(aux.Meta, &decoded.Meta, &decoded.MetaBlob); err != nil {
-		return err
-	}
-
-	*t = decoded
-	return nil
+	return queryjson.UnmarshalStruct(data, t, &aux, func() error {
+		decoded := NFTHistoryTransactions(aux.fields)
+		decoded.Meta = aux.Meta.Object
+		decoded.MetaBlob = aux.Meta.Blob
+		*t = decoded
+		return nil
+	})
 }
 
 // MarshalJSON encodes NFTHistoryTransactions with either a binary string "meta" (when MetaBlob is set)
 // or object "meta".
 func (t NFTHistoryTransactions) MarshalJSON() ([]byte, error) {
-	type nftHistoryTxAlias NFTHistoryTransactions
-	if t.MetaBlob != "" {
-		return json.Marshal(struct {
-			nftHistoryTxAlias
-			Meta string `json:"meta"`
-		}{
-			nftHistoryTxAlias: nftHistoryTxAlias(t),
-			Meta:              t.MetaBlob,
-		})
-	}
-	return json.Marshal(nftHistoryTxAlias(t))
+	type fields NFTHistoryTransactions
+	return json.Marshal(struct {
+		fields
+		Meta queryjson.MetaField[transaction.TxObjMeta] `json:"meta,omitzero"`
+	}{
+		fields: fields(t),
+		Meta:   queryjson.MetaField[transaction.TxObjMeta]{Object: t.Meta, Blob: t.MetaBlob},
+	})
 }
 
 // NFTHistoryResponse represents the response returned by the nft_history method.

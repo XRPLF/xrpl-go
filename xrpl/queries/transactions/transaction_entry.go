@@ -30,9 +30,9 @@ func (*EntryRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate verifies the EntryRequest parameters, returning ErrNoTxHash if TxHash is empty.
+// Validate verifies the EntryRequest parameters, returning ErrNoTxHash if r is nil or TxHash is empty.
 func (r *EntryRequest) Validate() error {
-	if r.TxHash == "" {
+	if r == nil || r.TxHash == "" {
 		return ErrNoTxHash
 	}
 	return nil
@@ -45,12 +45,11 @@ func (r *EntryRequest) Validate() error {
 // EntryResponse is the response type returned by the transaction_entry command.
 // It contains the ledger index, ledger hash, transaction metadata, and the transaction itself.
 type EntryResponse struct {
-	LedgerIndex  common.LedgerIndex          `json:"ledger_index"`
-	LedgerHash   common.LedgerHash           `json:"ledger_hash,omitempty"`
-	Meta         transaction.TxObjMeta       `json:"meta,omitzero"`
-	Metadata     transaction.TxObjMeta       `json:"metadata,omitzero"`
-	Tx           transaction.FlatTransaction `json:"tx_json"`
-	Hash         types.Hash256               `json:"hash,omitempty"`
-	CloseTimeISO string                      `json:"close_time_iso,omitempty"`
-	Validated    bool                        `json:"validated,omitempty"`
+	LedgerIndex  common.LedgerIndex            `json:"ledger_index"`
+	LedgerHash   common.LedgerHash             `json:"ledger_hash,omitempty"`
+	Meta         transaction.TxMetadataBuilder `json:"meta,omitzero"`
+	Tx           transaction.FlatTransaction   `json:"tx_json"`
+	Hash         types.Hash256                 `json:"hash,omitempty"`
+	CloseTimeISO string                        `json:"close_time_iso,omitempty"`
+	Validated    bool                          `json:"validated,omitempty"`
 }

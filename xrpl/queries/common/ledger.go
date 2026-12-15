@@ -4,6 +4,7 @@
 package common
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -15,14 +16,16 @@ type LedgerSpecifier interface {
 }
 
 // UnmarshalLedgerSpecifier parses JSON data into a LedgerSpecifier, handling both string and numeric forms.
+// Empty or null inputs return (nil, nil).
 func UnmarshalLedgerSpecifier(data []byte) (LedgerSpecifier, error) {
-	if len(data) == 0 {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 		return nil, nil
 	}
-	switch data[0] {
+	switch trimmed[0] {
 	case '"':
 		var s string
-		if err := json.Unmarshal(data, &s); err != nil {
+		if err := json.Unmarshal(trimmed, &s); err != nil {
 			return nil, err
 		}
 		switch s {
@@ -36,7 +39,7 @@ func UnmarshalLedgerSpecifier(data []byte) (LedgerSpecifier, error) {
 		return nil, fmt.Errorf("%w: %q", ErrInvalidLedgerSpecifier, s)
 	default:
 		var i LedgerIndex
-		if err := json.Unmarshal(data, &i); err != nil {
+		if err := json.Unmarshal(trimmed, &i); err != nil {
 			return nil, err
 		}
 		return i, nil

@@ -165,3 +165,51 @@ func TestAccountInfoResponse(t *testing.T) {
 	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
 	require.Equal(t, s, got)
 }
+
+func TestAccountInfoResponseV1FlagsAndLedgerHash(t *testing.T) {
+	payload := `{
+  "account_data": {
+    "Account": "rG1QQv2nh2gr7RCZ1P8YYcBUKCCN633jCn",
+    "Balance": "100",
+    "Flags": 0,
+    "LedgerEntryType": "AccountRoot",
+    "OwnerCount": 0,
+    "PreviousTxnID": "4294BEBE5B569A18C0A2702387C9B1E7146DC3A5850C1E87204951C6FDAA4C42",
+    "PreviousTxnLgrSeq": 3,
+    "Sequence": 6
+  },
+  "account_flags": {
+    "allowTrustLineClawback": false,
+    "allowTrustLineLocking": true,
+    "defaultRipple": true,
+    "depositAuth": false,
+    "disableMasterKey": false,
+    "disallowIncomingCheck": false,
+    "disallowIncomingNFTokenOffer": false,
+    "disallowIncomingPayChan": false,
+    "disallowIncomingTrustline": false,
+    "disallowIncomingXRP": false,
+    "globalFreeze": false,
+    "noFreeze": false,
+    "passwordSpent": false,
+    "requireAuthorization": false,
+    "requireDestinationTag": false
+  },
+  "ledger_hash": "842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8",
+  "ledger_index": 54300932,
+  "validated": true
+}`
+	var raw map[string]any
+	dec := json.NewDecoder(strings.NewReader(payload))
+	dec.UseNumber()
+	require.NoError(t, dec.Decode(&raw))
+
+	var got InfoResponse
+	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
+	require.Equal(t, common.LedgerHash("842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8"), got.LedgerHash)
+	require.Equal(t, common.LedgerIndex(54300932), got.LedgerIndex)
+	require.NotNil(t, got.AccountFlags)
+	require.True(t, got.AccountFlags.DefaultRipple)
+	require.NotNil(t, got.AccountFlags.AllowTrustLineLocking)
+	require.True(t, *got.AccountFlags.AllowTrustLineLocking)
+}

@@ -15,10 +15,10 @@ import (
 func TestBookOffersRequest(t *testing.T) {
 	s := BookOffersRequest{
 		Taker: "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
-		TakerGets: pathtypes.BookOfferCurrency{
+		TakerGets: ledger.Asset{
 			Currency: "XRP",
 		},
-		TakerPays: pathtypes.BookOfferCurrency{
+		TakerPays: ledger.Asset{
 			Currency: "USD",
 			Issuer:   "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
 		},
@@ -154,4 +154,19 @@ func TestBookOffersRequestV1UnmarshalLedgerIndex(t *testing.T) {
 	var named BookOffersRequest
 	require.NoError(t, json.Unmarshal([]byte(`{"taker_gets":{"currency":"XRP"},"taker_pays":{"currency":"USD"},"ledger_index":"validated"}`), &named))
 	require.Equal(t, common.Validated, named.LedgerIndex)
+
+	existing := BookOffersRequest{Taker: "rKeep", LedgerIndex: common.Closed}
+	require.NoError(t, json.Unmarshal([]byte(`null`), &existing))
+	require.Equal(t, BookOffersRequest{Taker: "rKeep", LedgerIndex: common.Closed}, existing)
+
+	var nilReq *BookOffersRequest
+	require.ErrorIs(t, nilReq.Validate(), pathtypes.ErrInvalidBookOffersRequest)
+	var inv *json.InvalidUnmarshalError
+	require.ErrorAs(t, nilReq.UnmarshalJSON([]byte(`{}`)), &inv)
+
+	badReq := BookOffersRequest{
+		TakerGets: ledger.Asset{Currency: "XRP"},
+		TakerPays: ledger.Asset{Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB"},
+	}
+	require.ErrorIs(t, badReq.Validate(), common.ErrConflictingBookAsset)
 }

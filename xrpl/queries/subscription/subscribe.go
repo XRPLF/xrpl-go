@@ -30,9 +30,19 @@ func (*Request) Method() string {
 	return "subscribe"
 }
 
-// Validate ensures the Request is valid.
-// TODO implement v2
-func (*Request) Validate() error {
+// Validate ensures the Request is non-nil and its book asset selectors are well-formed.
+func (r *Request) Validate() error {
+	if r == nil {
+		return streamtypes.ErrInvalidSubscribeRequest
+	}
+	for _, book := range r.Books {
+		if err := common.ValidateBookAsset(book.TakerGets); err != nil {
+			return err
+		}
+		if err := common.ValidateBookAsset(book.TakerPays); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

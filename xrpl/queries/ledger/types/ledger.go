@@ -4,6 +4,8 @@
 package types
 
 import (
+	"encoding/json"
+
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -30,10 +32,30 @@ type BaseLedger struct {
 	Transactions        []any                   `json:"transactions,omitempty"`
 }
 
+// MarshalJSON encodes binary ledger headers in compact form when LedgerData is set,
+// avoiding fabricated zero values for JSON-only header fields. Open-ledger binary
+// responses (which omit ledger_data) fall back to standard struct encoding.
+func (l BaseLedger) MarshalJSON() ([]byte, error) {
+	if l.LedgerData != "" {
+		return json.Marshal(struct {
+			Closed       bool   `json:"closed"`
+			LedgerData   string `json:"ledger_data"`
+			AccountState []any  `json:"accountState,omitempty"`
+			Transactions []any  `json:"transactions,omitempty"`
+		}{
+			Closed:       l.Closed,
+			LedgerData:   l.LedgerData,
+			AccountState: l.AccountState,
+			Transactions: l.Transactions,
+		})
+	}
+	type baseLedgerAlias BaseLedger
+	return json.Marshal(baseLedgerAlias(l))
+}
+
 // QueueData represents queued transaction details in ledger queue information.
 type QueueData struct {
 	Account            types.Address               `json:"account"`
-	Tx                 any                         `json:"tx,omitempty"`
 	Hash               types.Hash256               `json:"hash,omitempty"`
 	TxJSON             transaction.FlatTransaction `json:"tx_json,omitempty"`
 	TxBlob             string                      `json:"tx_blob,omitempty"`

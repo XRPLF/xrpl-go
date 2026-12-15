@@ -102,8 +102,6 @@ func (*FindStatusRequest) Validate() error {
 // Response
 // ############################################################################
 
-// TODO: Add ID handling (v2)
-
 // FindResponse is the response type returned by the path_find command.
 // It includes payment path alternatives and session status.
 type FindResponse struct {

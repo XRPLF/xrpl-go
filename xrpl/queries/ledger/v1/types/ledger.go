@@ -2,6 +2,8 @@
 package types
 
 import (
+	"encoding/json"
+
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -25,6 +27,27 @@ type BaseLedger struct {
 	TotalCoins          types.XRPCurrencyAmount `json:"total_coins"`
 	TransactionHash     string                  `json:"transaction_hash"`
 	Transactions        []any                   `json:"transactions,omitempty"`
+}
+
+// MarshalJSON encodes binary ledger headers in compact form when LedgerData is set,
+// avoiding fabricated zero values for JSON-only header fields. Open-ledger binary
+// responses (which omit ledger_data) fall back to standard struct encoding.
+func (l BaseLedger) MarshalJSON() ([]byte, error) {
+	if l.LedgerData != "" {
+		return json.Marshal(struct {
+			Closed       bool   `json:"closed"`
+			LedgerData   string `json:"ledger_data"`
+			AccountState []any  `json:"accountState,omitempty"`
+			Transactions []any  `json:"transactions,omitempty"`
+		}{
+			Closed:       l.Closed,
+			LedgerData:   l.LedgerData,
+			AccountState: l.AccountState,
+			Transactions: l.Transactions,
+		})
+	}
+	type baseLedgerAlias BaseLedger
+	return json.Marshal(baseLedgerAlias(l))
 }
 
 // QueueData contains information about transactions queued in the ledger,

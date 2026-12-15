@@ -11,14 +11,16 @@ import (
 
 // Transaction represents a transaction entry in an account transactions response.
 type Transaction struct {
-	CloseTimeISO string                      `json:"close_time_iso"`
-	Hash         common.LedgerHash           `json:"hash"`
-	LedgerHash   common.LedgerHash           `json:"ledger_hash"`
+	Actor        types.Address               `json:"actor,omitempty"`
+	Authorizer   types.Address               `json:"authorizer,omitempty"`
+	CloseTimeISO string                      `json:"close_time_iso,omitempty"`
+	Hash         common.LedgerHash           `json:"hash,omitempty"`
+	LedgerHash   common.LedgerHash           `json:"ledger_hash,omitempty"`
 	LedgerIndex  uint64                      `json:"ledger_index"`
-	Meta         transaction.TxObjMeta       `json:"meta"`
+	Meta         transaction.TxObjMeta       `json:"meta,omitzero"`
 	MetaBlob     string                      `json:"meta_blob,omitempty"`
-	Tx           transaction.FlatTransaction `json:"tx_json"`
-	TxBlob       string                      `json:"tx_blob"`
+	Tx           transaction.FlatTransaction `json:"tx_json,omitempty"`
+	TxBlob       string                      `json:"tx_blob,omitempty"`
 	Validated    bool                        `json:"validated"`
 }
 
@@ -53,6 +55,9 @@ func (*TransactionsRequest) APIVersion() int {
 
 // Validate performs validation of the TransactionsRequest.
 func (r *TransactionsRequest) Validate() error {
+	if r == nil {
+		return accounttypes.ErrInvalidTransactionsRequest
+	}
 	return r.Delegate.Validate()
 }
 
