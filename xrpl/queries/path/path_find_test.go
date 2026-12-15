@@ -1,4 +1,4 @@
-package path
+package path_test
 
 import (
 	"encoding/json"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/path"
 
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
@@ -15,8 +16,8 @@ import (
 )
 
 func TestPathFindCloseRequest(t *testing.T) {
-	s := FindCloseRequest{
-		Subcommand: Close,
+	s := path.FindCloseRequest{
+		Subcommand: path.Close,
 	}
 
 	j := `{
@@ -29,8 +30,8 @@ func TestPathFindCloseRequest(t *testing.T) {
 }
 
 func TestPathFindStatusRequest(t *testing.T) {
-	s := FindStatusRequest{
-		Subcommand: Status,
+	s := path.FindStatusRequest{
+		Subcommand: path.Status,
 	}
 
 	j := `{
@@ -44,8 +45,8 @@ func TestPathFindStatusRequest(t *testing.T) {
 
 func TestFindCreateRequestWithDomain(t *testing.T) {
 	domain := "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
-	s := FindCreateRequest{
-		Subcommand:         Create,
+	s := path.FindCreateRequest{
+		Subcommand:         path.Create,
 		SourceAccount:      "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 		DestinationAccount: "rDCNEYQDfUYEgHjfLZ6CVHXNUCg6SdQgFN",
 		DestinationAmount:  types.XRPCurrencyAmount(1000000),
@@ -76,7 +77,7 @@ func TestFindCreateRequestWithDomain(t *testing.T) {
 
 type pathFindResponseFixture struct {
 	name string
-	want FindResponse
+	want path.FindResponse
 	json string
 }
 
@@ -84,7 +85,7 @@ func pathFindResponseFixtures() []pathFindResponseFixture {
 	return []pathFindResponseFixture{
 		{
 			name: "XRP source amount",
-			want: FindResponse{
+			want: path.FindResponse{
 				Alternatives: []pathtypes.Alternative{
 					{
 						PathsComputed: [][]transaction.PathStep{
@@ -147,7 +148,7 @@ func pathFindResponseFixtures() []pathFindResponseFixture {
 		},
 		{
 			name: "issued source amount",
-			want: FindResponse{
+			want: path.FindResponse{
 				Alternatives: []pathtypes.Alternative{
 					{
 						PathsComputed: [][]transaction.PathStep{
@@ -198,7 +199,7 @@ func pathFindResponseFixtures() []pathFindResponseFixture {
 		},
 		{
 			name: "issued source amount",
-			want: FindResponse{
+			want: path.FindResponse{
 				Alternatives:       []pathtypes.Alternative{},
 				DestinationAccount: "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 				DestinationAmount:  "100",
@@ -233,7 +234,7 @@ func TestPathFindResponseSerialize(t *testing.T) {
 func TestPathFindResponseJSONDecode(t *testing.T) {
 	for _, tt := range pathFindResponseFixtures() {
 		t.Run(tt.name, func(t *testing.T) {
-			var got FindResponse
+			var got path.FindResponse
 			decoder := json.NewDecoder(strings.NewReader(tt.json))
 			decoder.UseNumber()
 			require.NoError(t, decoder.Decode(&got))
@@ -249,7 +250,7 @@ func TestPathFindResponseClientDecode(t *testing.T) {
 			decoder := json.NewDecoder(strings.NewReader(tt.json))
 			decoder.UseNumber()
 			require.NoError(t, decoder.Decode(&data))
-			var got FindResponse
+			var got path.FindResponse
 			require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 			require.Equal(t, tt.want, got)
 		})

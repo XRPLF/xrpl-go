@@ -1,4 +1,4 @@
-package path
+package path_test
 
 import (
 	"encoding/json"
@@ -8,6 +8,7 @@ import (
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/path"
 
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
@@ -16,7 +17,7 @@ import (
 )
 
 func TestBookOffersRequest(t *testing.T) {
-	s := BookOffersRequest{
+	s := path.BookOffersRequest{
 		Taker: "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 		TakerGets: ledger.Asset{
 			Currency: "XRP",
@@ -46,7 +47,7 @@ func TestBookOffersRequest(t *testing.T) {
 
 func TestBookOffersRequestWithDomain(t *testing.T) {
 	domain := "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
-	s := BookOffersRequest{
+	s := path.BookOffersRequest{
 		Taker: "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 		TakerGets: ledger.Asset{
 			Currency: "XRP",
@@ -76,8 +77,8 @@ func TestBookOffersRequestWithDomain(t *testing.T) {
 	}
 }
 
-func bookOffersResponseFixture() (BookOffersResponse, string) {
-	s := BookOffersResponse{
+func bookOffersResponseFixture() (path.BookOffersResponse, string) {
+	s := path.BookOffersResponse{
 		LedgerCurrentIndex: 7035305,
 		LedgerIndex:        7035305,
 		LedgerHash:         "123",
@@ -181,7 +182,7 @@ func TestBookOffersResponseSerialize(t *testing.T) {
 
 func TestBookOffersResponseJSONDecode(t *testing.T) {
 	want, payload := bookOffersResponseFixture()
-	var got BookOffersResponse
+	var got path.BookOffersResponse
 	decoder := json.NewDecoder(strings.NewReader(payload))
 	decoder.UseNumber()
 	require.NoError(t, decoder.Decode(&got))
@@ -194,13 +195,13 @@ func TestBookOffersResponseClientDecode(t *testing.T) {
 	decoder := json.NewDecoder(strings.NewReader(payload))
 	decoder.UseNumber()
 	require.NoError(t, decoder.Decode(&data))
-	var got BookOffersResponse
+	var got path.BookOffersResponse
 	require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 	require.Equal(t, want, got)
 }
 
 func TestBookOffersMPTLedgerSpecifierAndDomainOfferFields(t *testing.T) {
-	req := BookOffersRequest{
+	req := path.BookOffersRequest{
 		TakerGets:   ledger.Asset{MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB"},
 		TakerPays:   ledger.Asset{Currency: "XRP"},
 		LedgerIndex: common.Validated,
@@ -214,7 +215,7 @@ func TestBookOffersMPTLedgerSpecifierAndDomainOfferFields(t *testing.T) {
 		"ledger_index": "validated"
 	}`, string(encoded))
 
-	badReq := BookOffersRequest{
+	badReq := path.BookOffersRequest{
 		TakerGets: ledger.Asset{
 			Currency:      "USD",
 			MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB",
@@ -247,7 +248,7 @@ func TestBookOffersMPTLedgerSpecifierAndDomainOfferFields(t *testing.T) {
 	dec.UseNumber()
 	require.NoError(t, dec.Decode(&raw))
 
-	var got BookOffersResponse
+	var got path.BookOffersResponse
 	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
 	require.Len(t, got.Offers, 1)
 	require.NotNil(t, got.Offers[0].DomainID)
@@ -282,7 +283,7 @@ func TestBookOffersRequestUnmarshalLedgerIndex(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var got BookOffersRequest
+			var got path.BookOffersRequest
 			err := json.Unmarshal([]byte(tt.payload), &got)
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
@@ -293,11 +294,11 @@ func TestBookOffersRequestUnmarshalLedgerIndex(t *testing.T) {
 		})
 	}
 
-	existing := BookOffersRequest{Taker: "rKeep", LedgerIndex: common.Closed}
+	existing := path.BookOffersRequest{Taker: "rKeep", LedgerIndex: common.Closed}
 	require.NoError(t, json.Unmarshal([]byte(`null`), &existing))
-	require.Equal(t, BookOffersRequest{Taker: "rKeep", LedgerIndex: common.Closed}, existing)
+	require.Equal(t, path.BookOffersRequest{Taker: "rKeep", LedgerIndex: common.Closed}, existing)
 
-	var nilReq *BookOffersRequest
+	var nilReq *path.BookOffersRequest
 	require.ErrorIs(t, nilReq.Validate(), pathtypes.ErrInvalidBookOffersRequest)
 	var inv *json.InvalidUnmarshalError
 	require.ErrorAs(t, nilReq.UnmarshalJSON([]byte(`{}`)), &inv)

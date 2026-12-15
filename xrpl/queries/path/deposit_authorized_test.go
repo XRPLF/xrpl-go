@@ -1,4 +1,4 @@
-package path
+package path_test
 
 import (
 	"encoding/json"
@@ -7,13 +7,14 @@ import (
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/path"
 
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/stretchr/testify/require"
 )
 
 func TestDepositAuthorizedRequest(t *testing.T) {
-	s := DepositAuthorizedRequest{
+	s := path.DepositAuthorizedRequest{
 		SourceAccount:      "rEhxGqkqPPSxQ3P25J66ft5TwpzV14k2de",
 		DestinationAccount: "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 		LedgerIndex:        common.Validated,
@@ -34,8 +35,8 @@ func TestDepositAuthorizedRequest(t *testing.T) {
 	}
 }
 
-func depositAuthorizedResponseFixture() (DepositAuthorizedResponse, string) {
-	s := DepositAuthorizedResponse{
+func depositAuthorizedResponseFixture() (path.DepositAuthorizedResponse, string) {
+	s := path.DepositAuthorizedResponse{
 		DepositAuthorized:  true,
 		DestinationAccount: "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 		LedgerHash:         "BD03A10653ED9D77DCA859B7A735BF0580088A8F287FA2C5403E0A19C58EF322",
@@ -67,7 +68,7 @@ func TestDepositAuthorizedResponseSerialize(t *testing.T) {
 
 func TestDepositAuthorizedResponseJSONDecode(t *testing.T) {
 	want, payload := depositAuthorizedResponseFixture()
-	var got DepositAuthorizedResponse
+	var got path.DepositAuthorizedResponse
 	decoder := json.NewDecoder(strings.NewReader(payload))
 	decoder.UseNumber()
 	require.NoError(t, decoder.Decode(&got))
@@ -80,7 +81,7 @@ func TestDepositAuthorizedResponseClientDecode(t *testing.T) {
 	decoder := json.NewDecoder(strings.NewReader(payload))
 	decoder.UseNumber()
 	require.NoError(t, decoder.Decode(&data))
-	var got DepositAuthorizedResponse
+	var got path.DepositAuthorizedResponse
 	require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 	require.Equal(t, want, got)
 }
