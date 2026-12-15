@@ -111,34 +111,61 @@ func (d *Definitions) GetFieldInstanceByFieldName(n string) (*FieldInstance, err
 	return fi, nil
 }
 
-// GetTransactionTypeCodeByTransactionTypeName returns the transaction type code associated with the transaction type name.
-func (d *Definitions) GetTransactionTypeCodeByTransactionTypeName(n string) (int32, error) {
-	txTypeCode, ok := d.TransactionTypes[n]
-
-	if !ok || !isValidUint16Code(txTypeCode) {
+func lookupUint16EnumCode(byName map[string]int32, instance, name string) (uint16, error) {
+	code, ok := byName[name]
+	if !ok || !isValidUint16Code(code) {
 		return 0, &NotFoundError{
-			Instance: "TransactionTypeName",
-			Input:    n,
+			Instance: instance,
+			Input:    name,
 		}
 	}
-	return txTypeCode, nil
+	//nolint:gosec // G115: code is range-checked by isValidUint16Code above
+	return uint16(code), nil
+}
+
+func lookupUint16EnumName(
+	useSingletonIndex bool,
+	index map[int32]string,
+	byName map[string]int32,
+	instance string,
+	code int32,
+) (string, error) {
+	if isValidUint16Code(code) {
+		if useSingletonIndex {
+			if name, ok := index[code]; ok {
+				return name, nil
+			}
+		} else {
+			for name, entryCode := range byName {
+				if entryCode == code {
+					return name, nil
+				}
+			}
+		}
+	}
+	return "", &NotFoundErrorInt{
+		Instance: instance,
+		Input:    code,
+	}
+}
+
+// GetTransactionTypeCodeByTransactionTypeName returns the transaction type code associated with the transaction type name.
+func (d *Definitions) GetTransactionTypeCodeByTransactionTypeName(n string) (int32, error) {
+	code, err := lookupUint16EnumCode(d.TransactionTypes, "TransactionTypeName", n)
+	if err != nil {
+		return 0, err
+	}
+	return int32(code), nil
 }
 
 // GetTransactionTypeNameByTransactionTypeCode returns the transaction type name associated with the transaction type code.
 func (d *Definitions) GetTransactionTypeNameByTransactionTypeCode(c int32) (string, error) {
-	txTypeName, ok := d.transactionTypeNamesByCode[c]
-	if !ok {
-		return "", &NotFoundErrorInt{
-			Instance: "TransactionTypeCode",
-			Input:    c,
-		}
-	}
-	return txTypeName, nil
+	return lookupUint16EnumName(d == definitions, transactionTypeNamesByCode, d.TransactionTypes, "TransactionTypeCode", c)
 }
 
 func resolveUint16Enum(
 	value any,
-	codeByName func(string) (int32, error),
+	codeByName func(string) (uint16, error),
 	nameByCode func(int32) (string, error),
 ) (string, uint16, error) {
 	if name, ok := typecheck.ToString(value); ok {
@@ -146,10 +173,7 @@ func resolveUint16Enum(
 		if err != nil {
 			return "", 0, err
 		}
-		if code < 0 || code > math.MaxUint16 {
-			return "", 0, ErrInvalidEnumValue
-		}
-		return name, uint16(code), nil
+		return name, code, nil
 	}
 	if code, ok := typecheck.ToUint32(value); ok && code <= math.MaxUint16 {
 		name, err := nameByCode(int32(code))
@@ -167,7 +191,9 @@ func resolveUint16Enum(
 func (d *Definitions) ResolveTransactionType(value any) (string, uint16, error) {
 	return resolveUint16Enum(
 		value,
-		d.GetTransactionTypeCodeByTransactionTypeName,
+		func(name string) (uint16, error) {
+			return lookupUint16EnumCode(d.TransactionTypes, "TransactionTypeName", name)
+		},
 		d.GetTransactionTypeNameByTransactionTypeCode,
 	)
 }
@@ -210,27 +236,16 @@ func (d *Definitions) GetTransactionResultTypeCodeByTransactionResultName(n stri
 
 // GetLedgerEntryTypeCodeByLedgerEntryTypeName returns the ledger entry type code associated with the ledger entry type name.
 func (d *Definitions) GetLedgerEntryTypeCodeByLedgerEntryTypeName(n string) (int32, error) {
-	ledgerEntryTypeCode, ok := d.LedgerEntryTypes[n]
-
-	if !ok || !isValidUint16Code(ledgerEntryTypeCode) {
-		return 0, &NotFoundError{
-			Instance: "LedgerEntryTypeName",
-			Input:    n,
-		}
+	code, err := lookupUint16EnumCode(d.LedgerEntryTypes, "LedgerEntryTypeName", n)
+	if err != nil {
+		return 0, err
 	}
-	return ledgerEntryTypeCode, nil
+	return int32(code), nil
 }
 
 // GetLedgerEntryTypeNameByLedgerEntryTypeCode returns the ledger entry type name associated with the ledger entry type code.
 func (d *Definitions) GetLedgerEntryTypeNameByLedgerEntryTypeCode(c int32) (string, error) {
-	ledgerEntryTypeName, ok := d.ledgerEntryTypeNamesByCode[c]
-	if !ok {
-		return "", &NotFoundErrorInt{
-			Instance: "LedgerEntryTypeCode",
-			Input:    c,
-		}
-	}
-	return ledgerEntryTypeName, nil
+	return lookupUint16EnumName(d == definitions, ledgerEntryTypeNamesByCode, d.LedgerEntryTypes, "LedgerEntryTypeCode", c)
 }
 
 // ResolveLedgerEntryType resolves a JSON LedgerEntryType value (a plain or
@@ -239,7 +254,9 @@ func (d *Definitions) GetLedgerEntryTypeNameByLedgerEntryTypeCode(c int32) (stri
 func (d *Definitions) ResolveLedgerEntryType(value any) (string, uint16, error) {
 	return resolveUint16Enum(
 		value,
-		d.GetLedgerEntryTypeCodeByLedgerEntryTypeName,
+		func(name string) (uint16, error) {
+			return lookupUint16EnumCode(d.LedgerEntryTypes, "LedgerEntryTypeName", name)
+		},
 		d.GetLedgerEntryTypeNameByLedgerEntryTypeCode,
 	)
 }

@@ -526,10 +526,7 @@ func TestEncode(t *testing.T) {
 			got, err := Encode(tc.input)
 
 			if tc.expectedErr != nil {
-				require.Error(t, err)
-				if !errors.Is(err, tc.expectedErr) {
-					require.EqualError(t, err, tc.expectedErr.Error())
-				}
+				assertCodecError(t, err, tc.expectedErr)
 				require.Empty(t, got)
 			} else {
 				require.NoError(t, err)
@@ -813,13 +810,40 @@ func TestDecode(t *testing.T) {
 		t.Run(tc.description, func(t *testing.T) {
 			act, err := Decode(tc.input)
 			if tc.expectedErr != nil {
-				require.EqualError(t, err, tc.expectedErr.Error())
+				assertCodecError(t, err, tc.expectedErr)
 				require.Nil(t, act)
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, tc.output, act)
 			}
 		})
+	}
+}
+
+func assertCodecError(t *testing.T, err, expected error) {
+	t.Helper()
+	switch want := expected.(type) {
+	case *definitions.NotFoundError:
+		var got *definitions.NotFoundError
+		require.ErrorAs(t, err, &got)
+		require.Equal(t, *want, *got)
+	case *definitions.NotFoundErrorInt:
+		var got *definitions.NotFoundErrorInt
+		require.ErrorAs(t, err, &got)
+		require.Equal(t, *want, *got)
+	case *types.ErrInvalidHashLength:
+		var got *types.ErrInvalidHashLength
+		require.ErrorAs(t, err, &got)
+		require.Equal(t, *want, *got)
+	case *types.ErrInvalidVector256Type:
+		var got *types.ErrInvalidVector256Type
+		require.ErrorAs(t, err, &got)
+		require.Equal(t, *want, *got)
+	default:
+		if errors.Is(err, expected) {
+			return
+		}
+		require.EqualError(t, err, expected.Error())
 	}
 }
 

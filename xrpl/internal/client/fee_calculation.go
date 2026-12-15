@@ -198,11 +198,12 @@ func ownerReserveFee(ctx context.Context, request RequestResultFunc) (uint64, er
 }
 
 // batchFees calculates the exact total fees for all inner transactions in a
-// Batch and zeroes each inner Fee, which a Batch requires. Inner transactions
-// are always priced with zero signers (and without standalone LoanSet
-// counterparty surcharges), because outer BatchSigners carry their signatures.
-// The total keeps any fractional drop, because rippled sums the inner base fees
-// into the Batch fee and scales that sum for load once.
+// Batch without mutating the inner maps; AutofillBatchRawTransactions owns
+// filling absent inner Fee fields to "0". Inner transactions are always priced
+// with zero signers (and without standalone LoanSet counterparty surcharges),
+// because outer BatchSigners carry their signatures. The total keeps any
+// fractional drop, because rippled sums the inner base fees into the Batch fee
+// and scales that sum for load once.
 func batchFees(
 	ctx context.Context,
 	request RequestResultFunc,
@@ -220,16 +221,15 @@ func batchFees(
 		return currency.Drops{}, ErrRawTransactionFieldMissing
 	}
 
-	for _, innerTx := range rawInners {
-		innerTxFlat := transaction.FlatTransaction(innerTx)
-		if innerTxFlat.TxType() == transaction.BatchTx {
-			return currency.Drops{}, types.ErrBatchNestedTransaction
+	for i, innerTx := range rawInners {
+		if err := checkBatchInnerNotNested(i, innerTx); err != nil {
+			return currency.Drops{}, err
 		}
+		innerTxFlat := transaction.FlatTransaction(innerTx)
 		innerFee, err := calculateFeeExact(ctx, request, &innerTxFlat, 0, netFee, maxFee)
 		if err != nil {
 			return currency.Drops{}, err
 		}
-		innerTx["Fee"] = "0"
 
 		totalFees = totalFees.Add(innerFee)
 	}

@@ -715,7 +715,7 @@ func TestCalculateFeeBatch(t *testing.T) {
 			for _, rawTx := range rawTxs {
 				innerTx, ok := rawTx["RawTransaction"].(map[string]any)
 				require.True(t, ok)
-				require.Equal(t, "0", innerTx["Fee"])
+				require.NotContains(t, innerTx, "Fee", "CalculateFee must not mutate inner Fee fields")
 			}
 		})
 	}

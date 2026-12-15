@@ -834,7 +834,7 @@ func TestResolveTransactionType(t *testing.T) {
 			t.Parallel()
 			name, code, err := definitions.ResolveTransactionType(test.input)
 			if test.expectedError != nil {
-				require.EqualError(t, err, test.expectedError.Error())
+				assertResolveError(t, err, test.expectedError)
 				require.Empty(t, name)
 				require.Zero(t, code)
 				return
@@ -880,7 +880,7 @@ func TestResolveLedgerEntryType(t *testing.T) {
 			t.Parallel()
 			name, code, err := definitions.ResolveLedgerEntryType(test.input)
 			if test.expectedError != nil {
-				require.EqualError(t, err, test.expectedError.Error())
+				assertResolveError(t, err, test.expectedError)
 				require.Empty(t, name)
 				require.Zero(t, code)
 				return
@@ -889,5 +889,79 @@ func TestResolveLedgerEntryType(t *testing.T) {
 			require.Equal(t, test.expectedName, name)
 			require.Equal(t, test.expectedCode, code)
 		})
+	}
+}
+
+func TestNonSingletonDefinitionsReverseLookup(t *testing.T) {
+	t.Parallel()
+
+	custom := &Definitions{
+		TransactionTypes: map[string]int32{
+			"Payment": 0,
+			"Invalid": -1,
+		},
+		LedgerEntryTypes: map[string]int32{
+			"AccountRoot": 97,
+			"Invalid":     -1,
+		},
+	}
+
+	name, code, err := custom.ResolveTransactionType("Payment")
+	require.NoError(t, err)
+	require.Equal(t, "Payment", name)
+	require.Equal(t, uint16(0), code)
+
+	name, code, err = custom.ResolveTransactionType(0)
+	require.NoError(t, err)
+	require.Equal(t, "Payment", name)
+	require.Equal(t, uint16(0), code)
+
+	gotName, err := custom.GetTransactionTypeNameByTransactionTypeCode(0)
+	require.NoError(t, err)
+	require.Equal(t, "Payment", gotName)
+
+	_, err = custom.GetTransactionTypeNameByTransactionTypeCode(-1)
+	var notFoundInt *NotFoundErrorInt
+	require.ErrorAs(t, err, &notFoundInt)
+	require.Equal(t, NotFoundErrorInt{Instance: "TransactionTypeCode", Input: -1}, *notFoundInt)
+
+	name, code, err = custom.ResolveLedgerEntryType("AccountRoot")
+	require.NoError(t, err)
+	require.Equal(t, "AccountRoot", name)
+	require.Equal(t, uint16(97), code)
+
+	name, code, err = custom.ResolveLedgerEntryType(97)
+	require.NoError(t, err)
+	require.Equal(t, "AccountRoot", name)
+	require.Equal(t, uint16(97), code)
+
+	gotName, err = custom.GetLedgerEntryTypeNameByLedgerEntryTypeCode(97)
+	require.NoError(t, err)
+	require.Equal(t, "AccountRoot", gotName)
+
+	_, err = custom.GetLedgerEntryTypeNameByLedgerEntryTypeCode(-1)
+	require.ErrorAs(t, err, &notFoundInt)
+	require.Equal(t, NotFoundErrorInt{Instance: "LedgerEntryTypeCode", Input: -1}, *notFoundInt)
+
+	copied := *Get()
+	copied.TransactionTypes = map[string]int32{"CustomTx": 500}
+	gotName, err = copied.GetTransactionTypeNameByTransactionTypeCode(500)
+	require.NoError(t, err)
+	require.Equal(t, "CustomTx", gotName)
+}
+
+func assertResolveError(t *testing.T, err, expected error) {
+	t.Helper()
+	switch want := expected.(type) {
+	case *NotFoundError:
+		var got *NotFoundError
+		require.ErrorAs(t, err, &got)
+		require.Equal(t, *want, *got)
+	case *NotFoundErrorInt:
+		var got *NotFoundErrorInt
+		require.ErrorAs(t, err, &got)
+		require.Equal(t, *want, *got)
+	default:
+		require.ErrorIs(t, err, expected)
 	}
 }

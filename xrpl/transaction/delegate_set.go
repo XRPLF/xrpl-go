@@ -139,10 +139,10 @@ func (d *DelegateSet) Validate() (bool, error) {
 		return false, ErrDelegateSetPermissionsMaxLength
 	}
 
-	// Track permission values to check for duplicates
-	permissionValueSet := make(map[string]uint8)
+	// Track permission values to check for duplicates during iteration, matching xrpld.
+	permissionValueSet := make(map[string]struct{}, len(d.Permissions))
 
-	for _, permission := range d.Permissions {
+	for i, permission := range d.Permissions {
 		// Validate permission structure using the Permission's own validation
 		if !permission.Permission.IsValid() {
 			return false, ErrDelegateSetEmptyPermissionValue
@@ -157,16 +157,13 @@ func (d *DelegateSet) Validate() (bool, error) {
 
 		// Check if it's a recognized delegatable permission
 		if _, err = definitions.Get().GetDelegatablePermissionValueByName(permissionValue); err != nil {
-			return false, fmt.Errorf("%w: %q", ErrDelegateSetInvalidPermissionValue, permissionValue)
+			return false, fmt.Errorf("%w at Permissions[%d]: %w", ErrDelegateSetInvalidPermissionValue, i, err)
 		}
 
-		// Add to set for duplicate detection
-		permissionValueSet[permissionValue] = 0
-	}
-
-	// Check for duplicates by comparing lengths.
-	if len(d.Permissions) != len(permissionValueSet) {
-		return false, ErrDelegateSetDuplicatePermissions
+		if _, exists := permissionValueSet[permissionValue]; exists {
+			return false, fmt.Errorf("%w at Permissions[%d]", ErrDelegateSetDuplicatePermissions, i)
+		}
+		permissionValueSet[permissionValue] = struct{}{}
 	}
 
 	return true, nil

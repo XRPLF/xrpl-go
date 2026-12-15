@@ -952,6 +952,7 @@ func TestToUint32(t *testing.T) {
 		{"json.Number int", json.Number("131072"), 131072},
 		{"json.Number whole float", json.Number("131072.0"), 131072},
 		{"json.Number exponent", json.Number("1e3"), 1000},
+		{"json.Number decimal exponent", json.Number("2.1e1"), 21},
 	}
 	for _, tt := range okTests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -984,6 +985,15 @@ func TestToUint32(t *testing.T) {
 		{"json.Number rounds down to max uint32", json.Number("4294967295.0000001")},
 		{"json.Number rounds up to max uint32", json.Number("4294967294.9999999999")},
 		{"json.Number garbage", json.Number("abc")},
+		{"json.Number hex literal", json.Number("0x15")},
+		{"json.Number binary literal", json.Number("0b101")},
+		{"json.Number octal literal", json.Number("0o25")},
+		{"json.Number leading plus", json.Number("+21")},
+		{"json.Number leading zero", json.Number("021")},
+		{"json.Number underscore", json.Number("1_0")},
+		{"json.Number fraction slash", json.Number("21/1")},
+		{"json.Number trailing dot", json.Number("21.")},
+		{"json.Number leading dot", json.Number(".0")},
 		{"string", "131072"},
 		{"nil", nil},
 		{"bool", true},

@@ -93,9 +93,14 @@ func ToUint32(v any) (uint32, bool) {
 	}
 }
 
+// jsonNumberPattern matches the RFC 8259 JSON number grammar so big.Rat does
+// not accept non-JSON literals such as hex ("0x15"), leading plus, leading
+// zeros, underscores, or rational fractions ("21/1").
+var jsonNumberPattern = regexp.MustCompile(`^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$`)
+
 func jsonNumberToUint32(n json.Number) (uint32, bool) {
 	s := n.String()
-	if strings.Contains(s, "/") {
+	if !jsonNumberPattern.MatchString(s) {
 		return 0, false
 	}
 	v, ok := new(big.Rat).SetString(s)

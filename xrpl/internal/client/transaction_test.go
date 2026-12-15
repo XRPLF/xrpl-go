@@ -90,6 +90,8 @@ func TestInspectSignedBatchInners(t *testing.T) {
 		{name: "flattened inner slice", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []map[string]any{validInner, validInner}}},
 		{name: "inner with LastLedgerSequence", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "LastLedgerSequence": uint32(1000)}}, validInner}}},
 		{name: "inner carries a signature", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "TxnSignature": signature}}, validInner}}, wantErr: true},
+		{name: "nested Batch by name", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": "Batch", "Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": ""}}, validInner}}, wantErr: true},
+		{name: "nested Batch by numeric code", tx: map[string]any{"TransactionType": 71, "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": 71, "Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": ""}}, validInner}}, wantErr: true},
 		{name: "inner missing inner-batch flag", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"SigningPubKey": ""}}, validInner}}, wantErr: true},
 		{name: "malformed RawTransactions", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": "invalid"}, wantErr: true},
 		{name: "malformed inner wrapper", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{42}}, wantErr: true},
@@ -241,6 +243,13 @@ func TestTransactionHelpers(t *testing.T) {
 func TestAutofillBatchRawTransactions_LastLedgerSequence(t *testing.T) {
 	const account = "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH"
 	fetchSeq := func(string) (uint32, error) { return 42, nil }
+	baseInner := func() map[string]any {
+		return map[string]any{
+			"TransactionType": "Payment",
+			"Account":         account,
+			"Flags":           uint32(types.TfInnerBatchTxn),
+		}
+	}
 
 	tests := []struct {
 		name        string
@@ -251,28 +260,28 @@ func TestAutofillBatchRawTransactions_LastLedgerSequence(t *testing.T) {
 	}{
 		{
 			name:        "preserves explicit uint32 LastLedgerSequence",
-			inner:       map[string]any{"Account": account, "LastLedgerSequence": uint32(1000)},
+			inner:       map[string]any{"TransactionType": "Payment", "Account": account, "Flags": uint32(types.TfInnerBatchTxn), "LastLedgerSequence": uint32(1000)},
 			wantLLS:     uint32(1000),
 			wantPresent: true,
 		},
 		{
 			name:        "does not autofill absent LastLedgerSequence",
-			inner:       map[string]any{"Account": account},
+			inner:       baseInner(),
 			wantPresent: false,
 		},
 		{
 			name:    "rejects nil LastLedgerSequence",
-			inner:   map[string]any{"Account": account, "LastLedgerSequence": nil},
+			inner:   map[string]any{"TransactionType": "Payment", "Account": account, "Flags": uint32(types.TfInnerBatchTxn), "LastLedgerSequence": nil},
 			wantErr: types.ErrBatchInnerTransactionInvalid,
 		},
 		{
 			name:    "rejects non-numeric LastLedgerSequence",
-			inner:   map[string]any{"Account": account, "LastLedgerSequence": "1000"},
+			inner:   map[string]any{"TransactionType": "Payment", "Account": account, "Flags": uint32(types.TfInnerBatchTxn), "LastLedgerSequence": "1000"},
 			wantErr: types.ErrBatchInnerTransactionInvalid,
 		},
 		{
 			name:    "rejects negative LastLedgerSequence",
-			inner:   map[string]any{"Account": account, "LastLedgerSequence": -1},
+			inner:   map[string]any{"TransactionType": "Payment", "Account": account, "Flags": uint32(types.TfInnerBatchTxn), "LastLedgerSequence": -1},
 			wantErr: types.ErrBatchInnerTransactionInvalid,
 		},
 	}
@@ -282,12 +291,15 @@ func TestAutofillBatchRawTransactions_LastLedgerSequence(t *testing.T) {
 			tx := map[string]any{
 				"Account":         account,
 				"TransactionType": "Batch",
-				"RawTransactions": []map[string]any{{"RawTransaction": tt.inner}},
+				"RawTransactions": []map[string]any{
+					{"RawTransaction": tt.inner},
+					{"RawTransaction": baseInner()},
+				},
 			}
 			err := AutofillBatchRawTransactions(tx, fetchSeq)
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
-				require.ErrorContains(t, err, "raw transaction 0 LastLedgerSequence:")
+				require.ErrorContains(t, err, "RawTransactions[0] LastLedgerSequence:")
 				return
 			}
 			require.NoError(t, err)
@@ -305,21 +317,26 @@ func TestAutofillBatchRawTransactions_ShapesAndTypedNil(t *testing.T) {
 
 	t.Run("accepts JSON []any RawTransactions and mutates inner in place", func(t *testing.T) {
 		t.Parallel()
-		inner := map[string]any{"Account": "rInner"}
+		inner1 := map[string]any{"TransactionType": "Payment", "Account": "rInner", "Flags": uint32(types.TfInnerBatchTxn)}
+		inner2 := map[string]any{"TransactionType": "Payment", "Account": "rInner", "Flags": uint32(types.TfInnerBatchTxn)}
 		tx := map[string]any{
 			"TransactionType": "Batch",
 			"Account":         "rOuter",
-			"RawTransactions": []any{map[string]any{"RawTransaction": inner}},
+			"RawTransactions": []any{
+				map[string]any{"RawTransaction": inner1},
+				map[string]any{"RawTransaction": inner2},
+			},
 		}
 		err := AutofillBatchRawTransactions(tx, func(string) (uint32, error) {
 			return 10, nil
 		})
 		require.NoError(t, err)
-		require.Equal(t, "0", inner["Fee"])
-		signingPubKey, ok := inner["SigningPubKey"].(string)
+		require.Equal(t, "0", inner1["Fee"])
+		signingPubKey, ok := inner1["SigningPubKey"].(string)
 		require.True(t, ok)
 		require.Empty(t, signingPubKey)
-		require.Equal(t, uint32(10), inner["Sequence"])
+		require.Equal(t, uint32(10), inner1["Sequence"])
+		require.Equal(t, uint32(11), inner2["Sequence"])
 	})
 
 	t.Run("rejects typed-nil inner map", func(t *testing.T) {

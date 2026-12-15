@@ -15,6 +15,10 @@ var (
 
 	// definitions is the singleton instance of the Definitions struct.
 	definitions *Definitions
+
+	// Reverse lookup tables for the package singleton's read-only enum maps.
+	transactionTypeNamesByCode map[int32]string
+	ledgerEntryTypeNamesByCode map[int32]string
 )
 
 // FieldOptionality represents xrpld's SOEStyle values for format fields.
@@ -49,9 +53,6 @@ type Definitions struct {
 	FieldIDNameMap         map[FieldHeader]string
 	GranularPermissions    map[string]int32
 	DelegatablePermissions map[string]int32
-
-	transactionTypeNamesByCode map[int32]string
-	ledgerEntryTypeNamesByCode map[int32]string
 }
 
 // Get returns the singleton instance of Definitions.
@@ -102,17 +103,17 @@ func isValidUint16Code(code int32) bool {
 }
 
 func createReverseTypeMaps() {
-	definitions.transactionTypeNamesByCode = make(map[int32]string, len(definitions.TransactionTypes))
+	transactionTypeNamesByCode = make(map[int32]string, len(definitions.TransactionTypes))
 	for name, code := range definitions.TransactionTypes {
 		if isValidUint16Code(code) {
-			definitions.transactionTypeNamesByCode[code] = name
+			transactionTypeNamesByCode[code] = name
 		}
 	}
 
-	definitions.ledgerEntryTypeNamesByCode = make(map[int32]string, len(definitions.LedgerEntryTypes))
+	ledgerEntryTypeNamesByCode = make(map[int32]string, len(definitions.LedgerEntryTypes))
 	for name, code := range definitions.LedgerEntryTypes {
 		if isValidUint16Code(code) {
-			definitions.ledgerEntryTypeNamesByCode[code] = name
+			ledgerEntryTypeNamesByCode[code] = name
 		}
 	}
 }

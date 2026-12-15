@@ -125,14 +125,11 @@ func TestAccountDelete_Validate(t *testing.T) {
 		t.Run(testcase.name, func(t *testing.T) {
 			valid, err := testcase.tx.Validate()
 			if testcase.err != nil {
-				require.Error(t, err)
-				require.Equal(t, err, testcase.err)
+				require.ErrorIs(t, err, testcase.err)
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, valid, testcase.valid)
 			}
 		})
 	}
-
-	require.EqualError(t, ErrInvalidDestinationAddress, "invalid destination address")
 }

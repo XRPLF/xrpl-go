@@ -9,7 +9,13 @@ import (
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+)
+
+const (
+	minBatchTransactionCount = 2
+	maxBatchTransactionCount = 8
 )
 
 // SignedTransactionForm identifies the structurally valid signing form of a
@@ -96,10 +102,13 @@ func InspectSignedBatchInners(tx map[string]any) error {
 	if err != nil {
 		return err
 	}
-	if len(inners) < 2 || len(inners) > 8 {
+	if len(inners) < minBatchTransactionCount || len(inners) > maxBatchTransactionCount {
 		return fmt.Errorf("%w: got %d", ErrBatchRawTransactionsCount, len(inners))
 	}
-	for _, inner := range inners {
+	for i, inner := range inners {
+		if err := checkBatchInnerNotNested(i, inner); err != nil {
+			return err
+		}
 		signingType, err := InspectSignedTransaction(inner, true)
 		if err != nil {
 			return err
@@ -107,6 +116,13 @@ func InspectSignedBatchInners(tx map[string]any) error {
 		if signingType != InnerBatchTransaction {
 			return invalidSignedForm("Batch inner transactions must use the inner Batch form")
 		}
+	}
+	return nil
+}
+
+func checkBatchInnerNotNested(index int, inner map[string]any) error {
+	if transaction.FlatTransaction(inner).TxType() == transaction.BatchTx {
+		return fmt.Errorf("RawTransactions[%d]: %w", index, types.ErrBatchNestedTransaction)
 	}
 	return nil
 }
@@ -194,6 +210,72 @@ func invalidSignedForm(detail string) error {
 	return fmt.Errorf("%w: %s", ErrInvalidSignedTransaction, detail)
 }
 
+// PrepareBatchRawTransactions validates the stateless rules of a Batch's
+// RawTransactions array and normalizes inner Payment DeliverMax aliases in
+// place on the caller's working copy. It is a no-op for non-Batch transactions.
+func PrepareBatchRawTransactions(tx map[string]any) error {
+	txType, _ := definitions.Get().TransactionTypeName(tx["TransactionType"])
+	if txType != "Batch" {
+		return nil
+	}
+	_, err := prepareBatchRawTransactions(tx["RawTransactions"])
+	return err
+}
+
+func prepareBatchRawTransactions(rawValue any) ([]map[string]any, error) {
+	rawInners, err := rawTransactionObjects(rawValue)
+	if err != nil {
+		return nil, err
+	}
+	if len(rawInners) < minBatchTransactionCount || len(rawInners) > maxBatchTransactionCount {
+		return nil, fmt.Errorf("%w: got %d", ErrBatchRawTransactionsCount, len(rawInners))
+	}
+
+	for i, inner := range rawInners {
+		innerFlat := transaction.FlatTransaction(inner)
+		if err := innerFlat.RequireTransactionType(); err != nil {
+			return nil, fmt.Errorf("RawTransactions[%d]: %w", i, err)
+		}
+		if err := checkBatchInnerNotNested(i, inner); err != nil {
+			return nil, err
+		}
+		if !IsInnerBatchTransaction(inner) {
+			return nil, fmt.Errorf("RawTransactions[%d]: %w", i, types.ErrBatchMissingInnerFlag)
+		}
+		if _, ok := inner["Account"].(string); !ok {
+			return nil, fmt.Errorf("RawTransactions[%d]: %w", i, ErrAccountFieldIsNotAString)
+		}
+		if fee, exists := inner["Fee"]; exists {
+			fee, ok := fee.(string)
+			if !ok || fee != "0" {
+				return nil, fmt.Errorf("RawTransactions[%d]: %w", i, types.ErrBatchInnerTransactionInvalid)
+			}
+		}
+		if signingPubKey, exists := inner["SigningPubKey"]; exists {
+			signingPubKey, ok := signingPubKey.(string)
+			if !ok || signingPubKey != "" {
+				return nil, fmt.Errorf("RawTransactions[%d]: %w", i, ErrSigningPubKeyFieldMustBeEmpty)
+			}
+		}
+		if lastLedgerSequence, exists := inner["LastLedgerSequence"]; exists {
+			if _, ok := typecheck.ToUint32(lastLedgerSequence); !ok {
+				return nil, fmt.Errorf("RawTransactions[%d] LastLedgerSequence: %w", i, types.ErrBatchInnerTransactionInvalid)
+			}
+		}
+		if _, exists := inner["TxnSignature"]; exists {
+			return nil, fmt.Errorf("RawTransactions[%d]: %w", i, ErrTxnSignatureFieldMustBeEmpty)
+		}
+		if _, exists := inner["Signers"]; exists {
+			return nil, fmt.Errorf("RawTransactions[%d]: %w", i, ErrSignersFieldMustBeEmpty)
+		}
+		if err := NormalizePaymentDeliverMax(inner); err != nil {
+			return nil, fmt.Errorf("RawTransactions[%d]: %w", i, err)
+		}
+	}
+
+	return rawInners, nil
+}
+
 // AutofillBatchRawTransactions validates and fills the transport-independent
 // fields of flattened Batch inner transactions. fetchAccountSequence supplies
 // only the client-specific account_info request.
@@ -201,73 +283,37 @@ func AutofillBatchRawTransactions(
 	tx map[string]any,
 	fetchAccountSequence func(string) (uint32, error),
 ) error {
-	rawInners, err := rawTransactionObjects(tx["RawTransactions"])
+	rawInners, err := prepareBatchRawTransactions(tx["RawTransactions"])
 	if err != nil {
 		return err
 	}
 
-	type validatedInner struct {
-		rawTx   map[string]any
-		account string
-	}
-	inners := make([]validatedInner, 0, len(rawInners))
-	for i, inner := range rawInners {
-		account, ok := inner["Account"].(string)
-		if !ok {
-			return ErrAccountFieldIsNotAString
+	accountSequences := make(map[string]uint32, len(rawInners))
+	for _, inner := range rawInners {
+		if _, exists := inner["Fee"]; !exists {
+			inner["Fee"] = "0"
 		}
-		if fee, exists := inner["Fee"]; exists {
-			fee, ok := fee.(string)
-			if !ok || fee != "0" {
-				return types.ErrBatchInnerTransactionInvalid
-			}
+		if _, exists := inner["SigningPubKey"]; !exists {
+			inner["SigningPubKey"] = ""
 		}
-		if signingPubKey, exists := inner["SigningPubKey"]; exists {
-			signingPubKey, ok := signingPubKey.(string)
-			if !ok || signingPubKey != "" {
-				return ErrSigningPubKeyFieldMustBeEmpty
-			}
-		}
-		if lastLedgerSequence, exists := inner["LastLedgerSequence"]; exists {
-			if _, ok := typecheck.ToUint32(lastLedgerSequence); !ok {
-				return fmt.Errorf("raw transaction %d LastLedgerSequence: %w", i, types.ErrBatchInnerTransactionInvalid)
-			}
-		}
-		if _, exists := inner["TxnSignature"]; exists {
-			return ErrTxnSignatureFieldMustBeEmpty
-		}
-		if _, exists := inner["Signers"]; exists {
-			return ErrSignersFieldMustBeEmpty
-		}
-
-		inners = append(inners, validatedInner{rawTx: inner, account: account})
-	}
-
-	accountSequences := make(map[string]uint32, len(inners))
-	for _, inner := range inners {
-		if _, exists := inner.rawTx["Fee"]; !exists {
-			inner.rawTx["Fee"] = "0"
-		}
-		if _, exists := inner.rawTx["SigningPubKey"]; !exists {
-			inner.rawTx["SigningPubKey"] = ""
-		}
-		if inner.rawTx["Sequence"] != nil || inner.rawTx["TicketSequence"] != nil {
+		if inner["Sequence"] != nil || inner["TicketSequence"] != nil {
 			continue
 		}
 
-		sequence, cached := accountSequences[inner.account]
+		account := inner["Account"].(string)
+		sequence, cached := accountSequences[account]
 		if !cached {
 			var err error
-			sequence, err = fetchAccountSequence(inner.account)
+			sequence, err = fetchAccountSequence(account)
 			if err != nil {
 				return err
 			}
-			if inner.account == tx["Account"] {
+			if account == tx["Account"] {
 				sequence++
 			}
 		}
-		inner.rawTx["Sequence"] = sequence
-		accountSequences[inner.account] = sequence + 1
+		inner["Sequence"] = sequence
+		accountSequences[account] = sequence + 1
 	}
 
 	return nil
