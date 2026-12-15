@@ -90,7 +90,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### binary-codec
 
 - Added `definitions.LoadDefinitions`, `definitions.DefaultDefinitionsJSON`, and `definitions.ErrInvalidDefinitions` to load standalone binary codec definitions without mutating the package singleton.
-- Added `Codec` (`NewCodec`), per-call `*WithDefinitions` functions (`EncodeWithDefinitions`, `DecodeWithDefinitions`, `EncodeForSigningWithDefinitions`, `EncodeForMultisigningWithDefinitions`, `EncodeForSigningCounterpartyWithDefinitions`, `EncodeForMultisigningCounterpartyWithDefinitions`, `EncodeForSigningSponsorWithDefinitions`, and `EncodeForMultisigningSponsorWithDefinitions`), `types.NewSTObjectWithDefinitions`, `types.GetSerializedTypeWithDefinitions`, and `types.ErrUnexpectedEnumValueType` for concurrency-safe encoding and decoding with custom definitions.
+- Added `Codec` (`NewCodec`), `types.NewSTObjectWithDefinitions`, `types.NewPermissionValueWithDefinitions`, `types.GetSerializedTypeWithDefinitions`, and `types.ErrUnexpectedEnumValueType` for concurrency-safe encoding and decoding with custom definitions.
 - Added `definitions.FormatField`, `definitions.FieldOptionality` (`SOEInvalid`, `SOERequired`, `SOEOptional`, `SOEDefault`), and `definitions.Definitions.LedgerEntryFormats`, decoded from `LEDGER_ENTRY_FORMATS` in `definitions.json`.
 - Added `ErrInvalidSigningClaimAmount`, returned by `EncodeForSigningClaim` when `Amount` is not a non-negative 64-bit integer in drops.
 - Added MPT path hop support (`mpt_issuance_id`, type bit `0x40`) in `PathSet` encoding and decoding. On encode, hops that combine `currency` with `mpt_issuance_id` or specify an `issuer` that does not match the issuer embedded in `mpt_issuance_id` are rejected.
@@ -184,6 +184,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
+- `definitions.LoadDefinitions` now parses definitions using the standard `encoding/json` package, removing the `github.com/ugorji/go/codec` dependency and changing `definitions.Definitions.Fields` from the unexported `fieldInstanceMap` type to `map[string]*FieldInstance`.
 - Field-aware `UInt16` and `UInt8` encoding now resolve `TransactionType` only against `TRANSACTION_TYPES`, `LedgerEntryType` only against `LEDGER_ENTRY_TYPES`, and `TransactionResult` only against `TRANSACTION_RESULTS` (accepting plain and named string types such as `transaction.TxResult`), preventing collisions and rejecting enum strings on non-enum integer fields.
 - Refreshed `binary-codec/definitions/definitions.json` from `xrpld 3.5.0`, adding new protocol fields, ledger entry formats and flags, transaction types, and transaction result codes.
 - `EncodeForSigningClaim` now returns `ErrInvalidSigningClaimAmount` for invalid `Amount` inputs instead of `types.Amount` parser errors.

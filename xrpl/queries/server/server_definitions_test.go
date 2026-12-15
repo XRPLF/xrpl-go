@@ -184,9 +184,10 @@ func TestDefinitionsResponseLoadDefinitionsRoundTrip(t *testing.T) {
 		"Fee":             "10",
 		"Sequence":        uint32(1),
 	}
-	blob, err := binarycodec.EncodeWithDefinitions(tx, customDefs)
+	codec := binarycodec.NewCodec(customDefs)
+	blob, err := codec.Encode(tx)
 	require.NoError(t, err)
-	decoded, err := binarycodec.DecodeWithDefinitions(blob, customDefs)
+	decoded, err := codec.Decode(blob)
 	require.NoError(t, err)
 	require.Equal(t, tx, decoded)
 }

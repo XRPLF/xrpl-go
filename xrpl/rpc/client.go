@@ -211,14 +211,8 @@ func (c *Client) submitTxBlob(
 	tx map[string]any,
 	failHard bool,
 ) (*requests.SubmitResponse, error) {
-	if err := clientinternal.RejectPseudoTransaction(tx); err != nil {
-		return nil, err
-	}
-	signingType, err := clientinternal.InspectSignedTransaction(tx, false)
+	signingType, err := clientinternal.InspectSubmittableTransaction(tx)
 	if err != nil {
-		return nil, err
-	}
-	if err := clientinternal.InspectSignedBatchInners(tx); err != nil {
 		return nil, err
 	}
 	if signingType == clientinternal.UnsignedTransaction {
@@ -355,14 +349,8 @@ func (c *Client) SubmitMultisigned(txBlob string, failHard bool) (*requests.Subm
 	if err != nil {
 		return nil, err
 	}
-	if err := clientinternal.RejectPseudoTransaction(tx); err != nil {
-		return nil, err
-	}
-	signingType, err := clientinternal.InspectSignedTransaction(tx, false)
+	signingType, err := clientinternal.InspectSubmittableTransaction(tx)
 	if err != nil {
-		return nil, err
-	}
-	if err := clientinternal.InspectSignedBatchInners(tx); err != nil {
 		return nil, err
 	}
 	if signingType != clientinternal.MultiSignedTransaction {

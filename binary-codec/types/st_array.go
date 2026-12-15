@@ -51,8 +51,7 @@ func arrayFromJSON(json any, depth int, defs *definitions.Definitions) ([]byte, 
 		return nil, ErrNotSTObjectInSTArray
 	}
 
-	resolved := resolveDefinitions(defs)
-	fieldIDCodec := serdes.NewFieldIDCodec(resolved)
+	fieldIDCodec := serdes.NewFieldIDCodec(defs)
 	endMarker, err := fieldIDCodec.Encode("ArrayEndMarker")
 	if err != nil {
 		return nil, err
@@ -60,7 +59,7 @@ func arrayFromJSON(json any, depth int, defs *definitions.Definitions) ([]byte, 
 
 	var sink []byte
 	for _, v := range json.([]any) {
-		st := NewSTObjectWithDefinitions(serdes.NewBinarySerializer(fieldIDCodec), resolved)
+		st := NewSTObjectWithDefinitions(serdes.NewBinarySerializer(fieldIDCodec), defs)
 		b, err := st.fromJSON(v, nil, depth)
 		if err != nil {
 			return nil, err
@@ -75,6 +74,7 @@ func arrayFromJSON(json any, depth int, defs *definitions.Definitions) ([]byte, 
 // ToJSON reads serialized STObjects from the BinaryParser until the array end marker
 // or the end of the data, and returns them as a slice of JSON objects.
 func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, error) {
+	defs := t.defs()
 	// Initialize as empty slice (not nil) so empty arrays marshal to [] not null
 	value := make([]any, 0)
 
@@ -97,7 +97,7 @@ func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, err
 			return nil, ErrMaxNestingDepth
 		}
 
-		res, err := (&STObject{definitions: t.defs()}).ToJSON(p, DecodeContext{FieldName: fi.FieldName, depth: ctx.depth + 1})
+		res, err := (&STObject{definitions: defs}).ToJSON(p, DecodeContext{FieldName: fi.FieldName, depth: ctx.depth + 1})
 		if err != nil {
 			return nil, err
 		}

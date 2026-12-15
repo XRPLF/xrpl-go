@@ -36,11 +36,12 @@ func (tx EnableAmendment) MarshalJSON() ([]byte, error) {
 	return json.Marshal(tx.Flatten())
 }
 
-// UnmarshalJSON decodes EnableAmendment from JSON while rejecting forbidden PreviousTxnID
+// UnmarshalJSON decodes EnableAmendment from JSON, replacing the receiver atomically on
+// success (top-level null leaves it unchanged), while rejecting forbidden PreviousTxnID
 // presence and preserving explicit empty or null Signers for Validate.
 func (tx *EnableAmendment) UnmarshalJSON(data []byte) error {
 	type enableAmendmentAlias EnableAmendment
-	return unmarshalPseudoTx(data, (*enableAmendmentAlias)(tx), &tx.BaseTx)
+	return unmarshalPseudoTx(data, (*enableAmendmentAlias)(tx), func(a *enableAmendmentAlias) *BaseTx { return &a.BaseTx })
 }
 
 // SetGotMajorityFlag enables TfGotMajority.

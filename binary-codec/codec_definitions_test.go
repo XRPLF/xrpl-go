@@ -118,24 +118,14 @@ func TestCustomDefinitionsEncodeDecodeRoundTrip(t *testing.T) {
 		},
 	}
 
-	// Per-call EncodeWithDefinitions / DecodeWithDefinitions round-trip.
-	encoded, err := EncodeWithDefinitions(tx, customDefs)
+	codec := NewCodec(customDefs)
+	encoded, err := codec.Encode(tx)
 	require.NoError(t, err)
 	require.NotEmpty(t, encoded)
 
-	decoded, err := DecodeWithDefinitions(encoded, customDefs)
+	decoded, err := codec.Decode(encoded)
 	require.NoError(t, err)
 	require.Equal(t, tx, decoded)
-
-	// Codec instance produces identical output.
-	codec := NewCodec(customDefs)
-	encodedViaCodec, err := codec.Encode(tx)
-	require.NoError(t, err)
-	require.Equal(t, encoded, encodedViaCodec)
-
-	decodedViaCodec, err := codec.Decode(encodedViaCodec)
-	require.NoError(t, err)
-	require.Equal(t, tx, decodedViaCodec)
 
 	// Default singleton must NOT recognize custom definitions.
 	_, err = Decode(encoded)
@@ -157,25 +147,27 @@ func TestCustomDefinitionsUInt16FieldScopedEnums(t *testing.T) {
 	customDefs, err := definitions.LoadDefinitions(encodedDefs)
 	require.NoError(t, err)
 
-	txBlob, err := EncodeWithDefinitions(map[string]any{
+	codec := NewCodec(customDefs)
+
+	txBlob, err := codec.Encode(map[string]any{
 		"TransactionType": "SharedCustomType",
-	}, customDefs)
+	})
 	require.NoError(t, err)
 	// Field header 0x12 (UInt16, nth=2 TransactionType) + uint16(250) = 0x00FA.
 	require.Equal(t, "1200FA", txBlob)
 
-	leBlob, err := EncodeWithDefinitions(map[string]any{
+	leBlob, err := codec.Encode(map[string]any{
 		"LedgerEntryType": "SharedCustomType",
-	}, customDefs)
+	})
 	require.NoError(t, err)
 	// Field header 0x11 (UInt16, nth=1 LedgerEntryType) + uint16(200) = 0x00C8.
 	require.Equal(t, "1100C8", leBlob)
 
-	decodedTx, err := DecodeWithDefinitions(txBlob, customDefs)
+	decodedTx, err := codec.Decode(txBlob)
 	require.NoError(t, err)
 	require.Equal(t, "SharedCustomType", decodedTx["TransactionType"])
 
-	decodedLE, err := DecodeWithDefinitions(leBlob, customDefs)
+	decodedLE, err := codec.Decode(leBlob)
 	require.NoError(t, err)
 	require.Equal(t, "SharedCustomType", decodedLE["LedgerEntryType"])
 }
@@ -185,21 +177,23 @@ func TestCustomDefinitionsUInt8FieldScopedEnums(t *testing.T) {
 
 	customDefs := buildCustomTestDefinitions(t, 250, 99, 210, 200)
 
+	codec := NewCodec(customDefs)
+
 	// TransactionResult accepts plain and named string enum values.
-	blob, err := EncodeWithDefinitions(map[string]any{
+	blob, err := codec.Encode(map[string]any{
 		"TransactionResult": namedResult("tecCUSTOM_ERR"),
-	}, customDefs)
+	})
 	require.NoError(t, err)
-	decoded, err := DecodeWithDefinitions(blob, customDefs)
+	decoded, err := codec.Decode(blob)
 	require.NoError(t, err)
 	require.Equal(t, "tecCUSTOM_ERR", decoded["TransactionResult"])
 
 	// Non-enum UInt8 fields reject transaction result strings instead of encoding them as codes.
 	for _, fieldName := range []string{"UNLModifyDisabling", "TickSize"} {
 		t.Run(fieldName, func(t *testing.T) {
-			_, err := EncodeWithDefinitions(map[string]any{
+			_, err := codec.Encode(map[string]any{
 				fieldName: "tecCUSTOM_ERR",
-			}, customDefs)
+			})
 			require.ErrorIs(t, err, types.ErrUInt8OutOfRange)
 		})
 	}
@@ -278,12 +272,13 @@ func TestCustomDefinitionsDecodeEnumTypeMismatchDoesNotPanic(t *testing.T) {
 				},
 			}
 
-			blob, err := EncodeWithDefinitions(map[string]any{tc.fieldName: tc.value}, handBuiltDefs)
+			handCodec := NewCodec(handBuiltDefs)
+			blob, err := handCodec.Encode(map[string]any{tc.fieldName: tc.value})
 			require.NoError(t, err)
 
 			var decoded map[string]any
 			require.NotPanics(t, func() {
-				decoded, err = DecodeWithDefinitions(blob, handBuiltDefs)
+				decoded, err = handCodec.Decode(blob)
 			})
 			require.ErrorIs(t, err, types.ErrUnexpectedEnumValueType)
 			require.Nil(t, decoded)
@@ -330,14 +325,15 @@ func TestCustomDefinitionsRemappedContainerMarkersRoundTrip(t *testing.T) {
 		},
 	}
 
+	codec := NewCodec(customDefs)
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			blob, err := EncodeWithDefinitions(tc.tx, customDefs)
+			blob, err := codec.Encode(tc.tx)
 			require.NoError(t, err)
 			// Must emit custom 2-byte ArrayEndMarker (011C), not hardcoded F1.
 			require.True(t, strings.HasSuffix(blob, "011C"), "expected custom ArrayEndMarker 011C in %s", blob)
 
-			decoded, err := DecodeWithDefinitions(blob, customDefs)
+			decoded, err := codec.Decode(blob)
 			require.NoError(t, err)
 			require.Equal(t, tc.tx, decoded)
 		})
@@ -360,39 +356,40 @@ func TestCustomDefinitionsSigningHelpers(t *testing.T) {
 		"CustomNonSigning": uint32(7),
 	}
 
+	codec := NewCodec(customDefs)
 	assertSigningPayload := func(t *testing.T, payloadHex, wantPrefix, wantSuffix string) {
 		t.Helper()
 		require.True(t, strings.HasPrefix(payloadHex, wantPrefix), "expected prefix %s in %s", wantPrefix, payloadHex)
 		require.True(t, strings.HasSuffix(payloadHex, wantSuffix), "expected suffix %s in %s", wantSuffix, payloadHex)
 		bodyHex := payloadHex[len(wantPrefix) : len(payloadHex)-len(wantSuffix)]
-		decoded, err := DecodeWithDefinitions(bodyHex, customDefs)
+		decoded, err := codec.Decode(bodyHex)
 		require.NoError(t, err)
 		require.Equal(t, "CustomSidechainTx", decoded["TransactionType"])
 		require.Equal(t, uint32(42), decoded["CustomTag"])
 		require.NotContains(t, decoded, "CustomNonSigning")
 	}
 
-	signingHex, err := EncodeForSigningWithDefinitions(tx, customDefs)
+	signingHex, err := codec.EncodeForSigning(tx)
 	require.NoError(t, err)
 	assertSigningPayload(t, signingHex, txSigPrefix, "")
 
-	multiHex, err := EncodeForMultisigningWithDefinitions(tx, signer, customDefs)
+	multiHex, err := codec.EncodeForMultisigning(tx, signer)
 	require.NoError(t, err)
 	assertSigningPayload(t, multiHex, txMultiSigPrefix, signerSuffix)
 
-	cpHex, err := EncodeForSigningCounterpartyWithDefinitions(tx, customDefs)
+	cpHex, err := codec.EncodeForSigningCounterparty(tx)
 	require.NoError(t, err)
 	assertSigningPayload(t, cpHex, counterpartySigPrefix, "")
 
-	cpMultiHex, err := EncodeForMultisigningCounterpartyWithDefinitions(tx, signer, customDefs)
+	cpMultiHex, err := codec.EncodeForMultisigningCounterparty(tx, signer)
 	require.NoError(t, err)
 	assertSigningPayload(t, cpMultiHex, counterpartyMultiSigPrefix, signerSuffix)
 
-	spHex, err := EncodeForSigningSponsorWithDefinitions(tx, customDefs)
+	spHex, err := codec.EncodeForSigningSponsor(tx)
 	require.NoError(t, err)
 	assertSigningPayload(t, spHex, sponsorSigPrefix, "")
 
-	spMultiHex, err := EncodeForMultisigningSponsorWithDefinitions(tx, signer, customDefs)
+	spMultiHex, err := codec.EncodeForMultisigningSponsor(tx, signer)
 	require.NoError(t, err)
 	assertSigningPayload(t, spMultiHex, sponsorMultiSigPrefix, signerSuffix)
 }
@@ -410,7 +407,8 @@ func TestCustomDefinitionsNilFallback(t *testing.T) {
 	want, err := Encode(tx)
 	require.NoError(t, err)
 
-	gotNil, err := EncodeWithDefinitions(tx, nil)
+	nilCodec := NewCodec(nil)
+	gotNil, err := nilCodec.Encode(tx)
 	require.NoError(t, err)
 	require.Equal(t, want, gotNil)
 
@@ -418,7 +416,12 @@ func TestCustomDefinitionsNilFallback(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, want, gotZero)
 
-	decodedNil, err := DecodeWithDefinitions(want, nil)
+	var typedNilCodec *Codec
+	gotTypedNil, err := typedNilCodec.Encode(tx)
+	require.NoError(t, err)
+	require.Equal(t, want, gotTypedNil)
+
+	decodedNil, err := nilCodec.Decode(want)
 	require.NoError(t, err)
 	require.Equal(t, tx, decodedNil)
 }
@@ -462,11 +465,12 @@ func TestCustomDefinitionsConcurrentIsolation(t *testing.T) {
 
 	t.Run("custom A", func(t *testing.T) {
 		t.Parallel()
+		codecA := NewCodec(defsA)
 		for i := range 25 {
 			tx := customTx(uint32(i + 1))
-			blob, err := EncodeWithDefinitions(tx, defsA)
+			blob, err := codecA.Encode(tx)
 			require.NoError(t, err)
-			decoded, err := DecodeWithDefinitions(blob, defsA)
+			decoded, err := codecA.Decode(blob)
 			require.NoError(t, err)
 			require.Equal(t, tx, decoded)
 		}
@@ -474,11 +478,12 @@ func TestCustomDefinitionsConcurrentIsolation(t *testing.T) {
 
 	t.Run("custom B", func(t *testing.T) {
 		t.Parallel()
+		codecB := NewCodec(defsB)
 		for i := range 25 {
 			tx := customTx(uint32(i + 100))
-			blob, err := EncodeWithDefinitions(tx, defsB)
+			blob, err := codecB.Encode(tx)
 			require.NoError(t, err)
-			decoded, err := DecodeWithDefinitions(blob, defsB)
+			decoded, err := codecB.Decode(blob)
 			require.NoError(t, err)
 			require.Equal(t, tx, decoded)
 		}

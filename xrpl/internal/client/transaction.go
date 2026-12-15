@@ -29,15 +29,10 @@ const (
 	InnerBatchTransaction
 )
 
-const batchTxTypeCode uint32 = 71
-
-func pseudoTransactionType(value any) (transaction.TxType, bool) {
-	name, ok := txtype.PseudoName(value)
-	if !ok {
-		return "", false
-	}
-	return transaction.TxType(name), true
-}
+const (
+	batchTxTypeCode      uint32 = 71
+	maxBatchNestingDepth int    = 10
+)
 
 func isBatchTransactionType(value any) bool {
 	if code, ok := typecheck.ToUint32(value); ok {
@@ -49,22 +44,55 @@ func isBatchTransactionType(value any) bool {
 
 // RejectPseudoTransaction returns ErrPseudoTransactionNotSubmittable when tx is
 // a consensus-generated pseudo-transaction (by name or numeric transaction type code)
-// or a Batch carrying a pseudo-transaction inner transaction. For Batch transactions,
-// malformed RawTransactions wrappers are also rejected locally in index order so a
-// bad wrapper never suppresses earlier pseudo-transaction checks or triggers network I/O.
+// or a Batch carrying a pseudo-transaction inner transaction (including nested Batches).
+// For Batch transactions, malformed RawTransactions wrappers are also rejected locally in
+// index order so a bad wrapper never suppresses earlier pseudo-transaction checks or
+// triggers network I/O.
 func RejectPseudoTransaction(tx map[string]any) error {
-	if txType, ok := pseudoTransactionType(tx["TransactionType"]); ok {
-		return fmt.Errorf("%w: %s", ErrPseudoTransactionNotSubmittable, txType)
+	return rejectPseudoTransaction(tx, "", 0)
+}
+
+func rejectPseudoTransaction(tx map[string]any, prefix string, depth int) error {
+	if name, ok := txtype.PseudoName(tx["TransactionType"]); ok {
+		if prefix != "" {
+			return fmt.Errorf("%s: %w: %s", prefix, ErrPseudoTransactionNotSubmittable, name)
+		}
+		return fmt.Errorf("%w: %s", ErrPseudoTransactionNotSubmittable, name)
 	}
-	if isBatchTransactionType(tx["TransactionType"]) {
-		return walkRawTransactionObjects(tx["RawTransactions"], func(i int, inner map[string]any) error {
-			if innerType, ok := pseudoTransactionType(inner["TransactionType"]); ok {
-				return fmt.Errorf("RawTransactions[%d]: %w: %s", i, ErrPseudoTransactionNotSubmittable, innerType)
-			}
-			return nil
-		})
+	if !isBatchTransactionType(tx["TransactionType"]) || depth >= maxBatchNestingDepth {
+		return nil
 	}
-	return nil
+	var callbackErr error
+	walkErr := walkRawTransactionObjects(tx["RawTransactions"], func(i int, inner map[string]any) error {
+		childPrefix := fmt.Sprintf("RawTransactions[%d]", i)
+		if prefix != "" {
+			childPrefix = fmt.Sprintf("%s.%s", prefix, childPrefix)
+		}
+		callbackErr = rejectPseudoTransaction(inner, childPrefix, depth+1)
+		return callbackErr
+	})
+	if walkErr != nil && callbackErr == nil && prefix != "" {
+		return fmt.Errorf("%s: %w", prefix, walkErr)
+	}
+	return walkErr
+}
+
+// InspectSubmittableTransaction runs the shared local preflight for decoded
+// transaction blobs before submission: it rejects consensus-generated
+// pseudo-transactions (including inside Batch inner transactions), inspects
+// top-level signing structure, and validates Batch inner transaction forms.
+func InspectSubmittableTransaction(tx map[string]any) (SignedTransactionForm, error) {
+	if err := RejectPseudoTransaction(tx); err != nil {
+		return UnsignedTransaction, err
+	}
+	signingType, err := InspectSignedTransaction(tx, false)
+	if err != nil {
+		return UnsignedTransaction, err
+	}
+	if err := InspectSignedBatchInners(tx); err != nil {
+		return UnsignedTransaction, err
+	}
+	return signingType, nil
 }
 
 // InspectSignedTransaction returns the transaction's structural signing form.
@@ -124,8 +152,7 @@ func InspectSignedTransaction(tx map[string]any, allowInnerBatch bool) (SignedTr
 // to a decoded signed blob, after the inner transactions carry their final
 // wire fields.
 func InspectSignedBatchInners(tx map[string]any) error {
-	txType, _ := typecheck.ToString(tx["TransactionType"])
-	if txType != "Batch" {
+	if !isBatchTransactionType(tx["TransactionType"]) {
 		return nil
 	}
 	inners, err := rawTransactionObjects(tx["RawTransactions"])

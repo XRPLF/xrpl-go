@@ -46,7 +46,7 @@ type Definitions struct {
 	Types                  map[string]int32
 	LedgerEntryTypes       map[string]int32
 	LedgerEntryFormats     map[string][]FormatField
-	Fields                 fieldInstanceMap
+	Fields                 map[string]*FieldInstance
 	TransactionResults     map[string]int32
 	TransactionTypes       map[string]int32
 	FieldIDNameMap         map[FieldHeader]string
@@ -108,13 +108,9 @@ func LoadDefinitions(jsonBytes []byte) (*Definitions, error) {
 		return nil, err
 	}
 
-	rawFields, err := parseRawFields(data.Fields)
+	fields, err := parseFields(data.Fields)
 	if err != nil {
 		return nil, err
-	}
-	fields, err := convertToFieldInstanceMap(rawFields)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidDefinitions, err)
 	}
 
 	d := &Definitions{
@@ -211,20 +207,83 @@ func parseEnumMap(
 	return out, nil
 }
 
-func parseRawFields(raw json.RawMessage) ([][]any, error) {
+type rawFieldInfo struct {
+	Nth            json.RawMessage `json:"nth"`
+	IsVLEncoded    *bool           `json:"isVLEncoded"`
+	IsSerialized   *bool           `json:"isSerialized"`
+	IsSigningField *bool           `json:"isSigningField"`
+	Type           *string         `json:"type"`
+}
+
+func parseFields(raw json.RawMessage) (map[string]*FieldInstance, error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return nil, fmt.Errorf("%w: missing FIELDS", ErrInvalidDefinitions)
 	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	var fields [][]any
-	if err := dec.Decode(&fields); err != nil {
+	var entries [][]json.RawMessage
+	if err := json.Unmarshal(raw, &entries); err != nil {
 		return nil, fmt.Errorf("%w: FIELDS: %w", ErrInvalidDefinitions, err)
 	}
-	if len(fields) == 0 {
+	if len(entries) == 0 {
 		return nil, fmt.Errorf("%w: missing FIELDS", ErrInvalidDefinitions)
 	}
+
+	fields := make(map[string]*FieldInstance, len(entries))
+	for i, entry := range entries {
+		if len(entry) != 2 {
+			return nil, fmt.Errorf("%w: %w: field entry %d must have 2 elements, got %d", ErrInvalidDefinitions, ErrUnableToCastFieldInfo, i, len(entry))
+		}
+		var name string
+		if err := json.Unmarshal(entry[0], &name); err != nil || name == "" {
+			return nil, fmt.Errorf("%w: %w: field entry %d name must be a non-empty string", ErrInvalidDefinitions, ErrUnableToCastFieldInfo, i)
+		}
+		if _, exists := fields[name]; exists {
+			return nil, fmt.Errorf("%w: %w: duplicate field name %q", ErrInvalidDefinitions, ErrUnableToCastFieldInfo, name)
+		}
+		fi, err := parseFieldInfo(entry[1])
+		if err != nil {
+			return nil, fmt.Errorf("%w: field %q: %w", ErrInvalidDefinitions, name, err)
+		}
+		fields[name] = &FieldInstance{
+			FieldName: name,
+			FieldInfo: &fi,
+			Ordinal:   fi.Nth,
+		}
+	}
 	return fields, nil
+}
+
+func parseFieldInfo(raw json.RawMessage) (FieldInfo, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return FieldInfo{}, ErrUnableToCastFieldInfo
+	}
+	var info rawFieldInfo
+	if err := json.Unmarshal(trimmed, &info); err != nil {
+		return FieldInfo{}, fmt.Errorf("%w: %w", ErrUnableToCastFieldInfo, err)
+	}
+	nth, err := strconv.ParseInt(string(bytes.TrimSpace(info.Nth)), 10, 32)
+	if err != nil {
+		return FieldInfo{}, fmt.Errorf("%w: invalid nth", ErrUnableToCastFieldInfo)
+	}
+	if info.IsVLEncoded == nil {
+		return FieldInfo{}, fmt.Errorf("%w: invalid isVLEncoded", ErrUnableToCastFieldInfo)
+	}
+	if info.IsSerialized == nil {
+		return FieldInfo{}, fmt.Errorf("%w: invalid isSerialized", ErrUnableToCastFieldInfo)
+	}
+	if info.IsSigningField == nil {
+		return FieldInfo{}, fmt.Errorf("%w: invalid isSigningField", ErrUnableToCastFieldInfo)
+	}
+	if info.Type == nil || *info.Type == "" {
+		return FieldInfo{}, fmt.Errorf("%w: invalid type", ErrUnableToCastFieldInfo)
+	}
+	return FieldInfo{
+		Nth:            int32(nth),
+		IsVLEncoded:    *info.IsVLEncoded,
+		IsSerialized:   *info.IsSerialized,
+		IsSigningField: *info.IsSigningField,
+		Type:           *info.Type,
+	}, nil
 }
 
 const minHighLevelTypeCode int32 = 10000
@@ -266,81 +325,6 @@ func loadDefinitions() {
 		panic(err)
 	}
 	definitions = d
-}
-
-func convertToFieldInstanceMap(m [][]any) (map[string]*FieldInstance, error) {
-	nm := make(map[string]*FieldInstance, len(m))
-
-	for i, j := range m {
-		if len(j) != 2 {
-			return nil, fmt.Errorf("%w: field entry %d must have 2 elements, got %d", ErrUnableToCastFieldInfo, i, len(j))
-		}
-		k, ok := j[0].(string)
-		if !ok || k == "" {
-			return nil, fmt.Errorf("%w: field entry %d name must be a non-empty string", ErrUnableToCastFieldInfo, i)
-		}
-		if _, exists := nm[k]; exists {
-			return nil, fmt.Errorf("%w: duplicate field name %q", ErrUnableToCastFieldInfo, k)
-		}
-		fi, err := castFieldInfo(j[1])
-		if err != nil {
-			return nil, fmt.Errorf("field %q: %w", k, err)
-		}
-		nm[k] = &FieldInstance{
-			FieldName: k,
-			FieldInfo: &fi,
-			Ordinal:   fi.Nth,
-		}
-	}
-	return nm, nil
-}
-
-func castFieldInfo(v any) (FieldInfo, error) {
-	fi, ok := v.(map[string]any)
-	if !ok {
-		return FieldInfo{}, ErrUnableToCastFieldInfo
-	}
-
-	var nth int64
-	switch rawNth := fi["nth"].(type) {
-	case json.Number:
-		parsed, err := strconv.ParseInt(rawNth.String(), 10, 32)
-		if err != nil {
-			return FieldInfo{}, fmt.Errorf("%w: invalid nth", ErrUnableToCastFieldInfo)
-		}
-		nth = parsed
-	case int64:
-		if rawNth < math.MinInt32 || rawNth > math.MaxInt32 {
-			return FieldInfo{}, fmt.Errorf("%w: invalid nth", ErrUnableToCastFieldInfo)
-		}
-		nth = rawNth
-	default:
-		return FieldInfo{}, fmt.Errorf("%w: invalid nth", ErrUnableToCastFieldInfo)
-	}
-	isVLEncoded, ok := fi["isVLEncoded"].(bool)
-	if !ok {
-		return FieldInfo{}, fmt.Errorf("%w: invalid isVLEncoded", ErrUnableToCastFieldInfo)
-	}
-	isSerialized, ok := fi["isSerialized"].(bool)
-	if !ok {
-		return FieldInfo{}, fmt.Errorf("%w: invalid isSerialized", ErrUnableToCastFieldInfo)
-	}
-	isSigningField, ok := fi["isSigningField"].(bool)
-	if !ok {
-		return FieldInfo{}, fmt.Errorf("%w: invalid isSigningField", ErrUnableToCastFieldInfo)
-	}
-	fieldType, ok := fi["type"].(string)
-	if !ok || fieldType == "" {
-		return FieldInfo{}, fmt.Errorf("%w: invalid type", ErrUnableToCastFieldInfo)
-	}
-
-	return FieldInfo{
-		Nth:            int32(nth),
-		IsVLEncoded:    isVLEncoded,
-		IsSerialized:   isSerialized,
-		IsSigningField: isSigningField,
-		Type:           fieldType,
-	}, nil
 }
 
 func (d *Definitions) addFieldHeadersAndOrdinals() error {

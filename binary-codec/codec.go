@@ -37,6 +37,8 @@ type Codec struct {
 	defs *definitions.Definitions
 }
 
+var defaultCodec = &Codec{}
+
 // NewCodec returns a Codec bound to defs.
 // If defs is nil, it uses the default embedded definitions.
 func NewCodec(defs *definitions.Definitions) *Codec {
@@ -56,13 +58,7 @@ func (c *Codec) definitions() *definitions.Definitions {
 // Encode converts a JSON transaction object to a hex string in the canonical binary format
 // using the default embedded definitions.
 func Encode(json map[string]any) (string, error) {
-	return NewCodec(nil).Encode(json)
-}
-
-// EncodeWithDefinitions converts a JSON transaction object to a hex string in the canonical binary format
-// using defs. When defs is nil, it uses the default embedded definitions.
-func EncodeWithDefinitions(json map[string]any, defs *definitions.Definitions) (string, error) {
-	return NewCodec(defs).Encode(json)
+	return defaultCodec.Encode(json)
 }
 
 // Encode converts a JSON transaction object to a hex string in the canonical binary format.
@@ -127,13 +123,7 @@ func transactionRawFieldValueOverrides(json map[string]any) (types.RawFieldValue
 // This function preserves SigningPubKey. For role-specific signatures, use
 // EncodeForMultisigningCounterparty or EncodeForMultisigningSponsor instead.
 func EncodeForMultisigning(json map[string]any, xrpAccountID string) (string, error) {
-	return NewCodec(nil).EncodeForMultisigning(json, xrpAccountID)
-}
-
-// EncodeForMultisigningWithDefinitions encodes a transaction for multi-signing using defs.
-// When defs is nil, it uses the default embedded definitions.
-func EncodeForMultisigningWithDefinitions(json map[string]any, xrpAccountID string, defs *definitions.Definitions) (string, error) {
-	return NewCodec(defs).EncodeForMultisigning(json, xrpAccountID)
+	return defaultCodec.EncodeForMultisigning(json, xrpAccountID)
 }
 
 // EncodeForMultisigning encodes a transaction for multi-signing using the Codec's definitions.
@@ -159,13 +149,7 @@ func (c *Codec) encodeForMultisigning(json map[string]any, xrpAccountID, prefix 
 
 // EncodeForSigning encodes a transaction into binary format in preparation for signing.
 func EncodeForSigning(json map[string]any) (string, error) {
-	return NewCodec(nil).EncodeForSigning(json)
-}
-
-// EncodeForSigningWithDefinitions encodes a transaction for signing using defs.
-// When defs is nil, it uses the default embedded definitions.
-func EncodeForSigningWithDefinitions(json map[string]any, defs *definitions.Definitions) (string, error) {
-	return NewCodec(defs).EncodeForSigning(json)
+	return defaultCodec.EncodeForSigning(json)
 }
 
 // EncodeForSigning encodes a transaction for signing using the Codec's definitions.
@@ -176,13 +160,7 @@ func (c *Codec) EncodeForSigning(json map[string]any) (string, error) {
 // EncodeForSigningCounterparty prepares a counterparty signature payload.
 // Requires fixCleanup3_4_0 on the target network.
 func EncodeForSigningCounterparty(json map[string]any) (string, error) {
-	return NewCodec(nil).EncodeForSigningCounterparty(json)
-}
-
-// EncodeForSigningCounterpartyWithDefinitions prepares a counterparty signature payload using defs.
-// When defs is nil, it uses the default embedded definitions.
-func EncodeForSigningCounterpartyWithDefinitions(json map[string]any, defs *definitions.Definitions) (string, error) {
-	return NewCodec(defs).EncodeForSigningCounterparty(json)
+	return defaultCodec.EncodeForSigningCounterparty(json)
 }
 
 // EncodeForSigningCounterparty prepares a counterparty signature payload using the Codec's definitions.
@@ -193,13 +171,7 @@ func (c *Codec) EncodeForSigningCounterparty(json map[string]any) (string, error
 // EncodeForMultisigningCounterparty prepares a counterparty multisignature payload.
 // Requires fixCleanup3_4_0. The caller must preserve the broker's SigningPubKey.
 func EncodeForMultisigningCounterparty(json map[string]any, xrpAccountID string) (string, error) {
-	return NewCodec(nil).EncodeForMultisigningCounterparty(json, xrpAccountID)
-}
-
-// EncodeForMultisigningCounterpartyWithDefinitions prepares a counterparty multisignature payload using defs.
-// When defs is nil, it uses the default embedded definitions.
-func EncodeForMultisigningCounterpartyWithDefinitions(json map[string]any, xrpAccountID string, defs *definitions.Definitions) (string, error) {
-	return NewCodec(defs).EncodeForMultisigningCounterparty(json, xrpAccountID)
+	return defaultCodec.EncodeForMultisigningCounterparty(json, xrpAccountID)
 }
 
 // EncodeForMultisigningCounterparty prepares a counterparty multisignature payload using the Codec's definitions.
@@ -210,13 +182,7 @@ func (c *Codec) EncodeForMultisigningCounterparty(json map[string]any, xrpAccoun
 // EncodeForSigningSponsor prepares a sponsor signature payload.
 // Requires fixCleanup3_4_0 on the target network.
 func EncodeForSigningSponsor(json map[string]any) (string, error) {
-	return NewCodec(nil).EncodeForSigningSponsor(json)
-}
-
-// EncodeForSigningSponsorWithDefinitions prepares a sponsor signature payload using defs.
-// When defs is nil, it uses the default embedded definitions.
-func EncodeForSigningSponsorWithDefinitions(json map[string]any, defs *definitions.Definitions) (string, error) {
-	return NewCodec(defs).EncodeForSigningSponsor(json)
+	return defaultCodec.EncodeForSigningSponsor(json)
 }
 
 // EncodeForSigningSponsor prepares a sponsor signature payload using the Codec's definitions.
@@ -227,13 +193,7 @@ func (c *Codec) EncodeForSigningSponsor(json map[string]any) (string, error) {
 // EncodeForMultisigningSponsor prepares a sponsor multisignature payload.
 // Requires fixCleanup3_4_0. The caller's SigningPubKey is preserved.
 func EncodeForMultisigningSponsor(json map[string]any, xrpAccountID string) (string, error) {
-	return NewCodec(nil).EncodeForMultisigningSponsor(json, xrpAccountID)
-}
-
-// EncodeForMultisigningSponsorWithDefinitions prepares a sponsor multisignature payload using defs.
-// When defs is nil, it uses the default embedded definitions.
-func EncodeForMultisigningSponsorWithDefinitions(json map[string]any, xrpAccountID string, defs *definitions.Definitions) (string, error) {
-	return NewCodec(defs).EncodeForMultisigningSponsor(json, xrpAccountID)
+	return defaultCodec.EncodeForMultisigningSponsor(json, xrpAccountID)
 }
 
 // EncodeForMultisigningSponsor prepares a sponsor multisignature payload using the Codec's definitions.
@@ -385,13 +345,7 @@ func EncodeForSigningBatch(json map[string]any) (string, error) {
 // Decode decodes a hex string in the canonical binary format into a JSON transaction object
 // using the default embedded definitions.
 func Decode(hexEncoded string) (map[string]any, error) {
-	return NewCodec(nil).Decode(hexEncoded)
-}
-
-// DecodeWithDefinitions decodes a hex string in the canonical binary format into a JSON transaction object
-// using defs. When defs is nil, it uses the default embedded definitions.
-func DecodeWithDefinitions(hexEncoded string, defs *definitions.Definitions) (map[string]any, error) {
-	return NewCodec(defs).Decode(hexEncoded)
+	return defaultCodec.Decode(hexEncoded)
 }
 
 // Decode decodes a hex string in the canonical binary format into a JSON transaction object
@@ -403,10 +357,7 @@ func (c *Codec) Decode(hexEncoded string) (map[string]any, error) {
 	}
 	defs := c.definitions()
 	p := serdes.NewBinaryParser(b, defs)
-	st := types.NewSTObjectWithDefinitions(
-		serdes.NewBinarySerializer(serdes.NewFieldIDCodec(defs)),
-		defs,
-	)
+	st := types.NewSTObjectWithDefinitions(nil, defs)
 	m, err := st.ToJSON(p, types.DecodeContext{})
 	if err != nil {
 		return nil, err

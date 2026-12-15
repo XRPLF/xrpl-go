@@ -218,6 +218,36 @@ func TestSetFee_JSONRoundTrip(t *testing.T) {
 		err := json.Unmarshal([]byte(raw), &tx)
 		require.ErrorIs(t, err, ErrPseudoTransactionPreviousTxnID)
 	})
+
+	t.Run("replaces receiver atomically on reuse and leaves receiver unchanged on error or null", func(t *testing.T) {
+		legacyRaw := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","BaseFee":"000000000000000A","Fee":"0","ReferenceFeeUnits":10,"ReserveBase":20000000,"ReserveIncrement":5000000,"Sequence":0,"SigningPubKey":"","TransactionType":"SetFee"}`
+		dropsRaw := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","BaseFeeDrops":"10","Fee":"0","ReserveBaseDrops":"10000000","ReserveIncrementDrops":"2000000","Sequence":0,"SigningPubKey":"","TransactionType":"SetFee"}`
+
+		var tx SetFee
+		require.NoError(t, json.Unmarshal([]byte(legacyRaw), &tx))
+		require.Equal(t, "000000000000000A", tx.BaseFee)
+
+		// Reusing tx for a post-XRPFees SetFee must clear legacy fields atomically.
+		require.NoError(t, json.Unmarshal([]byte(dropsRaw), &tx))
+		require.Empty(t, tx.BaseFee)
+		require.Nil(t, tx.ReferenceFeeUnits)
+		require.Nil(t, tx.ReserveBase)
+		require.Nil(t, tx.ReserveIncrement)
+		require.NotNil(t, tx.BaseFeeDrops)
+		valid, err := tx.Validate()
+		require.NoError(t, err)
+		require.True(t, valid)
+
+		// Failed decode must not partially mutate the receiver.
+		before := tx
+		err = json.Unmarshal([]byte(`{"Account":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","BaseFee":"000000000000000A","ReferenceFeeUnits":"not-a-uint32"}`), &tx)
+		require.Error(t, err)
+		require.Equal(t, before, tx)
+
+		// Top-level null leaves the receiver unchanged.
+		require.NoError(t, json.Unmarshal([]byte(`null`), &tx))
+		require.Equal(t, before, tx)
+	})
 }
 
 func TestSetFee_Validate(t *testing.T) {
@@ -256,7 +286,7 @@ func TestSetFee_Validate(t *testing.T) {
 			},
 		},
 		{
-			name: "pass - legacy SetFee with explicit zero values and SmartEscrow fields",
+			name: "pass - legacy SetFee with explicit zero values",
 			tx: SetFee{
 				BaseTx:            BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
 				LedgerSequence:    &zeroU32,
@@ -264,10 +294,34 @@ func TestSetFee_Validate(t *testing.T) {
 				ReferenceFeeUnits: &zeroU32,
 				ReserveBase:       &zeroU32,
 				ReserveIncrement:  &zeroU32,
+			},
+		},
+		{
+			name: "pass - post-XRPFees SetFee with explicit zero SmartEscrow limits",
+			tx: SetFee{
+				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
+				LedgerSequence:        &zeroU32,
+				BaseFeeDrops:          &drops10,
+				ReserveBaseDrops:      &drops0,
+				ReserveIncrementDrops: &drops0,
+				GasLimit:              &zeroU32,
+				BytecodeSizeLimit:     &zeroU32,
+				GasPrice:              &gasPriceMin,
+			},
+		},
+		{
+			name: "fail - legacy SetFee combined with SmartEscrow fields",
+			tx: SetFee{
+				BaseTx:            BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
+				BaseFee:           "000000000000000A",
+				ReferenceFeeUnits: &refFeeUnits,
+				ReserveBase:       &reserveBase,
+				ReserveIncrement:  &reserveInc,
 				GasLimit:          &zeroU32,
 				BytecodeSizeLimit: &zeroU32,
 				GasPrice:          &gasPriceMin,
 			},
+			expectedErr: ErrSetFeeMixedFields,
 		},
 		{
 			name: "pass - post-XRPFees SetFee including zero and max drops and max SmartEscrow bounds",

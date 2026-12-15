@@ -58,11 +58,12 @@ func (tx SetFee) MarshalJSON() ([]byte, error) {
 	return json.Marshal(tx.Flatten())
 }
 
-// UnmarshalJSON decodes SetFee from JSON while rejecting forbidden PreviousTxnID
+// UnmarshalJSON decodes SetFee from JSON, replacing the receiver atomically on success
+// (top-level null leaves it unchanged), while rejecting forbidden PreviousTxnID
 // presence and preserving explicit empty or null Signers for Validate.
 func (tx *SetFee) UnmarshalJSON(data []byte) error {
 	type setFeeAlias SetFee
-	return unmarshalPseudoTx(data, (*setFeeAlias)(tx), &tx.BaseTx)
+	return unmarshalPseudoTx(data, (*setFeeAlias)(tx), func(a *setFeeAlias) *BaseTx { return &a.BaseTx })
 }
 
 // Flatten converts SetFee into a FlatTransaction map.
@@ -113,9 +114,10 @@ func (tx *SetFee) Flatten() FlatTransaction {
 //     ReferenceFeeUnits, ReserveBase, ReserveIncrement) or all three XRPFees drops fields
 //     (BaseFeeDrops, ReserveBaseDrops, ReserveIncrementDrops, each within native XRP limits),
 //     never mixed and never absent.
-//   - SmartEscrow group (independent of legacy vs drops): either all three fields (GasLimit,
-//     BytecodeSizeLimit, GasPrice) are nil or all three are present within xrpld bounds
-//     (GasLimit <= 2,000,000, BytecodeSizeLimit <= 200,000, GasPrice >= 1).
+//   - SmartEscrow group (requires XRPFees drops fields; cannot be combined with legacy
+//     fields): either all three fields (GasLimit, BytecodeSizeLimit, GasPrice) are nil or
+//     all three are present within xrpld bounds (GasLimit <= 2,000,000,
+//     BytecodeSizeLimit <= 200,000, GasPrice >= 1).
 func (tx *SetFee) Validate() (bool, error) {
 	if err := validatePseudoBaseTx(&tx.BaseTx, tx.TxType()); err != nil {
 		return false, err
@@ -123,8 +125,9 @@ func (tx *SetFee) Validate() (bool, error) {
 
 	hasLegacy := tx.BaseFee != "" || tx.ReferenceFeeUnits != nil || tx.ReserveBase != nil || tx.ReserveIncrement != nil
 	hasDrops := tx.BaseFeeDrops != nil || tx.ReserveBaseDrops != nil || tx.ReserveIncrementDrops != nil
+	hasSmartEscrow := tx.GasLimit != nil || tx.BytecodeSizeLimit != nil || tx.GasPrice != nil
 
-	if hasLegacy && hasDrops {
+	if hasLegacy && (hasDrops || hasSmartEscrow) {
 		return false, ErrSetFeeMixedFields
 	}
 	if !hasLegacy && !hasDrops {
@@ -155,7 +158,6 @@ func (tx *SetFee) Validate() (bool, error) {
 		}
 	}
 
-	hasSmartEscrow := tx.GasLimit != nil || tx.BytecodeSizeLimit != nil || tx.GasPrice != nil
 	if hasSmartEscrow {
 		if tx.GasLimit == nil || tx.BytecodeSizeLimit == nil || tx.GasPrice == nil {
 			return false, ErrSetFeeMissingSmartEscrowFields

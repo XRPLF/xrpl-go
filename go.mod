@@ -9,7 +9,6 @@ require (
 	github.com/go-viper/mapstructure/v2 v2.5.0
 	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
 	github.com/stretchr/testify v1.12.1
-	github.com/ugorji/go/codec v1.2.11
 	golang.org/x/text v0.44.0
 )
 

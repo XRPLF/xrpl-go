@@ -122,6 +122,7 @@ func encodeFieldValue(fi definitions.FieldInstance, value any, depth int, defs *
 
 // ToJSON reads fields until an end marker or the end of the input.
 func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, error) {
+	defs := t.defs()
 	m := make(map[string]any)
 
 	for p.HasMore() {
@@ -138,8 +139,12 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 			return nil, ErrMaxNestingDepth
 		}
 
-		defs := t.defs()
-		st := GetSerializedTypeWithDefinitions(fi.Type, defs)
+		var st SerializedType
+		if fi.Type == "STObject" {
+			st = &STObject{definitions: defs}
+		} else {
+			st = GetSerializedTypeWithDefinitions(fi.Type, defs)
+		}
 		if st == nil {
 			return nil, fmt.Errorf("%w: type %q, field %q", errUnknownFieldType, fi.Type, fi.FieldName)
 		}
@@ -179,7 +184,6 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 //
 //lint:ignore U1000 // ignore this for now
 func createFieldInstanceMapFromJson(json map[string]any, defs *definitions.Definitions) (map[definitions.FieldInstance]any, error) {
-	resolved := resolveDefinitions(defs)
 	// First pass: handle X-addresses and extract tags
 	processedJSON := make(map[string]any, len(json))
 	for k, v := range json {
@@ -229,12 +233,12 @@ func createFieldInstanceMapFromJson(json map[string]any, defs *definitions.Defin
 	m := make(map[definitions.FieldInstance]any, len(processedJSON))
 
 	for k, v := range processedJSON {
-		fi, err := resolved.GetFieldInstanceByFieldName(k)
+		fi, err := defs.GetFieldInstanceByFieldName(k)
 		if err != nil {
 			return nil, err
 		}
 
-		v, err = parseSpecialFields(k, v, resolved)
+		v, err = parseSpecialFields(k, v, defs)
 		if err != nil {
 			return nil, err
 		}
@@ -285,7 +289,6 @@ func getSortedKeys(m map[definitions.FieldInstance]any) []definitions.FieldInsta
 // (i.e., TransactionType, TransactionResult, LedgerEntryType, PermissionValue).
 // If the field is not an enumerated type, the original value is returned.
 func enumToStr(fi *definitions.FieldInstance, value any, defs *definitions.Definitions) (any, error) {
-	resolved := resolveDefinitions(defs)
 	switch fi.FieldName {
 	case "TransactionType":
 		v, ok := value.(int)
@@ -293,21 +296,21 @@ func enumToStr(fi *definitions.FieldInstance, value any, defs *definitions.Defin
 			return nil, fmt.Errorf("%w for %s: expected UInt16, got %s (%T)", ErrUnexpectedEnumValueType, fi.FieldName, fi.Type, value)
 		}
 		//nolint:gosec // G115: integer overflow conversion int -> int32, value is bounded by protocol
-		return resolved.GetTransactionTypeNameByTransactionTypeCode(int32(v))
+		return defs.GetTransactionTypeNameByTransactionTypeCode(int32(v))
 	case "TransactionResult":
 		v, ok := value.(int)
 		if fi.Type != "UInt8" || !ok {
 			return nil, fmt.Errorf("%w for %s: expected UInt8, got %s (%T)", ErrUnexpectedEnumValueType, fi.FieldName, fi.Type, value)
 		}
 		//nolint:gosec // G115: integer overflow conversion int -> int32, value is bounded by protocol
-		return resolved.GetTransactionResultNameByTransactionResultTypeCode(int32(v))
+		return defs.GetTransactionResultNameByTransactionResultTypeCode(int32(v))
 	case "LedgerEntryType":
 		v, ok := value.(int)
 		if fi.Type != "UInt16" || !ok {
 			return nil, fmt.Errorf("%w for %s: expected UInt16, got %s (%T)", ErrUnexpectedEnumValueType, fi.FieldName, fi.Type, value)
 		}
 		//nolint:gosec // G115: integer overflow conversion int -> int32, value is bounded by protocol
-		return resolved.GetLedgerEntryTypeNameByLedgerEntryTypeCode(int32(v))
+		return defs.GetLedgerEntryTypeNameByLedgerEntryTypeCode(int32(v))
 	case "PermissionValue":
 		v, ok := value.(uint32)
 		if fi.Type != "UInt32" || !ok {
@@ -315,7 +318,7 @@ func enumToStr(fi *definitions.FieldInstance, value any, defs *definitions.Defin
 		}
 		// Convert permission value to permission name if available, otherwise return numeric value
 		//nolint:gosec // G115: integer overflow conversion int -> int32, value is bounded by protocol
-		if name, err := resolved.GetDelegatablePermissionNameByValue(int32(v)); err == nil {
+		if name, err := defs.GetDelegatablePermissionNameByValue(int32(v)); err == nil {
 			return name, nil
 		}
 		return value, nil
