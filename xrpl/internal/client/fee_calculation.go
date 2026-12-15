@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"math/bits"
@@ -211,17 +212,15 @@ func batchFees(
 ) (currency.Drops, error) {
 	var totalFees currency.Drops
 
-	rawTransactions, ok := (*tx)["RawTransactions"].([]map[string]any)
-	if !ok {
-		return currency.Drops{}, ErrRawTransactionsFieldMissing
+	rawInners, err := rawTransactionObjects((*tx)["RawTransactions"])
+	if err != nil {
+		if errors.Is(err, ErrRawTransactionsFieldIsNotAnArray) {
+			return currency.Drops{}, ErrRawTransactionsFieldMissing
+		}
+		return currency.Drops{}, ErrRawTransactionFieldMissing
 	}
 
-	for _, rawTx := range rawTransactions {
-		innerTx, ok := rawTx["RawTransaction"].(map[string]any)
-		if !ok {
-			return currency.Drops{}, ErrRawTransactionFieldMissing
-		}
-
+	for _, innerTx := range rawInners {
 		innerTxFlat := transaction.FlatTransaction(innerTx)
 		if innerTxFlat.TxType() == transaction.BatchTx {
 			return currency.Drops{}, types.ErrBatchNestedTransaction

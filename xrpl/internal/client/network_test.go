@@ -188,6 +188,75 @@ func TestApplyNetworkIDPolicy(t *testing.T) {
 		}
 	})
 
+	t.Run("applies to outer and Batch inner transactions in JSON []any shape", func(t *testing.T) {
+		for _, txType := range []any{"Batch", 71} {
+			inner1 := map[string]any{"TransactionType": "Payment"}
+			inner2 := map[string]any{"TransactionType": 7}
+			tx := map[string]any{
+				"TransactionType": txType,
+				"RawTransactions": []any{
+					map[string]any{"RawTransaction": inner1},
+					map[string]any{"RawTransaction": inner2},
+				},
+			}
+
+			require.NoError(t, ApplyNetworkIDPolicy(tx, restricted))
+			require.Equal(t, uint32(21337), tx["NetworkID"])
+			require.Equal(t, uint32(21337), inner1["NetworkID"])
+			require.Equal(t, uint32(21337), inner2["NetworkID"])
+		}
+	})
+
+	t.Run("rejects typed-nil inner or wrapper in Batch without panicking", func(t *testing.T) {
+		var nilMap map[string]any
+		cases := []struct {
+			name    string
+			tx      map[string]any
+			wantErr error
+		}{
+			{
+				name: "typed-nil inner in []map[string]any with numeric Batch",
+				tx: map[string]any{
+					"TransactionType": 71,
+					"RawTransactions": []map[string]any{{"RawTransaction": nilMap}},
+				},
+				wantErr: ErrRawTransactionFieldIsNotAnObject,
+			},
+			{
+				name: "typed-nil wrapper in []map[string]any",
+				tx: map[string]any{
+					"TransactionType": "Batch",
+					"RawTransactions": []map[string]any{nilMap},
+				},
+				wantErr: ErrRawTransactionFieldIsNotAnObject,
+			},
+			{
+				name: "typed-nil inner in []any",
+				tx: map[string]any{
+					"TransactionType": 71,
+					"RawTransactions": []any{map[string]any{"RawTransaction": nilMap}},
+				},
+				wantErr: ErrRawTransactionFieldIsNotAnObject,
+			},
+			{
+				name: "missing RawTransactions",
+				tx: map[string]any{
+					"TransactionType": 71,
+				},
+				wantErr: ErrRawTransactionsFieldIsNotAnArray,
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				require.NotPanics(t, func() {
+					err := ApplyNetworkIDPolicy(tc.tx, restricted)
+					require.ErrorIs(t, err, tc.wantErr)
+				})
+			})
+		}
+	})
+
 	t.Run("matching explicit value is preserved", func(t *testing.T) {
 		tx := map[string]any{"NetworkID": uint32(21337)}
 		require.NoError(t, ApplyNetworkIDPolicy(tx, restricted))

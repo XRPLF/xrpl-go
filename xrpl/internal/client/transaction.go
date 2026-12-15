@@ -89,6 +89,9 @@ func InspectSignedBatchInners(tx map[string]any) error {
 	if txType != "Batch" {
 		return nil
 	}
+	if tx["RawTransactions"] == nil {
+		return fmt.Errorf("%w: got 0", ErrBatchRawTransactionsCount)
+	}
 	inners, err := rawTransactionObjects(tx["RawTransactions"])
 	if err != nil {
 		return err
@@ -110,12 +113,10 @@ func InspectSignedBatchInners(tx map[string]any) error {
 
 // rawTransactionObjects extracts the inner transaction maps from a Batch
 // RawTransactions array, accepting both the flattened ([]map[string]any) and
-// binary-decoded ([]any) representations.
+// binary-decoded ([]any) representations and rejecting nil wrappers or inner maps.
 func rawTransactionObjects(value any) ([]map[string]any, error) {
 	var wrappers []any
 	switch typed := value.(type) {
-	case nil:
-		return nil, nil
 	case []map[string]any:
 		wrappers = make([]any, len(typed))
 		for i := range typed {
@@ -130,11 +131,11 @@ func rawTransactionObjects(value any) ([]map[string]any, error) {
 	inners := make([]map[string]any, 0, len(wrappers))
 	for _, wrapper := range wrappers {
 		wrapperMap, ok := wrapper.(map[string]any)
-		if !ok {
+		if !ok || wrapperMap == nil {
 			return nil, ErrRawTransactionFieldIsNotAnObject
 		}
 		inner, ok := wrapperMap["RawTransaction"].(map[string]any)
-		if !ok {
+		if !ok || inner == nil {
 			return nil, ErrRawTransactionFieldIsNotAnObject
 		}
 		inners = append(inners, inner)
@@ -200,22 +201,17 @@ func AutofillBatchRawTransactions(
 	tx map[string]any,
 	fetchAccountSequence func(string) (uint32, error),
 ) error {
-	rawTxs, ok := tx["RawTransactions"].([]map[string]any)
-	if !ok {
-		return ErrRawTransactionsFieldIsNotAnArray
+	rawInners, err := rawTransactionObjects(tx["RawTransactions"])
+	if err != nil {
+		return err
 	}
 
 	type validatedInner struct {
 		rawTx   map[string]any
 		account string
 	}
-	inners := make([]validatedInner, 0, len(rawTxs))
-	for i, wrapper := range rawTxs {
-		inner, ok := wrapper["RawTransaction"].(map[string]any)
-		if !ok {
-			return ErrRawTransactionFieldIsNotAnObject
-		}
-
+	inners := make([]validatedInner, 0, len(rawInners))
+	for i, inner := range rawInners {
 		account, ok := inner["Account"].(string)
 		if !ok {
 			return ErrAccountFieldIsNotAString

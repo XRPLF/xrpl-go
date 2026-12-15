@@ -297,6 +297,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Allowed `LastLedgerSequence` on inner `Batch` transactions during autofill, preserving supplied values and not autofilling absent inner values, while rejecting values outside the whole `uint32` numeric range with an error wrapping `types.ErrBatchInnerTransactionInvalid`.
 - Fixed `Batch` autofill fee calculation to skip counterparty signer lookups on inner `LoanSet` transactions and to count `BatchSigners` entries already present when no explicit signer count is passed (single-signed entries with a non-empty `TxnSignature` and the full length of nested `Signers` arrays, such as `Autofill` after `SignMultiBatch` or multisigned simulation placeholders), without double-counting in `AutofillMultisigned`.
+- Fixed `Batch` client helpers (`Autofill`, `SubmitTx`, address normalization, `NetworkID` policy, and fee calculation) to accept JSON-shaped `[]any` `RawTransactions` slices alongside `[]map[string]any` and to reject typed-nil wrapper or inner `RawTransaction` maps instead of panicking on map writes.
 
 #### xrpl/transaction
 

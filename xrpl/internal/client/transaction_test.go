@@ -93,6 +93,8 @@ func TestInspectSignedBatchInners(t *testing.T) {
 		{name: "inner missing inner-batch flag", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"SigningPubKey": ""}}, validInner}}, wantErr: true},
 		{name: "malformed RawTransactions", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": "invalid"}, wantErr: true},
 		{name: "malformed inner wrapper", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{42}}, wantErr: true},
+		{name: "typed-nil inner wrapper", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any(nil), validInner}}, wantErr: true},
+		{name: "typed-nil inner transaction", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any(nil)}, validInner}}, wantErr: true},
 	}
 
 	for _, tt := range tests {
@@ -296,4 +298,41 @@ func TestAutofillBatchRawTransactions_LastLedgerSequence(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAutofillBatchRawTransactions_ShapesAndTypedNil(t *testing.T) {
+	t.Parallel()
+
+	t.Run("accepts JSON []any RawTransactions and mutates inner in place", func(t *testing.T) {
+		t.Parallel()
+		inner := map[string]any{"Account": "rInner"}
+		tx := map[string]any{
+			"TransactionType": "Batch",
+			"Account":         "rOuter",
+			"RawTransactions": []any{map[string]any{"RawTransaction": inner}},
+		}
+		err := AutofillBatchRawTransactions(tx, func(string) (uint32, error) {
+			return 10, nil
+		})
+		require.NoError(t, err)
+		require.Equal(t, "0", inner["Fee"])
+		signingPubKey, ok := inner["SigningPubKey"].(string)
+		require.True(t, ok)
+		require.Empty(t, signingPubKey)
+		require.Equal(t, uint32(10), inner["Sequence"])
+	})
+
+	t.Run("rejects typed-nil inner map", func(t *testing.T) {
+		t.Parallel()
+		var nilMap map[string]any
+		tx := map[string]any{
+			"TransactionType": "Batch",
+			"Account":         "rOuter",
+			"RawTransactions": []map[string]any{{"RawTransaction": nilMap}},
+		}
+		err := AutofillBatchRawTransactions(tx, func(string) (uint32, error) {
+			return 10, nil
+		})
+		require.ErrorIs(t, err, ErrRawTransactionFieldIsNotAnObject)
+	})
 }

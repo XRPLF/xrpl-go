@@ -1114,6 +1114,24 @@ func TestBatchFeesRejectsMalformedBatch(t *testing.T) {
 			expectedErr: ErrRawTransactionFieldMissing,
 		},
 		{
+			name:        "typed-nil inner RawTransaction",
+			tx:          transaction.FlatTransaction{"RawTransactions": []map[string]any{{"RawTransaction": map[string]any(nil)}}},
+			expectedErr: ErrRawTransactionFieldMissing,
+		},
+		{
+			name: "nested Batch in JSON []any shape",
+			tx: transaction.FlatTransaction{
+				"RawTransactions": []any{
+					map[string]any{
+						"RawTransaction": map[string]any{
+							"TransactionType": 71,
+						},
+					},
+				},
+			},
+			expectedErr: transactiontypes.ErrBatchNestedTransaction,
+		},
+		{
 			name: "nested Batch",
 			tx: transaction.FlatTransaction{
 				"RawTransactions": []map[string]any{{

@@ -141,19 +141,7 @@ func batchInnerTransactions(tx transactionMap) ([]transactionMap, error) {
 	if txType != "Batch" {
 		return nil, nil
 	}
-	rawTransactions, ok := tx["RawTransactions"].([]transactionMap)
-	if !ok {
-		return nil, ErrRawTransactionsFieldIsNotAnArray
-	}
-	inners := make([]transactionMap, 0, len(rawTransactions))
-	for _, wrapper := range rawTransactions {
-		inner, ok := wrapper["RawTransaction"].(transactionMap)
-		if !ok {
-			return nil, ErrRawTransactionFieldIsNotAnObject
-		}
-		inners = append(inners, inner)
-	}
-	return inners, nil
+	return rawTransactionObjects(tx["RawTransactions"])
 }
 
 func validatePresentNetworkID(tx transactionMap, identity NetworkIdentity, required bool) error {
