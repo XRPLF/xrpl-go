@@ -40,8 +40,8 @@ type Orderbook struct {
 // opts carries normalized LedgerIndex and Limit values.
 type FetchBookOffersFunc func(
 	ctx context.Context,
-	takerPays pathtypes.BookOfferCurrency,
-	takerGets pathtypes.BookOfferCurrency,
+	takerPays ledger.Asset,
+	takerGets ledger.Asset,
 	opts GetOrderbookOptions,
 ) ([]pathtypes.BookOffer, error)
 
@@ -51,8 +51,8 @@ type FetchBookOffersFunc func(
 func GetOrderbook(
 	ctx context.Context,
 	fetchOffers FetchBookOffersFunc,
-	takerPays pathtypes.BookOfferCurrency,
-	takerGets pathtypes.BookOfferCurrency,
+	takerPays ledger.Asset,
+	takerGets ledger.Asset,
 	opts *GetOrderbookOptions,
 ) (*Orderbook, error) {
 	if err := ctx.Err(); err != nil {

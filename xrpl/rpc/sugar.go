@@ -4,6 +4,7 @@ import (
 	"context"
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/path"
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -100,16 +101,16 @@ func (c *Client) GetBalances(
 // quality, and applies opts.Limit when specified.
 func (c *Client) GetOrderbook(
 	ctx context.Context,
-	takerPays pathtypes.BookOfferCurrency,
-	takerGets pathtypes.BookOfferCurrency,
+	takerPays ledger.Asset,
+	takerGets ledger.Asset,
 	opts *GetOrderbookOptions,
 ) (*Orderbook, error) {
 	return clientinternal.GetOrderbook(
 		ctx,
 		func(
 			ctx context.Context,
-			pays pathtypes.BookOfferCurrency,
-			gets pathtypes.BookOfferCurrency,
+			pays ledger.Asset,
+			gets ledger.Asset,
 			reqOpts GetOrderbookOptions,
 		) ([]pathtypes.BookOffer, error) {
 			var resp path.BookOffersResponse

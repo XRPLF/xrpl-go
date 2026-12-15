@@ -11,16 +11,16 @@ import (
 )
 
 func TestGetOrderbook(t *testing.T) {
-	xrp := pathtypes.BookOfferCurrency{Currency: "XRP"}
-	usd := pathtypes.BookOfferCurrency{Currency: "USD", Issuer: "rIssuer"}
+	xrp := ledger.Asset{Currency: "XRP"}
+	usd := ledger.Asset{Currency: "USD", Issuer: "rIssuer"}
 	domain := "0000000000000000000000000000000000000000000000000000000000000001"
 
 	t.Run("splits buy and sell, sorts by exact rational quality, and applies limit", func(t *testing.T) {
 		calls := 0
 		fetchFn := func(
 			_ context.Context,
-			takerPays pathtypes.BookOfferCurrency,
-			takerGets pathtypes.BookOfferCurrency,
+			takerPays ledger.Asset,
+			takerGets ledger.Asset,
 			opts GetOrderbookOptions,
 		) ([]pathtypes.BookOffer, error) {
 			require.Equal(t, common.Validated, opts.LedgerIndex)
@@ -66,8 +66,8 @@ func TestGetOrderbook(t *testing.T) {
 		calls := 0
 		fetchFn := func(
 			_ context.Context,
-			_ pathtypes.BookOfferCurrency,
-			_ pathtypes.BookOfferCurrency,
+			_ ledger.Asset,
+			_ ledger.Asset,
 			opts GetOrderbookOptions,
 		) ([]pathtypes.BookOffer, error) {
 			require.Equal(t, DefaultOrderbookLimit, opts.Limit)
@@ -94,8 +94,8 @@ func TestGetOrderbook(t *testing.T) {
 		calls := 0
 		fetchFn := func(
 			_ context.Context,
-			_ pathtypes.BookOfferCurrency,
-			_ pathtypes.BookOfferCurrency,
+			_ ledger.Asset,
+			_ ledger.Asset,
 			opts GetOrderbookOptions,
 		) ([]pathtypes.BookOffer, error) {
 			require.Equal(t, maxOrderbookLimit, opts.Limit)

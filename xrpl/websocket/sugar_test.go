@@ -16,7 +16,6 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/clio"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
-	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -187,8 +186,8 @@ func TestClient_GetOrderbook(t *testing.T) {
 		}}},
 	})
 
-	xrp := pathtypes.BookOfferCurrency{Currency: "XRP"}
-	usd := pathtypes.BookOfferCurrency{Currency: "USD", Issuer: "rIssuer"}
+	xrp := ledger.Asset{Currency: "XRP"}
+	usd := ledger.Asset{Currency: "USD", Issuer: "rIssuer"}
 	domain := "0000000000000000000000000000000000000000000000000000000000000001"
 
 	book, err := cl.GetOrderbook(context.Background(), xrp, usd, &GetOrderbookOptions{
