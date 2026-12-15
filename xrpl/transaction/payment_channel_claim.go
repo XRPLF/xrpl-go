@@ -166,7 +166,7 @@ func (p *PaymentChannelClaim) Validate() (bool, error) {
 	if !p.Amount.IsValid() {
 		return false, ErrPaymentChannelClaimInvalidAmount
 	}
-	if !p.Amount.IsZero() && p.Balance > p.Amount {
+	if !p.Amount.IsZeroAmount() && p.Balance > p.Amount {
 		return false, ErrPaymentChannelClaimBalanceExceedsAmount
 	}
 
@@ -174,7 +174,7 @@ func (p *PaymentChannelClaim) Validate() (bool, error) {
 		if !typecheck.IsHex(p.Signature) {
 			return false, ErrInvalidSignature
 		}
-		if p.Balance.IsZero() {
+		if p.Balance.IsZeroAmount() {
 			return false, ErrPaymentChannelClaimSignatureRequiresBalance
 		}
 		if p.PublicKey == "" {

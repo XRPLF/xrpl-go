@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### binary-codec
 
 - `types.SerializedType.ToJSON` now takes a `types.DecodeContext`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
+- `types.Hash128.ToJSON` now returns `""` instead of `"00000000000000000000000000000000"` when decoding 16 zero bytes (such as a cleared `EmailHash`), matching `xrpl.js` and `xrpl-py`.
 
 #### dependencies
 
@@ -53,6 +54,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Validation of non-`Account` address fields no longer returns `ErrInvalidAccount`, which is now reserved for `BaseTx.Account`. Callers that match these cases with `errors.Is(err, ErrInvalidAccount)` must update to the field-specific error: `LoanSet.Counterparty` returns the new `ErrLoanSetCounterpartyInvalid`, `MPTokenAuthorize.Holder` and `MPTokenIssuanceSet.Holder` return `ErrInvalidHolder`, `AMMBid.AuthAccounts[].Account` returns the new `ErrAMMInvalidAuthAccount`, `SignerListSet.SignerEntries[].Account` returns the new `ErrInvalidSignerAccount`, `XChainAccountCreateCommit.Destination` returns `ErrInvalidDestination`, and `XChainCreateClaimID.OtherChainSource` returns `ErrInvalidOtherChainSource`.
 - Changed the JSON tag on `Balance.Value` from `json:"amount"` to `json:"value"`, matching xrpl.js `getBalanceChanges` output.
 - Moved `RawTransaction` from `xrpl/transaction/types` to `xrpl/transaction` and changed `Batch.RawTransactions` from `[]types.RawTransaction` to `[]transaction.RawTransaction`, wrapping `FlattenableTx` instead of `map[string]any`. Pass concrete transaction pointers (such as `*transaction.Payment`, `*transaction.OfferCreate`, or `*transaction.LoanSet`) so `Batch.Validate` runs inner Batch envelope, sponsorship, and concrete type-specific validation (wrapping typed inner errors with `types.ErrBatchInnerTransactionInvalid` and the `RawTransactions[i]` index). `FlatTransaction` remains accepted for pre-flattened or unmodeled transactions, where `RawTransaction.Validate` now requires a non-empty `TransactionType` and a valid non-zero `Account`, accepts integral numeric `Flags` (including JSON-decoded floats), and checks inner Batch envelope and sponsorship rules. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#batch-rawtransactions).
+- `DIDSet.Validate()` now rejects non-hex, odd-length, or oversized (`> 256` bytes) `Data`, `DIDDocument`, and `URI` values.
+- `AccountSet.Validate()` now rejects non-hex, odd-length, or oversized (`> 256` bytes) `Domain`, non-empty `EmailHash` other than 32 hex chars, and non-empty `MessageKey` other than a 33-byte hex public key (`02`/`03`/`ED` prefix).
+- `XChainAddAccountCreateAttestation.Validate()` and `XChainAddClaimAttestation.Validate()` now reject non-hex or odd-length `PublicKey` and `Signature` values.
+- `PermissionedDomainDelete.Validate()` and `PermissionedDomainSet.Validate()` now reject invalid or all-zero 64-char hex `DomainID` values.
+- `AMMDeposit.Validate()` and `AMMWithdraw.Validate()` now reject non-issued, missing-field, zero, or negative `LPTokenOut`/`LPTokenIn` (with `LPTokenIn` required when `TfLPToken` or `TfOneAssetLPToken` is set); `AMMDeposit.Validate()` also rejects `TradingFee` above `1000` or nonzero without `TfTwoAssetIfEmpty`.
+- `DepositPreauth.Validate()`, `PermissionedDomainSet.Validate()`, and `CredentialType.IsValid()` (used by `CredentialCreate`, `CredentialAccept`, and `CredentialDelete`) now reject odd-length `CredentialType` values; `DepositPreauth.Validate()` and `PermissionedDomainSet.Validate()` also reject credential lists exceeding their limits (`> 8` / `> 10`), invalid, zero, or tagged X-address issuers, and canonical `(AccountID, CredentialType)` duplicates.
+
+#### xrpl/transaction/types
+
+- Renamed `CurrencyAmount.IsZero()` (and concrete `IssuedCurrencyAmount.IsZero()`, `XRPCurrencyAmount.IsZero()`, `MPTPlainAmount.IsZero()`, and `MPTCurrencyAmount.IsZero()`) to `IsZeroAmount()`. Go's `encoding/json` `omitzero` tag invokes any `IsZero() bool` method on a struct, which caused unset `IssuedCurrencyAmount{}` fields tagged `json:",omitzero"` (such as `AMMWithdraw.LPTokenIn`, `AMMClawback.Amount`, and `UnsubscribeOrderBook.TakerGets`/`TakerPays`) to serialize as `{}` while dropping explicit `"0"` amounts. Update callers and custom `CurrencyAmount` implementations from `IsZero()` to `IsZeroAmount()`.
 
 #### xrpl/wallet
 
@@ -139,10 +150,12 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Added `ErrInvalidFee`, returned by `BaseTx.Validate()` when `Fee` exceeds `currency.MaxNativeDrops`.
 - Added `ErrPaymentChannelClaimConflictingFlags` (wrapping `ErrInvalidFlags`), `ErrPaymentChannelClaimInvalidBalance`, `ErrPaymentChannelClaimInvalidAmount`, `ErrPaymentChannelClaimBalanceExceedsAmount`, `ErrPaymentChannelClaimSignatureRequiresBalance`, `ErrPaymentChannelClaimSignatureRequiresPublicKey`, `ErrPaymentChannelCreateInvalidAmount`, and `ErrPaymentChannelFundInvalidAmount` for payment channel validation errors.
 - Added `PathStep.MPTIssuanceID` (`mpt_issuance_id`) and updated `PathStep.Flatten()` and `IsPath` to support MPT path hops.
+- Added validation sentinels `ErrAMMDepositTradingFeeRequiresTwoAssetIfEmpty`, `ErrDIDSetInvalidData`, `ErrDIDSetInvalidDIDDocument`, `ErrDIDSetInvalidURI`, `ErrAccountSetInvalidDomain`, `ErrAccountSetInvalidEmailHash`, and `ErrAccountSetInvalidMessageKey`, plus length constants `Hex128Length`, `DIDSetMaxDataBytes`, `DIDSetMaxDIDDocumentBytes`, `DIDSetMaxURIBytes`, and `MaxDomainLength`.
 
 #### xrpl/transaction/types
 
 - Added `XRPCurrencyAmount.IsValid`, which reports whether an XRP drops value does not exceed `currency.MaxNativeDrops`.
+- Added `ErrZeroAccountID`, `ErrZeroCredentialIssuer`, `ErrCredentialIssuerTagNotAllowed`, `ErrNilCredentialExtractor`, `MaxCredentialsArraySize`, and `ValidateCredentialList`.
 
 #### xrpl/wallet
 
@@ -200,6 +213,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - `VaultCreate.Validate()` now includes the invalid numeric value in errors wrapping `ErrVaultCreateScaleInvalid`, `ErrVaultCreateKindInvalid`, and `ErrVaultCreateInvestmentPeriodInvalid`, while preserving `errors.Is` matching.
 - `ErrInvalidChannel` now returns `invalid Channel, must be a non-zero 64-character hexadecimal string` instead of `invalid Channel, must be a valid 64-character hexadecimal string`.
 - `ErrInvalidHexPublicKey` now returns `invalid PublicKey, must be a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key` instead of `invalid PublicKey, must be a valid hexadecimal string`.
+- `DepositPreauth.Validate()` credential validation errors now wrap both the field sentinel (`ErrDepositPreauthInvalidAuthorizeCredentials` or `ErrDepositPreauthInvalidUnauthorizeCredentials`) and the underlying `types` credential error sentinel, so callers can match either with `errors.Is`.
+
+#### xrpl/transaction/types
+
+- Updated error text of `ErrInvalidCredentialIssuer` (`invalid credential issuer`) and `ErrInvalidCredentialCount` (`invalid credential count`, with `: at most <N> credentials are allowed` when exceeding the maximum).
 
 #### xrpl/websocket
 
@@ -219,6 +237,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Preserved currency code case and non-standard 160-bit hex codes during decoding across `Amount`, `Currency`, `Issue`, and `PathSet` (abbreviating to 3 characters only when the other 17 bytes are zero and the code is not `XRP`), and fixed issued-currency encoding for 3-character codes starting with `0x` and `0x00`-prefixed non-standard hex codes so valid signed transactions with issued currencies round-trip cleanly.
 - Fixed `EncodeForSigningClaim` to serialize claim amounts as raw 8-byte big-endian `uint64` drops (accepting `[0, 2^64-1]` as base-10 ASCII strings) instead of masking a native `Amount`, fixing corruption for amounts at or above 2^56 drops and rejecting non-string, non-integer, negative, overflowing, and non-XRP amount inputs.
 - Fixed `PathSet` decoding to reject missing `0x00` terminators, unknown path hop type bits, empty hop type bytes, empty paths after a separator, and hops that set both currency and MPT bits.
+- Fixed `types.Hash128.FromJSON` to accept `""` as 16 zero bytes (matching `xrpl.js` and `xrpl-py`), so clearing `EmailHash` via `AccountSet.Flatten()` or `json.Marshal` encodes cleanly.
 
 #### dependencies
 
@@ -270,12 +289,15 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `VaultCreate.Validate()` to reject a supplied `WithdrawalPolicy` other than `types.VaultStrategyFirstComeFirstServe` (`1`) with `ErrVaultCreateWithdrawalPolicyInvalid`; omitting the field still uses the default.
 - Fixed `LoanSet.Flatten()` to keep explicit zero values for `OverpaymentFee`, `InterestRate`, `LateInterestRate`, `CloseInterestRate`, `OverpaymentInterestRate`, `PaymentInterval`, and `GracePeriod` (matching `json.Marshal` and preventing xrpld from applying its default of 60 to `PaymentInterval` and `GracePeriod`), and fixed `LoanSet.Validate()` to reject an explicit zero `PaymentInterval` with `ErrLoanSetPaymentIntervalInvalid` and a `GracePeriod` below 60 or above `PaymentInterval` (60 when omitted) with `ErrLoanSetGracePeriodInvalid`.
 - Fixed `LoanSet.Validate()` to reject a typed inner Batch `LoanSet` (with `TfInnerBatchTxn`) that omits `Counterparty` with `ErrLoanSetInnerBatchCounterpartyRequired` when validating the `LoanSet` before flattening it into a `Batch`.
+- Fixed `AMMWithdraw.Validate()` to skip `LPTokenIn` validation when omitted (unblocking withdrawals such as `TfWithdrawAll` and `TfSingleAsset`), and fixed `IsIssuedCurrency` to accept `*types.IssuedCurrencyAmount` pointers while rejecting typed nil pointers.
+- Fixed `PaymentChannelFund.Validate()` to remove the non-deterministic local `time.Now()` check on `Expiration` (deprecating `ErrInvalidExpiration`).
 
 #### xrpl/transaction/types
 
 - Fixed `Signer.Flatten()` and `SignerData.Flatten()` to always write `Account`, `SigningPubKey`, and `TxnSignature`, including empty placeholder values required for simulation.
 - Allowed `LastLedgerSequence` on inner `Batch` transactions in `RawTransaction.Validate()`, matching `xrpld`, while rejecting values outside the whole `uint32` numeric range with `ErrBatchInnerTransactionInvalid`.
 - Updated `UnmarshalCurrencyAmount` to trim RFC 8259 JSON whitespace and return `(nil, nil)` for JSON `null`, so decoders treat explicit `null` amount fields as absent.
+- Fixed nil-receiver panics in `AuthorizeCredentialList.Validate()` (returns `ErrEmptyCredentials`) and `AuthorizeCredentials.IsValid()` (returns `false`).
 
 #### xrpl/wallet
 

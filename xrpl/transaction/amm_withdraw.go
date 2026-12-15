@@ -156,8 +156,10 @@ func (a *AMMWithdraw) Validate() (bool, error) {
 		return false, err
 	}
 
-	if ok, err := IsIssuedCurrency(a.LPTokenIn); !ok {
-		return false, err
+	if !a.LPTokenIn.IsEmpty() || a.Flags&(TfLPToken|TfOneAssetLPToken) != 0 {
+		if ok, err := validateIssuedCurrency(a.LPTokenIn, false); !ok {
+			return false, err
+		}
 	}
 
 	return true, nil

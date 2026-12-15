@@ -89,7 +89,7 @@ func (n *NFTokenAcceptOffer) Validate() (bool, error) {
 			return false, ErrNFTokenBrokerFeeZero
 		}
 	} else if issuedAmount, ok := n.NFTokenBrokerFee.(types.IssuedCurrencyAmount); ok {
-		if issuedAmount.IsZero() {
+		if issuedAmount.IsZeroAmount() {
 			return false, ErrNFTokenBrokerFeeZero
 		}
 	}
