@@ -93,6 +93,7 @@ func TestBuildBatchPlainInner(t *testing.T) {
 
 	plain := innerOf(t, batch, 0)
 	requireInnerShape(t, plain)
+	require.NotContains(t, plain, "LastLedgerSequence")
 	require.Equal(t, transaction.AccountSetTx.String(), plain["TransactionType"])
 	require.Equal(t, domain, plain["Domain"])
 	require.Equal(t, uint32(41), plain["Sequence"])

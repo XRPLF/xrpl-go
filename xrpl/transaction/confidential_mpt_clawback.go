@@ -81,7 +81,7 @@ func (tx *ConfidentialMPTClawback) Validate() (bool, error) {
 		return false, ErrConfidentialClawbackHolderTagNotAllowed
 	}
 
-	if tx.MPTAmount.IsZero() || !tx.MPTAmount.IsValid() {
+	if tx.MPTAmount.IsZeroAmount() || !tx.MPTAmount.IsValid() {
 		return false, ErrConfidentialClawbackInvalidAmount
 	}
 
