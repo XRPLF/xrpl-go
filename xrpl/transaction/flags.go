@@ -19,9 +19,11 @@ var deprecatedTxFlags = map[TxType]map[string]uint32{
 }
 
 // ParseTransactionFlags converts a transaction type and numeric Flags bitmask into a map
-// of enabled flag names to true, matching xrpl.js parseTransactionFlags.
-// It uses the xrpld TRANSACTION_FLAGS definitions (plus historical deprecated flags and active
-// universal flags) and intentionally omits the deprecated tfFullyCanonicalSig bit.
+// of enabled flag names to true.
+// It uses xrpld's TRANSACTION_FLAGS definitions (covering all xrpld transaction types, including
+// types such as EnableAmendment, LoanBrokerSet, and ConfidentialMPTHolderKeyUpdate beyond
+// xrpl.js 5.4.0's static dispatch table), plus historical deprecated flags and active universal
+// flags, and intentionally omits the deprecated tfFullyCanonicalSig bit.
 func ParseTransactionFlags(txType TxType, flags uint32) map[string]bool {
 	result := make(map[string]bool)
 	if flags == 0 {
@@ -29,9 +31,11 @@ func ParseTransactionFlags(txType TxType, flags uint32) map[string]bool {
 	}
 
 	txFlags := definitions.Get().TransactionFlags
-	for name, value := range txFlags[txType.String()] {
-		if flag.Contains(flags, value) {
-			result[name] = true
+	if txType.String() != universalTxFlagsKey {
+		for name, value := range txFlags[txType.String()] {
+			if flag.Contains(flags, value) {
+				result[name] = true
+			}
 		}
 	}
 

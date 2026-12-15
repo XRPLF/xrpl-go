@@ -34,10 +34,7 @@ func (f pathStepFlags) isValid() bool {
 // serializePathCurrency serializes a currency code for use in path steps.
 // Unlike EncodeIssuedCurrencyCode, this allows "XRP" which serializes to 20 zero bytes.
 func serializePathCurrency(currency string) ([]byte, error) {
-	if currency == "XRP" {
-		return make([]byte, 20), nil
-	}
-	return EncodeIssuedCurrencyCode(currency)
+	return encodeCurrencyCode(currency, true)
 }
 
 // PathSet type declaration

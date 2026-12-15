@@ -194,8 +194,35 @@ func TestCurrency_FromJSON(t *testing.T) {
 			err: nil,
 		},
 		{
+			name:  "pass - raw 160-bit hex with non-ISO bytes in standard slot",
+			input: "00000000000000000000000041442F0000000000",
+			expected: []byte{
+				0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+				0x00, 0x00, 0x41, 0x44, 0x2f, 0x00, 0x00, 0x00, 0x00, 0x00,
+			},
+			err: nil,
+		},
+		{
 			name:     "fail - invalid currency",
 			input:    123,
+			expected: nil,
+			err:      ErrInvalidCurrency,
+		},
+		{
+			name:     "fail - invalid 3-char currency character",
+			input:    "AD/",
+			expected: nil,
+			err:      ErrInvalidCurrency,
+		},
+		{
+			name:     "fail - 0x-prefixed hex currency rejected",
+			input:    "0x0102030405060708090A0B0C0D0E0F1011121314",
+			expected: nil,
+			err:      ErrInvalidCurrency,
+		},
+		{
+			name:     "fail - invalid hex length",
+			input:    "0102",
 			expected: nil,
 			err:      ErrInvalidCurrency,
 		},
@@ -207,8 +234,7 @@ func TestCurrency_FromJSON(t *testing.T) {
 			actual, err := currency.FromJSON(tc.input)
 
 			if tc.err != nil {
-				require.Error(t, err)
-				require.Equal(t, tc.err, err)
+				require.ErrorIs(t, err, tc.err)
 				require.Nil(t, actual)
 			} else {
 				require.NoError(t, err)

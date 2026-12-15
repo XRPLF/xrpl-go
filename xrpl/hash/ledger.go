@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
-	"strings"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
@@ -123,9 +122,6 @@ func hashAccountSequence(space byte, address string, sequence uint32) (string, e
 }
 
 func encodeTrustlineCurrency(currency string) ([]byte, error) {
-	if strings.HasPrefix(currency, "0x") {
-		return nil, ErrInvalidCurrencyCode
-	}
 	currencyBytes, err := bctypes.EncodeIssuedCurrencyCode(currency)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidCurrencyCode, err)
@@ -163,9 +159,12 @@ func LoanBroker(address string, sequence uint32) (string, error) {
 // loanSequence is the sequence number of the Loan.
 // Returns the computed hash of the Loan object.
 func Loan(loanBrokerID string, loanSequence uint32) (string, error) {
+	if loanBrokerID == "" {
+		return "", fmt.Errorf("%w: empty loanBrokerID", ErrInvalidHex)
+	}
 	brokerIDBytes, err := hex.DecodeString(loanBrokerID)
 	if err != nil {
-		return "", fmt.Errorf("failed to decode hex payload: %w", err)
+		return "", fmt.Errorf("%w: %w", ErrInvalidHex, err)
 	}
 
 	payload := make([]byte, 2+len(brokerIDBytes)+4)

@@ -342,6 +342,26 @@ func TestGetNFTokenID(t *testing.T) {
 			wantErr: ErrNFTokenIDNotFound,
 		},
 		{
+			name: "fail - ambiguous CreatedNode with multiple distinct new NFTokenIDs",
+			meta: &TxObjMeta{
+				TransactionResult: "tesSUCCESS",
+				AffectedNodes: []AffectedNode{
+					{
+						CreatedNode: &CreatedNode{
+							LedgerEntryType: ledger.NFTokenPageEntry,
+							NewFields: ledger.FlatLedgerObject{
+								"NFTokens": []any{
+									makeNFTokenEntry(mintedID1),
+									makeNFTokenEntry(existingID1),
+								},
+							},
+						},
+					},
+				},
+			},
+			wantErr: ErrNFTokenIDNotFound,
+		},
+		{
 			name: "fail - malformed short NFTokenID in CreatedNode is ignored",
 			meta: &TxObjMeta{
 				AffectedNodes: []AffectedNode{
@@ -443,6 +463,16 @@ func TestGetNFTokenIDFromBlob(t *testing.T) {
 	require.NoError(t, err)
 	got, err = GetNFTokenIDFromBlob(failedBlob)
 	require.ErrorIs(t, err, ErrNFTokenIDNotFound)
+	require.Empty(t, got)
+
+	// Appending a duplicate tesSUCCESS TransactionResult (031000) to failed metadata must fail.
+	got, err = GetNFTokenIDFromBlob(failedBlob + "031000")
+	require.ErrorIs(t, err, ErrInvalidNFTokenMintMeta)
+	require.Empty(t, got)
+
+	// Appending a top-level ObjectEndMarker and trailing data (E1FF) must fail.
+	got, err = GetNFTokenIDFromBlob(mintBlob + "E1FF")
+	require.ErrorIs(t, err, ErrInvalidNFTokenMintMeta)
 	require.Empty(t, got)
 
 	burnMergeMetaMap := map[string]any{

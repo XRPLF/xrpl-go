@@ -50,6 +50,19 @@ func TestStObject_FromJson(t *testing.T) {
 			expectedErr: nil,
 		},
 		{
+			name: "pass - skips unknown lowercase client annotations at top level and nested",
+			input: map[string]any{
+				"Fee":           "10",
+				"Flags":         uint32(524288),
+				"OfferSequence": uint32(1752791),
+				"TakerGets":     "150000000000",
+				"validated":     true,
+				"metaData":      map[string]any{"TransactionResult": "tesSUCCESS"},
+			},
+			output:      []byte{0x22, 0x0, 0x8, 0x0, 0x0, 0x20, 0x19, 0x0, 0x1a, 0xbe, 0xd7, 0x65, 0x40, 0x0, 0x0, 0x22, 0xec, 0xb2, 0x5c, 0x0, 0x68, 0x40, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0xa},
+			expectedErr: nil,
+		},
+		{
 			name: "pass - convert valid STObject with variable length",
 			input: map[string]any{
 				"TransactionType":   "Payment",
@@ -345,6 +358,30 @@ func TestStObject_ToJson(t *testing.T) {
 			},
 			nil,
 		},
+		{
+			"fail - duplicate field in STObject",
+			func(t *testing.T) interfaces.BinaryParser {
+				return serdes.NewBinaryParser([]byte{0x03, 0x10, 0x69, 0x03, 0x10, 0x00}, defs)
+			},
+			nil,
+			ErrDuplicateField,
+		},
+		{
+			"fail - top-level ObjectEndMarker",
+			func(t *testing.T) interfaces.BinaryParser {
+				return serdes.NewBinaryParser([]byte{0x03, 0x10, 0x00, 0xE1, 0xFF}, defs)
+			},
+			nil,
+			ErrUnexpectedEndMarker,
+		},
+		{
+			"fail - top-level ArrayEndMarker",
+			func(t *testing.T) interfaces.BinaryParser {
+				return serdes.NewBinaryParser([]byte{0x03, 0x10, 0x00, 0xF1}, defs)
+			},
+			nil,
+			ErrUnexpectedEndMarker,
+		},
 	}
 
 	for _, tc := range testcases {
@@ -353,7 +390,11 @@ func TestStObject_ToJson(t *testing.T) {
 			stObject := NewSTObject(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get())))
 			got, err := stObject.ToJSON(parser, DecodeContext{})
 			if tc.expectedErr != nil {
-				require.EqualError(t, err, tc.expectedErr.Error())
+				if errors.Is(tc.expectedErr, ErrDuplicateField) || errors.Is(tc.expectedErr, ErrUnexpectedEndMarker) {
+					require.ErrorIs(t, err, tc.expectedErr)
+				} else {
+					require.EqualError(t, err, tc.expectedErr.Error())
+				}
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, tc.output, got)

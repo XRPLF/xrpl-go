@@ -1440,11 +1440,74 @@ func TestEncodeBytesMatchesEncode(t *testing.T) {
 		"Fee":             "12",
 		"Sequence":        uint32(1),
 	}
+	const expectedHex = "120003240000000168400000000000000C811495F14B0E44F78A264E41713C64B5F89242540EE2"
 
 	raw, err := EncodeBytes(input)
 	require.NoError(t, err)
+	require.Equal(t, expectedHex, hexutil.EncodeToUpperHex(raw))
 
 	encodedHex, err := Encode(input)
 	require.NoError(t, err)
-	require.Equal(t, encodedHex, hexutil.EncodeToUpperHex(raw))
+	require.Equal(t, expectedHex, encodedHex)
+}
+
+func TestEncodeBytesNestedLowercaseAnnotationsAndUnknownProtocolFields(t *testing.T) {
+	memo := map[string]any{
+		"MemoType":         "74657374",
+		"parsed_memo_type": "test",
+	}
+	input := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"Memos": []any{
+			map[string]any{"Memo": memo},
+		},
+	}
+
+	raw, err := EncodeBytes(input)
+	require.NoError(t, err)
+	require.NotEmpty(t, raw)
+	require.Equal(t, "test", memo["parsed_memo_type"])
+
+	_, err = EncodeBytes(map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+		"UnknownField":    "value",
+	})
+	require.Error(t, err)
+	require.ErrorContains(t, err, "UnknownField")
+}
+
+func TestDecodeRejectsDuplicateFieldsAndEndMarkers(t *testing.T) {
+	tests := []struct {
+		name    string
+		blob    string
+		wantErr error
+	}{
+		{
+			name:    "fail - duplicate TransactionResult",
+			blob:    "031069031000",
+			wantErr: types.ErrDuplicateField,
+		},
+		{
+			name:    "fail - top-level ObjectEndMarker with trailing byte",
+			blob:    "031000E1FF",
+			wantErr: types.ErrUnexpectedEndMarker,
+		},
+		{
+			name:    "fail - top-level ArrayEndMarker",
+			blob:    "031000F1",
+			wantErr: types.ErrUnexpectedEndMarker,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Decode(tt.blob)
+			require.ErrorIs(t, err, tt.wantErr)
+			require.Nil(t, got)
+		})
+	}
 }

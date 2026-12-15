@@ -250,11 +250,25 @@ func TestTrustline(t *testing.T) {
 			wantErr:  ErrInvalidCurrencyCode,
 		},
 		{
-			name:     "fail - 40-char ISO-encoded currency with invalid character",
+			name:     "pass - 3-char standard currency starting with 0x",
+			address1: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+			address2: "rB5TihdPbKgMrkFqrqUC3yLdE8hhv4BdeY",
+			currency: "0x1",
+			want:     "DFC4AE91064FA81B4B0101330C781FBC1A94673BD02CE690D7D7869AA64404CE",
+		},
+		{
+			name:     "pass - 40-char hex equivalent of 0x1 matches standard encoding",
+			address1: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+			address2: "rB5TihdPbKgMrkFqrqUC3yLdE8hhv4BdeY",
+			currency: "0000000000000000000000003078310000000000",
+			want:     "DFC4AE91064FA81B4B0101330C781FBC1A94673BD02CE690D7D7869AA64404CE",
+		},
+		{
+			name:     "pass - raw 160-bit hex with non-ISO bytes in standard slot",
 			address1: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 			address2: "rB5TihdPbKgMrkFqrqUC3yLdE8hhv4BdeY",
 			currency: "00000000000000000000000041442F0000000000",
-			wantErr:  ErrInvalidCurrencyCode,
+			want:     "9F18E99F34741458458E64D84F159983CCCF2BE827E20FA57EE18CD2D146C882",
 		},
 		{
 			name:     "fail - 0x-prefixed hex currency rejected",
@@ -363,7 +377,7 @@ func TestLoan(t *testing.T) {
 		loanBrokerID string
 		loanSequence uint32
 		want         string
-		wantError    bool
+		wantErr      error
 	}{
 		{
 			name:         "calcLoanHash",
@@ -371,13 +385,25 @@ func TestLoan(t *testing.T) {
 			loanSequence: 1,
 			want:         "E93874AB62125DF2E86FB6C724B261F8E654E0334715C4D7160C0F148CDC9B47",
 		},
+		{
+			name:         "fail - empty loanBrokerID",
+			loanBrokerID: "",
+			loanSequence: 1,
+			wantErr:      ErrInvalidHex,
+		},
+		{
+			name:         "fail - invalid hex loanBrokerID",
+			loanBrokerID: "ZZ",
+			loanSequence: 1,
+			wantErr:      ErrInvalidHex,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := Loan(tt.loanBrokerID, tt.loanSequence)
-			if tt.wantError {
-				require.Error(t, err)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
 				require.Empty(t, got)
 			} else {
 				require.NoError(t, err)

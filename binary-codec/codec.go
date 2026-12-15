@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"math"
 	"strconv"
 	"strings"
@@ -45,23 +46,18 @@ func Encode(json map[string]any) (string, error) {
 func EncodeBytes(json map[string]any) ([]byte, error) {
 	st := types.NewSTObject(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get())))
 
-	filteredJSON := make(map[string]any, len(json))
-	for k, v := range json {
-		if definitions.Get().Fields[k] != nil {
-			filteredJSON[k] = v
-		}
-	}
-
-	overrides, err := transactionRawFieldValueOverrides(filteredJSON)
+	overrides, err := transactionRawFieldValueOverrides(json)
 	if err != nil {
 		return nil, err
 	}
+	input := json
 	if overrides != nil {
 		// UInt16 expects a built-in string. Normalize only the private copy used for encoding.
-		filteredJSON["TransactionType"] = unlModifyTransactionType
+		input = maps.Clone(json)
+		input["TransactionType"] = unlModifyTransactionType
 	}
 
-	return st.FromJSONWithRawFieldValueOverrides(filteredJSON, overrides)
+	return st.FromJSONWithRawFieldValueOverrides(input, overrides)
 }
 
 func transactionRawFieldValueOverrides(json map[string]any) (types.RawFieldValueOverrides, error) {
@@ -293,6 +289,9 @@ func Decode(hexEncoded string) (map[string]any, error) {
 	m, err := st.ToJSON(p, types.DecodeContext{})
 	if err != nil {
 		return nil, err
+	}
+	if p.HasMore() {
+		return nil, types.ErrTrailingBytes
 	}
 
 	return m.(map[string]any), nil

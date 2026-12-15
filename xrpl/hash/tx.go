@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"maps"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
@@ -15,11 +16,18 @@ import (
 // for a transaction map and returns it as an uppercase hexadecimal string.
 //
 // Non-signing fields such as TxnSignature and Signers are excluded automatically.
+// For API v2 Payment transactions carrying DeliverMax, DeliverMax is normalized to Amount
+// on a private copy without mutating tx.
 // This digest applies to secp256k1 single-signing; Ed25519 signs the unhashed prefixed
 // payload returned by binarycodec.EncodeForSigning.
 // To compute a signed transaction ID ('TXN\0'), use SignTx or SignTxBlob instead.
 func TxSigning(tx map[string]any) (string, error) {
-	encodedHex, err := binarycodec.EncodeForSigning(tx)
+	normalizedTx := maps.Clone(tx)
+	if err := clientinternal.NormalizePaymentDeliverMax(normalizedTx); err != nil {
+		return "", err
+	}
+
+	encodedHex, err := binarycodec.EncodeForSigning(normalizedTx)
 	if err != nil {
 		return "", err
 	}
@@ -33,6 +41,14 @@ func TxSigning(tx map[string]any) (string, error) {
 // SignTxBlob hashes a signed or pseudo-transaction blob.
 // It returns an error if the transaction blob is invalid.
 func SignTxBlob(txBlob string) (string, error) {
+	if txBlob == "" {
+		return "", fmt.Errorf("%w: empty transaction blob", ErrInvalidHex)
+	}
+	blobBytes, err := hex.DecodeString(txBlob)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrInvalidHex, err)
+	}
+
 	tx, err := clientinternal.DecodeTransactionBlob(txBlob)
 	if err != nil {
 		return "", err
@@ -42,34 +58,29 @@ func SignTxBlob(txBlob string) (string, error) {
 		return "", err
 	}
 
-	return encodeSignedTxBlob(txBlob)
+	return encodePrefixedBytes(TransactionPrefix, blobBytes), nil
 }
 
 // SignTx hashes a signed or pseudo-transaction.
+// For API v2 Payment transactions carrying DeliverMax, DeliverMax is normalized to Amount
+// on a private copy without mutating tx.
 // It returns an error if the transaction is invalid.
 func SignTx(tx map[string]any) (string, error) {
-	if err := validateHashableTransactionForm(tx); err != nil {
+	normalizedTx := maps.Clone(tx)
+	if err := clientinternal.NormalizePaymentDeliverMax(normalizedTx); err != nil {
 		return "", err
 	}
 
-	txBytes, err := binarycodec.EncodeBytes(tx)
+	if err := validateHashableTransactionForm(normalizedTx); err != nil {
+		return "", err
+	}
+
+	txBytes, err := binarycodec.EncodeBytes(normalizedTx)
 	if err != nil {
 		return "", err
 	}
 
 	return encodePrefixedBytes(TransactionPrefix, txBytes), nil
-}
-
-func encodeSignedTxBlob(txBlob string) (string, error) {
-	if len(txBlob)%2 != 0 {
-		return "", fmt.Errorf("%w: %w", ErrInvalidHex, hex.ErrLength)
-	}
-	payload := make([]byte, 4+hex.DecodedLen(len(txBlob)))
-	binary.BigEndian.PutUint32(payload[:4], TransactionPrefix)
-	if _, err := hex.Decode(payload[4:], []byte(txBlob)); err != nil {
-		return "", fmt.Errorf("%w: %w", ErrInvalidHex, err)
-	}
-	return EncodeToHashString(payload), nil
 }
 
 func encodePrefixedBytes(prefix uint32, blobBytes []byte) string {

@@ -67,8 +67,10 @@ func unscrambleNFTokenTaxon(taxon, sequence uint32) uint32 {
 
 // GetNFTokenID extracts the newly minted NFTokenID from NFTokenMint transaction metadata.
 // It inspects CreatedNode, ModifiedNode, and DeletedNode NFTokenPage entries in AffectedNodes
-// and returns the first valid 32-byte NFTokenID present in final/new fields that did not exist
+// and returns the unique valid 32-byte NFTokenID present in final/new fields that did not exist
 // in previous (or deleted) fields, comparing normalized uppercase hexadecimal IDs.
+// Matching xrpld's NFTokenID extraction, it returns ErrNFTokenIDNotFound if zero or more than one
+// distinct new NFTokenID is found.
 func GetNFTokenID(meta *TxObjMeta) (string, error) {
 	if meta == nil || meta.AffectedNodes == nil {
 		return "", ErrInvalidNFTokenMintMeta
@@ -101,13 +103,22 @@ func GetNFTokenID(meta *TxObjMeta) (string, error) {
 		}
 	}
 
+	var mintedID string
 	for _, id := range finalTokenIDs {
-		if _, existed := previousTokenIDs[id]; !existed {
-			return id, nil
+		if _, existed := previousTokenIDs[id]; existed {
+			continue
+		}
+		if mintedID == "" {
+			mintedID = id
+		} else if mintedID != id {
+			return "", ErrNFTokenIDNotFound
 		}
 	}
+	if mintedID == "" {
+		return "", ErrNFTokenIDNotFound
+	}
 
-	return "", ErrNFTokenIDNotFound
+	return mintedID, nil
 }
 
 // GetNFTokenIDFromBlob decodes a binary hexadecimal transaction metadata blob and extracts

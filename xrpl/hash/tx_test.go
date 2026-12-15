@@ -55,10 +55,21 @@ func TestTxSigning(t *testing.T) {
 
 	const pinnedPaymentSigningHash = "C11AE5541D537C3AAF0C23BD56EF393C1BCCD270597AE1F319A0707DD3994684"
 
+	deliverMaxOnlyTx := maps.Clone(paymentTx)
+	delete(deliverMaxOnlyTx, "Amount")
+	deliverMaxOnlyTx["DeliverMax"] = "1000000"
+
+	changedDeliverMaxTx := maps.Clone(deliverMaxOnlyTx)
+	changedDeliverMaxTx["DeliverMax"] = "2000000"
+
+	conflictingDeliverMaxTx := maps.Clone(paymentTx)
+	conflictingDeliverMaxTx["DeliverMax"] = "2000000"
+
 	tests := []struct {
 		name      string
 		tx        map[string]any
 		want      string
+		wantErr   error
 		wantError bool
 	}{
 		{
@@ -70,6 +81,16 @@ func TestTxSigning(t *testing.T) {
 			name: "pass - non-signing fields such as TxnSignature and Signers are excluded",
 			tx:   signedPaymentTx,
 			want: pinnedPaymentSigningHash,
+		},
+		{
+			name: "pass - API v2 Payment with DeliverMax only matches Amount digest",
+			tx:   deliverMaxOnlyTx,
+			want: pinnedPaymentSigningHash,
+		},
+		{
+			name:    "fail - API v2 Payment with conflicting Amount and DeliverMax",
+			tx:      conflictingDeliverMaxTx,
+			wantErr: ErrAmountAndDeliverMaxMustBeIdentical,
 		},
 		{
 			name: "fail - invalid field value",
@@ -84,6 +105,11 @@ func TestTxSigning(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := TxSigning(tt.tx)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				require.Empty(t, got)
+				return
+			}
 			if tt.wantError {
 				require.Error(t, err)
 				require.Empty(t, got)
@@ -94,6 +120,43 @@ func TestTxSigning(t *testing.T) {
 			require.Equal(t, tt.want, got)
 		})
 	}
+
+	changedDigest, err := TxSigning(changedDeliverMaxTx)
+	require.NoError(t, err)
+	require.NotEqual(t, pinnedPaymentSigningHash, changedDigest)
+	require.Equal(t, "1000000", deliverMaxOnlyTx["DeliverMax"])
+	require.NotContains(t, deliverMaxOnlyTx, "Amount")
+}
+
+func TestSignTxDeliverMax(t *testing.T) {
+	signedPayment := map[string]any{
+		"TransactionType": "Payment",
+		"Account":         testAccount,
+		"Destination":     testSigner,
+		"Amount":          "1000000",
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"SigningPubKey":   testPublicKey,
+		"TxnSignature":    testSignature,
+	}
+	wantHash, err := SignTx(signedPayment)
+	require.NoError(t, err)
+
+	deliverMaxOnly := maps.Clone(signedPayment)
+	delete(deliverMaxOnly, "Amount")
+	deliverMaxOnly["DeliverMax"] = "1000000"
+
+	gotHash, err := SignTx(deliverMaxOnly)
+	require.NoError(t, err)
+	require.Equal(t, wantHash, gotHash)
+	require.Equal(t, "1000000", deliverMaxOnly["DeliverMax"])
+	require.NotContains(t, deliverMaxOnly, "Amount")
+
+	conflicting := maps.Clone(signedPayment)
+	conflicting["DeliverMax"] = "2000000"
+	gotHash, err = SignTx(conflicting)
+	require.ErrorIs(t, err, ErrAmountAndDeliverMaxMustBeIdentical)
+	require.Empty(t, gotHash)
 }
 
 func TestSignTxSignedFormMatrix(t *testing.T) {
@@ -446,10 +509,31 @@ func TestSignTxBlob(t *testing.T) {
 		require.NotEmpty(t, hash)
 	})
 
+	t.Run("fail - empty blob returns ErrInvalidHex", func(t *testing.T) {
+		hash, err := SignTxBlob("")
+		require.ErrorIs(t, err, ErrInvalidHex)
+		require.Empty(t, hash)
+	})
+
+	t.Run("fail - odd-length hex returns ErrInvalidHex and hex.ErrLength", func(t *testing.T) {
+		hash, err := SignTxBlob("A")
+		require.ErrorIs(t, err, ErrInvalidHex)
+		require.ErrorIs(t, err, hex.ErrLength)
+		require.Empty(t, hash)
+	})
+
+	t.Run("fail - invalid hex character returns ErrInvalidHex and hex.InvalidByteError", func(t *testing.T) {
+		hash, err := SignTxBlob("ZZ")
+		require.ErrorIs(t, err, ErrInvalidHex)
+		var invalidByte hex.InvalidByteError
+		require.ErrorAs(t, err, &invalidByte)
+		require.Empty(t, hash)
+	})
+
 	t.Run("fail - malformed blob returns error without panic", func(t *testing.T) {
 		require.NotPanics(t, func() {
 			hash, err := SignTxBlob("not-a-transaction-blob")
-			require.Error(t, err)
+			require.ErrorIs(t, err, ErrInvalidHex)
 			require.Empty(t, hash)
 		})
 	})

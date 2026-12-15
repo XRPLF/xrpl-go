@@ -1,7 +1,10 @@
 //revive:disable:var-naming
 package types
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 var (
 	errNotValidJSON         = errors.New("not a valid json")
@@ -11,8 +14,16 @@ var (
 	// Invariant failures are not part of the caller's errors.Is contract.
 	// Export a sentinel when callers are expected to branch on it.
 	errUnknownFieldType = errors.New("unknown field type")
+	// ErrInvalidCurrency is returned when a currency field or currency code is missing or invalid.
+	ErrInvalidCurrency = errors.New("invalid currency")
 	// ErrMaxNestingDepth is returned when a serialized field exceeds the maximum nesting depth.
 	ErrMaxNestingDepth = errors.New("maximum nesting depth exceeded")
+	// ErrDuplicateField is returned when a binary STObject contains the same field more than once.
+	ErrDuplicateField = errors.New("duplicate field in STObject")
+	// ErrUnexpectedEndMarker is returned when an STObject encounters an ObjectEndMarker at top level or an ArrayEndMarker.
+	ErrUnexpectedEndMarker = errors.New("unexpected end marker in STObject")
+	// ErrTrailingBytes is returned when binary decoding leaves unconsumed trailing bytes.
+	ErrTrailingBytes = errors.New("trailing bytes after STObject")
 	// ErrDuplicateXAddressTag is returned when an X-address contains a tag and the transaction also defines the matching tag field.
 	ErrDuplicateXAddressTag = errors.New("duplicate X-address tag")
 	// ErrAccountIDTagNotAllowed is returned when an AccountID-typed field receives an X-address that carries an embedded tag.
@@ -35,3 +46,18 @@ var (
 	// bigdecimal.ErrInvalidCharacter, which signals an out-of-set character.
 	ErrInvalidStringNumber = errors.New("value is not a valid XRPL String Number")
 )
+
+// InvalidCodeError is a custom error type for invalid currency codes.
+type InvalidCodeError struct {
+	Disallowed string
+}
+
+// Error method for InvalidCodeError returns a formatted error string.
+func (e *InvalidCodeError) Error() string {
+	return fmt.Sprintf("'%s' is/are disallowed or invalid", e.Disallowed)
+}
+
+// Unwrap returns ErrInvalidCurrency so callers can match with errors.Is.
+func (e *InvalidCodeError) Unwrap() error {
+	return ErrInvalidCurrency
+}

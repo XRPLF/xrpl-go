@@ -185,7 +185,7 @@ func TestSignAndMultisignDeliverMax(t *testing.T) {
 	}
 }
 
-func TestSignAndMultisignIgnoreDeliverMaxOnNonPayment(t *testing.T) {
+func TestSignAndMultisignRejectDeliverMaxOnNonPayment(t *testing.T) {
 	t.Parallel()
 
 	w := preflightTestWallet()
@@ -212,16 +212,11 @@ func TestSignAndMultisignIgnoreDeliverMaxOnNonPayment(t *testing.T) {
 			original := clientinternal.CloneTransaction(tx)
 
 			blob, txHash, err := method.sign(tx)
-			require.NoError(t, err)
-			require.NotEmpty(t, blob)
-			require.NotEmpty(t, txHash)
+			require.Error(t, err)
+			require.ErrorContains(t, err, "DeliverMax")
+			require.Empty(t, blob)
+			require.Empty(t, txHash)
 			assert.Equal(t, original, tx, "%s must not mutate input transaction", method.name)
-
-			decoded, err := binarycodec.Decode(blob)
-			require.NoError(t, err)
-			assert.Equal(t, "OfferCreate", decoded["TransactionType"])
-			assert.NotContains(t, decoded, "Amount")
-			assert.NotContains(t, decoded, "DeliverMax")
 		})
 	}
 }

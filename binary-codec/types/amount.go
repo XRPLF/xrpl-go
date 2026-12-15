@@ -64,8 +64,7 @@ const (
 )
 
 var (
-	errInvalidXRPValue     = errors.New("invalid XRP value")
-	errInvalidCurrencyCode = errors.New("invalid currency code")
+	errInvalidXRPValue = errors.New("invalid XRP value")
 
 	errInvalidMPTLength     = fmt.Errorf("MPT slice must be exactly %d bytes", MPTAmountByteLength)
 	errInsufficientMPTBytes = fmt.Errorf("not enough bytes for MPT issuance ID, need %d bytes", MPTIssuanceIDByteLength)
@@ -76,7 +75,6 @@ var (
 	errInvalidMPTIssuanceID          = errors.New("invalid mpt_issuance_id")
 	errIssuedCurrencyMissingCurrency = errors.New("issued currency missing currency field")
 	errIssuedCurrencyMissingIssuer   = errors.New("issued currency missing issuer field")
-	errInvalidCurrencyFormat         = errors.New("invalid currency")
 	errInvalidIssuerFormat           = errors.New("invalid issuer")
 	errInvalidAmountType             = errors.New("invalid amount type")
 	errFloat64AmountValue            = errors.New("float64 not allowed for amount value, string or json.Number must be used")
@@ -106,16 +104,6 @@ type OutOfRangeError struct {
 // Error method for OutOfRangeError returns a formatted error string.
 func (e *OutOfRangeError) Error() string {
 	return fmt.Sprintf("%s is out of range", e.Type)
-}
-
-// InvalidCodeError is a custom error type for invalid currency codes.
-type InvalidCodeError struct {
-	Disallowed string
-}
-
-// Error method for InvalidCodeError returns a formatted error string.
-func (e *InvalidCodeError) Error() string {
-	return fmt.Sprintf("'%s' is/are disallowed or invalid", e.Disallowed)
 }
 
 // Amount is a struct that represents an XRPL Amount.
@@ -159,7 +147,7 @@ func (a *Amount) FromJSON(value any) ([]byte, error) {
 		}
 		curr, err := valueToString(rawCurr)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", errInvalidCurrencyFormat.Error(), err)
+			return nil, fmt.Errorf("%w: %w", ErrInvalidCurrency, err)
 		}
 		iss, err := valueToString(rawIss)
 		if err != nil {
@@ -486,54 +474,6 @@ func SerializeIssuedCurrencyValue(value string) ([]byte, error) {
 	return serialReturn, nil
 }
 
-// EncodeIssuedCurrencyCode serializes an issued currency code to its 20-byte XRPL representation.
-// The currency code can be 3 allowed standard ASCII characters or 40 hex characters (optionally prefixed with "0x").
-func EncodeIssuedCurrencyCode(currency string) ([]byte, error) {
-	if len(currency) == 42 {
-		currency = strings.TrimPrefix(currency, "0x")
-	}
-	if currency == "XRP" || currency == "0000000000000000000000005852500000000000" { // if the currency code is uppercase XRP, return an error
-		return nil, &InvalidCodeError{Disallowed: "XRP uppercase"}
-	}
-
-	switch len(currency) {
-	case 3: // if the currency code is 3 characters, it is standard
-		return serializeIssuedCurrencyCodeChars(currency)
-	case 40: // if the currency code is 40 characters, it is hex encoded
-		return serializeIssuedCurrencyCodeHex(currency)
-	}
-
-	return nil, &InvalidCodeError{Disallowed: currency}
-}
-
-func serializeIssuedCurrencyCodeHex(currency string) ([]byte, error) {
-	decodedHex, err := hex.DecodeString(currency)
-	if err != nil {
-		return nil, err
-	}
-
-	if isStandardCurrencySlot(decodedHex) {
-		if bytes.Equal(decodedHex[12:15], XRPBytes[12:15]) {
-			return decodedHex, nil
-		}
-
-		if !isValidStandardCurrencyCode(decodedHex[12:15]) {
-			return nil, errInvalidCurrencyCode
-		}
-	}
-	return decodedHex, nil
-}
-
-func serializeIssuedCurrencyCodeChars(currency string) ([]byte, error) {
-	if !isValidStandardCurrencyCode([]byte(currency)) {
-		return nil, errInvalidCurrencyCode
-	}
-
-	currencyBytes := make([]byte, 20)
-	copy(currencyBytes[12:], currency)
-	return currencyBytes, nil
-}
-
 // serializeIssuedCurrencyIssuer decodes an issued-currency issuer into its
 // 20-byte AccountID. Tagless mainnet X-addresses and testnet T-addresses are
 // normalized to the same AccountID as their classic address. Tagged addresses
@@ -643,21 +583,6 @@ func isNative(value byte) bool {
 func isPositive(value byte) bool {
 	x := value&0x40 > 0
 	return x
-}
-
-// standardCurrencyChars matches xrpld's kIsoCharSet in src/libxrpl/protocol/UintTypes.cpp.
-const standardCurrencyChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<>(){}[]|?!@#$%^&*"
-
-func isValidStandardCurrencyCode(currency []byte) bool {
-	if len(currency) != 3 {
-		return false
-	}
-	for _, b := range currency {
-		if strings.IndexByte(standardCurrencyChars, b) < 0 {
-			return false
-		}
-	}
-	return true
 }
 
 // valueToString converts various JSON‐style value types into their string form.

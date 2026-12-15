@@ -24,9 +24,15 @@ type LedgerIndex uint32
 
 // UnmarshalJSON decodes a LedgerIndex from either a JSON integer or a quoted decimal string.
 func (l *LedgerIndex) UnmarshalJSON(data []byte) error {
+	if l == nil {
+		return fmt.Errorf("%w: ledger_index: nil receiver", ErrInvalidLedgerHeader)
+	}
 	trimmed := bytes.TrimSpace(data)
-	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
-		return nil
+	if len(trimmed) == 0 {
+		return fmt.Errorf("%w: ledger_index: empty value", ErrInvalidLedgerHeader)
+	}
+	if bytes.Equal(trimmed, []byte("null")) {
+		return fmt.Errorf("%w: ledger_index: null value", ErrInvalidLedgerHeader)
 	}
 	if trimmed[0] == '"' {
 		var s string
@@ -72,6 +78,13 @@ type LedgerData struct {
 
 // LedgerHeader computes the SHA-512Half hash of a ledger header prefixed with LedgerPrefix ('LWR\0').
 func LedgerHeader(header LedgerHeaderData) (string, error) {
+	if header.LedgerIndex == 0 {
+		return "", fmt.Errorf("%w: ledger_index must be non-zero", ErrInvalidLedgerHeader)
+	}
+	if header.CloseTimeResolution == 0 {
+		return "", fmt.Errorf("%w: close_time_resolution must be non-zero", ErrInvalidLedgerHeader)
+	}
+
 	totalCoins, err := strconv.ParseUint(header.TotalCoins, 10, 64)
 	if err != nil {
 		return "", fmt.Errorf("%w: total_coins: %w", ErrInvalidLedgerHeader, err)
@@ -131,7 +144,7 @@ func LedgerHeader(header LedgerHeaderData) (string, error) {
 func TxTree(transactions []map[string]any) (string, error) {
 	tree := newSHAMap(TransactionNodePrefix)
 
-	for _, txJSON := range transactions {
+	for i, txJSON := range transactions {
 		txBody := txJSON
 		if nested, ok := txJSON["tx_json"].(map[string]any); ok {
 			txBody = nested
@@ -139,41 +152,41 @@ func TxTree(transactions []map[string]any) (string, error) {
 
 		encodedBody := maps.Clone(txBody)
 		if err := clientinternal.NormalizePaymentDeliverMax(encodedBody); err != nil {
-			return "", fmt.Errorf("failed to normalize transaction: %w", err)
+			return "", fmt.Errorf("transactions[%d]: failed to normalize transaction: %w", i, err)
 		}
 
 		if err := validateHashableTransactionForm(encodedBody); err != nil {
-			return "", fmt.Errorf("failed to hash signed transaction: %w", err)
+			return "", fmt.Errorf("transactions[%d]: failed to hash signed transaction: %w", i, err)
 		}
 
 		txBytes, err := binarycodec.EncodeBytes(encodedBody)
 		if err != nil {
-			return "", fmt.Errorf("failed to encode transaction: %w", err)
+			return "", fmt.Errorf("transactions[%d]: failed to encode transaction: %w", i, err)
 		}
 
 		metaObj, err := extractTxMetadata(txJSON)
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("transactions[%d]: %w", i, err)
 		}
 
 		metaBytes, err := binarycodec.EncodeBytes(metaObj)
 		if err != nil {
-			return "", fmt.Errorf("failed to encode transaction metadata: %w", err)
+			return "", fmt.Errorf("transactions[%d]: failed to encode transaction metadata: %w", i, err)
 		}
 
 		txHash := encodePrefixedBytes(TransactionPrefix, txBytes)
 
 		txLenPrefix, err := encodeLengthPrefix(len(txBytes))
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("transactions[%d] (%s): %w", i, txHash, err)
 		}
 		metaLenPrefix, err := encodeLengthPrefix(len(metaBytes))
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("transactions[%d] (%s): %w", i, txHash, err)
 		}
 
 		if err := tree.addItem(txHash, txLenPrefix, txBytes, metaLenPrefix, metaBytes); err != nil {
-			return "", err
+			return "", fmt.Errorf("transactions[%d] (%s): %w", i, txHash, err)
 		}
 	}
 
@@ -187,19 +200,19 @@ func TxTree(transactions []map[string]any) (string, error) {
 func StateTree(entries []map[string]any) (string, error) {
 	tree := newSHAMap(LeafNodePrefix)
 
-	for _, entry := range entries {
+	for i, entry := range entries {
 		index, ok := typecheck.ToString(entry["index"])
 		if !ok || index == "" {
-			return "", ErrMissingLedgerEntryIndex
+			return "", fmt.Errorf("accountState[%d]: %w", i, ErrMissingLedgerEntryIndex)
 		}
 
 		entryBytes, err := binarycodec.EncodeBytes(entry)
 		if err != nil {
-			return "", fmt.Errorf("failed to encode ledger entry %s: %w", index, err)
+			return "", fmt.Errorf("accountState[%d] (%s): failed to encode ledger entry: %w", i, index, err)
 		}
 
 		if err := tree.addItem(index, entryBytes); err != nil {
-			return "", err
+			return "", fmt.Errorf("accountState[%d] (%s): %w", i, index, err)
 		}
 	}
 

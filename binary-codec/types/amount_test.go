@@ -612,7 +612,7 @@ func TestSerializeIssuedCurrencyCode(t *testing.T) {
 		},
 		{
 			name:        "pass - valid standard currency - ISO4217 - USD - hex",
-			input:       "0x0000000000000000000000005553440000000000",
+			input:       "0000000000000000000000005553440000000000",
 			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x55, 0x53, 0x44, 0x00, 0x00, 0x00, 0x00, 0x00},
 			expectedErr: nil,
 		},
@@ -624,7 +624,7 @@ func TestSerializeIssuedCurrencyCode(t *testing.T) {
 		},
 		{
 			name:        "pass - valid standard currency - non ISO4217 - BTC - hex",
-			input:       "0x0000000000000000000000004254430000000000",
+			input:       "0000000000000000000000004254430000000000",
 			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x42, 0x54, 0x43, 0x00, 0x00, 0x00, 0x00, 0x00},
 			expectedErr: nil,
 		},
@@ -632,36 +632,36 @@ func TestSerializeIssuedCurrencyCode(t *testing.T) {
 			name:        "fail - disallowed standard currency - XRP",
 			input:       "XRP",
 			expected:    nil,
-			expectedErr: &InvalidCodeError{"XRP uppercase"},
+			expectedErr: &InvalidCodeError{Disallowed: "XRP uppercase"},
 		},
 		{
 			name:        "fail - disallowed standard currency - XRP - hex",
 			input:       "0000000000000000000000005852500000000000",
 			expected:    nil,
-			expectedErr: &InvalidCodeError{"XRP uppercase"},
+			expectedErr: &InvalidCodeError{Disallowed: "XRP uppercase"},
 		},
 		{
 			name:        "fail - invalid standard currency - 4 characters",
 			input:       "ABCD",
 			expected:    nil,
-			expectedErr: &InvalidCodeError{"ABCD"},
+			expectedErr: &InvalidCodeError{Disallowed: "ABCD"},
+		},
+		{
+			name:        "fail - 0x-prefixed 42-char hex currency disallowed",
+			input:       "0x0000000000000000000000005553440000000000",
+			expected:    nil,
+			expectedErr: &InvalidCodeError{Disallowed: "0x0000000000000000000000005553440000000000"},
 		},
 		{
 			name:        "pass - valid non-standard currency - 4 characters - hex",
-			input:       "0x4142434400000000000000000000000000000000",
+			input:       "4142434400000000000000000000000000000000",
 			expected:    []byte{0x41, 0x42, 0x43, 0x44, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
 			expectedErr: nil,
 		},
 		{
 			name:        "pass - special case - XRP - hex",
-			input:       "0x0000000000000000000000000000000000000000",
+			input:       "0000000000000000000000000000000000000000",
 			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
-			expectedErr: nil,
-		},
-		{
-			name:        "pass - custom non-ISO 160-bit currency starting with 0x00",
-			input:       "0001000000000000000000000000000000000000",
-			expected:    []byte{0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
 			expectedErr: nil,
 		},
 		{
@@ -672,7 +672,7 @@ func TestSerializeIssuedCurrencyCode(t *testing.T) {
 		},
 		{
 			name:        "pass - standard currency - valid symbols in currency code - 3 characters - hex",
-			input:       "0x000000000000000000000000412a420000000000",
+			input:       "000000000000000000000000412a420000000000",
 			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0x2a, 0x42, 0x00, 0x00, 0x00, 0x00, 0x00},
 			expectedErr: nil,
 		},
@@ -689,16 +689,28 @@ func TestSerializeIssuedCurrencyCode(t *testing.T) {
 			expectedErr: nil,
 		},
 		{
+			name:        "pass - raw 160-bit hex with non-ISO bytes in standard slot",
+			input:       "00000000000000000000000041442F0000000000",
+			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0x44, 0x2f, 0x00, 0x00, 0x00, 0x00, 0x00},
+			expectedErr: nil,
+		},
+		{
 			name:        "fail - standard currency - invalid characters in currency code",
 			input:       "AD/",
 			expected:    nil,
-			expectedErr: errInvalidCurrencyCode,
+			expectedErr: &InvalidCodeError{Disallowed: "AD/"},
 		},
 		{
-			name:        "fail - standard currency - invalid characters in currency code - hex",
-			input:       "0x00000000000000000000000041442f0000000000",
+			name:        "fail - standard currency - space in currency code",
+			input:       "A A",
 			expected:    nil,
-			expectedErr: errInvalidCurrencyCode,
+			expectedErr: &InvalidCodeError{Disallowed: "A A"},
+		},
+		{
+			name:        "fail - 40-char non-hex currency code",
+			input:       "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ",
+			expected:    nil,
+			expectedErr: &InvalidCodeError{Disallowed: "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ"},
 		},
 	}
 	for _, tt := range tests {
@@ -706,7 +718,14 @@ func TestSerializeIssuedCurrencyCode(t *testing.T) {
 			got, err := EncodeIssuedCurrencyCode(tt.input)
 
 			if tt.expectedErr != nil {
-				require.EqualError(t, tt.expectedErr, err.Error())
+				require.Error(t, err)
+				require.ErrorIs(t, err, ErrInvalidCurrency)
+				var codeErr *InvalidCodeError
+				require.ErrorAs(t, err, &codeErr)
+				if wantCodeErr, ok := errors.AsType[*InvalidCodeError](tt.expectedErr); ok {
+					require.Equal(t, wantCodeErr.Disallowed, codeErr.Disallowed)
+				}
+				require.Nil(t, got)
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, tt.expected, got)

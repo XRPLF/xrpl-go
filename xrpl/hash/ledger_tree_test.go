@@ -51,22 +51,50 @@ func TestLedgerHeader(t *testing.T) {
 			want: "E6DB7365949BF9814D76BCC730B01818EB9136A89DB224F3F9F5AAE4569D758E",
 		},
 		{
+			name: "fail - zero ledger_index",
+			header: LedgerHeaderData{
+				LedgerIndex:         0,
+				TotalCoins:          "100",
+				ParentHash:          zeroHashHex,
+				TransactionHash:     zeroHashHex,
+				AccountHash:         zeroHashHex,
+				CloseTimeResolution: 10,
+			},
+			wantErr: ErrInvalidLedgerHeader,
+		},
+		{
+			name: "fail - zero close_time_resolution",
+			header: LedgerHeaderData{
+				LedgerIndex:         1,
+				TotalCoins:          "100",
+				ParentHash:          zeroHashHex,
+				TransactionHash:     zeroHashHex,
+				AccountHash:         zeroHashHex,
+				CloseTimeResolution: 0,
+			},
+			wantErr: ErrInvalidLedgerHeader,
+		},
+		{
 			name: "fail - invalid total_coins",
 			header: LedgerHeaderData{
-				TotalCoins:      "not-a-number",
-				ParentHash:      zeroHashHex,
-				TransactionHash: zeroHashHex,
-				AccountHash:     zeroHashHex,
+				LedgerIndex:         1,
+				TotalCoins:          "not-a-number",
+				ParentHash:          zeroHashHex,
+				TransactionHash:     zeroHashHex,
+				AccountHash:         zeroHashHex,
+				CloseTimeResolution: 10,
 			},
 			wantErr: ErrInvalidLedgerHeader,
 		},
 		{
 			name: "fail - invalid parent_hash length",
 			header: LedgerHeaderData{
-				TotalCoins:      "100",
-				ParentHash:      "ABCD",
-				TransactionHash: zeroHashHex,
-				AccountHash:     zeroHashHex,
+				LedgerIndex:         1,
+				TotalCoins:          "100",
+				ParentHash:          "ABCD",
+				TransactionHash:     zeroHashHex,
+				AccountHash:         zeroHashHex,
+				CloseTimeResolution: 10,
 			},
 			wantErr: ErrInvalidLedgerHeader,
 		},
@@ -110,6 +138,17 @@ func TestLedgerHeaderUnmarshalJSON(t *testing.T) {
 	var invalidHeader LedgerHeaderData
 	err = json.Unmarshal([]byte(`{"ledger_index":"not-a-number"}`), &invalidHeader)
 	require.ErrorIs(t, err, ErrInvalidLedgerHeader)
+
+	err = json.Unmarshal([]byte(`{"ledger_index":null}`), &invalidHeader)
+	require.ErrorIs(t, err, ErrInvalidLedgerHeader)
+
+	var nilIndex *LedgerIndex
+	require.ErrorIs(t, nilIndex.UnmarshalJSON([]byte(`1`)), ErrInvalidLedgerHeader)
+	require.ErrorIs(t, nilIndex.UnmarshalJSON([]byte(`"1"`)), ErrInvalidLedgerHeader)
+
+	var directIndex LedgerIndex
+	require.ErrorIs(t, directIndex.UnmarshalJSON([]byte(``)), ErrInvalidLedgerHeader)
+	require.ErrorIs(t, directIndex.UnmarshalJSON([]byte(`null`)), ErrInvalidLedgerHeader)
 
 	// Unmarshaling an empty object must preserve existing fields including LedgerIndex.
 	preserved := LedgerHeaderData{LedgerIndex: 15202439}
@@ -353,6 +392,24 @@ func TestTxTree(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, multiA, 64)
 	require.Equal(t, multiA, multiB)
+
+	// Nested client annotation in Memos is ignored without mutating caller data.
+	var annotatedTx map[string]any
+	require.NoError(t, json.Unmarshal([]byte(ledger38129TxJSON), &annotatedTx))
+	memo := map[string]any{
+		"MemoType":         "74657374",
+		"parsed_memo_type": "test",
+	}
+	annotatedTx["Memos"] = []any{map[string]any{"Memo": memo}}
+	annotatedHash, err := TxTree([]map[string]any{annotatedTx})
+	require.NoError(t, err)
+	require.Len(t, annotatedHash, 64)
+	require.Equal(t, "test", memo["parsed_memo_type"])
+
+	// Error at index 1 includes array position while preserving sentinel identity.
+	_, err = TxTree([]map[string]any{tx, missingMetaTx})
+	require.ErrorIs(t, err, ErrMissingTransactionMetadata)
+	require.ErrorContains(t, err, "transactions[1]")
 }
 
 func TestStateTree_LedgerFullFixtures(t *testing.T) {
@@ -567,14 +624,46 @@ func TestStateTree(t *testing.T) {
 		require.NotEqual(t, gotZero, gotCustom)
 	})
 
-	t.Run("fail - missing index field", func(t *testing.T) {
-		_, err := StateTree([]map[string]any{{"LedgerEntryType": "AccountRoot"}})
-		require.ErrorIs(t, err, ErrMissingLedgerEntryIndex)
+	t.Run("pass - RippleState with raw 160-bit non-ISO bytes in standard slot", func(t *testing.T) {
+		rawCurrencyState := map[string]any{
+			"LedgerEntryType": "RippleState",
+			"index":           "9F18E99F34741458458E64D84F159983CCCF2BE827E20FA57EE18CD2D146C882",
+			"Balance": map[string]any{
+				"currency": "00000000000000000000000041442F0000000000",
+				"issuer":   "rrrrrrrrrrrrrrrrrrrrBZbvji",
+				"value":    "10",
+			},
+			"LowLimit": map[string]any{
+				"currency": "00000000000000000000000041442F0000000000",
+				"issuer":   "rB5TihdPbKgMrkFqrqUC3yLdE8hhv4BdeY",
+				"value":    "100",
+			},
+			"HighLimit": map[string]any{
+				"currency": "00000000000000000000000041442F0000000000",
+				"issuer":   "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+				"value":    "100",
+			},
+			"Flags":             uint32(0),
+			"LowNode":           "0",
+			"HighNode":          "0",
+			"PreviousTxnID":     "8D7F42ED0621FBCFAE55CC6F2A9403A2AFB205708CCBA3109BB61DB8DDA261B4",
+			"PreviousTxnLgrSeq": uint32(10),
+		}
+		gotRaw, err := StateTree([]map[string]any{rawCurrencyState})
+		require.NoError(t, err)
+		require.Len(t, gotRaw, 64)
 	})
 
-	t.Run("fail - duplicate entry index", func(t *testing.T) {
+	t.Run("fail - missing index field includes array position", func(t *testing.T) {
+		_, err := StateTree([]map[string]any{entry1, {"LedgerEntryType": "AccountRoot"}})
+		require.ErrorIs(t, err, ErrMissingLedgerEntryIndex)
+		require.ErrorContains(t, err, "accountState[1]")
+	})
+
+	t.Run("fail - duplicate entry index includes array position", func(t *testing.T) {
 		_, err := StateTree([]map[string]any{entry1, entry1})
 		require.ErrorIs(t, err, ErrDuplicateSHAMapNode)
+		require.ErrorContains(t, err, "accountState[1]")
 	})
 }
 

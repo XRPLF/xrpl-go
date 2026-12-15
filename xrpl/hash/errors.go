@@ -19,6 +19,8 @@ var (
 	// ErrInvalidSignedTransaction is returned when signing fields are incomplete, empty,
 	// malformed, or mixed between single-sign and multisign forms.
 	ErrInvalidSignedTransaction = clientinternal.ErrInvalidSignedTransaction
+	// ErrAmountAndDeliverMaxMustBeIdentical is returned when a Payment carries conflicting Amount and DeliverMax values.
+	ErrAmountAndDeliverMaxMustBeIdentical = clientinternal.ErrAmountAndDeliverMaxMustBeIdentical
 
 	// ledger objects
 

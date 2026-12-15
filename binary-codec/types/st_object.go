@@ -116,8 +116,14 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 			return nil, fmt.Errorf("ReadField error: %w", err)
 		}
 
-		if fi.FieldName == "ObjectEndMarker" || fi.FieldName == "ArrayEndMarker" {
+		if fi.FieldName == "ObjectEndMarker" {
+			if ctx.depth == 0 {
+				return nil, fmt.Errorf("%w: %s", ErrUnexpectedEndMarker, fi.FieldName)
+			}
 			break
+		}
+		if fi.FieldName == "ArrayEndMarker" {
+			return nil, fmt.Errorf("%w: %s", ErrUnexpectedEndMarker, fi.FieldName)
 		}
 		if ctx.depth >= maxNestingDepth {
 			return nil, ErrMaxNestingDepth
@@ -149,6 +155,9 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 			return nil, err
 		}
 
+		if _, exists := m[fi.FieldName]; exists {
+			return nil, fmt.Errorf("%w: %s", ErrDuplicateField, fi.FieldName)
+		}
 		m[fi.FieldName] = res
 	}
 	return m, nil
@@ -162,15 +171,24 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 // Also handles X-addresses by extracting embedded tags.
 //
 //lint:ignore U1000 // ignore this for now
+func isLowercaseClientAnnotation(fieldName string) bool {
+	return len(fieldName) > 0 && fieldName[0] >= 'a' && fieldName[0] <= 'z'
+}
+
 func createFieldInstanceMapFromJson(json map[string]any) (map[definitions.FieldInstance]any, error) {
-	// First pass: handle X-addresses and extract tags
+	defs := definitions.Get()
+
+	// First pass: copy fields (skipping unknown lowercase client/RPC annotations) and handle X-addresses.
 	processedJSON := make(map[string]any, len(json))
 	for k, v := range json {
+		if defs.Fields[k] == nil && isLowercaseClientAnnotation(k) {
+			continue
+		}
 		processedJSON[k] = v
 	}
 
 	// Process X-addresses
-	for k, v := range json {
+	for k, v := range processedJSON {
 		strVal, ok := v.(string)
 		if !ok {
 			continue
@@ -212,7 +230,7 @@ func createFieldInstanceMapFromJson(json map[string]any) (map[definitions.FieldI
 	m := make(map[definitions.FieldInstance]any, len(processedJSON))
 
 	for k, v := range processedJSON {
-		fi, err := definitions.Get().GetFieldInstanceByFieldName(k)
+		fi, err := defs.GetFieldInstanceByFieldName(k)
 		if err != nil {
 			return nil, err
 		}
