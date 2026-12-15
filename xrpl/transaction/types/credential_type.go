@@ -18,14 +18,13 @@ func (c *CredentialType) String() string {
 	return string(*c)
 }
 
-// IsValid checks if the credential type meets all requirements: not empty, valid hex string, and length between MinCredentialTypeLength and MaxCredentialTypeLength.
+// IsValid checks if the credential type meets all requirements: not empty, whole-byte hex string, and length between MinCredentialTypeLength and MaxCredentialTypeLength.
 func (c *CredentialType) IsValid() bool {
-	if c.String() == "" {
+	if c == nil {
 		return false
 	}
-
 	credTypeStr := c.String()
-	if !typecheck.IsHex(credTypeStr) {
+	if !typecheck.IsHexBlob(credTypeStr) {
 		return false
 	}
 

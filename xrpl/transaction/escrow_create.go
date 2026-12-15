@@ -88,7 +88,7 @@ func (e *EscrowCreate) Validate() (bool, error) {
 		return false, err
 	}
 
-	if e.Amount.IsZero() {
+	if e.Amount.IsZeroAmount() {
 		return false, ErrEscrowCreateZeroAmount
 	}
 

@@ -1,9 +1,6 @@
 //revive:disable:var-naming
 package types
 
-// MaxAcceptedCredentials is the maximum number of accepted credentials.
-const MaxAcceptedCredentials int = 10
-
 // AuthorizeCredential represents an accepted credential for PermissionedDomainSet transactions.
 type AuthorizeCredential struct {
 	Credential Credential
@@ -11,13 +8,8 @@ type AuthorizeCredential struct {
 
 // Validate checks if the AuthorizeCredential is valid.
 func (a AuthorizeCredential) Validate() error {
-	if a.Credential.Issuer.String() == "" {
-		return ErrInvalidCredentialIssuer
-	}
-	if !a.Credential.CredentialType.IsValid() {
-		return ErrInvalidCredentialType
-	}
-	return nil
+	_, err := validateCredential(a.Credential.Issuer, a.Credential.CredentialType)
+	return err
 }
 
 // Flatten returns a flattened map representation of the AuthorizeCredential.

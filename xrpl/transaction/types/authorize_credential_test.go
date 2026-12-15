@@ -1,10 +1,10 @@
 package types
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAuthorizeCredential_Flatten(t *testing.T) {
@@ -44,7 +44,6 @@ func TestAuthorizeCredential_Validate(t *testing.T) {
 	tests := []struct {
 		name          string
 		ac            AuthorizeCredential
-		expected      bool
 		expectedError error
 	}{
 		{
@@ -55,7 +54,6 @@ func TestAuthorizeCredential_Validate(t *testing.T) {
 					CredentialType: CredentialType("1234"),
 				},
 			},
-			expected: true,
 		},
 		{
 			name: "fail - invalid credential",
@@ -65,7 +63,6 @@ func TestAuthorizeCredential_Validate(t *testing.T) {
 					CredentialType: CredentialType("1234"),
 				},
 			},
-			expected:      false,
 			expectedError: ErrInvalidCredentialIssuer,
 		},
 	}
@@ -73,10 +70,10 @@ func TestAuthorizeCredential_Validate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := tt.ac.Validate()
-			if err != nil {
-				if !errors.Is(err, tt.expectedError) {
-					t.Errorf("expected error %v, got %v", tt.expectedError, err)
-				}
+			if tt.expectedError != nil {
+				require.ErrorIs(t, err, tt.expectedError)
+			} else {
+				require.NoError(t, err)
 			}
 		})
 	}

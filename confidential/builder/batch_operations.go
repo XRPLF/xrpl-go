@@ -391,7 +391,7 @@ func (op TransactionOp) batchStep() (batchStep, error) {
 	if !ok {
 		return batchStep{}, ErrMissingAccount
 	}
-	for _, field := range []string{"LastLedgerSequence", "TxnSignature", "Signers"} {
+	for _, field := range []string{"TxnSignature", "Signers"} {
 		if _, present := flat[field]; present {
 			return batchStep{}, fmt.Errorf("%w: %s is not allowed on a Batch inner", ErrBatchInnerNotSupported, field)
 		}
@@ -403,8 +403,8 @@ func (op TransactionOp) batchStep() (batchStep, error) {
 		if !present {
 			continue
 		}
-		normalized, ok := typecheck.ToUint32(value)
-		if !ok {
+		normalized, valid := typecheck.ToUint32(value)
+		if !valid {
 			return batchStep{}, fmt.Errorf("%w: %s is not a UInt32: %v", ErrInvalidTransaction, field, value)
 		}
 		flat[field] = normalized
@@ -418,6 +418,11 @@ func (op TransactionOp) batchStep() (batchStep, error) {
 		return batchStep{}, err
 	}
 
+	flat = shapeBatchInner(flat)
+	if err := validatePreparedTransaction(&transaction.RawTransaction{RawTransaction: flat}); err != nil {
+		return batchStep{}, err
+	}
+
 	step := batchStep{
 		account: account,
 		options: options,
@@ -426,7 +431,7 @@ func (op TransactionOp) batchStep() (batchStep, error) {
 			if nonce.Sequence != 0 {
 				inner["Sequence"] = nonce.Sequence
 			}
-			return shapeBatchInner(inner), nil
+			return inner, nil
 		},
 	}
 	if txType == transaction.TicketCreateTx {

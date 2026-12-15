@@ -1,6 +1,8 @@
 package transaction
 
 import (
+	"fmt"
+
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
@@ -104,22 +106,27 @@ func (d *DepositPreauth) Validate() (bool, error) {
 	}
 
 	if len(d.AuthorizeCredentials) > 0 {
-		for _, credential := range d.AuthorizeCredentials {
-			if !credential.Credential.IsValid() {
-				return false, ErrDepositPreauthInvalidAuthorizeCredentials
-			}
+		if err := validateDepositPreauthCredentials(d.AuthorizeCredentials, ErrDepositPreauthInvalidAuthorizeCredentials); err != nil {
+			return false, err
 		}
 	}
 
 	if len(d.UnauthorizeCredentials) > 0 {
-		for _, credential := range d.UnauthorizeCredentials {
-			if !credential.Credential.IsValid() {
-				return false, ErrDepositPreauthInvalidUnauthorizeCredentials
-			}
+		if err := validateDepositPreauthCredentials(d.UnauthorizeCredentials, ErrDepositPreauthInvalidUnauthorizeCredentials); err != nil {
+			return false, err
 		}
 	}
 
 	return true, nil
+}
+
+func validateDepositPreauthCredentials(creds []types.AuthorizeCredentialsWrapper, fieldErr error) error {
+	if err := types.ValidateCredentialList(creds, types.MaxCredentialsArraySize, func(w types.AuthorizeCredentialsWrapper) (types.Address, types.CredentialType) {
+		return w.Credential.Issuer, w.Credential.CredentialType
+	}); err != nil {
+		return fmt.Errorf("%w: %w", fieldErr, err)
+	}
+	return nil
 }
 
 // isOnlyOneFieldSet returns true if only one field is set in the DepositPreauth struct.
