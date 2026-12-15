@@ -3,7 +3,7 @@ package transaction
 import (
 	"fmt"
 
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -40,9 +40,10 @@ type VaultCreate struct {
 	BaseTx
 	// The asset (XRP, IOU or MPT) of the Vault.
 	Asset ledger.Asset
-	// Arbitrary metadata in hex format. The field is limited to 256 bytes (512 hex chars).
+	// Arbitrary metadata in even-length hex format up to 256 bytes (512 hex chars).
+	// Nil omits the field; a non-nil pointer to "" is emitted by Flatten and rejected by Validate.
 	Data *types.Data `json:",omitempty"`
-	// The maximum asset amount that can be held in a vault.
+	// The maximum asset amount that can be held in a vault (XRPL STNumber).
 	AssetsMaximum *types.XRPLNumber `json:",omitempty"`
 	// Should follow the XLS-89 standard (https://github.com/XRPLF/XRPL-Standards/tree/master/XLS-0089-multi-purpose-token-metadata-schema).
 	// Use EncodeMPTokenMetadata/DecodeMPTokenMetadata utility functions to convert to/from a blob.
@@ -129,7 +130,9 @@ func (tx *VaultCreate) Flatten() FlatTransaction {
 	return flattened
 }
 
-// Validate checks VaultCreate transaction fields and returns false with an error if invalid.
+// Validate checks VaultCreate transaction fields against xrpld preflight rules and returns false with an error if invalid.
+// When Data is non-nil it must be a non-empty even-length hex blob of at most 256 bytes,
+// and AssetsMaximum (when non-empty) must be a valid XRPL STNumber.
 func (tx *VaultCreate) Validate() (bool, error) {
 	if ok, err := tx.BaseTx.Validate(); !ok {
 		return false, err
@@ -144,13 +147,15 @@ func (tx *VaultCreate) Validate() (bool, error) {
 	}
 
 	if tx.Data != nil {
-		if !typecheck.IsHexBlob(tx.Data.Value()) || len(tx.Data.Value()) > VaultCreateMaxDataLength {
+		if !isHexBlobUpTo(tx.Data.Value(), VaultCreateMaxDataLength/2) {
 			return false, ErrVaultCreateDataInvalid
 		}
 	}
 
-	if tx.AssetsMaximum != nil && *tx.AssetsMaximum != "" && !typecheck.IsXRPLNumber(tx.AssetsMaximum.String()) {
-		return false, ErrVaultCreateAssetsMaximumInvalid
+	if tx.AssetsMaximum != nil && *tx.AssetsMaximum != "" {
+		if _, err := bctypes.ParseNumber(tx.AssetsMaximum.String()); err != nil {
+			return false, ErrVaultCreateAssetsMaximumInvalid
+		}
 	}
 
 	if tx.MPTokenMetadata != nil && *tx.MPTokenMetadata != "" {

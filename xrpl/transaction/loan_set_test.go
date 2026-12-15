@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -173,10 +174,10 @@ func TestLoanSet_Flatten(t *testing.T) {
 				LoanBrokerID:            "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 				PrincipalRequested:      types.XRPLNumber("100000"),
 				Data:                    new(types.Data("")),
-				LoanOriginationFee:      new(types.XRPLNumber("0")),
-				LoanServiceFee:          new(types.XRPLNumber("0")),
-				LatePaymentFee:          new(types.XRPLNumber("0")),
-				ClosePaymentFee:         new(types.XRPLNumber("0")),
+				LoanOriginationFee:      new(types.XRPLNumber("")),
+				LoanServiceFee:          new(types.XRPLNumber("")),
+				LatePaymentFee:          new(types.XRPLNumber("")),
+				ClosePaymentFee:         new(types.XRPLNumber("")),
 				OverpaymentFee:          new(uint32(0)),
 				InterestRate:            new(types.InterestRate(0)),
 				LateInterestRate:        new(types.InterestRate(0)),
@@ -192,10 +193,10 @@ func TestLoanSet_Flatten(t *testing.T) {
 				"LoanBrokerID":            "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 				"PrincipalRequested":      "100000",
 				"Data":                    "",
-				"LoanOriginationFee":      "0",
-				"LoanServiceFee":          "0",
-				"LatePaymentFee":          "0",
-				"ClosePaymentFee":         "0",
+				"LoanOriginationFee":      "",
+				"LoanServiceFee":          "",
+				"LatePaymentFee":          "",
+				"ClosePaymentFee":         "",
 				"OverpaymentFee":          uint32(0),
 				"InterestRate":            uint32(0),
 				"LateInterestRate":        uint32(0),
@@ -213,6 +214,34 @@ func TestLoanSet_Flatten(t *testing.T) {
 			assert.Equal(t, testcase.expected, testcase.tx.Flatten())
 		})
 	}
+
+	t.Run("json.Marshal preserves empty fee pointers and omits nil fee pointers", func(t *testing.T) {
+		withEmpty := validLoanSet(func(tx *LoanSet) {
+			tx.LoanOriginationFee = new(types.XRPLNumber(""))
+			tx.LoanServiceFee = new(types.XRPLNumber(""))
+			tx.LatePaymentFee = new(types.XRPLNumber(""))
+			tx.ClosePaymentFee = new(types.XRPLNumber(""))
+		})
+		raw, err := json.Marshal(withEmpty)
+		require.NoError(t, err)
+		var decoded map[string]any
+		require.NoError(t, json.Unmarshal(raw, &decoded))
+		for _, field := range []string{"LoanOriginationFee", "LoanServiceFee", "LatePaymentFee", "ClosePaymentFee"} {
+			val, ok := decoded[field]
+			require.True(t, ok, "expected %s in JSON", field)
+			require.Empty(t, val)
+		}
+
+		withNil := validLoanSet()
+		rawNil, err := json.Marshal(withNil)
+		require.NoError(t, err)
+		var decodedNil map[string]any
+		require.NoError(t, json.Unmarshal(rawNil, &decodedNil))
+		for _, field := range []string{"LoanOriginationFee", "LoanServiceFee", "LatePaymentFee", "ClosePaymentFee"} {
+			_, ok := decodedNil[field]
+			require.False(t, ok, "did not expect nil %s in JSON", field)
+		}
+	})
 }
 
 func validLoanSet(mods ...func(*LoanSet)) *LoanSet {
@@ -237,7 +266,7 @@ func TestLoanSet_Validate(t *testing.T) {
 	signers := func(pubKey, signature string) []types.Signer {
 		return signerFor(loanSetTestSignerAccount, pubKey, signature)
 	}
-	maxSimulatedSigners := orderedTransactionSigners(t, maxTransactionSigners)
+	maxSimulatedSigners := orderedTransactionSigners(t, types.MaxTransactionSigners)
 	for i := range maxSimulatedSigners {
 		maxSimulatedSigners[i].SignerData.SigningPubKey = ""
 		maxSimulatedSigners[i].SignerData.TxnSignature = ""
@@ -524,6 +553,70 @@ func TestLoanSet_Validate(t *testing.T) {
 			},
 			expected: ErrLoanSetDataInvalid,
 		},
+		{
+			name: "fail - LoanOriginationFee int32 exponent wraparound",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.PrincipalRequested = types.XRPLNumber("1")
+				tx.LoanOriginationFee = new(types.XRPLNumber("1e-4294967295"))
+			}),
+			expected: ErrLoanSetLoanOriginationFeeInvalid,
+		},
+		{
+			name: "fail - PrincipalRequested non-canonical STNumber whitespace",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.PrincipalRequested = types.XRPLNumber(" 2 ")
+			}),
+			expected: ErrLoanSetPrincipalRequestedInvalid,
+		},
+		{
+			name: "fail - PrincipalRequested missing integer digit",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.PrincipalRequested = types.XRPLNumber(".5")
+			}),
+			expected: ErrLoanSetPrincipalRequestedInvalid,
+		},
+		{
+			name: "fail - PrincipalRequested trailing decimal point",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.PrincipalRequested = types.XRPLNumber("1.")
+			}),
+			expected: ErrLoanSetPrincipalRequestedInvalid,
+		},
+		{
+			name: "fail - PrincipalRequested underflow exponent",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.PrincipalRequested = types.XRPLNumber("1e-40000")
+			}),
+			expected: ErrLoanSetPrincipalRequestedInvalid,
+		},
+		{
+			name: "fail - empty LoanOriginationFee pointer",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.LoanOriginationFee = new(types.XRPLNumber(""))
+			}),
+			expected: ErrLoanSetLoanOriginationFeeInvalid,
+		},
+		{
+			name: "fail - empty LoanServiceFee pointer",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.LoanServiceFee = new(types.XRPLNumber(""))
+			}),
+			expected: ErrLoanSetLoanServiceFeeInvalid,
+		},
+		{
+			name: "fail - empty LatePaymentFee pointer",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.LatePaymentFee = new(types.XRPLNumber(""))
+			}),
+			expected: ErrLoanSetLatePaymentFeeInvalid,
+		},
+		{
+			name: "fail - empty ClosePaymentFee pointer",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.ClosePaymentFee = new(types.XRPLNumber(""))
+			}),
+			expected: ErrLoanSetClosePaymentFeeInvalid,
+		},
 
 		// CounterpartySignature: unsigned and single signature
 
@@ -650,7 +743,7 @@ func TestLoanSet_ValidateCounterpartySignerList(t *testing.T) {
 		return []types.Signer{{SignerData: types.SignerData{Account: account, SigningPubKey: loanSetTestSecpKey}}}
 	}
 
-	sorted := orderedTransactionSigners(t, maxTransactionSigners+1)
+	sorted := orderedTransactionSigners(t, types.MaxTransactionSigners+1)
 	for i := range sorted {
 		sorted[i].SignerData.SigningPubKey = ""
 		sorted[i].SignerData.TxnSignature = ""

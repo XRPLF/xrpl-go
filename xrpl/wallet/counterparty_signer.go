@@ -5,7 +5,6 @@ import (
 	"maps"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl"
 	"github.com/XRPLF/xrpl-go/xrpl/hash"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
@@ -21,7 +20,11 @@ type SignLoanSetByCounterpartyOptions struct {
 }
 
 // SignLoanSetByCounterparty signs a LoanSet transaction as the counterparty/borrower.
-// The first party must have already signed the transaction (single-signed or multisigned).
+// The transaction must already carry a structurally complete first-party signature
+// (single-signed or multisigned); cryptographic validity and ledger authorization
+// remain enforced by rippled.
+// CounterpartySignature must be absent or nil before signing; delete any empty or
+// partial simulation placeholder (delete(tx, "CounterpartySignature")) first.
 // The result is stored in CounterpartySignature on the transaction map.
 // Requires fixCleanup3_4_0 on the target network. For networks without this amendment,
 // use a previous library release that signs with the legacy transaction prefix.
@@ -34,8 +37,7 @@ func SignLoanSetByCounterparty(
 		return "", "", ErrNilTransaction
 	}
 
-	txType, _ := typecheck.ToString((*tx)["TransactionType"])
-	if txType != "LoanSet" {
+	if !clientinternal.IsTransactionType(*tx, "LoanSet") {
 		return "", "", ErrTxMustBeLoanSet
 	}
 
@@ -109,32 +111,33 @@ func SignLoanSetByCounterpartyBlob(
 }
 
 // CombineLoanSetCounterpartySigners merges counterparty multisig transactions into a single transaction blob.
-// All transactions must represent the same transaction (excluding CounterpartySignature.Signers).
+// All transactions must represent the same transaction (excluding CounterpartySignature.Signers)
+// and carry a structurally complete first-party signature and multisigned CounterpartySignature.
+// Cryptographic signature validity and ledger authorization remain enforced by rippled.
 func CombineLoanSetCounterpartySigners(transactions []transaction.FlatTransaction) (transaction.FlatTransaction, string, error) {
 	if len(transactions) == 0 {
 		return nil, "", ErrNoTransactionsToSign
 	}
 
 	// Validate and extract CounterpartySignature.Signers from each tx.
+	var first transaction.FlatTransaction
 	allSigners := make([]any, 0, len(transactions))
-	for _, tx := range transactions {
+	for i, tx := range transactions {
+		if i == 0 {
+			first = tx
+		}
 		if tx == nil {
-			return nil, "", ErrNilTransaction
+			return nil, "", fmt.Errorf("transaction %d: %w", i, ErrNilTransaction)
 		}
-		txType, _ := typecheck.ToString(tx["TransactionType"])
-		if txType != "LoanSet" {
-			return nil, "", ErrTxMustBeLoanSet
+		if !clientinternal.IsTransactionType(tx, "LoanSet") {
+			return nil, "", fmt.Errorf("transaction %d: %w", i, ErrTxMustBeLoanSet)
 		}
-		cs, ok := tx["CounterpartySignature"].(map[string]any)
-		if !ok {
-			return nil, "", ErrTxMustIncludeCounterpartySigners
-		}
-		signers, ok := clientinternal.SignerEntries(cs["Signers"])
-		if !ok || len(signers) == 0 {
-			return nil, "", ErrTxMustIncludeCounterpartySigners
+		signers, err := clientinternal.ExtractMultisignedCounterpartySigners(tx)
+		if err != nil {
+			return nil, "", fmt.Errorf("transaction %d: %w: %w", i, ErrTxMustIncludeCounterpartySigners, err)
 		}
 		if err := requireFirstPartySigned(tx); err != nil {
-			return nil, "", err
+			return nil, "", fmt.Errorf("transaction %d: %w", i, err)
 		}
 		allSigners = append(allSigners, signers...)
 	}
@@ -148,9 +151,14 @@ func CombineLoanSetCounterpartySigners(transactions []transaction.FlatTransactio
 		return nil, "", err
 	}
 
+	// Enforce canonical signer list bounds, uniqueness, and strict ascending order.
+	if err := clientinternal.ValidateSigners(allSigners); err != nil {
+		return nil, "", fmt.Errorf("%w: %w", ErrTxMustIncludeCounterpartySigners, err)
+	}
+
 	// Create a new transaction with all signers.
-	combined := make(transaction.FlatTransaction, len(transactions[0]))
-	maps.Copy(combined, transactions[0])
+	combined := make(transaction.FlatTransaction, len(first))
+	maps.Copy(combined, first)
 	combined["CounterpartySignature"] = map[string]any{"Signers": allSigners}
 
 	encoded, err := binarycodec.Encode(combined)

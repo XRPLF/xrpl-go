@@ -1225,6 +1225,12 @@ func (c *Client) getSignedTx(
 	if err != nil {
 		return "", err
 	}
+	if err := clientinternal.InspectLoanSetCounterpartySignature(working); err != nil {
+		return "", err
+	}
+	if err := clientinternal.InspectBatchInnerRoleSignatures(working); err != nil {
+		return "", err
+	}
 	if signingType != clientinternal.UnsignedTransaction {
 		blob, err := binarycodec.Encode(working)
 		if err != nil {

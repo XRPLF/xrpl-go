@@ -3,13 +3,10 @@ package transaction
 import (
 	"bytes"
 	"encoding/hex"
-	"math/big"
 	"strconv"
-	"strings"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -111,10 +108,6 @@ func validateMemos(memoWrapper []types.MemoWrapper) error {
 	return nil
 }
 
-// maxTransactionSigners is STTx::kMaxMultiSigners in rippled 21890d9d.
-// This bounds transaction signatures, independently of SignerListSet entries.
-const maxTransactionSigners = 32
-
 // validateSigners checks entries and strict ascending decoded AccountID order.
 // Nil and empty lists are allowed here. Callers enforce required list presence.
 // Validation never sorts or otherwise changes the supplied signers.
@@ -123,10 +116,10 @@ func validateSigners(signers []types.Signer) error {
 }
 
 // validateSignerList enforces the shared transaction multisigner list bounds
-// (at most maxTransactionSigners unique accounts in strict ascending AccountID
+// (at most types.MaxTransactionSigners unique accounts in strict ascending AccountID
 // byte order) using validateEntry for per-entry rules.
 func validateSignerList(signers []types.Signer, validateEntry func(types.SignerData) ([]byte, error)) error {
-	if len(signers) > maxTransactionSigners {
+	if len(signers) > types.MaxTransactionSigners {
 		return errTooManyTransactionSigners
 	}
 	var previous []byte
@@ -148,77 +141,10 @@ func validateSignerList(signers []types.Signer, validateEntry func(types.SignerD
 	return nil
 }
 
-// xrplDecimal represents a normalized base-10 decimal value sign * 0.<digits> * 10^exp
-// for exact comparisons without IEEE-754 precision loss or large-exponent expansion.
-type xrplDecimal struct {
-	sign   int
-	exp    *big.Int
-	digits string
-}
-
-var maxMPTAmountDecimal, _ = parseXRPLDecimal(strconv.FormatUint(uint64(types.MaxMPTAmount), 10))
-
-func parseXRPLDecimal(raw string) (xrplDecimal, bool) {
-	s := strings.TrimSpace(raw)
-	if !typecheck.IsXRPLNumber(s) {
-		return xrplDecimal{}, false
+var maxMPTAmountNumber = func() bctypes.ParsedNumber {
+	n, err := bctypes.ParseNumber(strconv.FormatUint(uint64(types.MaxMPTAmount), 10))
+	if err != nil {
+		panic(err)
 	}
-
-	neg := false
-	switch s[0] {
-	case '-':
-		neg = true
-		s = s[1:]
-	case '+':
-		s = s[1:]
-	}
-
-	exp := new(big.Int)
-	if idx := strings.IndexAny(s, "eE"); idx >= 0 {
-		expStr := s[idx+1:]
-		s = s[:idx]
-		if _, ok := exp.SetString(expStr, 10); !ok {
-			return xrplDecimal{}, false
-		}
-	}
-
-	intPart, fracPart, _ := strings.Cut(s, ".")
-
-	rawDigits := intPart + fracPart
-	firstNonZero := 0
-	for firstNonZero < len(rawDigits) && rawDigits[firstNonZero] == '0' {
-		firstNonZero++
-	}
-	if firstNonZero == len(rawDigits) {
-		return xrplDecimal{sign: 0}, true
-	}
-
-	digits := strings.TrimRight(rawDigits[firstNonZero:], "0")
-	exp.Add(exp, big.NewInt(int64(len(intPart)-firstNonZero)))
-
-	sign := 1
-	if neg {
-		sign = -1
-	}
-	return xrplDecimal{sign: sign, exp: exp, digits: digits}, true
-}
-
-func (d xrplDecimal) cmp(other xrplDecimal) int {
-	if d.sign != other.sign {
-		if d.sign < other.sign {
-			return -1
-		}
-		return 1
-	}
-	if d.sign == 0 {
-		return 0
-	}
-	magCmp := d.exp.Cmp(other.exp)
-	if magCmp == 0 {
-		magCmp = strings.Compare(d.digits, other.digits)
-	}
-	if d.sign < 0 {
-		return -magCmp
-	}
-	return magCmp
-}
+	return n
+}()

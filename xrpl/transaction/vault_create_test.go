@@ -192,7 +192,31 @@ func TestVaultCreate_Validate(t *testing.T) {
 					TransactionType: VaultCreateTx,
 				},
 				Asset:         ledger.Asset{Currency: "XRP"},
-				AssetsMaximum: func() *types.XRPLNumber { v := types.XRPLNumber("notanumber"); return &v }(),
+				AssetsMaximum: new(types.XRPLNumber("notanumber")),
+			},
+			expected: ErrVaultCreateAssetsMaximumInvalid,
+		},
+		{
+			name: "fail - AssetsMaximum non-canonical STNumber whitespace",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "XRP"},
+				AssetsMaximum: new(types.XRPLNumber(" 2 ")),
+			},
+			expected: ErrVaultCreateAssetsMaximumInvalid,
+		},
+		{
+			name: "fail - AssetsMaximum STNumber underflow",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "XRP"},
+				AssetsMaximum: new(types.XRPLNumber("1e-40000")),
 			},
 			expected: ErrVaultCreateAssetsMaximumInvalid,
 		},
@@ -231,42 +255,6 @@ func TestVaultCreate_Validate(t *testing.T) {
 				Data:  new(types.Data("")),
 			},
 			expected: ErrVaultCreateDataInvalid,
-		},
-		{
-			name: "pass - WithdrawalPolicy first come first served",
-			tx: &VaultCreate{
-				BaseTx: BaseTx{
-					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
-					TransactionType: VaultCreateTx,
-				},
-				Asset:            ledger.Asset{Currency: "XRP"},
-				WithdrawalPolicy: new(types.VaultStrategyFirstComeFirstServe),
-			},
-			expected: nil,
-		},
-		{
-			name: "fail - WithdrawalPolicy zero",
-			tx: &VaultCreate{
-				BaseTx: BaseTx{
-					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
-					TransactionType: VaultCreateTx,
-				},
-				Asset:            ledger.Asset{Currency: "XRP"},
-				WithdrawalPolicy: new(types.VaultWithdrawalPolicy(0)),
-			},
-			expected: ErrVaultCreateWithdrawalPolicyInvalid,
-		},
-		{
-			name: "fail - WithdrawalPolicy unsupported",
-			tx: &VaultCreate{
-				BaseTx: BaseTx{
-					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
-					TransactionType: VaultCreateTx,
-				},
-				Asset:            ledger.Asset{Currency: "XRP"},
-				WithdrawalPolicy: new(types.VaultWithdrawalPolicy(2)),
-			},
-			expected: ErrVaultCreateWithdrawalPolicyInvalid,
 		},
 		{
 			name: "pass - Data at 256-byte limit",

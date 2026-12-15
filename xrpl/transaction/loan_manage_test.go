@@ -150,12 +150,23 @@ func TestLoanManage_Validate(t *testing.T) {
 			ok, err := testcase.tx.Validate()
 			assert.Equal(t, ok, testcase.expected == nil)
 			if testcase.expected != nil {
-				assert.Contains(t, err.Error(), testcase.expected.Error())
+				assert.ErrorIs(t, err, testcase.expected)
 			} else {
 				require.NoError(t, err)
 			}
 		})
 	}
+
+	t.Run("fail - conflicting flags wrap ErrInvalidFlags", func(t *testing.T) {
+		tx := &LoanManage{
+			BaseTx: BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanManageTx, Flags: TfLoanDefault | TfLoanImpair},
+			LoanID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+		}
+		ok, err := tx.Validate()
+		require.False(t, ok)
+		require.ErrorIs(t, err, ErrLoanManageFlagsConflict)
+		require.ErrorIs(t, err, ErrInvalidFlags)
+	})
 }
 
 func TestLoanManage_Flags(t *testing.T) {

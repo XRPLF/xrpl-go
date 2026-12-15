@@ -87,14 +87,19 @@ func TestNumber_FromJSON_ToJSON_Roundtrip(t *testing.T) {
 			expected: "0.5",
 		},
 		{
-			name:     "Rounds up mantissa (last digit >= 5)",
-			input:    "9223372036854775895",
-			expected: "9223372036854775900",
+			name:     "Max int64 mantissa exact",
+			input:    "9223372036854775807",
+			expected: "9223372036854775807",
 		},
 		{
-			name:     "Rounds down mantissa (last digit < 5)",
-			input:    "9323372036854775804",
-			expected: "9323372036854775800",
+			name:     "Negative max int64 mantissa exact",
+			input:    "-9223372036854775807",
+			expected: "-9223372036854775807",
+		},
+		{
+			name:     "Shrunk 18-digit mantissa above max int64 exact",
+			input:    "9223372036854775810",
+			expected: "9223372036854775810",
 		},
 		{
 			name:     "Small value with trailing zeros",
@@ -110,16 +115,6 @@ func TestNumber_FromJSON_ToJSON_Roundtrip(t *testing.T) {
 			name:     "Small value with leading zeros",
 			input:    "0.0000000000000000000099",
 			expected: "99e-22",
-		},
-		{
-			name:     "Mantissa greater than MAX_MANTISSA",
-			input:    "9999999999999999999999",
-			expected: "1e22",
-		},
-		{
-			name:     "Mantissa greater than MAX_INT64",
-			input:    "92233720368547758079",
-			expected: "922337203685477581e2",
 		},
 	}
 
@@ -163,6 +158,71 @@ func TestNumber_FromJSON_Errors(t *testing.T) {
 			name:        "Underflow - value too small",
 			input:       "1e-40000",
 			expectedErr: ErrNumberUnderflow,
+		},
+		{
+			name:        "Underflow - int32 wraparound negative exponent",
+			input:       "1e-4294967295",
+			expectedErr: ErrNumberUnderflow,
+		},
+		{
+			name:        "Overflow - int32 wraparound positive exponent",
+			input:       "1e4294967295",
+			expectedErr: ErrInvalidExponent,
+		},
+		{
+			name:        "Zero with out-of-range exponent",
+			input:       "0e99999999999999999999",
+			expectedErr: ErrInvalidExponent,
+		},
+		{
+			name:        "Lossy rounding above max int64 (last digit >= 5)",
+			input:       "9223372036854775895",
+			expectedErr: ErrInvalidNumber,
+		},
+		{
+			name:        "Lossy rounding above max int64 (last digit < 5)",
+			input:       "9323372036854775804",
+			expectedErr: ErrInvalidNumber,
+		},
+		{
+			name:        "Lossy rounding max int64 plus one",
+			input:       "9223372036854775808",
+			expectedErr: ErrInvalidNumber,
+		},
+		{
+			name:        "Lossy rounding negative min int64",
+			input:       "-9223372036854775808",
+			expectedErr: ErrInvalidNumber,
+		},
+		{
+			name:        "Lossy rounding mantissa > 19 significant digits",
+			input:       "9999999999999999999999",
+			expectedErr: ErrInvalidNumber,
+		},
+		{
+			name:        "Lossy rounding 20 significant digits",
+			input:       "92233720368547758079",
+			expectedErr: ErrInvalidNumber,
+		},
+		{
+			name:        "Invalid grammar - leading zero",
+			input:       "01",
+			expectedErr: ErrInvalidNumber,
+		},
+		{
+			name:        "Invalid grammar - surrounding whitespace",
+			input:       " 2 ",
+			expectedErr: ErrInvalidNumber,
+		},
+		{
+			name:        "Invalid grammar - missing integer part",
+			input:       ".5",
+			expectedErr: ErrInvalidNumber,
+		},
+		{
+			name:        "Invalid grammar - trailing decimal point",
+			input:       "1.",
+			expectedErr: ErrInvalidNumber,
 		},
 		{
 			name:        "Invalid input - letters",
@@ -268,6 +328,35 @@ func TestNumber_RoundTrip_Values(t *testing.T) {
 			result, err := n.ToJSON(parser, DecodeContext{})
 			require.NoError(t, err)
 			require.NotEmpty(t, result)
+		})
+	}
+}
+
+func TestParseNumber_Cmp(t *testing.T) {
+	tests := []struct {
+		name string
+		a    string
+		b    string
+		want int
+	}{
+		{name: "zero equals negative zero", a: "0", b: "-0", want: 0},
+		{name: "negative less than zero", a: "-0.001", b: "0", want: -1},
+		{name: "positive greater than zero", a: "0.001", b: "0", want: 1},
+		{name: "scientific equals decimal", a: "1.5e2", b: "150", want: 0},
+		{name: "shrunk mantissa vs unshrunk smaller", a: "9500000000000000000", b: "2000000000000000000", want: 1},
+		{name: "shrunk mantissa vs unshrunk larger", a: "9500000000000000000", b: "10000000000000000000", want: -1},
+		{name: "max int64 less than smallest shrunk above it", a: "9223372036854775807", b: "9223372036854775810", want: -1},
+		{name: "negative comparison reverses magnitude", a: "-99", b: "-20", want: -1},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			pa, err := ParseNumber(tc.a)
+			require.NoError(t, err)
+			pb, err := ParseNumber(tc.b)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, pa.Cmp(pb))
+			require.Equal(t, -tc.want, pb.Cmp(pa))
 		})
 	}
 }

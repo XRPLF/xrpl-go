@@ -586,8 +586,8 @@ var (
 	errCounterpartySignatureTxnSigWithoutPubKey = errors.New("TxnSignature needs a SigningPubKey")
 	// ErrLoanSetLoanBrokerIDRequired is returned when LoanBrokerID is not set on a LoanSet transaction.
 	ErrLoanSetLoanBrokerIDRequired = errors.New("loanSet: LoanBrokerID is required")
-	// ErrLoanSetLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid 64-character hexadecimal string.
-	ErrLoanSetLoanBrokerIDInvalid = errors.New("loanSet: LoanBrokerID must be 64 characters hexadecimal string")
+	// ErrLoanSetLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid non-zero 64-character hexadecimal string.
+	ErrLoanSetLoanBrokerIDInvalid = errors.New("loanSet: LoanBrokerID must be a non-zero 64-character hexadecimal string")
 	// ErrLoanSetPrincipalRequestedRequired is returned when PrincipalRequested is not set on a LoanSet transaction.
 	ErrLoanSetPrincipalRequestedRequired = errors.New("loanSet: PrincipalRequested is required")
 	// ErrLoanSetPrincipalRequestedInvalid is returned when PrincipalRequested is not a valid XRPL number.
@@ -635,37 +635,39 @@ var (
 
 	// ErrLoanDeleteLoanIDRequired is returned when LoanID is not set on a LoanDelete transaction.
 	ErrLoanDeleteLoanIDRequired = errors.New("loanDelete: LoanID is required")
-	// ErrLoanDeleteLoanIDInvalid is returned when LoanID is not a valid 64-character hexadecimal string.
-	ErrLoanDeleteLoanIDInvalid = errors.New("loanDelete: LoanID must be 64 characters hexadecimal string")
+	// ErrLoanDeleteLoanIDInvalid is returned when LoanID is not a valid non-zero 64-character hexadecimal string.
+	ErrLoanDeleteLoanIDInvalid = errors.New("loanDelete: LoanID must be a non-zero 64-character hexadecimal string")
 
 	// ErrLoanManageLoanIDRequired is returned when LoanID is not set on a LoanManage transaction.
 	ErrLoanManageLoanIDRequired = errors.New("loanManage: LoanID is required")
-	// ErrLoanManageLoanIDInvalid is returned when LoanID is not a valid 64-character hexadecimal string.
-	ErrLoanManageLoanIDInvalid = errors.New("loanManage: LoanID must be 64 characters hexadecimal string")
+	// ErrLoanManageLoanIDInvalid is returned when LoanID is not a valid non-zero 64-character hexadecimal string.
+	ErrLoanManageLoanIDInvalid = errors.New("loanManage: LoanID must be a non-zero 64-character hexadecimal string")
 	// ErrLoanManageFlagsConflict is returned when more than one mutually exclusive LoanManage flag is set.
-	ErrLoanManageFlagsConflict = errors.New("loanManage: at most one of TfLoanDefault, TfLoanImpair, TfLoanUnimpair flags can be set")
+	// It wraps ErrInvalidFlags.
+	ErrLoanManageFlagsConflict = fmt.Errorf("loanManage: at most one of TfLoanDefault, TfLoanImpair, TfLoanUnimpair flags can be set: %w", ErrInvalidFlags)
 
 	// ErrLoanPayLoanIDRequired is returned when LoanID is not set on a LoanPay transaction.
 	ErrLoanPayLoanIDRequired = errors.New("loanPay: LoanID is required")
-	// ErrLoanPayLoanIDInvalid is returned when LoanID is not a valid 64-character hexadecimal string.
-	ErrLoanPayLoanIDInvalid = errors.New("loanPay: LoanID must be 64 characters hexadecimal string")
+	// ErrLoanPayLoanIDInvalid is returned when LoanID is not a valid non-zero 64-character hexadecimal string.
+	ErrLoanPayLoanIDInvalid = errors.New("loanPay: LoanID must be a non-zero 64-character hexadecimal string")
 	// ErrLoanPayAmountRequired is returned when Amount is not set on a LoanPay transaction.
 	ErrLoanPayAmountRequired = errors.New("loanPay: Amount is required")
 	// ErrLoanPayAmountZero is returned when Amount is zero on a LoanPay transaction.
 	ErrLoanPayAmountZero = errors.New("loanPay: Amount must be greater than 0")
 	// ErrLoanPayMutuallyExclusiveFlags is returned when more than one mutually exclusive LoanPay flag is set.
-	ErrLoanPayMutuallyExclusiveFlags = errors.New("loanPay: at most one of TfLoanOverpayment, TfLoanFullPayment, TfLoanLatePayment flags can be set")
+	// It wraps ErrInvalidFlags.
+	ErrLoanPayMutuallyExclusiveFlags = fmt.Errorf("loanPay: at most one of TfLoanOverpayment, TfLoanFullPayment, TfLoanLatePayment flags can be set: %w", ErrInvalidFlags)
 
 	// ErrLoanBrokerSetVaultIDRequired is returned when VaultID is not set on a LoanBrokerSet transaction.
 	ErrLoanBrokerSetVaultIDRequired = errors.New("loanBrokerSet: VaultID is required")
-	// ErrLoanBrokerSetVaultIDInvalid is returned when VaultID is not a valid 64-character hexadecimal string.
-	ErrLoanBrokerSetVaultIDInvalid = errors.New("loanBrokerSet: VaultID must be 64 characters hexadecimal string")
-	// ErrLoanBrokerSetLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid 64-character hexadecimal string.
-	ErrLoanBrokerSetLoanBrokerIDInvalid = errors.New("loanBrokerSet: LoanBrokerID must be 64 characters hexadecimal string")
+	// ErrLoanBrokerSetVaultIDInvalid is returned when VaultID is not a valid non-zero 64-character hexadecimal string.
+	ErrLoanBrokerSetVaultIDInvalid = errors.New("loanBrokerSet: VaultID must be a non-zero 64-character hexadecimal string")
+	// ErrLoanBrokerSetLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid non-zero 64-character hexadecimal string.
+	ErrLoanBrokerSetLoanBrokerIDInvalid = errors.New("loanBrokerSet: LoanBrokerID must be a non-zero 64-character hexadecimal string")
 	// ErrLoanBrokerSetImmutableFieldsOnUpdate is returned when fixed fields are specified together with LoanBrokerID.
 	ErrLoanBrokerSetImmutableFieldsOnUpdate = errors.New("loanBrokerSet: ManagementFeeRate, CoverRateMinimum, and CoverRateLiquidation cannot be set when LoanBrokerID is provided")
-	// ErrLoanBrokerSetDataInvalid is returned when Data is not a valid non-empty hex string up to 512 characters.
-	ErrLoanBrokerSetDataInvalid = errors.New("loanBrokerSet: Data must be a valid non-empty hex string up to 512 characters")
+	// ErrLoanBrokerSetDataInvalid is returned when non-empty Data is not an even-length hex string up to 512 characters.
+	ErrLoanBrokerSetDataInvalid = errors.New("loanBrokerSet: Data must be a valid even-length hex string up to 512 characters")
 	// ErrLoanBrokerSetManagementFeeRateInvalid is returned when ManagementFeeRate is outside the valid range (0 to 10000 inclusive).
 	ErrLoanBrokerSetManagementFeeRateInvalid = errors.New("loanBrokerSet: ManagementFeeRate must be between 0 and 10000 inclusive")
 	// ErrLoanBrokerSetDebtMaximumInvalid is returned when DebtMaximum is not a valid XRPL number.
@@ -691,13 +693,13 @@ var (
 
 	// ErrLoanBrokerDeleteLoanBrokerIDRequired is returned when LoanBrokerID is not set on a LoanBrokerDelete transaction.
 	ErrLoanBrokerDeleteLoanBrokerIDRequired = errors.New("loanBrokerDelete: LoanBrokerID is required")
-	// ErrLoanBrokerDeleteLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid 64-character hexadecimal string.
-	ErrLoanBrokerDeleteLoanBrokerIDInvalid = errors.New("loanBrokerDelete: LoanBrokerID must be 64 characters hexadecimal string")
+	// ErrLoanBrokerDeleteLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid non-zero 64-character hexadecimal string.
+	ErrLoanBrokerDeleteLoanBrokerIDInvalid = errors.New("loanBrokerDelete: LoanBrokerID must be a non-zero 64-character hexadecimal string")
 
 	// ErrLoanBrokerCoverDepositLoanBrokerIDRequired is returned when LoanBrokerID is not set on a LoanBrokerCoverDeposit transaction.
 	ErrLoanBrokerCoverDepositLoanBrokerIDRequired = errors.New("loanBrokerCoverDeposit: LoanBrokerID is required")
-	// ErrLoanBrokerCoverDepositLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid 64-character hexadecimal string.
-	ErrLoanBrokerCoverDepositLoanBrokerIDInvalid = errors.New("loanBrokerCoverDeposit: LoanBrokerID must be 64 characters hexadecimal string")
+	// ErrLoanBrokerCoverDepositLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid non-zero 64-character hexadecimal string.
+	ErrLoanBrokerCoverDepositLoanBrokerIDInvalid = errors.New("loanBrokerCoverDeposit: LoanBrokerID must be a non-zero 64-character hexadecimal string")
 	// ErrLoanBrokerCoverDepositAmountRequired is returned when Amount is not set on a LoanBrokerCoverDeposit transaction.
 	ErrLoanBrokerCoverDepositAmountRequired = errors.New("loanBrokerCoverDeposit: Amount is required")
 	// ErrLoanBrokerCoverDepositAmountZero is returned when Amount is zero on a LoanBrokerCoverDeposit transaction.
@@ -705,15 +707,15 @@ var (
 
 	// ErrLoanBrokerCoverWithdrawLoanBrokerIDRequired is returned when LoanBrokerID is not set on a LoanBrokerCoverWithdraw transaction.
 	ErrLoanBrokerCoverWithdrawLoanBrokerIDRequired = errors.New("loanBrokerCoverWithdraw: LoanBrokerID is required")
-	// ErrLoanBrokerCoverWithdrawLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid 64-character hexadecimal string.
-	ErrLoanBrokerCoverWithdrawLoanBrokerIDInvalid = errors.New("loanBrokerCoverWithdraw: LoanBrokerID must be 64 characters hexadecimal string")
+	// ErrLoanBrokerCoverWithdrawLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid non-zero 64-character hexadecimal string.
+	ErrLoanBrokerCoverWithdrawLoanBrokerIDInvalid = errors.New("loanBrokerCoverWithdraw: LoanBrokerID must be a non-zero 64-character hexadecimal string")
 	// ErrLoanBrokerCoverWithdrawAmountRequired is returned when Amount is not set on a LoanBrokerCoverWithdraw transaction.
 	ErrLoanBrokerCoverWithdrawAmountRequired = errors.New("loanBrokerCoverWithdraw: Amount is required")
 	// ErrLoanBrokerCoverWithdrawAmountZero is returned when Amount is zero on a LoanBrokerCoverWithdraw transaction.
 	ErrLoanBrokerCoverWithdrawAmountZero = errors.New("loanBrokerCoverWithdraw: Amount must be greater than 0")
 
-	// ErrLoanBrokerCoverClawbackLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid 64-character hexadecimal string.
-	ErrLoanBrokerCoverClawbackLoanBrokerIDInvalid = errors.New("loanBrokerCoverClawback: LoanBrokerID must be 64 characters hexadecimal string")
+	// ErrLoanBrokerCoverClawbackLoanBrokerIDInvalid is returned when LoanBrokerID is not a valid non-zero 64-character hexadecimal string.
+	ErrLoanBrokerCoverClawbackLoanBrokerIDInvalid = errors.New("loanBrokerCoverClawback: LoanBrokerID must be a non-zero 64-character hexadecimal string")
 	// ErrLoanBrokerCoverClawbackAmountInvalidType is returned when Amount is not an IssuedCurrencyAmount or MPTCurrencyAmount.
 	ErrLoanBrokerCoverClawbackAmountInvalidType = errors.New("loanBrokerCoverClawback: Amount must be an IssuedCurrencyAmount or MPTCurrencyAmount")
 	// ErrLoanBrokerCoverClawbackAmountNegative is returned when Amount is negative.
@@ -725,8 +727,8 @@ var (
 	// ErrLoanBrokerCoverClawbackSameAccount is returned when Amount.issuer equals Account and LoanBrokerID is omitted.
 	ErrLoanBrokerCoverClawbackSameAccount = errors.New("loanBrokerCoverClawback: Amount.issuer cannot be the same as Account when LoanBrokerID is omitted")
 	// ErrLoanBrokerCoverClawbackIssuerZero is returned when Amount.issuer is ACCOUNT_ZERO and LoanBrokerID is omitted.
-	// It wraps ErrZeroAccountID so callers can match either the field or the condition.
-	ErrLoanBrokerCoverClawbackIssuerZero = fmt.Errorf("loanBrokerCoverClawback: Amount.issuer cannot be ACCOUNT_ZERO when LoanBrokerID is omitted: %w", ErrZeroAccountID)
+	// It wraps ErrInvalidIssuer and ErrZeroAccountID so callers can match either the field or the condition.
+	ErrLoanBrokerCoverClawbackIssuerZero = fmt.Errorf("loanBrokerCoverClawback: Amount.issuer cannot be ACCOUNT_ZERO when LoanBrokerID is omitted: %w: %w", ErrInvalidIssuer, ErrZeroAccountID)
 
 	// vault
 

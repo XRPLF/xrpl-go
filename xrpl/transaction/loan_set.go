@@ -4,8 +4,8 @@ import (
 	"fmt"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/keypairs"
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -83,23 +83,28 @@ func (cs *CounterpartySignature) Flatten() map[string]any {
 // ```
 type LoanSet struct {
 	BaseTx
-	// The Loan Broker ID associated with the loan.
+	// The Loan Broker ID associated with the loan (non-zero 64-character hex string).
 	LoanBrokerID string
-	// The principal amount requested by the Borrower.
+	// The principal amount requested by the Borrower. Must be a positive XRPL STNumber.
 	PrincipalRequested types.XRPLNumber
 	// The signature of the counterparty over the transaction.
 	CounterpartySignature *CounterpartySignature `json:",omitempty"`
-	// The address of the counterparty of the Loan.
+	// The address of the counterparty of the Loan. Required on inner Batch transactions.
 	Counterparty *types.Address `json:",omitempty"`
-	// Arbitrary metadata in hex format. The field is limited to 512 characters.
+	// Arbitrary metadata in even-length hex format up to 256 bytes (512 hex chars).
+	// Nil omits the field; a non-nil pointer to "" is preserved on the wire.
 	Data *types.Data `json:",omitempty"`
 	// A nominal funds amount paid to the LoanBroker.Owner when the Loan is created.
+	// Must be in [0, PrincipalRequested] when set.
 	LoanOriginationFee *types.XRPLNumber `json:",omitempty"`
 	// A nominal amount paid to the LoanBroker.Owner with every Loan payment.
+	// Must be non-negative when set.
 	LoanServiceFee *types.XRPLNumber `json:",omitempty"`
 	// A nominal funds amount paid to the LoanBroker.Owner when a payment is late.
+	// Must be non-negative when set.
 	LatePaymentFee *types.XRPLNumber `json:",omitempty"`
 	// A nominal funds amount paid to the LoanBroker.Owner when an early full repayment is made.
+	// Must be non-negative when set.
 	ClosePaymentFee *types.XRPLNumber `json:",omitempty"`
 	// A fee charged on overpayments in 1/10th basis points. Valid values are between 0 and 100000 inclusive. (0 - 100%)
 	OverpaymentFee *uint32 `json:",omitempty"`
@@ -210,7 +215,11 @@ func (tx *LoanSet) Flatten() FlatTransaction {
 	return flattened
 }
 
-// Validate checks LoanSet transaction fields and returns false with an error if invalid.
+// Validate checks LoanSet transaction fields against xrpld preflight rules and returns false with an error if invalid.
+// It validates BaseTx, a non-zero LoanBrokerID, positive STNumber PrincipalRequested,
+// non-negative STNumber fees (with LoanOriginationFee <= PrincipalRequested), even-length
+// Data up to 256 bytes (allowing an explicit empty string), rate and schedule bounds,
+// inner Batch Counterparty presence, and CounterpartySignature structure.
 func (tx *LoanSet) Validate() (bool, error) {
 	if ok, err := tx.BaseTx.Validate(); !ok {
 		return false, err
@@ -228,16 +237,16 @@ func (tx *LoanSet) Validate() (bool, error) {
 		return false, ErrLoanSetPrincipalRequestedRequired
 	}
 
-	principalRequested, ok := parseXRPLDecimal(tx.PrincipalRequested.String())
-	if !ok {
+	principalRequested, err := bctypes.ParseNumber(tx.PrincipalRequested.String())
+	if err != nil {
 		return false, ErrLoanSetPrincipalRequestedInvalid
 	}
-	if principalRequested.sign <= 0 {
+	if principalRequested.Sign() <= 0 {
 		return false, ErrLoanSetPrincipalRequestedNotPositive
 	}
 
 	if tx.Data != nil && *tx.Data != "" {
-		if !typecheck.IsHexBlob(tx.Data.Value()) || len(tx.Data.Value()) > LoanSetMaxDataLength {
+		if !isHexBlobUpTo(tx.Data.Value(), LoanSetMaxDataLength/2) {
 			return false, ErrLoanSetDataInvalid
 		}
 	}
@@ -311,41 +320,41 @@ func (tx *LoanSet) Validate() (bool, error) {
 	}
 
 	if tx.LoanOriginationFee != nil {
-		originationFee, ok := parseXRPLDecimal(tx.LoanOriginationFee.String())
-		if !ok {
+		originationFee, err := bctypes.ParseNumber(tx.LoanOriginationFee.String())
+		if err != nil {
 			return false, ErrLoanSetLoanOriginationFeeInvalid
 		}
-		if originationFee.sign < 0 || originationFee.cmp(principalRequested) > 0 {
+		if originationFee.Sign() < 0 || originationFee.Cmp(principalRequested) > 0 {
 			return false, ErrLoanSetLoanOriginationFeeOutOfRange
 		}
 	}
 
 	if tx.LoanServiceFee != nil {
-		serviceFee, ok := parseXRPLDecimal(tx.LoanServiceFee.String())
-		if !ok {
+		serviceFee, err := bctypes.ParseNumber(tx.LoanServiceFee.String())
+		if err != nil {
 			return false, ErrLoanSetLoanServiceFeeInvalid
 		}
-		if serviceFee.sign < 0 {
+		if serviceFee.Sign() < 0 {
 			return false, ErrLoanSetLoanServiceFeeNegative
 		}
 	}
 
 	if tx.LatePaymentFee != nil {
-		lateFee, ok := parseXRPLDecimal(tx.LatePaymentFee.String())
-		if !ok {
+		lateFee, err := bctypes.ParseNumber(tx.LatePaymentFee.String())
+		if err != nil {
 			return false, ErrLoanSetLatePaymentFeeInvalid
 		}
-		if lateFee.sign < 0 {
+		if lateFee.Sign() < 0 {
 			return false, ErrLoanSetLatePaymentFeeNegative
 		}
 	}
 
 	if tx.ClosePaymentFee != nil {
-		closeFee, ok := parseXRPLDecimal(tx.ClosePaymentFee.String())
-		if !ok {
+		closeFee, err := bctypes.ParseNumber(tx.ClosePaymentFee.String())
+		if err != nil {
 			return false, ErrLoanSetClosePaymentFeeInvalid
 		}
-		if closeFee.sign < 0 {
+		if closeFee.Sign() < 0 {
 			return false, ErrLoanSetClosePaymentFeeNegative
 		}
 	}

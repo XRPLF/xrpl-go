@@ -3,6 +3,7 @@ package wallet
 import (
 	"bytes"
 	"encoding/hex"
+	"encoding/json"
 	"maps"
 	"testing"
 
@@ -588,4 +589,141 @@ func requireCounterpartySigningResult(t *testing.T, brokerTx, signedTx transacti
 	expectedHash, err := hash.SignTxBlob(blob)
 	require.NoError(t, err)
 	require.Equal(t, expectedHash, txHash)
+}
+
+func TestSignLoanSetByCounterparty_TypedMultisignedRoundTrip(t *testing.T) {
+	broker, err := FromSeed(brokerSeed, "")
+	require.NoError(t, err)
+	brokerSigner, err := FromSeed(counterparty2Seed, "")
+	require.NoError(t, err)
+	borrower, err := FromSeed(counterpartySeed, "")
+	require.NoError(t, err)
+
+	unsigned := transaction.FlatTransaction{
+		"TransactionType":    "LoanSet",
+		"Account":            broker.ClassicAddress.String(),
+		"Counterparty":       borrower.ClassicAddress.String(),
+		"LoanBrokerID":       "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+		"PrincipalRequested": "1000",
+		"Fee":                "24",
+		"Sequence":           uint32(1),
+	}
+
+	multisigBlob, _, err := brokerSigner.Multisign(unsigned)
+	require.NoError(t, err)
+	decoded, err := binarycodec.Decode(multisigBlob)
+	require.NoError(t, err)
+
+	rawJSON, err := json.Marshal(decoded)
+	require.NoError(t, err)
+	var typed transaction.LoanSet
+	require.NoError(t, json.Unmarshal(rawJSON, &typed))
+
+	ok, err := typed.Validate()
+	require.NoError(t, err)
+	require.True(t, ok)
+
+	flat := typed.Flatten()
+	reencoded, err := binarycodec.Encode(flat)
+	require.NoError(t, err)
+	require.Equal(t, multisigBlob, reencoded)
+
+	signedBlob, _, err := SignLoanSetByCounterparty(borrower, &flat, nil)
+	require.NoError(t, err)
+	_, blobSigned, _, err := SignLoanSetByCounterpartyBlob(borrower, multisigBlob, nil)
+	require.NoError(t, err)
+	require.Equal(t, blobSigned, signedBlob)
+}
+
+func TestSignAndCombineLoanSet_NumericTransactionType(t *testing.T) {
+	brokerTx := buildBrokerSignedLoanSet(t)
+	brokerTx["TransactionType"] = uint16(80)
+
+	cp1, err := FromSeed(counterpartySeed, "")
+	require.NoError(t, err)
+	cp2, err := FromSeed(counterparty2Seed, "")
+	require.NoError(t, err)
+
+	tx1 := maps.Clone(brokerTx)
+	_, _, err = SignLoanSetByCounterparty(cp1, &tx1, &SignLoanSetByCounterpartyOptions{Multisign: true})
+	require.NoError(t, err)
+
+	tx2 := maps.Clone(brokerTx)
+	_, _, err = SignLoanSetByCounterparty(cp2, &tx2, &SignLoanSetByCounterpartyOptions{Multisign: true})
+	require.NoError(t, err)
+
+	combined, blob, err := CombineLoanSetCounterpartySigners([]transaction.FlatTransaction{tx1, tx2})
+	require.NoError(t, err)
+	require.NotEmpty(t, blob)
+	cs := combined["CounterpartySignature"].(map[string]any)
+	require.Len(t, cs["Signers"].([]any), 2)
+}
+
+func TestCombineLoanSetCounterpartySigners_Hardening(t *testing.T) {
+	baseTx := buildBrokerSignedLoanSet(t)
+	cp1, err := FromSeed(counterpartySeed, "")
+	require.NoError(t, err)
+	signedTx, signedBlob := buildCounterpartyMultisigTx(t, cp1, baseTx)
+
+	t.Run("rejects duplicate counterparty signer blob combined twice", func(t *testing.T) {
+		_, _, err := CombineLoanSetCounterpartySignersBlob([]string{signedBlob, signedBlob})
+		require.ErrorIs(t, err, ErrTxMustIncludeCounterpartySigners)
+	})
+
+	t.Run("rejects malformed []map[string]any entry missing SigningPubKey and TxnSignature", func(t *testing.T) {
+		bad := maps.Clone(baseTx)
+		bad["CounterpartySignature"] = map[string]any{
+			"Signers": []map[string]any{
+				{"Signer": map[string]any{"Account": cp1.ClassicAddress.String()}},
+			},
+		}
+		_, _, err := CombineLoanSetCounterpartySigners([]transaction.FlatTransaction{bad})
+		require.ErrorIs(t, err, ErrTxMustIncludeCounterpartySigners)
+		require.Contains(t, err.Error(), "transaction 0")
+		require.Contains(t, err.Error(), "Signers[0]")
+	})
+
+	t.Run("rejects conflicting sibling TxnSignature in CounterpartySignature", func(t *testing.T) {
+		bad := maps.Clone(signedTx)
+		csCopy := maps.Clone(signedTx["CounterpartySignature"].(map[string]any))
+		csCopy["TxnSignature"] = "AABBCC"
+		bad["CounterpartySignature"] = csCopy
+		_, _, err := CombineLoanSetCounterpartySigners([]transaction.FlatTransaction{bad})
+		require.ErrorIs(t, err, ErrTxMustIncludeCounterpartySigners)
+		require.Contains(t, err.Error(), "transaction 0")
+	})
+
+	t.Run("rejects ACCOUNT_ZERO signer", func(t *testing.T) {
+		bad := maps.Clone(baseTx)
+		bad["CounterpartySignature"] = map[string]any{
+			"Signers": []any{map[string]any{"Signer": map[string]any{
+				"Account":       "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+				"SigningPubKey": cp1.PublicKey,
+				"TxnSignature":  "AABBCC",
+			}}},
+		}
+		_, _, err := CombineLoanSetCounterpartySigners([]transaction.FlatTransaction{bad})
+		require.ErrorIs(t, err, ErrTxMustIncludeCounterpartySigners)
+	})
+
+	t.Run("rejects more than 32 combined signers", func(t *testing.T) {
+		txs := make([]transaction.FlatTransaction, types.MaxTransactionSigners+1)
+		for i := range txs {
+			var id [20]byte
+			id[19] = byte(i + 1)
+			addr, err := addresscodec.EncodeAccountIDToClassicAddress(id[:])
+			require.NoError(t, err)
+			txCopy := maps.Clone(baseTx)
+			txCopy["CounterpartySignature"] = map[string]any{
+				"Signers": []any{map[string]any{"Signer": map[string]any{
+					"Account":       addr,
+					"SigningPubKey": cp1.PublicKey,
+					"TxnSignature":  "AABBCC",
+				}}},
+			}
+			txs[i] = txCopy
+		}
+		_, _, err := CombineLoanSetCounterpartySigners(txs)
+		require.ErrorIs(t, err, ErrTxMustIncludeCounterpartySigners)
+	})
 }

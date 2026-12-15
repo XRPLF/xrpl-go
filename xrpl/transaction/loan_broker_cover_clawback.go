@@ -2,8 +2,12 @@ package transaction
 
 import (
 	"bytes"
+	"errors"
+	"strconv"
+	"strings"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -64,11 +68,12 @@ func (tx *LoanBrokerCoverClawback) Flatten() FlatTransaction {
 
 // Validate checks LoanBrokerCoverClawback transaction fields and returns false with an error if invalid.
 func (tx *LoanBrokerCoverClawback) Validate() (bool, error) {
-	if ok, err := tx.BaseTx.Validate(); !ok {
+	accountID, _, err := tx.validateBase()
+	if err != nil {
 		return false, err
 	}
 
-	hasLoanBrokerID := tx.LoanBrokerID != nil && *tx.LoanBrokerID != ""
+	hasLoanBrokerID := tx.LoanBrokerID != nil
 	if hasLoanBrokerID {
 		if !isNonZeroHex256(tx.LoanBrokerID.Value()) {
 			return false, ErrLoanBrokerCoverClawbackLoanBrokerIDInvalid
@@ -78,14 +83,14 @@ func (tx *LoanBrokerCoverClawback) Validate() (bool, error) {
 	if tx.Amount != nil {
 		switch amt := tx.Amount.(type) {
 		case types.IssuedCurrencyAmount:
-			if err := tx.validateClawbackIssuedAmount(amt, hasLoanBrokerID); err != nil {
+			if err := validateClawbackIssuedAmount(amt, accountID, hasLoanBrokerID); err != nil {
 				return false, err
 			}
 		case *types.IssuedCurrencyAmount:
 			if amt == nil {
 				return false, ErrLoanBrokerCoverClawbackAmountInvalidType
 			}
-			if err := tx.validateClawbackIssuedAmount(*amt, hasLoanBrokerID); err != nil {
+			if err := validateClawbackIssuedAmount(*amt, accountID, hasLoanBrokerID); err != nil {
 				return false, err
 			}
 		case types.MPTCurrencyAmount:
@@ -104,7 +109,7 @@ func (tx *LoanBrokerCoverClawback) Validate() (bool, error) {
 		}
 	}
 
-	// At least one of LoanBrokerID or Amount must be provided
+	// At least one of LoanBrokerID or Amount must be provided.
 	if !hasLoanBrokerID && tx.Amount == nil {
 		return false, ErrLoanBrokerCoverClawbackLoanBrokerIDOrAmountRequired
 	}
@@ -112,10 +117,14 @@ func (tx *LoanBrokerCoverClawback) Validate() (bool, error) {
 	return true, nil
 }
 
-func (tx *LoanBrokerCoverClawback) validateClawbackIssuedAmount(amt types.IssuedCurrencyAmount, hasLoanBrokerID bool) error {
-	val, ok := parseXRPLDecimal(amt.Value)
-	if !ok || val.sign < 0 {
-		return ErrLoanBrokerCoverClawbackAmountNegative
+func validateClawbackIssuedAmount(amt types.IssuedCurrencyAmount, accountID []byte, hasLoanBrokerID bool) error {
+	if ok, err := IsIssuedCurrency(amt); !ok {
+		if errors.Is(err, ErrInvalidTokenValue) {
+			if isZero, verifyErr := bctypes.VerifyIOUValue(amt.Value); verifyErr == nil && !isZero && strings.HasPrefix(amt.Value, "-") {
+				return ErrLoanBrokerCoverClawbackAmountNegative
+			}
+		}
+		return err
 	}
 	if !hasLoanBrokerID {
 		issuerID, _, err := decodeAddressAccountID(amt.Issuer)
@@ -125,8 +134,7 @@ func (tx *LoanBrokerCoverClawback) validateClawbackIssuedAmount(amt types.Issued
 		if addresscodec.IsZeroAccountID(issuerID) {
 			return ErrLoanBrokerCoverClawbackIssuerZero
 		}
-		accountID, _, err := decodeAddressAccountID(tx.Account)
-		if err == nil && bytes.Equal(accountID, issuerID) {
+		if bytes.Equal(accountID, issuerID) {
 			return ErrLoanBrokerCoverClawbackSameAccount
 		}
 	}
@@ -134,12 +142,24 @@ func (tx *LoanBrokerCoverClawback) validateClawbackIssuedAmount(amt types.Issued
 }
 
 func validateClawbackMPTAmount(amt types.MPTCurrencyAmount, hasLoanBrokerID bool) error {
-	val, ok := parseXRPLDecimal(amt.Value)
-	if !ok || val.sign < 0 {
-		return ErrLoanBrokerCoverClawbackAmountNegative
+	if ok, err := IsMPTCurrency(amt); !ok {
+		if errors.Is(err, ErrInvalidMPTValue) && isNegativeIntegerString(amt.Value) {
+			return ErrLoanBrokerCoverClawbackAmountNegative
+		}
+		return err
 	}
 	if !hasLoanBrokerID {
 		return ErrLoanBrokerCoverClawbackMPTRequiresLoanBrokerID
 	}
 	return nil
+}
+
+func isNegativeIntegerString(s string) bool {
+	if !strings.HasPrefix(s, "-") {
+		return false
+	}
+	if v, err := strconv.ParseInt(s, 10, 64); err == nil {
+		return v < 0
+	}
+	return false
 }

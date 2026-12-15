@@ -259,6 +259,15 @@ func TestLoanPay_Validate(t *testing.T) {
 			},
 			expected: ErrLoanPayAmountZero,
 		},
+		{
+			name: "fail - zero IOU Amount with huge exponent",
+			tx: &LoanPay{
+				BaseTx: BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanPayTx},
+				LoanID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				Amount: types.IssuedCurrencyAmount{Currency: "USD", Issuer: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", Value: "0e999999999999999999999"},
+			},
+			expected: ErrLoanPayAmountZero,
+		},
 	}
 
 	for _, testcase := range testcases {
@@ -266,10 +275,26 @@ func TestLoanPay_Validate(t *testing.T) {
 			ok, err := testcase.tx.Validate()
 			assert.Equal(t, ok, testcase.expected == nil)
 			if testcase.expected != nil {
-				assert.Contains(t, err.Error(), testcase.expected.Error())
+				assert.ErrorIs(t, err, testcase.expected)
 			} else {
 				require.NoError(t, err)
 			}
 		})
 	}
+
+	t.Run("fail - mutually exclusive flags wrap ErrInvalidFlags", func(t *testing.T) {
+		tx := &LoanPay{
+			BaseTx: BaseTx{
+				Account:         "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
+				TransactionType: LoanPayTx,
+				Flags:           TfLoanPayOverpayment | TfLoanPayFullPayment,
+			},
+			LoanID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+			Amount: types.XRPCurrencyAmount(10000),
+		}
+		ok, err := tx.Validate()
+		require.False(t, ok)
+		require.ErrorIs(t, err, ErrLoanPayMutuallyExclusiveFlags)
+		require.ErrorIs(t, err, ErrInvalidFlags)
+	})
 }

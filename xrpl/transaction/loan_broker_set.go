@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
@@ -33,21 +34,26 @@ const (
 // ```
 type LoanBrokerSet struct {
 	BaseTx
-	// The Vault ID that the Lending Protocol will use to access liquidity.
+	// The Vault ID that the Lending Protocol will use to access liquidity (non-zero 64-character hex string).
 	VaultID string
-	// The Loan Broker ID that the transaction is modifying.
+	// The Loan Broker ID that the transaction is modifying (non-zero 64-character hex string).
+	// Nil or a pointer to "" selects broker creation rather than update.
 	LoanBrokerID *types.LoanBrokerID `json:",omitempty"`
-	// Arbitrary metadata in hex format. The field is limited to 512 characters.
+	// Arbitrary metadata in even-length hex format up to 256 bytes (512 hex chars).
+	// Nil omits the field; a non-nil pointer to "" is emitted on the wire to clear existing metadata on update.
 	Data *types.Data `json:",omitempty"`
-	// The 1/10th basis point fee charged by the Lending Protocol Owner. Valid values are between 0 and 10000 inclusive (1% - 10%).
+	// The 1/10th basis point fee charged by the Lending Protocol Owner. Valid values are between 0 and 10000 inclusive (0% - 10%).
+	// Immutable on update (must be nil when LoanBrokerID is non-empty).
 	ManagementFeeRate *types.InterestRate `json:",omitempty"`
 	// The maximum amount the protocol can owe the Vault.
-	// The default value of 0 means there is no limit to the debt. Must not be negative.
+	// The default value of 0 means there is no limit to the debt. Must be a non-negative STNumber
+	// no greater than 9223372036854775807 (types.MaxMPTAmount). Nil or "" omits the field.
 	DebtMaximum *types.XRPLNumber `json:",omitempty"`
 	// The 1/10th basis point DebtTotal that the first loss capital must cover. Valid values are between 0 and 100000 inclusive.
+	// Immutable on update (must be nil when LoanBrokerID is non-empty).
 	CoverRateMinimum *types.InterestRate `json:",omitempty"`
 	// The 1/10th basis point of minimum required first loss capital liquidated to cover a Loan default.
-	// Valid values are between 0 and 100000 inclusive.
+	// Valid values are between 0 and 100000 inclusive. Immutable on update (must be nil when LoanBrokerID is non-empty).
 	CoverRateLiquidation *types.InterestRate `json:",omitempty"`
 	// DomainID is the PermissionedDomain object ID that restricts access to this private LoanBroker.
 	// Requires the LendingProtocolV1_2 amendment. When modifying an existing private LoanBroker,
@@ -110,7 +116,10 @@ func (tx *LoanBrokerSet) Flatten() FlatTransaction {
 	return flattened
 }
 
-// Validate checks LoanBrokerSet transaction fields and returns false with an error if invalid.
+// Validate checks LoanBrokerSet transaction fields against xrpld preflight rules and returns false with an error if invalid.
+// It rejects zero VaultID/LoanBrokerID, immutable rate fields or TfLoanBrokerPrivate on updates,
+// invalid even-length hex Data (allowing explicit "" to clear metadata), out-of-range rates or
+// DebtMaximum (above types.MaxMPTAmount), mismatched cover rates, and invalid DomainID combinations.
 func (tx *LoanBrokerSet) Validate() (bool, error) {
 	if ok, err := tx.BaseTx.Validate(); !ok {
 		return false, err
@@ -135,7 +144,7 @@ func (tx *LoanBrokerSet) Validate() (bool, error) {
 	}
 
 	if tx.Data != nil && *tx.Data != "" {
-		if !ValidateHexMetadata(tx.Data.Value(), LoanBrokerSetMaxDataLength) {
+		if !isHexBlobUpTo(tx.Data.Value(), LoanBrokerSetMaxDataLength/2) {
 			return false, ErrLoanBrokerSetDataInvalid
 		}
 	}
@@ -145,14 +154,14 @@ func (tx *LoanBrokerSet) Validate() (bool, error) {
 	}
 
 	if tx.DebtMaximum != nil && *tx.DebtMaximum != "" {
-		debtMax, ok := parseXRPLDecimal(tx.DebtMaximum.String())
-		if !ok {
+		debtMax, err := bctypes.ParseNumber(tx.DebtMaximum.String())
+		if err != nil {
 			return false, ErrLoanBrokerSetDebtMaximumInvalid
 		}
-		if debtMax.sign < 0 {
+		if debtMax.Sign() < 0 {
 			return false, ErrLoanBrokerSetDebtMaximumNegative
 		}
-		if debtMax.cmp(maxMPTAmountDecimal) > 0 {
+		if debtMax.Cmp(maxMPTAmountNumber) > 0 {
 			return false, ErrLoanBrokerSetDebtMaximumTooHigh
 		}
 	}

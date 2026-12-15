@@ -307,9 +307,37 @@ func TestLoanBrokerSet_Validate(t *testing.T) {
 		{
 			name: "fail - DebtMaximum exceeds max MPT amount",
 			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
-				tx.DebtMaximum = new(types.XRPLNumber("9223372036854775808"))
+				tx.DebtMaximum = new(types.XRPLNumber("9223372036854775810"))
 			}),
 			expected: ErrLoanBrokerSetDebtMaximumTooHigh,
+		},
+		{
+			name: "fail - DebtMaximum unrepresentable without rounding",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.DebtMaximum = new(types.XRPLNumber("9223372036854775808"))
+			}),
+			expected: ErrLoanBrokerSetDebtMaximumInvalid,
+		},
+		{
+			name: "fail - DebtMaximum non-canonical whitespace",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.DebtMaximum = new(types.XRPLNumber(" 2 "))
+			}),
+			expected: ErrLoanBrokerSetDebtMaximumInvalid,
+		},
+		{
+			name: "fail - DebtMaximum underflow exponent",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.DebtMaximum = new(types.XRPLNumber("1e-40000"))
+			}),
+			expected: ErrLoanBrokerSetDebtMaximumInvalid,
+		},
+		{
+			name: "fail - Data odd-length hex",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.Data = new(types.Data("ABC"))
+			}),
+			expected: ErrLoanBrokerSetDataInvalid,
 		},
 		{
 			name: "pass - create private broker without DomainID",

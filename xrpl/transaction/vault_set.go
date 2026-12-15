@@ -1,7 +1,7 @@
 package transaction
 
 import (
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -82,8 +82,10 @@ func (tx *VaultSet) Validate() (bool, error) {
 		}
 	}
 
-	if tx.AssetsMaximum != nil && *tx.AssetsMaximum != "" && !typecheck.IsXRPLNumber(tx.AssetsMaximum.String()) {
-		return false, ErrVaultSetAssetsMaximumInvalid
+	if tx.AssetsMaximum != nil && *tx.AssetsMaximum != "" {
+		if _, err := bctypes.ParseNumber(tx.AssetsMaximum.String()); err != nil {
+			return false, ErrVaultSetAssetsMaximumInvalid
+		}
 	}
 
 	if tx.DomainID != nil && *tx.DomainID != "" {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"testing"
 
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
@@ -87,6 +88,12 @@ func TestInspectSignedBatchInners(t *testing.T) {
 		{name: "flattened inner slice", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []map[string]any{validInner, validInner}}},
 		{name: "inner with LastLedgerSequence", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "LastLedgerSequence": uint32(1000)}}, validInner}}},
 		{name: "inner carries a signature", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "TxnSignature": signature}}, validInner}}, wantErr: true},
+		{name: "inner with empty CounterpartySignature object is allowed", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "CounterpartySignature": map[string]any{}}}, validInner}}},
+		{name: "inner with empty CounterpartySignature SigningPubKey is allowed", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "CounterpartySignature": map[string]any{"SigningPubKey": ""}}}, validInner}}},
+		{name: "inner with populated CounterpartySignature rejected", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "CounterpartySignature": map[string]any{"SigningPubKey": publicKey, "TxnSignature": signature}}}, validInner}}, wantErr: true},
+		{name: "inner with empty CounterpartySignature TxnSignature rejected", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "CounterpartySignature": map[string]any{"TxnSignature": ""}}}, validInner}}, wantErr: true},
+		{name: "inner with empty CounterpartySignature Signers rejected", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "CounterpartySignature": map[string]any{"Signers": []any{}}}}, validInner}}, wantErr: true},
+		{name: "inner with SponsorSignature TxnSignature rejected", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "SponsorSignature": map[string]any{"TxnSignature": ""}}}, validInner}}, wantErr: true},
 		{name: "inner missing inner-batch flag", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"SigningPubKey": ""}}, validInner}}, wantErr: true},
 		{name: "malformed RawTransactions", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": "invalid"}, wantErr: true},
 		{name: "malformed inner wrapper", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{42}}, wantErr: true},
@@ -165,6 +172,8 @@ func TestInspectLoanSetCounterpartySignature(t *testing.T) {
 		{name: "multisigned CounterpartySignature with nonempty SigningPubKey", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"SigningPubKey": publicKey, "Signers": []any{validSigner}}}, wantErr: ErrLoanSetMissingCounterpartySignature, wantSignedForm: true},
 		{name: "multisigned CounterpartySignature with empty Signers", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"Signers": []any{}}}, wantErr: ErrLoanSetMissingCounterpartySignature, wantSignedForm: true},
 		{name: "multisigned CounterpartySignature with invalid signer", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"Signers": []any{map[string]any{"Signer": map[string]any{"Account": account}}}}}, wantErr: ErrLoanSetMissingCounterpartySignature, wantSignedForm: true},
+		{name: "multisigned CounterpartySignature with ACCOUNT_ZERO signer", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"Signers": []any{map[string]any{"Signer": map[string]any{"Account": "rrrrrrrrrrrrrrrrrrrrrhoLvTp", "SigningPubKey": publicKey, "TxnSignature": signature}}}}}, wantErr: ErrLoanSetMissingCounterpartySignature, wantSignedForm: true},
+		{name: "multisigned CounterpartySignature with duplicate signer", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"Signers": []any{validSigner, validSigner}}}, wantErr: ErrLoanSetMissingCounterpartySignature, wantSignedForm: true},
 	}
 
 	for _, tt := range tests {
@@ -180,6 +189,23 @@ func TestInspectLoanSetCounterpartySignature(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+
+	t.Run("ValidateSigners enforces 1..32, strict ascending order, uniqueness, and non-zero accounts", func(t *testing.T) {
+		ordered := make([]any, types.MaxTransactionSigners+1)
+		for i := range ordered {
+			var id [20]byte
+			id[19] = byte(i + 1)
+			addr, err := addresscodec.EncodeAccountIDToClassicAddress(id[:])
+			require.NoError(t, err)
+			ordered[i] = map[string]any{"Signer": map[string]any{
+				"Account": addr, "SigningPubKey": publicKey, "TxnSignature": signature,
+			}}
+		}
+		require.NoError(t, ValidateSigners(ordered[:types.MaxTransactionSigners]))
+		require.ErrorIs(t, ValidateSigners(ordered), ErrInvalidSignedTransaction)
+		require.ErrorIs(t, ValidateSigners([]any{ordered[1], ordered[0]}), ErrInvalidSignedTransaction)
+		require.ErrorIs(t, ValidateSigners([]any{ordered[0], ordered[0]}), ErrInvalidSignedTransaction)
+	})
 }
 
 func TestDecodeTransactionBlobRecovery(t *testing.T) {

@@ -71,6 +71,7 @@ func TestCurrencyAmount_IsZeroAmount(t *testing.T) {
 		{name: "XRP - non-zero", amount: XRPCurrencyAmount(1), want: false},
 		{name: "IOU - zero", amount: IssuedCurrencyAmount{Value: "0"}, want: true},
 		{name: "IOU - zero with sign and decimals", amount: IssuedCurrencyAmount{Value: "-0.000"}, want: true},
+		{name: "IOU - zero with huge exponent", amount: IssuedCurrencyAmount{Value: "0e999999999999999999999"}, want: true},
 		{name: "IOU - non-zero", amount: IssuedCurrencyAmount{Value: "100"}, want: false},
 		// 1e-400 underflows IEEE-754 to 0.0 but is non-zero in the textual decimal.
 		{name: "IOU - underflow non-zero", amount: IssuedCurrencyAmount{Value: "1e-400"}, want: false},

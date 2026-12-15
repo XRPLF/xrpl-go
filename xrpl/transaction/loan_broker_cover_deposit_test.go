@@ -140,6 +140,15 @@ func TestLoanBrokerCoverDeposit_Validate(t *testing.T) {
 			},
 			expected: ErrLoanBrokerCoverDepositAmountZero,
 		},
+		{
+			name: "fail - Amount zero IOU with huge exponent",
+			tx: &LoanBrokerCoverDeposit{
+				BaseTx:       BaseTx{Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds", TransactionType: LoanBrokerCoverDepositTx},
+				LoanBrokerID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				Amount:       types.IssuedCurrencyAmount{Currency: "USD", Issuer: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", Value: "0e999999999999999999999"},
+			},
+			expected: ErrLoanBrokerCoverDepositAmountZero,
+		},
 	}
 
 	for _, testcase := range testcases {

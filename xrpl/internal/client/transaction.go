@@ -1,11 +1,13 @@
 package client
 
 import (
+	"bytes"
 	"fmt"
 	"maps"
 	"math"
 	"reflect"
 
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
@@ -60,7 +62,7 @@ func InspectSignedTransaction(tx map[string]any, allowInnerBatch bool) (SignedTr
 		if !hasPubKey || !ok || pubKey != "" {
 			return UnsignedTransaction, invalidSignedForm("a multisigned transaction's top-level SigningPubKey must be present and empty")
 		}
-		if err := validateSigners(signersValue); err != nil {
+		if err := ValidateSigners(signersValue); err != nil {
 			return UnsignedTransaction, err
 		}
 		return MultiSignedTransaction, nil
@@ -81,13 +83,12 @@ func InspectSignedTransaction(tx map[string]any, allowInnerBatch bool) (SignedTr
 
 // InspectSignedBatchInners requires every inner transaction of a signed outer
 // Batch to use the canonical inner Batch form. A valid outer signature must not
-// let a malformed inner transaction (a non-empty TxnSignature/Signers, or a
-// missing tfInnerBatchTxn/SigningPubKey) reach the network. Callers apply this
-// to a decoded signed blob, after the inner transactions carry their final
-// wire fields.
+// let a malformed inner transaction (a non-empty TxnSignature/Signers, forbidden
+// nested CounterpartySignature/SponsorSignature fields, or a missing
+// tfInnerBatchTxn/SigningPubKey) reach the network. Callers apply this to a
+// decoded signed blob, after the inner transactions carry their final wire fields.
 func InspectSignedBatchInners(tx map[string]any) error {
-	txType, _ := typecheck.ToString(tx["TransactionType"])
-	if txType != "Batch" {
+	if !IsTransactionType(tx, "Batch") {
 		return nil
 	}
 	inners, err := rawTransactionObjects(tx["RawTransactions"])
@@ -97,13 +98,81 @@ func InspectSignedBatchInners(tx map[string]any) error {
 	if len(inners) < 2 || len(inners) > 8 {
 		return fmt.Errorf("%w: got %d", ErrBatchRawTransactionsCount, len(inners))
 	}
-	for _, inner := range inners {
+	for i, inner := range inners {
 		signingType, err := InspectSignedTransaction(inner, true)
 		if err != nil {
-			return err
+			return fmt.Errorf("RawTransactions[%d]: %w", i, err)
 		}
 		if signingType != InnerBatchTransaction {
-			return invalidSignedForm("Batch inner transactions must use the inner Batch form")
+			return fmt.Errorf("RawTransactions[%d]: %w", i, invalidSignedForm("Batch inner transactions must use the inner Batch form"))
+		}
+		if err := inspectInnerRoleSignatures(inner); err != nil {
+			return fmt.Errorf("RawTransactions[%d]: %w", i, err)
+		}
+	}
+	return nil
+}
+
+// InspectBatchInnerRoleSignatures rejects forbidden CounterpartySignature or
+// SponsorSignature fields on inner Batch transactions before autofill, signing,
+// or encoding runs on a flat transaction map.
+func InspectBatchInnerRoleSignatures(tx map[string]any) error {
+	if !IsTransactionType(tx, "Batch") {
+		return nil
+	}
+	rawVal, present := tx["RawTransactions"]
+	if !present || rawVal == nil {
+		return nil
+	}
+	inners, err := rawTransactionObjects(rawVal)
+	if err != nil {
+		return err
+	}
+	for i, inner := range inners {
+		if err := inspectInnerRoleSignatures(inner); err != nil {
+			return fmt.Errorf("RawTransactions[%d]: %w", i, err)
+		}
+	}
+	return nil
+}
+
+func inspectInnerRoleSignatures(inner map[string]any) error {
+	for _, field := range []string{"CounterpartySignature", "SponsorSignature"} {
+		if err := inspectInnerRoleSignature(inner, field); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// inspectInnerRoleSignature mirrors Batch.cpp checkSignatureFields: an inner
+// Batch role signature object may be absent, {}, or {"SigningPubKey": ""}, but
+// must not contain TxnSignature (even ""), Signers (even []), a non-empty
+// SigningPubKey, or unexpected fields.
+func inspectInnerRoleSignature(inner map[string]any, field string) error {
+	raw, present := inner[field]
+	if !present {
+		return nil
+	}
+	sigObj, ok := raw.(map[string]any)
+	if !ok {
+		return invalidSignedForm(fmt.Sprintf("inner Batch %s must be an object", field))
+	}
+	for key := range sigObj {
+		if key != "SigningPubKey" && key != "TxnSignature" && key != "Signers" {
+			return invalidSignedForm(fmt.Sprintf("inner Batch %s contains unexpected field %q", field, key))
+		}
+	}
+	if _, hasSig := sigObj["TxnSignature"]; hasSig {
+		return invalidSignedForm(fmt.Sprintf("inner Batch %s cannot include TxnSignature", field))
+	}
+	if _, hasSigners := sigObj["Signers"]; hasSigners {
+		return invalidSignedForm(fmt.Sprintf("inner Batch %s cannot include Signers", field))
+	}
+	if pubKeyVal, hasPubKey := sigObj["SigningPubKey"]; hasPubKey {
+		pubKey, ok := pubKeyVal.(string)
+		if !ok || pubKey != "" {
+			return invalidSignedForm(fmt.Sprintf("inner Batch %s SigningPubKey must be empty when present", field))
 		}
 	}
 	return nil
@@ -113,7 +182,7 @@ func InspectSignedBatchInners(tx map[string]any) error {
 // that does not carry a structurally complete CounterpartySignature. Inner Batch
 // LoanSet transactions authorize via BatchSigners and are not subject to this check.
 func InspectLoanSetCounterpartySignature(tx map[string]any) error {
-	if !isLoanSetTransaction(tx) || IsInnerBatchTransaction(tx) {
+	if !IsTransactionType(tx, "LoanSet") || IsInnerBatchTransaction(tx) {
 		return nil
 	}
 
@@ -150,7 +219,7 @@ func InspectLoanSetCounterpartySignature(tx map[string]any) error {
 				return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, invalidSignedForm("multisigned CounterpartySignature SigningPubKey must be empty when present"))
 			}
 		}
-		if err := validateSigners(signersVal); err != nil {
+		if err := ValidateSigners(signersVal); err != nil {
 			return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, err)
 		}
 		return nil
@@ -165,13 +234,50 @@ func InspectLoanSetCounterpartySignature(tx map[string]any) error {
 	return nil
 }
 
-func isLoanSetTransaction(tx map[string]any) bool {
+// ExtractMultisignedCounterpartySigners validates that tx carries a structurally
+// valid multisigned CounterpartySignature (no conflicting TxnSignature, no
+// non-empty SigningPubKey, no unexpected keys, and 1..32 well-formed signer
+// entries with valid non-zero classic Account addresses) and returns its normalized
+// signer entries.
+func ExtractMultisignedCounterpartySigners(tx map[string]any) ([]any, error) {
+	raw, present := tx["CounterpartySignature"]
+	if !present || raw == nil {
+		return nil, invalidSignedForm("CounterpartySignature must be an object with Signers")
+	}
+	cs, ok := raw.(map[string]any)
+	if !ok {
+		return nil, invalidSignedForm("CounterpartySignature must be an object with Signers")
+	}
+	for key := range cs {
+		if key != "SigningPubKey" && key != "TxnSignature" && key != "Signers" {
+			return nil, invalidSignedForm(fmt.Sprintf("CounterpartySignature contains unexpected field %q", key))
+		}
+	}
+	if _, hasSig := cs["TxnSignature"]; hasSig {
+		return nil, invalidSignedForm("CounterpartySignature cannot mix TxnSignature and Signers")
+	}
+	if pubKeyVal, hasPubKey := cs["SigningPubKey"]; hasPubKey {
+		pubKey, ok := pubKeyVal.(string)
+		if !ok || pubKey != "" {
+			return nil, invalidSignedForm("multisigned CounterpartySignature SigningPubKey must be empty when present")
+		}
+	}
+	signersVal, hasSigners := cs["Signers"]
+	if !hasSigners {
+		return nil, invalidSignedForm("CounterpartySignature must include Signers")
+	}
+	return validateSignerEntries(signersVal, false)
+}
+
+// IsTransactionType reports whether tx's TransactionType matches want, accepting
+// string names, string-backed named types, and numeric transaction type codes.
+func IsTransactionType(tx map[string]any, want string) bool {
 	if txType, ok := typecheck.ToString(tx["TransactionType"]); ok {
-		return txType == "LoanSet"
+		return txType == want
 	}
 	if code, ok := typecheck.ToUint32(tx["TransactionType"]); ok && code <= math.MaxInt32 {
 		name, err := definitions.Get().GetTransactionTypeNameByTransactionTypeCode(int32(code))
-		return err == nil && name == "LoanSet"
+		return err == nil && name == want
 	}
 	return false
 }
@@ -216,30 +322,60 @@ func IsInnerBatchTransaction(tx map[string]any) bool {
 	return ok && flag.Contains(flags, types.TfInnerBatchTxn)
 }
 
-func validateSigners(value any) error {
+// ValidateSigners enforces the canonical XRPL multisigner list rules (STTx.cpp):
+// 1 to types.MaxTransactionSigners (32) entries, each with a valid non-zero classic
+// Account, non-empty SigningPubKey and TxnSignature, unique accounts, and strict
+// ascending decoded AccountID byte order.
+func ValidateSigners(value any) error {
+	_, err := validateSignerEntries(value, true)
+	return err
+}
+
+func validateSignerEntries(value any, requireStrictOrder bool) ([]any, error) {
 	signers, ok := SignerEntries(value)
 	if !ok || len(signers) == 0 {
-		return invalidSignedForm("Signers must be a nonempty array")
+		return nil, invalidSignedForm("Signers must be a nonempty array")
+	}
+	if len(signers) > types.MaxTransactionSigners {
+		return nil, invalidSignedForm(fmt.Sprintf("Signers cannot contain more than %d entries", types.MaxTransactionSigners))
 	}
 
+	var previous []byte
 	for i, entry := range signers {
 		wrapper, ok := entry.(map[string]any)
 		if !ok {
-			return invalidSignedForm(fmt.Sprintf("Signers[%d] must be an object", i))
+			return nil, invalidSignedForm(fmt.Sprintf("Signers[%d] must be an object", i))
 		}
 		signer, ok := wrapper["Signer"].(map[string]any)
 		if !ok {
-			return invalidSignedForm(fmt.Sprintf("Signers[%d].Signer must be an object", i))
+			return nil, invalidSignedForm(fmt.Sprintf("Signers[%d].Signer must be an object", i))
 		}
 		for _, field := range []string{"Account", "SigningPubKey", "TxnSignature"} {
-			value, ok := signer[field].(string)
-			if !ok || value == "" {
-				return invalidSignedForm(fmt.Sprintf("Signers[%d].Signer.%s must be a nonempty string", i, field))
+			v, ok := signer[field].(string)
+			if !ok || v == "" {
+				return nil, invalidSignedForm(fmt.Sprintf("Signers[%d].Signer.%s must be a nonempty string", i, field))
 			}
 		}
+		account := signer["Account"].(string)
+		_, accountID, err := addresscodec.DecodeClassicAddressToAccountID(account)
+		if err != nil {
+			return nil, invalidSignedForm(fmt.Sprintf("Signers[%d].Signer.Account must be a valid classic address", i))
+		}
+		if addresscodec.IsZeroAccountID(accountID) {
+			return nil, invalidSignedForm(fmt.Sprintf("Signers[%d].Signer.Account cannot be ACCOUNT_ZERO", i))
+		}
+		if requireStrictOrder && previous != nil {
+			switch bytes.Compare(previous, accountID) {
+			case 0:
+				return nil, invalidSignedForm(fmt.Sprintf("Signers[%d].Signer.Account duplicates a previous signer", i))
+			case 1:
+				return nil, invalidSignedForm(fmt.Sprintf("Signers[%d].Signer.Account must be sorted in ascending AccountID order", i))
+			}
+		}
+		previous = accountID
 	}
 
-	return nil
+	return signers, nil
 }
 
 // SignerEntries normalizes a Signers field represented as []any or []map[string]any

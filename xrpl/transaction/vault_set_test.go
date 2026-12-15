@@ -140,7 +140,19 @@ func TestVaultSet_Validate(t *testing.T) {
 					TransactionType: VaultSetTx,
 				},
 				VaultID:       types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
-				AssetsMaximum: func() *types.XRPLNumber { v := types.XRPLNumber("notanumber"); return &v }(),
+				AssetsMaximum: new(types.XRPLNumber("notanumber")),
+			},
+			expected: ErrVaultSetAssetsMaximumInvalid,
+		},
+		{
+			name: "fail - AssetsMaximum non-canonical STNumber",
+			tx: &VaultSet{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultSetTx,
+				},
+				VaultID:       types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
+				AssetsMaximum: new(types.XRPLNumber(".5")),
 			},
 			expected: ErrVaultSetAssetsMaximumInvalid,
 		},
