@@ -4,6 +4,7 @@ package definitions
 import (
 	_ "embed"
 	"maps"
+	"math"
 
 	"github.com/ugorji/go/codec"
 )
@@ -37,6 +38,7 @@ type FormatField struct {
 }
 
 // Definitions holds the binary serialization definitions for the XRP Ledger, loaded from the RFC JSON document.
+// The exported maps are treated as read-only after loadDefinitions populates derived lookup tables.
 type Definitions struct {
 	Types                  map[string]int32
 	LedgerEntryTypes       map[string]int32
@@ -47,6 +49,9 @@ type Definitions struct {
 	FieldIDNameMap         map[FieldHeader]string
 	GranularPermissions    map[string]int32
 	DelegatablePermissions map[string]int32
+
+	transactionTypeNamesByCode map[int32]string
+	ledgerEntryTypeNamesByCode map[int32]string
 }
 
 // Get returns the singleton instance of Definitions.
@@ -88,7 +93,28 @@ func loadDefinitions() {
 
 	addFieldHeadersAndOrdinals()
 	createFieldIDNameMap()
+	createReverseTypeMaps()
 	initializePermissions()
+}
+
+func isValidUint16Code(code int32) bool {
+	return code >= 0 && code <= math.MaxUint16
+}
+
+func createReverseTypeMaps() {
+	definitions.transactionTypeNamesByCode = make(map[int32]string, len(definitions.TransactionTypes))
+	for name, code := range definitions.TransactionTypes {
+		if isValidUint16Code(code) {
+			definitions.transactionTypeNamesByCode[code] = name
+		}
+	}
+
+	definitions.ledgerEntryTypeNamesByCode = make(map[int32]string, len(definitions.LedgerEntryTypes))
+	for name, code := range definitions.LedgerEntryTypes {
+		if isValidUint16Code(code) {
+			definitions.ledgerEntryTypeNamesByCode[code] = name
+		}
+	}
 }
 
 func convertToFieldInstanceMap(m [][]any) map[string]*FieldInstance {
@@ -161,12 +187,15 @@ func initializePermissions() {
 		"MPTokenIssuanceUnlock":  65548,
 	}
 
-	definitions.DelegatablePermissions = make(map[string]int32)
+	definitions.DelegatablePermissions = make(
+		map[string]int32,
+		len(definitions.GranularPermissions)+len(definitions.TransactionTypes),
+	)
 
 	maps.Copy(definitions.DelegatablePermissions, definitions.GranularPermissions)
 
 	for txType, value := range definitions.TransactionTypes {
-		if value < 0 {
+		if !isValidUint16Code(value) {
 			continue
 		}
 		definitions.DelegatablePermissions[txType] = value + 1

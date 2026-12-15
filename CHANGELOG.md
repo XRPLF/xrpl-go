@@ -18,7 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `types.SerializedType.ToJSON` now takes a `types.DecodeContext`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
 - `types.Hash128.ToJSON` now returns `""` instead of `"00000000000000000000000000000000"` when decoding 16 zero bytes (such as a cleared `EmailHash`), matching `xrpl.js` and `xrpl-py`.
-- Removed `types.XChainBridge` and refreshed the embedded `definitions.json` snapshot from `xrplf/xrpld:develop` (`0F899579...` -> `A5D257C9...`), removing the `XChainBridge` type, XChain ledger entry types, transaction types, fields, flags, and format entries while keeping the `tecXCHAIN_*` and `temXCHAIN_*` result codes and adding the `xrpld 3.5.0` protocol fields, ledger entry formats and flags, transaction types, and transaction result codes. Encoding or decoding XChain transactions or ledger entries (by name or numeric code) now returns an error. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#xchainbridge-removal).
+- Removed `types.XChainBridge` and all XChain protocol definitions (XChain ledger entry types, transaction types, fields, flags, and format entries) from `definitions.json` while keeping the `tecXCHAIN_*` and `temXCHAIN_*` result codes. Encoding or decoding XChain transactions or ledger entries (by name or numeric code) now returns an error. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#xchainbridge-removal).
+- Refreshed the embedded `definitions.json` snapshot to `xrpld 3.5.0`, adding the `xrpld 3.5.0` protocol fields, ledger entry formats and flags, transaction types, and transaction result codes since `v0.3.x`.
+- `Encode` now validates `TransactionType` and `LedgerEntryType` against their respective tables in `definitions.json`, rejecting unknown numeric codes (including codes absent from the embedded snapshot), negative sentinel entries such as `"Invalid"`, cross-table enum names, and string values in ordinary `UInt16` fields. `definitions.GetTransactionTypeCodeByTransactionTypeName`, `GetLedgerEntryTypeCodeByLedgerEntryTypeName`, and their reverse lookup methods now return `NotFoundError` / `NotFoundErrorInt` for negative sentinel entries such as `"Invalid"` (previously `-1, nil` / `"Invalid", nil`). `types.UInt16.FromJSON` now accepts numeric values in `[0, 65535]` only; use `definitions.Get().ResolveTransactionType` or `ResolveLedgerEntryType` (or `binarycodec.Encode`) for enum names.
 
 #### dependencies
 
@@ -65,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PermissionedDomainDelete.Validate()` and `PermissionedDomainSet.Validate()` now reject invalid or all-zero 64-char hex `DomainID` values.
 - `AMMDeposit.Validate()` and `AMMWithdraw.Validate()` now reject non-issued, missing-field, zero, or negative `LPTokenOut`/`LPTokenIn` (with `LPTokenIn` required when `TfLPToken` or `TfOneAssetLPToken` is set); `AMMDeposit.Validate()` also rejects `TradingFee` above `1000` or nonzero without `TfTwoAssetIfEmpty`.
 - `DepositPreauth.Validate()`, `PermissionedDomainSet.Validate()`, and `CredentialType.IsValid()` (used by `CredentialCreate`, `CredentialAccept`, and `CredentialDelete`) now reject odd-length `CredentialType` values; `DepositPreauth.Validate()` and `PermissionedDomainSet.Validate()` also reject credential lists exceeding their limits (`> 8` / `> 10`), invalid, zero, or tagged X-address issuers, and canonical `(AccountID, CredentialType)` duplicates.
+- `FlatTransaction.TxType()` now resolves `TransactionType` against `definitions.json` (accepting valid numeric codes and returning `""` for unrecognized or retired names such as `"Invalid"` or removed XChain types). As a result, `FlatTransaction.RequireTransactionType()` and client `Autofill` reject unrecognized transaction type strings with `ErrTransactionTypeMissing`.
 
 #### xrpl/transaction/types
 
@@ -99,7 +102,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### binary-codec
 
 - Added `definitions.FormatField`, `definitions.FieldOptionality` (`SOEInvalid`, `SOERequired`, `SOEOptional`, `SOEDefault`), and `definitions.Definitions.LedgerEntryFormats`, decoded from `LEDGER_ENTRY_FORMATS` in `definitions.json`.
-- Added `definitions.Definitions.TransactionTypeName` to resolve a JSON `TransactionType` value (string, named string excluding `json.Number`, or `uint16` code) to its canonical name.
+- Added `definitions.Definitions.ResolveTransactionType`, `TransactionTypeName`, `ResolveLedgerEntryType`, `LedgerEntryTypeName`, and `definitions.ErrInvalidEnumValue` to resolve JSON `TransactionType` and `LedgerEntryType` values (plain or named strings excluding `json.Number`, or `uint16` numeric codes) to their canonical names and wire codes.
 - Added `ErrInvalidSigningClaimAmount`, returned by `EncodeForSigningClaim` when `Amount` is not a non-negative 64-bit integer in drops.
 - Added MPT path hop support (`mpt_issuance_id`, type bit `0x40`) in `PathSet` encoding and decoding. On encode, hops that combine `currency` with `mpt_issuance_id` or specify an `issuer` that does not match the issuer embedded in `mpt_issuance_id` are rejected.
 - Added `types.ErrAccountIDNotString`, returned when an `AccountID` field receives a non-string JSON value.
@@ -154,6 +157,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/transaction
 
+- Added `ConfidentialMPTHolderKeyUpdateTx`, `TransactionProposalCancelTx`, and `TransactionProposalCreateTx` `TxType` constants for `xrpld 3.5.0`.
 - Added `DomainID`, `TfLoanBrokerPrivate`, and `SetLoanBrokerPrivateFlag()` to `LoanBrokerSet` for private loan brokers (`LendingProtocolV1_2`), along with preflight validation and `ErrLoanBrokerSetDomainIDInvalid` (wrapping `ErrInvalidDomainID`), `ErrLoanBrokerSetDomainIDRequiresPrivateFlag`, and `ErrLoanBrokerSetPrivateFlagImmutable` (wrapping `ErrInvalidFlags`).
 - Added `ErrAMMDuplicateAssets`, returned when `AMMBid`, `AMMVote`, `AMMDelete`, `AMMDeposit`, or `AMMWithdraw` specify two equivalent non-XRP assets.
 - Added `ErrDelegateSetInvalidPermissionValue`, returned by `DelegateSet.Validate` for an unrecognized or retired permission name.
@@ -195,7 +199,6 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - A non-string `AccountID` value now returns `account ID must be a string: got <type>` instead of `expected a string but got <type>`.
 - An unknown field type now returns `unknown field type: type "<type>", field "<field>"` instead of `unknown type "<type>" for field "<field>"`.
 - An unsupported amount value type now returns `unsupported amount value type: <type>` instead of `unsupported type <type> for amount value`.
-- `Encode` now validates `TransactionType` and `LedgerEntryType` against their respective tables in `definitions.json`, rejecting unknown numeric codes (including codes absent from the embedded snapshot), cross-table enum names, and string values in ordinary `UInt16` fields.
 
 #### pkg/hexutil
 
@@ -203,7 +206,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### pkg/typecheck
 
-- `ToString` no longer treats `json.Number` as a string (returning `("", false)`), so callers such as `FlatTransaction.RequireTransactionType` reject `json.Number` transaction types consistently with built-in integers.
+- `ToString` no longer treats `json.Number` as a string (returning `("", false)`), while `TransactionType` resolution across `definitions`, `FlatTransaction.TxType`, `xrpl/hash`, `xrpl/internal/client`, and `xrpl/wallet` now resolves valid numeric codes uniformly.
 
 #### xrpl/hash
 

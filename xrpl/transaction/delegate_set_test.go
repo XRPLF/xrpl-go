@@ -161,9 +161,9 @@ func TestDelegateSet_ValidateRejectsNonDelegatablePermissions(t *testing.T) {
 		LoanPayTx,
 		ConfidentialMPTConvertTx,
 		SponsorshipTransferTx,
-		"ConfidentialMPTHolderKeyUpdate",
-		"TransactionProposalCancel",
-		"TransactionProposalCreate",
+		ConfidentialMPTHolderKeyUpdateTx,
+		TransactionProposalCancelTx,
+		TransactionProposalCreateTx,
 	}
 
 	for _, txType := range nonDelegable {
@@ -188,6 +188,8 @@ func TestDelegateSet_ValidateRejectsNonDelegatablePermissions(t *testing.T) {
 }
 
 func TestDelegateSet_ValidateRejectsInvalidPermissions(t *testing.T) {
+	t.Parallel()
+
 	invalidPermissions := []string{
 		"XChainCommit",
 		"UnknownPermission",
@@ -196,6 +198,7 @@ func TestDelegateSet_ValidateRejectsInvalidPermissions(t *testing.T) {
 
 	for _, permission := range invalidPermissions {
 		t.Run(permission, func(t *testing.T) {
+			t.Parallel()
 			tx := &DelegateSet{
 				BaseTx: BaseTx{
 					Account:         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",

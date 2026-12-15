@@ -85,7 +85,7 @@ func InspectSignedTransaction(tx map[string]any, allowInnerBatch bool) (SignedTr
 // to a decoded signed blob, after the inner transactions carry their final
 // wire fields.
 func InspectSignedBatchInners(tx map[string]any) error {
-	txType, _ := typecheck.ToString(tx["TransactionType"])
+	txType, _ := definitions.Get().TransactionTypeName(tx["TransactionType"])
 	if txType != "Batch" {
 		return nil
 	}
@@ -388,6 +388,6 @@ func isPaymentTransaction(tx map[string]any) bool {
 // SubmissionFailHard forces fail_hard for AccountDelete, as recommended by
 // XRPL guidance to reduce the risk of paying its high transaction cost on failure.
 func SubmissionFailHard(tx map[string]any, requested bool) bool {
-	txType, _ := typecheck.ToString(tx["TransactionType"])
+	txType, _ := definitions.Get().TransactionTypeName(tx["TransactionType"])
 	return requested || txType == "AccountDelete"
 }

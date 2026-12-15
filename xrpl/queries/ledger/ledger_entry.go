@@ -107,7 +107,7 @@ func (r *EntryRequest) Validate() error {
 		return ErrInvalidEntryRequest
 	}
 	if selectedErr != nil {
-		return fmt.Errorf("%w: %s", ErrInvalidEntrySelector, selectedName)
+		return fmt.Errorf("%w: %s", selectedErr, selectedName)
 	}
 
 	return nil

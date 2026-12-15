@@ -115,7 +115,7 @@ func (d *Definitions) GetFieldInstanceByFieldName(n string) (*FieldInstance, err
 func (d *Definitions) GetTransactionTypeCodeByTransactionTypeName(n string) (int32, error) {
 	txTypeCode, ok := d.TransactionTypes[n]
 
-	if !ok {
+	if !ok || !isValidUint16Code(txTypeCode) {
 		return 0, &NotFoundError{
 			Instance: "TransactionTypeName",
 			Input:    n,
@@ -126,15 +126,50 @@ func (d *Definitions) GetTransactionTypeCodeByTransactionTypeName(n string) (int
 
 // GetTransactionTypeNameByTransactionTypeCode returns the transaction type name associated with the transaction type code.
 func (d *Definitions) GetTransactionTypeNameByTransactionTypeCode(c int32) (string, error) {
-	for txTypeName, code := range d.TransactionTypes {
-		if code == c {
-			return txTypeName, nil
+	txTypeName, ok := d.transactionTypeNamesByCode[c]
+	if !ok {
+		return "", &NotFoundErrorInt{
+			Instance: "TransactionTypeCode",
+			Input:    c,
 		}
 	}
-	return "", &NotFoundErrorInt{
-		Instance: "TransactionTypeCode",
-		Input:    c,
+	return txTypeName, nil
+}
+
+func resolveUint16Enum(
+	value any,
+	codeByName func(string) (int32, error),
+	nameByCode func(int32) (string, error),
+) (string, uint16, error) {
+	if name, ok := typecheck.ToString(value); ok {
+		code, err := codeByName(name)
+		if err != nil {
+			return "", 0, err
+		}
+		if code < 0 || code > math.MaxUint16 {
+			return "", 0, ErrInvalidEnumValue
+		}
+		return name, uint16(code), nil
 	}
+	if code, ok := typecheck.ToUint32(value); ok && code <= math.MaxUint16 {
+		name, err := nameByCode(int32(code))
+		if err != nil {
+			return "", 0, err
+		}
+		return name, uint16(code), nil
+	}
+	return "", 0, ErrInvalidEnumValue
+}
+
+// ResolveTransactionType resolves a JSON TransactionType value (a plain or
+// named string excluding json.Number, or a uint16 numeric code) to its
+// canonical transaction type name and uint16 wire code.
+func (d *Definitions) ResolveTransactionType(value any) (string, uint16, error) {
+	return resolveUint16Enum(
+		value,
+		d.GetTransactionTypeCodeByTransactionTypeName,
+		d.GetTransactionTypeNameByTransactionTypeCode,
+	)
 }
 
 // TransactionTypeName resolves a JSON TransactionType value (a plain or named
@@ -142,17 +177,8 @@ func (d *Definitions) GetTransactionTypeNameByTransactionTypeCode(c int32) (stri
 // transaction type name in d.TransactionTypes. It returns ("", false) for
 // unknown, negative sentinel (such as "Invalid"), or unsupported values.
 func (d *Definitions) TransactionTypeName(value any) (string, bool) {
-	if code, ok := typecheck.ToUint32(value); ok && code <= math.MaxUint16 {
-		name, err := d.GetTransactionTypeNameByTransactionTypeCode(int32(code))
-		return name, err == nil
-	}
-	if name, ok := typecheck.ToString(value); ok {
-		code, err := d.GetTransactionTypeCodeByTransactionTypeName(name)
-		if err == nil && code >= 0 && code <= math.MaxUint16 {
-			return name, true
-		}
-	}
-	return "", false
+	name, _, err := d.ResolveTransactionType(value)
+	return name, err == nil
 }
 
 // GetTransactionResultNameByTransactionResultTypeCode returns the transaction result name associated with the transaction result type code.
@@ -186,7 +212,7 @@ func (d *Definitions) GetTransactionResultTypeCodeByTransactionResultName(n stri
 func (d *Definitions) GetLedgerEntryTypeCodeByLedgerEntryTypeName(n string) (int32, error) {
 	ledgerEntryTypeCode, ok := d.LedgerEntryTypes[n]
 
-	if !ok {
+	if !ok || !isValidUint16Code(ledgerEntryTypeCode) {
 		return 0, &NotFoundError{
 			Instance: "LedgerEntryTypeName",
 			Input:    n,
@@ -197,16 +223,34 @@ func (d *Definitions) GetLedgerEntryTypeCodeByLedgerEntryTypeName(n string) (int
 
 // GetLedgerEntryTypeNameByLedgerEntryTypeCode returns the ledger entry type name associated with the ledger entry type code.
 func (d *Definitions) GetLedgerEntryTypeNameByLedgerEntryTypeCode(c int32) (string, error) {
-	for ledgerEntryTypeName, code := range d.LedgerEntryTypes {
-		if code == c {
-			return ledgerEntryTypeName, nil
+	ledgerEntryTypeName, ok := d.ledgerEntryTypeNamesByCode[c]
+	if !ok {
+		return "", &NotFoundErrorInt{
+			Instance: "LedgerEntryTypeCode",
+			Input:    c,
 		}
 	}
+	return ledgerEntryTypeName, nil
+}
 
-	return "", &NotFoundErrorInt{
-		Instance: "LedgerEntryTypeCode",
-		Input:    c,
-	}
+// ResolveLedgerEntryType resolves a JSON LedgerEntryType value (a plain or
+// named string excluding json.Number, or a uint16 numeric code) to its
+// canonical ledger entry type name and uint16 wire code.
+func (d *Definitions) ResolveLedgerEntryType(value any) (string, uint16, error) {
+	return resolveUint16Enum(
+		value,
+		d.GetLedgerEntryTypeCodeByLedgerEntryTypeName,
+		d.GetLedgerEntryTypeNameByLedgerEntryTypeCode,
+	)
+}
+
+// LedgerEntryTypeName resolves a JSON LedgerEntryType value (a plain or named
+// string excluding json.Number, or a uint16 numeric code) to its canonical
+// ledger entry type name in d.LedgerEntryTypes. It returns ("", false) for
+// unknown, negative sentinel (such as "Invalid"), or unsupported values.
+func (d *Definitions) LedgerEntryTypeName(value any) (string, bool) {
+	name, _, err := d.ResolveLedgerEntryType(value)
+	return name, err == nil
 }
 
 // GetDelegatablePermissionValueByName returns the delegatable permission value associated with the permission name.

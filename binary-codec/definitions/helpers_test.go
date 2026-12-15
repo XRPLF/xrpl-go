@@ -385,6 +385,15 @@ func TestGetTransactionTypeCodeByTransactionTypeName(t *testing.T) {
 				Input:    "yurt",
 			},
 		},
+		{
+			description: "Invalid sentinel TransactionTypeName",
+			input:       "Invalid",
+			expected:    0,
+			expectedError: &NotFoundError{
+				Instance: "TransactionTypeName",
+				Input:    "Invalid",
+			},
+		},
 	}
 
 	for _, test := range tt {
@@ -421,6 +430,15 @@ func TestGetTransactionTypeNameByTransactionTypeCode(t *testing.T) {
 			expectedError: &NotFoundErrorInt{
 				Instance: "TransactionTypeCode",
 				Input:    999999999,
+			},
+		},
+		{
+			description: "negative sentinel TransactionTypeCode",
+			input:       -1,
+			expected:    "",
+			expectedError: &NotFoundErrorInt{
+				Instance: "TransactionTypeCode",
+				Input:    -1,
 			},
 		},
 	}
@@ -537,6 +555,15 @@ func TestGetLedgerEntryTypeCodeByLedgerEntryTypeName(t *testing.T) {
 				Input:    "yurt",
 			},
 		},
+		{
+			description: "Invalid sentinel LedgerEntryTypeName",
+			input:       "Invalid",
+			expected:    0,
+			expectedError: &NotFoundError{
+				Instance: "LedgerEntryTypeName",
+				Input:    "Invalid",
+			},
+		},
 	}
 
 	for _, test := range tt {
@@ -573,6 +600,15 @@ func TestGetLedgerEntryTypeNameByLedgerEntryTypeCode(t *testing.T) {
 			expectedError: &NotFoundErrorInt{
 				Instance: "LedgerEntryTypeCode",
 				Input:    999999999,
+			},
+		},
+		{
+			description: "negative sentinel LedgerEntryTypeCode",
+			input:       -1,
+			expected:    "",
+			expectedError: &NotFoundErrorInt{
+				Instance: "LedgerEntryTypeCode",
+				Input:    -1,
 			},
 		},
 	}
@@ -698,6 +734,7 @@ func TestGetDelegatablePermissionNameByValue(t *testing.T) {
 }
 
 func TestTransactionTypeName(t *testing.T) {
+	t.Parallel()
 	type namedString string
 
 	tt := []struct {
@@ -724,9 +761,133 @@ func TestTransactionTypeName(t *testing.T) {
 
 	for _, test := range tt {
 		t.Run(test.description, func(t *testing.T) {
+			t.Parallel()
 			got, ok := definitions.TransactionTypeName(test.input)
 			require.Equal(t, test.ok, ok)
 			require.Equal(t, test.expected, got)
+		})
+	}
+}
+
+func TestLedgerEntryTypeName(t *testing.T) {
+	t.Parallel()
+	type namedString string
+
+	tt := []struct {
+		description string
+		input       any
+		expected    string
+		ok          bool
+	}{
+		{description: "plain string", input: "AccountRoot", expected: "AccountRoot", ok: true},
+		{description: "named string", input: namedString("DepositPreauth"), expected: "DepositPreauth", ok: true},
+		{description: "int code", input: 112, expected: "DepositPreauth", ok: true},
+		{description: "json.Number code", input: json.Number("114"), expected: "RippleState", ok: true},
+		{description: "Invalid sentinel name", input: "Invalid", expected: "", ok: false},
+		{description: "transaction-only name", input: "Payment", expected: "", ok: false},
+		{description: "removed XChain Bridge code", input: 105, expected: "", ok: false},
+		{description: "out-of-range numeric code", input: 65536, expected: "", ok: false},
+		{description: "negative numeric code", input: -1, expected: "", ok: false},
+	}
+
+	for _, test := range tt {
+		t.Run(test.description, func(t *testing.T) {
+			t.Parallel()
+			got, ok := definitions.LedgerEntryTypeName(test.input)
+			require.Equal(t, test.ok, ok)
+			require.Equal(t, test.expected, got)
+		})
+	}
+}
+
+func TestResolveTransactionType(t *testing.T) {
+	t.Parallel()
+
+	tt := []struct {
+		description   string
+		input         any
+		expectedName  string
+		expectedCode  uint16
+		expectedError error
+	}{
+		{description: "string name", input: "DepositPreauth", expectedName: "DepositPreauth", expectedCode: 19},
+		{description: "numeric code", input: json.Number("71"), expectedName: "Batch", expectedCode: 71},
+		{
+			description:   "Invalid sentinel",
+			input:         "Invalid",
+			expectedError: &NotFoundError{Instance: "TransactionTypeName", Input: "Invalid"},
+		},
+		{
+			description:   "unknown code",
+			input:         42,
+			expectedError: &NotFoundErrorInt{Instance: "TransactionTypeCode", Input: 42},
+		},
+		{
+			description:   "out-of-range value",
+			input:         -1,
+			expectedError: ErrInvalidEnumValue,
+		},
+	}
+
+	for _, test := range tt {
+		t.Run(test.description, func(t *testing.T) {
+			t.Parallel()
+			name, code, err := definitions.ResolveTransactionType(test.input)
+			if test.expectedError != nil {
+				require.EqualError(t, err, test.expectedError.Error())
+				require.Empty(t, name)
+				require.Zero(t, code)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, test.expectedName, name)
+			require.Equal(t, test.expectedCode, code)
+		})
+	}
+}
+
+func TestResolveLedgerEntryType(t *testing.T) {
+	t.Parallel()
+
+	tt := []struct {
+		description   string
+		input         any
+		expectedName  string
+		expectedCode  uint16
+		expectedError error
+	}{
+		{description: "string name", input: "DepositPreauth", expectedName: "DepositPreauth", expectedCode: 112},
+		{description: "numeric code", input: json.Number("114"), expectedName: "RippleState", expectedCode: 114},
+		{
+			description:   "Invalid sentinel",
+			input:         "Invalid",
+			expectedError: &NotFoundError{Instance: "LedgerEntryTypeName", Input: "Invalid"},
+		},
+		{
+			description:   "unknown code",
+			input:         105,
+			expectedError: &NotFoundErrorInt{Instance: "LedgerEntryTypeCode", Input: 105},
+		},
+		{
+			description:   "out-of-range value",
+			input:         65536,
+			expectedError: ErrInvalidEnumValue,
+		},
+	}
+
+	for _, test := range tt {
+		t.Run(test.description, func(t *testing.T) {
+			t.Parallel()
+			name, code, err := definitions.ResolveLedgerEntryType(test.input)
+			if test.expectedError != nil {
+				require.EqualError(t, err, test.expectedError.Error())
+				require.Empty(t, name)
+				require.Zero(t, code)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, test.expectedName, name)
+			require.Equal(t, test.expectedCode, code)
 		})
 	}
 }

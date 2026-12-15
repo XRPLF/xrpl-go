@@ -85,6 +85,8 @@ func TestInspectSignedBatchInners(t *testing.T) {
 	}{
 		{name: "non-Batch is ignored", tx: map[string]any{"TransactionType": "Payment", "SigningPubKey": publicKey}},
 		{name: "valid inner form with named type", tx: map[string]any{"TransactionType": namedTransactionType("Batch"), "RawTransactions": []any{validInner, validInner}}},
+		{name: "valid inner form with numeric Batch code", tx: map[string]any{"TransactionType": 71, "RawTransactions": []any{validInner, validInner}}},
+		{name: "numeric Batch code rejects signed inner", tx: map[string]any{"TransactionType": 71, "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "TxnSignature": signature}}, validInner}}, wantErr: true},
 		{name: "flattened inner slice", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []map[string]any{validInner, validInner}}},
 		{name: "inner with LastLedgerSequence", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "LastLedgerSequence": uint32(1000)}}, validInner}}},
 		{name: "inner carries a signature", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "TxnSignature": signature}}, validInner}}, wantErr: true},
@@ -218,7 +220,10 @@ func TestTransactionHelpers(t *testing.T) {
 		type namedTransactionType string
 
 		require.True(t, SubmissionFailHard(map[string]any{"TransactionType": namedTransactionType("AccountDelete")}, false))
+		require.True(t, SubmissionFailHard(map[string]any{"TransactionType": 21}, false))
+		require.True(t, SubmissionFailHard(map[string]any{"TransactionType": json.Number("21")}, false))
 		require.False(t, SubmissionFailHard(map[string]any{"TransactionType": "Payment"}, false))
+		require.False(t, SubmissionFailHard(map[string]any{"TransactionType": 0}, false))
 		require.True(t, SubmissionFailHard(map[string]any{"TransactionType": "Payment"}, true))
 	})
 

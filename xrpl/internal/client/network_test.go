@@ -171,6 +171,23 @@ func TestApplyNetworkIDPolicy(t *testing.T) {
 		}
 	})
 
+	t.Run("applies to outer and Batch inner transactions with numeric code", func(t *testing.T) {
+		tx := map[string]any{
+			"TransactionType": 71,
+			"RawTransactions": []map[string]any{
+				{"RawTransaction": map[string]any{"TransactionType": 0}},
+				{"RawTransaction": map[string]any{"TransactionType": 7}},
+			},
+		}
+
+		require.NoError(t, ApplyNetworkIDPolicy(tx, restricted))
+		require.Equal(t, uint32(21337), tx["NetworkID"])
+		for _, wrapper := range tx["RawTransactions"].([]map[string]any) {
+			inner := wrapper["RawTransaction"].(map[string]any)
+			require.Equal(t, uint32(21337), inner["NetworkID"])
+		}
+	})
+
 	t.Run("matching explicit value is preserved", func(t *testing.T) {
 		tx := map[string]any{"NetworkID": uint32(21337)}
 		require.NoError(t, ApplyNetworkIDPolicy(tx, restricted))

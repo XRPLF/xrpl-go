@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 )
 
 const (
@@ -137,7 +137,7 @@ func NetworkIDRequired(identity NetworkIdentity) (bool, error) {
 // batchInnerTransactions returns the inner transaction objects of a Batch
 // transaction, or nil when tx is not a Batch transaction.
 func batchInnerTransactions(tx transactionMap) ([]transactionMap, error) {
-	txType, _ := typecheck.ToString(tx["TransactionType"])
+	txType, _ := definitions.Get().TransactionTypeName(tx["TransactionType"])
 	if txType != "Batch" {
 		return nil, nil
 	}

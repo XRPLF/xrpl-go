@@ -3,6 +3,7 @@ package types
 
 import (
 	"encoding/binary"
+	"errors"
 	"math"
 
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
@@ -23,57 +24,28 @@ func parseUint16(value any) (uint16, error) {
 	return uint16(val), nil
 }
 
-func encodeEnumCode(tc int32) ([]byte, error) {
-	if tc < 0 || tc > math.MaxUint16 {
-		return nil, ErrUInt16OutOfRange
-	}
-	return encodeUint16(uint16(tc)), nil
-}
-
 func encodeUint16(val uint16) []byte {
 	serialized := make([]byte, 2)
 	binary.BigEndian.PutUint16(serialized, val)
 	return serialized
 }
 
-func fromJSONEnum(
-	value any,
-	codeByName func(string) (int32, error),
-	nameByCode func(int32) (string, error),
-) ([]byte, error) {
-	if stringValue, ok := typecheck.ToString(value); ok {
-		tc, err := codeByName(stringValue)
-		if err != nil {
-			return nil, err
-		}
-		return encodeEnumCode(tc)
-	}
-
-	val, err := parseUint16(value)
+func encodeResolvedEnum(value any, resolve func(any) (string, uint16, error)) ([]byte, error) {
+	_, code, err := resolve(value)
 	if err != nil {
+		if errors.Is(err, definitions.ErrInvalidEnumValue) {
+			return nil, ErrUInt16OutOfRange
+		}
 		return nil, err
 	}
-	if _, err := nameByCode(int32(val)); err != nil {
-		return nil, err
-	}
-	return encodeUint16(val), nil
+	return encodeUint16(code), nil
 }
 
-// FromJSON converts a JSON value into a serialized byte slice representing a 16-bit unsigned integer.
-// If the input value is a plain or named string (excluding json.Number), it is treated as a transaction type or ledger entry type name.
-// The method returns an error when the name does not have a corresponding type code.
+// FromJSON converts a numeric JSON value in [0, 65535] into a serialized 2-byte
+// big-endian representation. Field-aware STObject serialization resolves
+// TransactionType and LedgerEntryType enum names and codes against their
+// respective tables in definitions.
 func (u *UInt16) FromJSON(value any) ([]byte, error) {
-	if stringValue, ok := typecheck.ToString(value); ok {
-		tc, err := definitions.Get().GetTransactionTypeCodeByTransactionTypeName(stringValue)
-		if err != nil {
-			tc, err = definitions.Get().GetLedgerEntryTypeCodeByLedgerEntryTypeName(stringValue)
-			if err != nil {
-				return nil, err
-			}
-		}
-		return encodeEnumCode(tc)
-	}
-
 	val, err := parseUint16(value)
 	if err != nil {
 		return nil, err
@@ -84,23 +56,11 @@ func (u *UInt16) FromJSON(value any) ([]byte, error) {
 func (u *UInt16) fromJSONForField(value any, fieldName string) ([]byte, error) {
 	switch fieldName {
 	case "TransactionType":
-		return fromJSONEnum(
-			value,
-			definitions.Get().GetTransactionTypeCodeByTransactionTypeName,
-			definitions.Get().GetTransactionTypeNameByTransactionTypeCode,
-		)
+		return encodeResolvedEnum(value, definitions.Get().ResolveTransactionType)
 	case "LedgerEntryType":
-		return fromJSONEnum(
-			value,
-			definitions.Get().GetLedgerEntryTypeCodeByLedgerEntryTypeName,
-			definitions.Get().GetLedgerEntryTypeNameByLedgerEntryTypeCode,
-		)
+		return encodeResolvedEnum(value, definitions.Get().ResolveLedgerEntryType)
 	default:
-		val, err := parseUint16(value)
-		if err != nil {
-			return nil, err
-		}
-		return encodeUint16(val), nil
+		return u.FromJSON(value)
 	}
 }
 

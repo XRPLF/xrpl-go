@@ -13,6 +13,7 @@ import (
 )
 
 func TestUint16_FromJson(t *testing.T) {
+	t.Parallel()
 	type namedString string
 
 	tt := []struct {
@@ -22,58 +23,67 @@ func TestUint16_FromJson(t *testing.T) {
 		expectedErr error
 	}{
 		{
-			name:     "fail - invalid ledger entry type",
-			input:    "invalid",
-			expected: nil,
-			expectedErr: &definitions.NotFoundError{
-				Instance: "LedgerEntryTypeName",
-				Input:    "invalid",
-			},
+			name:        "fail - plain string rejected without field context",
+			input:       "Payment",
+			expected:    nil,
+			expectedErr: ErrUInt16OutOfRange,
 		},
 		{
-			name:        "pass - valid uint16 from uint16",
+			name:        "fail - named string rejected without field context",
+			input:       namedString("Payment"),
+			expected:    nil,
+			expectedErr: ErrUInt16OutOfRange,
+		},
+		{
+			name:        "fail - arbitrary string rejected",
+			input:       "invalid",
+			expected:    nil,
+			expectedErr: ErrUInt16OutOfRange,
+		},
+		{
+			name:        "fail - negative integer",
+			input:       -1,
+			expected:    nil,
+			expectedErr: ErrUInt16OutOfRange,
+		},
+		{
+			name:        "fail - overflow uint16",
+			input:       65536,
+			expected:    nil,
+			expectedErr: ErrUInt16OutOfRange,
+		},
+		{
+			name:        "pass - valid uint16 from int",
 			input:       1,
 			expected:    []byte{0, 1},
 			expectedErr: nil,
 		},
 		{
-			name:        "pass - valid uint16 from uint16 (2)",
+			name:        "pass - valid uint16 from int (2)",
 			input:       100,
 			expected:    []byte{0, 100},
 			expectedErr: nil,
 		},
 		{
-			name:        "pass - valid uint16 from uint16 (3)",
+			name:        "pass - valid uint16 from int (3)",
 			input:       255,
 			expected:    []byte{0, 255},
 			expectedErr: nil,
 		},
 		{
-			name:        "pass - valid uint16 from TransactionType",
-			input:       "Payment",
-			expected:    []byte{0, 0},
+			name:        "pass - valid uint16 max from json.Number",
+			input:       json.Number("65535"),
+			expected:    []byte{0xff, 0xff},
 			expectedErr: nil,
 		},
-		{
-			name:        "pass - valid uint16 from named TransactionType",
-			input:       namedString("Payment"),
-			expected:    []byte{0, 0},
-			expectedErr: nil,
-		},
-		{
-			name:        "pass - valid uint16 from TransactionType (2)",
-			input:       "EscrowCreate",
-			expected:    []byte{0, 1},
-			expectedErr: nil,
-		},
-		// TODO: Add test for overflow case
 	}
 
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			class := &UInt16{}
 			actual, err := class.FromJSON(tc.input)
-			if !reflect.DeepEqual(err, tc.expectedErr) {
+			if !errors.Is(err, tc.expectedErr) {
 				t.Errorf("Expected error %v, got %v", tc.expectedErr, err)
 			}
 			if !bytes.Equal(actual, tc.expected) {
@@ -84,6 +94,7 @@ func TestUint16_FromJson(t *testing.T) {
 }
 
 func TestUint16_FromJSONForField(t *testing.T) {
+	t.Parallel()
 	type namedString string
 
 	tt := []struct {
@@ -139,11 +150,24 @@ func TestUint16_FromJSONForField(t *testing.T) {
 			},
 		},
 		{
-			name:        "fail - TransactionType Invalid sentinel name",
-			fieldName:   "TransactionType",
-			input:       "Invalid",
-			expected:    nil,
-			expectedErr: ErrUInt16OutOfRange,
+			name:      "fail - TransactionType Invalid sentinel name",
+			fieldName: "TransactionType",
+			input:     "Invalid",
+			expected:  nil,
+			expectedErr: &definitions.NotFoundError{
+				Instance: "TransactionTypeName",
+				Input:    "Invalid",
+			},
+		},
+		{
+			name:      "fail - TransactionType unknown numeric code",
+			fieldName: "TransactionType",
+			input:     42,
+			expected:  nil,
+			expectedErr: &definitions.NotFoundErrorInt{
+				Instance: "TransactionTypeCode",
+				Input:    42,
+			},
 		},
 		{
 			name:        "fail - TransactionType negative numeric code",
@@ -184,11 +208,24 @@ func TestUint16_FromJSONForField(t *testing.T) {
 			},
 		},
 		{
-			name:        "fail - LedgerEntryType Invalid sentinel name",
-			fieldName:   "LedgerEntryType",
-			input:       "Invalid",
-			expected:    nil,
-			expectedErr: ErrUInt16OutOfRange,
+			name:      "fail - LedgerEntryType Invalid sentinel name",
+			fieldName: "LedgerEntryType",
+			input:     "Invalid",
+			expected:  nil,
+			expectedErr: &definitions.NotFoundError{
+				Instance: "LedgerEntryTypeName",
+				Input:    "Invalid",
+			},
+		},
+		{
+			name:      "fail - LedgerEntryType unknown numeric code",
+			fieldName: "LedgerEntryType",
+			input:     105,
+			expected:  nil,
+			expectedErr: &definitions.NotFoundErrorInt{
+				Instance: "LedgerEntryTypeCode",
+				Input:    105,
+			},
 		},
 		{
 			name:        "pass - TransferFee accepts int32",
@@ -215,10 +252,28 @@ func TestUint16_FromJSONForField(t *testing.T) {
 
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			class := &UInt16{}
 			actual, err := class.fromJSONForField(tc.input, tc.fieldName)
-			if !reflect.DeepEqual(err, tc.expectedErr) {
-				t.Errorf("Expected error %v, got %v", tc.expectedErr, err)
+			switch wantErr := tc.expectedErr.(type) {
+			case nil:
+				if err != nil {
+					t.Errorf("Expected nil error, got %v", err)
+				}
+			case *definitions.NotFoundError:
+				var gotErr *definitions.NotFoundError
+				if !errors.As(err, &gotErr) || *gotErr != *wantErr {
+					t.Errorf("Expected error %v, got %v", wantErr, err)
+				}
+			case *definitions.NotFoundErrorInt:
+				var gotErr *definitions.NotFoundErrorInt
+				if !errors.As(err, &gotErr) || *gotErr != *wantErr {
+					t.Errorf("Expected error %v, got %v", wantErr, err)
+				}
+			default:
+				if !errors.Is(err, wantErr) {
+					t.Errorf("Expected error %v, got %v", wantErr, err)
+				}
 			}
 			if !bytes.Equal(actual, tc.expected) {
 				t.Errorf("Expected %v, got %v", tc.expected, actual)
