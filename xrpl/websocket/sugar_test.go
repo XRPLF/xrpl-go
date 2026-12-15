@@ -20,6 +20,7 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/XRPLF/xrpl-go/xrpl/wallet"
+	"github.com/XRPLF/xrpl-go/xrpl/websocket/interfaces"
 	"github.com/XRPLF/xrpl-go/xrpl/websocket/testutil"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
@@ -209,17 +210,14 @@ func TestClient_GetOrderbook(t *testing.T) {
 func TestClient_PartialPaymentWarnings(t *testing.T) {
 	tests := []struct {
 		name      string
-		req       *ClientResponse
-		request   func(*Client) (*ClientResponse, error)
+		req       interfaces.Request
 		response  map[string]any
 		wantWarn  bool
 		wantCount int
 	}{
 		{
 			name: "tx partial payment attaches warning 2001",
-			request: func(c *Client) (*ClientResponse, error) {
-				return c.Request(&transactions.TxRequest{Transaction: "HASH1"})
-			},
+			req:  &transactions.TxRequest{Transaction: "HASH1"},
 			response: map[string]any{
 				"status": "success", "type": "response",
 				"result": map[string]any{
@@ -233,9 +231,7 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 		},
 		{
 			name: "tx equal delivered_amount has no warning",
-			request: func(c *Client) (*ClientResponse, error) {
-				return c.Request(&transactions.TxRequest{Transaction: "HASH2"})
-			},
+			req:  &transactions.TxRequest{Transaction: "HASH2"},
 			response: map[string]any{
 				"status": "success", "type": "response",
 				"result": map[string]any{
@@ -249,9 +245,7 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 		},
 		{
 			name: "account_tx partial payment attaches warning 2001",
-			request: func(c *Client) (*ClientResponse, error) {
-				return c.Request(&account.TransactionsRequest{Account: "rAcc"})
-			},
+			req:  &account.TransactionsRequest{Account: "rAcc"},
 			response: map[string]any{
 				"status": "success", "type": "response",
 				"result": map[string]any{
@@ -268,9 +262,7 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 		},
 		{
 			name: "transaction_entry partial payment attaches warning 2001",
-			request: func(c *Client) (*ClientResponse, error) {
-				return c.Request(&transactions.EntryRequest{TxHash: "HASH3", LedgerIndex: common.Validated})
-			},
+			req:  &transactions.EntryRequest{TxHash: "HASH3", LedgerIndex: common.Validated},
 			response: map[string]any{
 				"status": "success", "type": "response",
 				"result": map[string]any{
@@ -287,7 +279,7 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cl, _ := setupSequencedWSClient(t, []map[string]any{tt.response})
-			resp, err := tt.request(cl)
+			resp, err := cl.Request(tt.req)
 			require.NoError(t, err)
 			require.Len(t, resp.Warnings, tt.wantCount)
 			if tt.wantWarn {
@@ -308,6 +300,19 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 	require.NotNil(t, warn)
 	require.Equal(t, PartialPaymentWarningID, warn.ID)
 	require.Nil(t, DetectPartialPaymentWarning(tx, map[string]any{"TransactionResult": "tesSUCCESS", "delivered_amount": "1000"}))
+}
+
+func TestClient_TypedNilRequestsReturnErrNilRequest(t *testing.T) {
+	cl := NewClient(*NewClientConfig())
+	var nilLines *account.LinesRequest
+	_, err := cl.Request(nilLines)
+	require.ErrorIs(t, err, ErrNilRequest)
+	_, err = cl.GetNFTInfo(nil)
+	require.ErrorIs(t, err, ErrNilRequest)
+	_, err = cl.RequestAll(context.Background(), nilLines, nil)
+	require.ErrorIs(t, err, ErrNilRequest)
+	_, err = cl.RequestNextPage(context.Background(), nilLines, &ClientResponse{Result: map[string]any{"marker": "m1"}})
+	require.ErrorIs(t, err, ErrNilRequest)
 }
 
 func TestClient_FundWalletWithOptions(t *testing.T) {

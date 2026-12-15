@@ -35,7 +35,7 @@ func NewDevnetFaucetProvider() *DevnetFaucetProvider {
 // It uses http.DefaultClient to preserve compatibility with callers that customize it.
 // It returns an error if the funding request fails.
 func (fp *DevnetFaucetProvider) FundWallet(address types.Address) error {
-	return requestFunding(context.Background(), address, fp.host, fp.accountPath, nil, http.DefaultClient, false)
+	return requestFunding(context.Background(), address, fp.host, fp.accountPath, nil, http.DefaultClient, validateLegacyFaucetResponse)
 }
 
 // FundWalletWithOptions sends a context-aware request to the Devnet faucet with optional
@@ -45,5 +45,5 @@ func (fp *DevnetFaucetProvider) FundWalletWithOptions(
 	address types.Address,
 	opts *common.FaucetRequestOptions,
 ) error {
-	return requestFunding(ctx, address, fp.host, fp.accountPath, opts, defaultHTTPClient, true)
+	return requestFunding(ctx, address, fp.host, fp.accountPath, opts, defaultHTTPClient, validateFaucetResponse)
 }

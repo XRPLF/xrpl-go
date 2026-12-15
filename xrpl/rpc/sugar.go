@@ -4,38 +4,34 @@ import (
 	"context"
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
-	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
-	"github.com/XRPLF/xrpl-go/xrpl/queries/path"
-	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
+	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 const (
-	// DefaultOrderbookLimit is the default per-side book_offers limit used by GetOrderbook.
-	DefaultOrderbookLimit = clientinternal.DefaultOrderbookLimit
-	// PartialPaymentWarningID is the warning ID (2001) automatically attached to Response.Warnings
-	// on raw Request/RequestContext/RequestNextPage/RequestAll calls for tx, account_tx, and
-	// transaction_entry responses containing a partial payment. Typed wrappers decode result only;
-	// use HasPartialPayment or DetectPartialPaymentWarning to check them.
+	// PartialPaymentWarningID is the XRPL warning code attached to raw Response.Warnings
+	// when a tx, account_tx, or transaction_entry response contains a partial payment.
 	PartialPaymentWarningID = clientinternal.PartialPaymentWarningID
-	// PartialPaymentWarningMessage is the warning message attached for a partial payment.
+	// PartialPaymentWarningMessage is the message paired with PartialPaymentWarningID.
 	PartialPaymentWarningMessage = clientinternal.PartialPaymentWarningMessage
+	// DefaultOrderbookLimit is the default per-side book_offers limit for GetOrderbook.
+	DefaultOrderbookLimit = clientinternal.DefaultOrderbookLimit
 )
 
-// RequestAllOptions configures multi-page collection in RequestAll.
+// RequestAllOptions configures multi-page collection in Client.RequestAll.
 type RequestAllOptions = clientinternal.RequestAllOptions
 
-// Balance represents an XRP or issued currency balance held by an account.
+// Balance represents an XRP or issued currency balance returned by Client.GetBalances.
 type Balance = clientinternal.Balance
 
-// GetBalancesOptions configures account balance retrieval in GetBalances.
+// GetBalancesOptions configures account balance retrieval in Client.GetBalances.
 type GetBalancesOptions = clientinternal.GetBalancesOptions
 
-// GetOrderbookOptions configures orderbook retrieval in GetOrderbook.
+// GetOrderbookOptions configures orderbook retrieval in Client.GetOrderbook.
 type GetOrderbookOptions = clientinternal.GetOrderbookOptions
 
-// Orderbook holds buy and sell offers sorted by ascending quality.
+// Orderbook holds buy and sell offers returned by Client.GetOrderbook.
 type Orderbook = clientinternal.Orderbook
 
 // HasNextPage reports whether resp contains a non-empty pagination marker.
@@ -50,7 +46,7 @@ func (c *Client) RequestNextPage(
 	req XRPLRequest,
 	resp XRPLResponse,
 ) (XRPLResponse, error) {
-	if req == nil {
+	if clientinternal.IsNilRequest(req) {
 		return nil, ErrNilRequest
 	}
 	return clientinternal.RequestNextPage(
@@ -73,12 +69,13 @@ func (c *Client) RequestAll(
 	req XRPLRequest,
 	opts *RequestAllOptions,
 ) ([]XRPLResponse, error) {
-	if req == nil {
+	if clientinternal.IsNilRequest(req) {
 		return nil, ErrNilRequest
 	}
 	return clientinternal.RequestAll(
 		ctx,
 		opts,
+		clientinternal.ExtractRequestMarker(req),
 		func(ctx context.Context, marker any) (XRPLResponse, error) {
 			return c.requestWithMarker(ctx, req, marker)
 		},
@@ -105,32 +102,7 @@ func (c *Client) GetOrderbook(
 	takerGets ledger.Asset,
 	opts *GetOrderbookOptions,
 ) (*Orderbook, error) {
-	return clientinternal.GetOrderbook(
-		ctx,
-		func(
-			ctx context.Context,
-			pays ledger.Asset,
-			gets ledger.Asset,
-			reqOpts GetOrderbookOptions,
-		) ([]pathtypes.BookOffer, error) {
-			var resp path.BookOffersResponse
-			if err := c.requestResult(ctx, &path.BookOffersRequest{
-				TakerPays:   pays,
-				TakerGets:   gets,
-				Taker:       reqOpts.Taker,
-				LedgerHash:  reqOpts.LedgerHash,
-				LedgerIndex: reqOpts.LedgerIndex,
-				Limit:       reqOpts.Limit,
-				Domain:      reqOpts.Domain,
-			}, &resp); err != nil {
-				return nil, err
-			}
-			return resp.Offers, nil
-		},
-		takerPays,
-		takerGets,
-		opts,
-	)
+	return clientinternal.GetOrderbook(ctx, c.requestResultFunc(), takerPays, takerGets, opts)
 }
 
 // HasPartialPayment reports whether tx and meta represent a succeeded partial payment
@@ -142,13 +114,7 @@ func HasPartialPayment(tx transaction.FlatTransaction, meta any) bool {
 // DetectPartialPaymentWarning returns a partial payment warning (ID 2001) if tx and meta
 // represent a partial payment, or nil otherwise.
 func DetectPartialPaymentWarning(tx transaction.FlatTransaction, meta any) *XRPLResponseWarning {
-	if !clientinternal.HasPartialPayment(tx, meta) {
-		return nil
-	}
-	return &XRPLResponseWarning{
-		ID:      PartialPaymentWarningID,
-		Message: PartialPaymentWarningMessage,
-	}
+	return clientinternal.DetectPartialPaymentWarning(tx, meta)
 }
 
 func extractResponseMarker(resp XRPLResponse) any {
@@ -172,19 +138,4 @@ func extractResponseMarker(resp XRPLResponse) any {
 		}
 		return payload.Marker
 	}
-}
-
-func attachPartialPaymentWarning(command string, resp *Response) {
-	if resp == nil || !clientinternal.HasPartialPaymentInResponse(command, map[string]any(resp.Result)) {
-		return
-	}
-	for _, w := range resp.Warnings {
-		if w.ID == PartialPaymentWarningID {
-			return
-		}
-	}
-	resp.Warnings = append(resp.Warnings, XRPLResponseWarning{
-		ID:      PartialPaymentWarningID,
-		Message: PartialPaymentWarningMessage,
-	})
 }

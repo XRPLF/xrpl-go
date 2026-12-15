@@ -15,9 +15,7 @@ import (
 	"time"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
-	"github.com/XRPLF/xrpl-go/pkg/crypto"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
-	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	"github.com/XRPLF/xrpl-go/xrpl/hash"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/ledger"
 	transaction "github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -48,11 +46,6 @@ const (
 	RestrictedNetworks = clientinternal.RestrictedNetworks
 	// RequiredNetworkIDVersion is the first rippled version that enforces NetworkID.
 	RequiredNetworkIDVersion = clientinternal.RequiredNetworkIDVersion
-)
-
-var (
-	fundWalletMaxAttempts  = 20
-	fundWalletPollInterval = 1 * time.Second
 )
 
 type pendingResponseResult struct {
@@ -414,126 +407,6 @@ func (c *Client) AutofillMultisigned(tx *transaction.FlatTransaction, nSigners u
 	return nil
 }
 
-// FundWallet funds a wallet with XRP from the faucet and polls the validated
-// ledger until the account's balance increases. It returns
-// ErrFundWalletBalanceNotUpdated if the balance fails to update within the
-// poll window. If the wallet does not have a classic address, it returns an
-// error.
-func (c *Client) FundWallet(wallet *wallet.Wallet) error {
-	if wallet.ClassicAddress == "" {
-		return ErrCannotFundWalletWithoutClassicAddress
-	}
-
-	// Starting balance. An error here (typically actNotFound for a
-	// brand-new account) is treated as a zero balance so polling can still
-	// detect the faucet deposit.
-	startBalance, err := c.GetXrpDropsBalanceValidated(wallet.ClassicAddress)
-	if err != nil && !isFundWalletActNotFound(err) {
-		return err
-	}
-
-	if err := c.cfg.faucetProvider.FundWallet(wallet.ClassicAddress); err != nil {
-		return err
-	}
-
-	for range fundWalletMaxAttempts {
-		time.Sleep(fundWalletPollInterval)
-		balance, err := c.GetXrpDropsBalanceValidated(wallet.ClassicAddress)
-		if err != nil {
-			if isFundWalletActNotFound(err) {
-				continue
-			}
-			return err
-		}
-		if balance > startBalance {
-			return nil
-		}
-	}
-
-	return ErrFundWalletBalanceNotUpdated
-}
-
-// FundWalletOptions configures wallet funding in FundWalletWithOptions.
-type FundWalletOptions = clientinternal.FundWalletOptions
-
-// FundWalletResult holds the funded wallet and its updated XRP balance.
-type FundWalletResult struct {
-	Wallet  *wallet.Wallet
-	Balance string
-}
-
-// FundWalletWithOptions funds an existing wallet (or generates a new ED25519 wallet
-// when w is nil), polls the validated ledger until the balance increases, and returns
-// the wallet alongside its updated XRP balance.
-//
-// It returns ErrNotConnected immediately if the WebSocket client is not connected,
-// before generating a wallet or posting to a faucet. If a legacy FaucetProvider that
-// does not implement common.FaucetProviderWithOptions is configured, passing custom
-// faucet options returns ErrUnsupportedFaucetOptions, and a legacy provider cannot
-// observe ctx cancellation once invoked.
-func (c *Client) FundWalletWithOptions(
-	ctx context.Context,
-	w *wallet.Wallet,
-	opts *FundWalletOptions,
-) (*FundWalletResult, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if !c.IsConnected() {
-		return nil, ErrNotConnected
-	}
-
-	targetWallet := w
-	isNewWallet := false
-	if targetWallet == nil {
-		generated, err := wallet.New(crypto.ED25519())
-		if err != nil {
-			return nil, err
-		}
-		targetWallet = &generated
-		isNewWallet = true
-	} else if targetWallet.ClassicAddress == "" {
-		return nil, ErrCannotFundWalletWithoutClassicAddress
-	}
-
-	networkID, _ := c.NetworkIdentity()
-	balance, err := clientinternal.FundWallet(ctx, clientinternal.FundWalletParams{
-		Address:        targetWallet.ClassicAddress,
-		IsNewWallet:    isNewWallet,
-		Options:        opts,
-		Provider:       c.cfg.faucetProvider,
-		NetworkID:      networkID,
-		FundWithHost:   faucet.Fund,
-		HostForNetwork: faucet.HostForNetwork,
-		GetBalance: func(ctx context.Context, addr types.Address) (types.XRPCurrencyAmount, error) {
-			var info account.InfoResponse
-			if err := c.requestResult(ctx, &account.InfoRequest{
-				Account:     addr,
-				LedgerIndex: common.Validated,
-			}, &info); err != nil {
-				return 0, err
-			}
-			return info.AccountData.Balance, nil
-		},
-		IsNotFound:   isFundWalletActNotFound,
-		MaxAttempts:  fundWalletMaxAttempts,
-		PollInterval: fundWalletPollInterval,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return &FundWalletResult{
-		Wallet:  targetWallet,
-		Balance: balance,
-	}, nil
-}
-
-func isFundWalletActNotFound(err error) bool {
-	var wsErr *ErrorWebsocketClientXrplResponse
-	return errors.As(err, &wsErr) && wsErr.Type == actNotFound
-}
-
 // Request sends a request to the server and returns the response.
 // This function is used to send requests to the server.
 // It returns the response from the server.
@@ -560,7 +433,7 @@ func (c *Client) requestWithMarker(ctx context.Context, req interfaces.Request, 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if req == nil {
+	if clientinternal.IsNilRequest(req) {
 		return nil, ErrNilRequest
 	}
 	if err := req.Validate(); err != nil {
@@ -621,7 +494,7 @@ func (c *Client) requestWithMarker(ctx context.Context, req interfaces.Request, 
 		return nil, err
 	}
 
-	attachPartialPaymentWarning(req.Method(), res)
+	res.Warnings = clientinternal.AppendPartialPaymentWarning(req.Method(), res.Result, res.Warnings)
 
 	return res, nil
 }

@@ -10,30 +10,18 @@ package rpc
 import (
 	"bytes"
 	"context"
-	"errors"
 	"io"
 	"net/http"
-	"time"
 
-	"github.com/XRPLF/xrpl-go/pkg/crypto"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	commonconstants "github.com/XRPLF/xrpl-go/xrpl/common"
-	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	"github.com/XRPLF/xrpl-go/xrpl/hash"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
-	querycommon "github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	requests "github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
 	rpctypes "github.com/XRPLF/xrpl-go/xrpl/rpc/types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
-
-	"github.com/XRPLF/xrpl-go/xrpl/wallet"
-)
-
-var (
-	fundWalletMaxAttempts  = 20
-	fundWalletPollInterval = 1 * time.Second
 )
 
 // maxDrainBytes caps how much of an error response body is drained before
@@ -88,7 +76,7 @@ func (c *Client) requestWithMarker(ctx context.Context, reqParams XRPLRequest, m
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if reqParams == nil {
+	if clientinternal.IsNilRequest(reqParams) {
 		return nil, ErrNilRequest
 	}
 
@@ -191,7 +179,7 @@ func (c *Client) requestWithMarker(ctx context.Context, reqParams XRPLRequest, m
 		return nil, redactAuthorizationError(err, requestURL, headers)
 	}
 
-	attachPartialPaymentWarning(reqParams.Method(), &jr)
+	jr.Warnings = clientinternal.AppendPartialPaymentWarning(reqParams.Method(), map[string]any(jr.Result), jr.Warnings)
 
 	return &jr, nil
 }
@@ -467,133 +455,6 @@ func (c *Client) AutofillMultisigned(tx *transaction.FlatTransaction, nSigners u
 // FaucetProvider returns the faucet provider for the client.
 func (c *Client) FaucetProvider() commonconstants.FaucetProvider {
 	return c.cfg.faucetProvider
-}
-
-// FundWallet funds a wallet with the client's faucet provider and polls the
-// validated ledger until the account's balance increases. It returns
-// ErrFundWalletBalanceNotUpdated if the balance fails to update within the
-// poll window.
-func (c *Client) FundWallet(wallet *wallet.Wallet) error {
-	if wallet.ClassicAddress == "" {
-		return ErrCannotFundWalletWithoutClassicAddress
-	}
-
-	// Starting balance. An error here (typically actNotFound for a
-	// brand-new account) is treated as a zero balance so polling can still
-	// detect the faucet deposit.
-	startBalance, err := c.GetXrpDropsBalanceValidated(wallet.ClassicAddress)
-	if err != nil && !isFundWalletActNotFound(err) {
-		return err
-	}
-
-	if err := c.cfg.faucetProvider.FundWallet(wallet.ClassicAddress); err != nil {
-		return err
-	}
-
-	for range fundWalletMaxAttempts {
-		time.Sleep(fundWalletPollInterval)
-		balance, err := c.GetXrpDropsBalanceValidated(wallet.ClassicAddress)
-		if err != nil {
-			if isFundWalletActNotFound(err) {
-				continue
-			}
-			return err
-		}
-		if balance > startBalance {
-			return nil
-		}
-	}
-
-	return ErrFundWalletBalanceNotUpdated
-}
-
-// FundWalletOptions configures wallet funding in FundWalletWithOptions.
-type FundWalletOptions = clientinternal.FundWalletOptions
-
-// FundWalletResult holds the funded wallet and its updated XRP balance.
-type FundWalletResult struct {
-	Wallet  *wallet.Wallet
-	Balance string
-}
-
-// FundWalletWithOptions funds an existing wallet (or generates a new ED25519 wallet
-// when w is nil), polls the validated ledger until the balance increases, and returns
-// the wallet alongside its updated XRP balance.
-//
-// When neither a client FaucetProvider nor opts.FaucetHost is configured, this method
-// lazily discovers the server's network identity via server_info and selects the
-// default faucet for Testnet (network ID 1) or Devnet (network ID 2). If a legacy
-// FaucetProvider that does not implement common.FaucetProviderWithOptions is
-// configured, passing custom faucet options returns ErrUnsupportedFaucetOptions, and
-// a legacy provider cannot observe ctx cancellation once invoked.
-func (c *Client) FundWalletWithOptions(
-	ctx context.Context,
-	w *wallet.Wallet,
-	opts *FundWalletOptions,
-) (*FundWalletResult, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-
-	targetWallet := w
-	isNewWallet := false
-	if targetWallet == nil {
-		generated, err := wallet.New(crypto.ED25519())
-		if err != nil {
-			return nil, err
-		}
-		targetWallet = &generated
-		isNewWallet = true
-	} else if targetWallet.ClassicAddress == "" {
-		return nil, ErrCannotFundWalletWithoutClassicAddress
-	}
-
-	var networkID *uint32
-	if c.cfg.faucetProvider == nil && (opts == nil || opts.FaucetHost == "") {
-		identity, err := c.ensureNetworkIdentity(ctx)
-		if err != nil {
-			return nil, err
-		}
-		networkID = identity.NetworkID
-	} else {
-		networkID, _ = c.NetworkIdentity()
-	}
-
-	balance, err := clientinternal.FundWallet(ctx, clientinternal.FundWalletParams{
-		Address:        targetWallet.ClassicAddress,
-		IsNewWallet:    isNewWallet,
-		Options:        opts,
-		Provider:       c.cfg.faucetProvider,
-		NetworkID:      networkID,
-		FundWithHost:   faucet.Fund,
-		HostForNetwork: faucet.HostForNetwork,
-		GetBalance: func(ctx context.Context, addr types.Address) (types.XRPCurrencyAmount, error) {
-			var info account.InfoResponse
-			if err := c.requestResult(ctx, &account.InfoRequest{
-				Account:     addr,
-				LedgerIndex: querycommon.Validated,
-			}, &info); err != nil {
-				return 0, err
-			}
-			return info.AccountData.Balance, nil
-		},
-		IsNotFound:   isFundWalletActNotFound,
-		MaxAttempts:  fundWalletMaxAttempts,
-		PollInterval: fundWalletPollInterval,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return &FundWalletResult{
-		Wallet:  targetWallet,
-		Balance: balance,
-	}, nil
-}
-
-func isFundWalletActNotFound(err error) bool {
-	var clientErr *ClientError
-	return errors.As(err, &clientErr) && clientErr.ErrorString == actNotFound
 }
 
 func (c *Client) autofillRawTransactions(

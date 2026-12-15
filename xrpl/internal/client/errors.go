@@ -41,9 +41,16 @@ var (
 	// while using a legacy FaucetProvider that does not implement FaucetProviderWithOptions.
 	ErrUnsupportedFaucetOptions = errors.New("configured faucet provider does not support custom funding options")
 
+	// ErrAccountCannotBeDeleted is returned when associated objects prevent account deletion.
+	ErrAccountCannotBeDeleted = errors.New("account cannot be deleted; there are Escrows, PayChannels, RippleStates, or Checks associated with the account")
+	// ErrAccountHasSponsorshipObligations is returned when SponsoringOwnerCount or SponsoringAccountCount is present.
+	ErrAccountHasSponsorshipObligations = errors.New("account cannot be deleted: outstanding sponsorship obligations (SponsoringOwnerCount/SponsoringAccountCount)")
+	// ErrAccountDeleteSponsorMismatch is returned when the account's Sponsor does not match the supplied AccountDelete Destination.
+	ErrAccountDeleteSponsorMismatch = errors.New("account cannot be deleted: Sponsor does not match the AccountDelete Destination")
+
 	// pagination and query sugar
 
-	// ErrNilRequest is returned when a pagination helper receives a nil request.
+	// ErrNilRequest is returned when a request or pagination helper receives a nil request.
 	ErrNilRequest = errors.New("request must not be nil")
 	// ErrNoNextPage is returned by RequestNextPage when a response has no pagination marker.
 	ErrNoNextPage = errors.New("response does not have a next page")
@@ -55,12 +62,6 @@ var (
 	ErrMaxPagesExceeded = errors.New("pagination exceeded maximum page limit")
 	// ErrInvalidLimit is returned when a query helper receives a negative limit.
 	ErrInvalidLimit = errors.New("limit must not be negative")
-	// ErrAccountCannotBeDeleted is returned when associated objects prevent account deletion.
-	ErrAccountCannotBeDeleted = errors.New("account cannot be deleted; there are Escrows, PayChannels, RippleStates, or Checks associated with the account")
-	// ErrAccountHasSponsorshipObligations is returned when SponsoringOwnerCount or SponsoringAccountCount is present.
-	ErrAccountHasSponsorshipObligations = errors.New("account cannot be deleted: outstanding sponsorship obligations (SponsoringOwnerCount/SponsoringAccountCount)")
-	// ErrAccountDeleteSponsorMismatch is returned when the account's Sponsor does not match the supplied AccountDelete Destination.
-	ErrAccountDeleteSponsorMismatch = errors.New("account cannot be deleted: Sponsor does not match the AccountDelete Destination")
 
 	// network
 

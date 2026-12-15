@@ -102,6 +102,60 @@ func TestHasPartialPayment(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "positive with transaction.PaymentTx named type",
+			tx: transaction.FlatTransaction{
+				"TransactionType": transaction.PaymentTx,
+				"Flags":           transaction.TfPartialPayment,
+				"DeliverMax":      "1000000",
+			},
+			meta: map[string]any{
+				"TransactionResult": "tesSUCCESS",
+				"delivered_amount":  "500000",
+			},
+			want: true,
+		},
+		{
+			name: "positive with transaction.PaymentMetadata",
+			tx: transaction.FlatTransaction{
+				"TransactionType": "Payment",
+				"Flags":           transaction.TfPartialPayment,
+				"Amount":          "1000",
+			},
+			meta: (transaction.TxMetadataBuilder{
+				TransactionResult: "tesSUCCESS",
+				DeliveredAmount:   "500",
+			}).AsPaymentMetadata(),
+			want: true,
+		},
+		{
+			name: "positive with pointer to transaction.PaymentMetadata",
+			tx: transaction.FlatTransaction{
+				"TransactionType": "Payment",
+				"Flags":           transaction.TfPartialPayment,
+				"Amount":          "1000",
+			},
+			meta: &transaction.PaymentMetadata{
+				TxObjMeta: transaction.TxObjMeta{
+					TransactionResult: "tesSUCCESS",
+					DeliveredAmount:   "500",
+				},
+			},
+			want: true,
+		},
+		{
+			name: "typed-nil CurrencyAmount pointer does not panic",
+			tx: transaction.FlatTransaction{
+				"TransactionType": "Payment",
+				"Flags":           transaction.TfPartialPayment,
+				"Amount":          (*types.IssuedCurrencyAmount)(nil),
+			},
+			meta: map[string]any{
+				"TransactionResult": "tesSUCCESS",
+				"delivered_amount":  "500",
+			},
+			want: false,
+		},
+		{
 			name: "non-partial payment without flag",
 			tx: transaction.FlatTransaction{
 				"TransactionType": "Payment",

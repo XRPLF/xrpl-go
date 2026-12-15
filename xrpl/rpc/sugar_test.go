@@ -3,6 +3,7 @@ package rpc
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -123,7 +124,7 @@ func TestClient_Pagination(t *testing.T) {
 					return
 				}
 				if len(pages) != 3 {
-					errs <- ErrPaginationLoop
+					errs <- fmt.Errorf("expected 3 pages, got %d", len(pages))
 				}
 			})
 		}
@@ -134,6 +135,29 @@ func TestClient_Pagination(t *testing.T) {
 		}
 		require.Nil(t, sharedReq.Marker)
 		require.Zero(t, sharedReq.BaseRequest.APIVersion())
+	})
+
+	t.Run("typed-nil requests return ErrNilRequest without network calls", func(t *testing.T) {
+		called := false
+		mc := &testutil.JSONRPCMockClient{}
+		mc.DoFunc = func(*http.Request) (*http.Response, error) {
+			called = true
+			return nil, fmt.Errorf("unexpected HTTP call")
+		}
+		cfg, err := NewClientConfig("http://testnode/", WithHTTPClient(mc))
+		require.NoError(t, err)
+		client := NewClient(cfg)
+
+		var nilLines *account.LinesRequest
+		_, err = client.Request(nilLines)
+		require.ErrorIs(t, err, ErrNilRequest)
+		_, err = client.GetNFTInfo(nil)
+		require.ErrorIs(t, err, ErrNilRequest)
+		_, err = client.RequestAll(context.Background(), nilLines, nil)
+		require.ErrorIs(t, err, ErrNilRequest)
+		_, err = client.RequestNextPage(context.Background(), nilLines, &Response{Result: map[string]any{"marker": "m1"}})
+		require.ErrorIs(t, err, ErrNilRequest)
+		require.False(t, called)
 	})
 
 	t.Run("RequestAll guards repeated markers and context cancellation", func(t *testing.T) {

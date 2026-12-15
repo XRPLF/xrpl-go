@@ -7,6 +7,9 @@ import (
 	"time"
 
 	"github.com/XRPLF/xrpl-go/xrpl/common"
+	ledgerentry "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	querycommon "github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
@@ -42,6 +45,26 @@ func (s *stubFaucetProviderWithOpts) FundWalletWithOptions(
 	return s.err
 }
 
+func mockBalanceRequestResult(
+	t *testing.T,
+	fn func(addr types.Address) (types.XRPCurrencyAmount, error),
+) RequestResultFunc {
+	t.Helper()
+	return func(_ context.Context, req Request, result any) error {
+		infoReq, ok := req.(*account.InfoRequest)
+		require.True(t, ok)
+		require.Equal(t, querycommon.Validated, infoReq.LedgerIndex)
+		bal, err := fn(infoReq.Account)
+		if err != nil {
+			return err
+		}
+		*result.(*account.InfoResponse) = account.InfoResponse{
+			AccountData: ledgerentry.AccountRoot{Balance: bal},
+		}
+		return nil
+	}
+}
+
 func TestFundWallet(t *testing.T) {
 	errNotFound := errors.New("actNotFound")
 	isNotFound := func(err error) bool { return errors.Is(err, errNotFound) }
@@ -67,14 +90,14 @@ func TestFundWallet(t *testing.T) {
 				gotOpts = opts
 				return nil
 			},
-			GetBalance: func(_ context.Context, addr types.Address) (types.XRPCurrencyAmount, error) {
+			RequestResult: mockBalanceRequestResult(t, func(addr types.Address) (types.XRPCurrencyAmount, error) {
 				require.Equal(t, types.Address("rNewWallet"), addr)
 				polls++
 				if polls == 1 {
 					return 0, errNotFound
 				}
 				return 50_000_000, nil
-			},
+			}),
 			IsNotFound:   isNotFound,
 			MaxAttempts:  3,
 			PollInterval: time.Millisecond,
@@ -96,13 +119,13 @@ func TestFundWallet(t *testing.T) {
 			Address:  "rExisting",
 			Provider: provider,
 			Options:  &FundWalletOptions{Amount: "100", UsageContext: "test"},
-			GetBalance: func(_ context.Context, _ types.Address) (types.XRPCurrencyAmount, error) {
+			RequestResult: mockBalanceRequestResult(t, func(_ types.Address) (types.XRPCurrencyAmount, error) {
 				calls++
 				if calls == 1 {
 					return 10_000_000, nil
 				}
 				return 110_000_000, nil
-			},
+			}),
 			IsNotFound:   isNotFound,
 			MaxAttempts:  2,
 			PollInterval: time.Millisecond,
@@ -114,15 +137,42 @@ func TestFundWallet(t *testing.T) {
 		require.Equal(t, "100", provider.gotOpts.Amount)
 	})
 
+	t.Run("FaucetHost option still delegates to configured FaucetProviderWithOptions", func(t *testing.T) {
+		provider := &stubFaucetProviderWithOpts{}
+		fundWithHostCalled := false
+		balance, err := FundWallet(context.Background(), FundWalletParams{
+			Address:     "rCustomHost",
+			IsNewWallet: true,
+			Provider:    provider,
+			Options:     &FundWalletOptions{FaucetHost: "override.example.com", Amount: "25"},
+			FundWithHost: func(_ context.Context, _ types.Address, _ *FundWalletOptions) error {
+				fundWithHostCalled = true
+				return nil
+			},
+			RequestResult: mockBalanceRequestResult(t, func(_ types.Address) (types.XRPCurrencyAmount, error) {
+				return 25_000_000, nil
+			}),
+			IsNotFound:   isNotFound,
+			MaxAttempts:  2,
+			PollInterval: time.Millisecond,
+		})
+		require.NoError(t, err)
+		require.Equal(t, "25", balance)
+		require.False(t, fundWithHostCalled)
+		require.Equal(t, types.Address("rCustomHost"), provider.calledWith)
+		require.NotNil(t, provider.gotOpts)
+		require.Equal(t, "override.example.com", provider.gotOpts.FaucetHost)
+	})
+
 	t.Run("legacy FaucetProvider remains compatible", func(t *testing.T) {
 		provider := &stubFaucetProvider{}
 		balance, err := FundWallet(context.Background(), FundWalletParams{
 			Address:     "rLegacy",
 			IsNewWallet: true,
 			Provider:    provider,
-			GetBalance: func(_ context.Context, _ types.Address) (types.XRPCurrencyAmount, error) {
+			RequestResult: mockBalanceRequestResult(t, func(_ types.Address) (types.XRPCurrencyAmount, error) {
 				return 1000_000_000, nil
-			},
+			}),
 			IsNotFound:   isNotFound,
 			MaxAttempts:  2,
 			PollInterval: time.Millisecond,
@@ -178,10 +228,10 @@ func TestFundWallet(t *testing.T) {
 			Address:     "rCancel",
 			IsNewWallet: true,
 			Provider:    provider,
-			GetBalance: func(_ context.Context, _ types.Address) (types.XRPCurrencyAmount, error) {
+			RequestResult: mockBalanceRequestResult(t, func(_ types.Address) (types.XRPCurrencyAmount, error) {
 				cancel()
 				return 0, errNotFound
-			},
+			}),
 			IsNotFound:   isNotFound,
 			MaxAttempts:  5,
 			PollInterval: time.Millisecond,

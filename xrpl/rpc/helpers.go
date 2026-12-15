@@ -19,8 +19,6 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 
-	jsoniter "github.com/json-iterator/go"
-
 	commonconstants "github.com/XRPLF/xrpl-go/xrpl/common"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 )
@@ -41,7 +39,7 @@ func createRequest(reqParams XRPLRequest) ([]byte, error) {
 // createRequestWithMarker formats a JSON-RPC request while overlaying api_version
 // and (when non-nil) marker on the serialized params without mutating reqParams.
 func createRequestWithMarker(reqParams XRPLRequest, marker any) ([]byte, error) {
-	rawParams, err := jsoniter.Marshal(reqParams)
+	rawParams, err := json.Marshal(reqParams)
 	if err != nil {
 		return nil, ErrFailedToMarshalJSONRPCRequest{
 			Method: reqParams.Method(),
@@ -61,64 +59,24 @@ func createRequestWithMarker(reqParams XRPLRequest, marker any) ([]byte, error) 
 		}
 	}
 
-	apiVersion := reqParams.APIVersion()
-	if marker == nil {
-		present, matches := paramsMapAPIVersionMatches(paramsMap, apiVersion)
-		if matches {
-			if len(paramsMap) == 0 {
-				return marshalJSONRPCRequest(reqParams.Method(), Request{Method: reqParams.Method()}, reqParams)
-			}
-			return marshalJSONRPCRequest(
-				reqParams.Method(),
-				Request{Method: reqParams.Method(), Params: [1]any{json.RawMessage(rawParams)}},
-				reqParams,
-			)
+	if apiVersion := reqParams.APIVersion(); apiVersion != 0 {
+		if paramsMap == nil {
+			paramsMap = make(map[string]any)
 		}
-		if !present && apiVersion != 0 {
-			trimmed := bytes.TrimSpace(rawParams)
-			var withVersion []byte
-			if bytes.Equal(trimmed, []byte("{}")) {
-				withVersion = fmt.Appendf(nil, `{"api_version":%d}`, apiVersion)
-			} else if len(trimmed) > 0 && trimmed[0] == '{' {
-				withVersion = fmt.Appendf(nil, `{"api_version":%d,%s`, apiVersion, trimmed[1:])
-			}
-			if withVersion != nil {
-				return marshalJSONRPCRequest(
-					reqParams.Method(),
-					Request{Method: reqParams.Method(), Params: [1]any{json.RawMessage(withVersion)}},
-					reqParams,
-				)
-			}
-		}
-	}
-
-	if paramsMap == nil {
-		paramsMap = make(map[string]any)
-	}
-	if apiVersion != 0 {
 		paramsMap["api_version"] = apiVersion
 	}
 	if marker != nil {
+		if paramsMap == nil {
+			paramsMap = make(map[string]any)
+		}
 		paramsMap["marker"] = marker
 	}
 
-	return marshalJSONRPCRequest(
-		reqParams.Method(),
-		Request{Method: reqParams.Method(), Params: [1]any{paramsMap}},
-		paramsMap,
-	)
-}
-
-func paramsMapAPIVersionMatches(paramsMap map[string]any, want int) (present bool, matches bool) {
-	raw, ok := paramsMap["api_version"]
-	if !ok {
-		return false, want == 0
+	body := Request{Method: reqParams.Method()}
+	if len(paramsMap) > 0 {
+		body.Params = [1]any{paramsMap}
 	}
-	if num, ok := raw.(json.Number); ok {
-		got, err := num.Int64()
-		return true, err == nil && got == int64(want)
-	}
-	return true, false
+	return marshalJSONRPCRequest(reqParams.Method(), body, paramsMap)
 }
 
 func marshalJSONRPCRequest(method string, body Request, params any) ([]byte, error) {

@@ -1,12 +1,9 @@
 package client
 
 import (
-	"encoding/json"
-	"math"
-	"strconv"
-
-	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/internal/decimal"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
@@ -26,45 +23,69 @@ const (
 // the requested DeliverMax/Amount (including when delivered_amount is "unavailable").
 //
 // meta may be a map[string]any, a hex-encoded binary metadata string,
-// transaction.TxObjMeta, *transaction.TxObjMeta, transaction.TxMetadataBuilder,
-// or *transaction.TxMetadataBuilder.
+// transaction.TxObjMeta, *transaction.TxObjMeta, transaction.PaymentMetadata,
+// *transaction.PaymentMetadata, transaction.TxMetadataBuilder, or
+// *transaction.TxMetadataBuilder.
 func HasPartialPayment(tx transaction.FlatTransaction, meta any) bool {
-	if len(tx) == 0 || meta == nil {
+	if len(tx) == 0 || isNilPointer(meta) {
 		return false
 	}
-	txType, _ := tx["TransactionType"].(string)
-	if txType != string(transaction.PaymentTx) {
+	if !isPaymentTransaction(tx) {
 		return false
 	}
 
-	flags, ok := extractTxFlags(tx["Flags"])
+	flags, ok := typecheck.ToUint32(tx["Flags"])
 	if !ok || flags&transaction.TfPartialPayment == 0 {
 		return false
 	}
 
-	metaMap := normalizeMetaMap(meta)
-	if metaMap == nil {
+	txResult, delivered, ok := extractMetaPaymentFields(meta)
+	if !ok || isNilPointer(delivered) {
+		return false
+	}
+	if txResult != "" && txResult != "tesSUCCESS" {
 		return false
 	}
 
-	if txResult, ok := metaMap["TransactionResult"].(string); ok && txResult != "" && txResult != "tesSUCCESS" {
-		return false
-	}
-
-	delivered, ok := extractDeliveredAmount(metaMap)
-	if !ok || delivered == nil {
-		return false
-	}
-
-	amount := tx["DeliverMax"]
-	if amount == nil {
-		amount = tx["Amount"]
-	}
+	amount := firstNonNil(tx["DeliverMax"], tx["Amount"])
 	if amount == nil {
 		return false
 	}
 
 	return !amountsEqual(delivered, amount)
+}
+
+// DetectPartialPaymentWarning returns a partial payment warning (ID 2001) if tx and meta
+// represent a partial payment, or nil otherwise.
+func DetectPartialPaymentWarning(tx transaction.FlatTransaction, meta any) *common.ResponseWarning {
+	if !HasPartialPayment(tx, meta) {
+		return nil
+	}
+	return &common.ResponseWarning{
+		ID:      PartialPaymentWarningID,
+		Message: PartialPaymentWarningMessage,
+	}
+}
+
+// AppendPartialPaymentWarning appends warning ID 2001 to warnings when result for
+// command contains a partial payment and warning 2001 is not already present.
+func AppendPartialPaymentWarning(
+	command string,
+	result map[string]any,
+	warnings []common.ResponseWarning,
+) []common.ResponseWarning {
+	if !HasPartialPaymentInResponse(command, result) {
+		return warnings
+	}
+	for _, w := range warnings {
+		if w.ID == PartialPaymentWarningID {
+			return warnings
+		}
+	}
+	return append(warnings, common.ResponseWarning{
+		ID:      PartialPaymentWarningID,
+		Message: PartialPaymentWarningMessage,
+	})
 }
 
 // HasPartialPaymentInResponse checks whether a raw response result map for the
@@ -86,14 +107,20 @@ func HasPartialPaymentInResponse(command string, result map[string]any) bool {
 }
 
 func txResultHasPartialPayment(result map[string]any) bool {
-	tx := extractTxFromEntry(result, "tx_json", "tx", "tx_blob")
-	if tx == nil {
-		// API v1 places JSON transaction fields directly at the root of result.
-		if _, ok := result["TransactionType"].(string); ok {
-			tx = transaction.FlatTransaction(result)
-		}
+	if txEntryHasPartialPayment(result) {
+		return true
 	}
-	meta := firstPresent(result, "meta", "meta_blob")
+	// API v1 places JSON transaction fields directly at the root of result.
+	if extractTxFromEntry(result, "tx_json", "tx", "tx_blob") == nil && isPaymentTransaction(result) {
+		meta := firstPresent(result, "meta", "meta_blob")
+		return HasPartialPayment(transaction.FlatTransaction(result), meta)
+	}
+	return false
+}
+
+func txEntryHasPartialPayment(entry map[string]any) bool {
+	tx := extractTxFromEntry(entry, "tx_json", "tx", "tx_blob")
+	meta := firstPresent(entry, "meta", "meta_blob")
 	return HasPartialPayment(tx, meta)
 }
 
@@ -117,9 +144,7 @@ func accountTxResultHasPartialPayment(result map[string]any) bool {
 		if !ok {
 			continue
 		}
-		tx := extractTxFromEntry(entry, "tx_json", "tx", "tx_blob")
-		meta := firstPresent(entry, "meta", "meta_blob")
-		if HasPartialPayment(tx, meta) {
+		if txEntryHasPartialPayment(entry) {
 			return true
 		}
 	}
@@ -128,9 +153,19 @@ func accountTxResultHasPartialPayment(result map[string]any) bool {
 
 func firstPresent(m map[string]any, keys ...string) any {
 	for _, key := range keys {
-		if val, ok := m[key]; ok && val != nil {
+		if val, ok := m[key]; ok && !isNilPointer(val) {
 			return val
 		}
+	}
+	return nil
+}
+
+func firstNonNil(a, b any) any {
+	if !isNilPointer(a) {
+		return a
+	}
+	if !isNilPointer(b) {
+		return b
 	}
 	return nil
 }
@@ -150,7 +185,7 @@ func extractTxFromEntry(entry map[string]any, keys ...string) transaction.FlatTr
 			if typed == "" {
 				continue
 			}
-			decoded, err := decodeHexObjectSafe(typed)
+			decoded, err := DecodeTransactionBlob(typed)
 			if err == nil && decoded != nil {
 				return transaction.FlatTransaction(decoded)
 			}
@@ -159,113 +194,54 @@ func extractTxFromEntry(entry map[string]any, keys ...string) transaction.FlatTr
 	return nil
 }
 
-func normalizeMetaMap(meta any) map[string]any {
+func extractMetaPaymentFields(meta any) (txResult string, delivered any, ok bool) {
 	switch m := meta.(type) {
 	case map[string]any:
-		return m
+		if m == nil {
+			return "", nil, false
+		}
+		res, _ := m["TransactionResult"].(string)
+		return res, firstPresent(m, "delivered_amount", "DeliveredAmount"), true
 	case string:
 		if m == "" || m == "unavailable" {
-			return nil
+			return "", nil, false
 		}
-		decoded, err := decodeHexObjectSafe(m)
-		if err != nil {
-			return nil
+		decoded, err := DecodeTransactionBlob(m)
+		if err != nil || decoded == nil {
+			return "", nil, false
 		}
-		return decoded
+		res, _ := decoded["TransactionResult"].(string)
+		return res, firstPresent(decoded, "delivered_amount", "DeliveredAmount"), true
 	case transaction.TxObjMeta:
-		return structMetaToMap(m.TransactionResult, m.DeliveredAmount, m.PartialDeliveredAmount)
+		return m.TransactionResult, firstNonNil(m.DeliveredAmount, m.PartialDeliveredAmount), true
 	case *transaction.TxObjMeta:
 		if m == nil {
-			return nil
+			return "", nil, false
 		}
-		return structMetaToMap(m.TransactionResult, m.DeliveredAmount, m.PartialDeliveredAmount)
+		return m.TransactionResult, firstNonNil(m.DeliveredAmount, m.PartialDeliveredAmount), true
+	case transaction.PaymentMetadata:
+		return m.TransactionResult, firstNonNil(m.DeliveredAmount, m.PartialDeliveredAmount), true
+	case *transaction.PaymentMetadata:
+		if m == nil {
+			return "", nil, false
+		}
+		return m.TransactionResult, firstNonNil(m.DeliveredAmount, m.PartialDeliveredAmount), true
 	case transaction.TxMetadataBuilder:
-		return structMetaToMap(m.TransactionResult, m.DeliveredAmount, m.PartialDeliveredAmount)
+		return m.TransactionResult, firstNonNil(m.DeliveredAmount, m.PartialDeliveredAmount), true
 	case *transaction.TxMetadataBuilder:
 		if m == nil {
-			return nil
+			return "", nil, false
 		}
-		return structMetaToMap(m.TransactionResult, m.DeliveredAmount, m.PartialDeliveredAmount)
+		return m.TransactionResult, firstNonNil(m.DeliveredAmount, m.PartialDeliveredAmount), true
 	default:
-		return nil
-	}
-}
-
-func structMetaToMap(txResult string, delivered, partialDelivered any) map[string]any {
-	out := make(map[string]any, 3)
-	if txResult != "" {
-		out["TransactionResult"] = txResult
-	}
-	if delivered != nil {
-		out["delivered_amount"] = delivered
-	}
-	if partialDelivered != nil {
-		out["DeliveredAmount"] = partialDelivered
-	}
-	return out
-}
-
-func extractDeliveredAmount(meta map[string]any) (any, bool) {
-	if v, ok := meta["delivered_amount"]; ok && v != nil {
-		return v, true
-	}
-	if v, ok := meta["DeliveredAmount"]; ok && v != nil {
-		return v, true
-	}
-	return nil, false
-}
-
-func decodeHexObjectSafe(hexBlob string) (decoded map[string]any, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			decoded = nil
-			err = errDecodeTransactionBlob
-		}
-	}()
-	return binarycodec.Decode(hexBlob)
-}
-
-func extractTxFlags(raw any) (uint32, bool) {
-	switch v := raw.(type) {
-	case uint32:
-		return v, true
-	case uint64:
-		if v > math.MaxUint32 {
-			return 0, false
-		}
-		return uint32(v), true
-	case uint:
-		if uint64(v) > math.MaxUint32 {
-			return 0, false
-		}
-		return uint32(v), true
-	case int:
-		if v < 0 || int64(v) > math.MaxUint32 {
-			return 0, false
-		}
-		return uint32(v), true
-	case int64:
-		if v < 0 || v > math.MaxUint32 {
-			return 0, false
-		}
-		return uint32(v), true
-	case float64:
-		if v < 0 || v > math.MaxUint32 || math.Trunc(v) != v {
-			return 0, false
-		}
-		return uint32(v), true
-	case json.Number:
-		parsed, err := strconv.ParseUint(v.String(), 10, 32)
-		if err != nil {
-			return 0, false
-		}
-		return uint32(parsed), true
-	default:
-		return 0, false
+		return "", nil, false
 	}
 }
 
 func amountsEqual(a, b any) bool {
+	if isNilPointer(a) || isNilPointer(b) {
+		return false
+	}
 	if ca, ok := a.(types.CurrencyAmount); ok {
 		a = ca.Flatten()
 	}

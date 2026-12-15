@@ -28,6 +28,8 @@ func TestHasMarker(t *testing.T) {
 		{name: "pointer to non-empty string", marker: &nonEmptyStr, want: true},
 		{name: "typed nil map", marker: nilMap, want: false},
 		{name: "typed nil slice", marker: nilSlice, want: false},
+		{name: "non-nil func", marker: func() {}, want: false},
+		{name: "non-nil chan", marker: make(chan int), want: false},
 		{name: "json null raw message", marker: json.RawMessage("null"), want: false},
 		{name: "padded json null raw message", marker: json.RawMessage("  null "), want: false},
 		{name: "json empty string raw message", marker: json.RawMessage(`""`), want: false},
@@ -126,11 +128,13 @@ func TestRequestAll(t *testing.T) {
 	}
 
 	tests := []struct {
-		name      string
-		opts      *RequestAllOptions
-		pages     []page
-		wantCount int
-		wantErr   error
+		name          string
+		opts          *RequestAllOptions
+		initialMarker any
+		pages         []page
+		wantCount     int
+		wantFetches   int
+		wantErr       error
 	}{
 		{
 			name:      "single page without marker",
@@ -199,6 +203,16 @@ func TestRequestAll(t *testing.T) {
 			},
 			wantErr: ErrPaginationLoop,
 		},
+		{
+			name:          "repeated initial marker on page 1 returns ErrPaginationLoop without duplicate fetch",
+			initialMarker: "resume-m1",
+			pages: []page{
+				{id: 1, marker: "resume-m1"},
+				{id: 2, marker: "resume-m1"},
+			},
+			wantFetches: 1,
+			wantErr:     ErrPaginationLoop,
+		},
 	}
 
 	for _, tt := range tests {
@@ -208,6 +222,7 @@ func TestRequestAll(t *testing.T) {
 			got, err := RequestAll(
 				context.Background(),
 				tt.opts,
+				tt.initialMarker,
 				func(_ context.Context, marker any) (page, error) {
 					seenMarkers = append(seenMarkers, marker)
 					p := tt.pages[idx]
@@ -216,6 +231,9 @@ func TestRequestAll(t *testing.T) {
 				},
 				func(p page) any { return p.marker },
 			)
+			if tt.wantFetches > 0 {
+				require.Equal(t, tt.wantFetches, idx)
+			}
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
 				if tt.wantCount > 0 {
@@ -238,6 +256,7 @@ func TestRequestAll_ContextCanceledBetweenPages(t *testing.T) {
 
 	got, err := RequestAll(
 		ctx,
+		nil,
 		nil,
 		func(_ context.Context, _ any) (map[string]any, error) {
 			calls++

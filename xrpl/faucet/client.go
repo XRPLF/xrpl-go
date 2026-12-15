@@ -40,7 +40,7 @@ type faucetRequestBody struct {
 // defaults to "/accounts", FaucetProtocol defaults to "https", and HTTPClient
 // defaults to a bounded-timeout HTTP client. Any 2xx status code is accepted.
 func Fund(ctx context.Context, address types.Address, opts *common.FaucetRequestOptions) error {
-	return requestFunding(ctx, address, "", DefaultFaucetPath, opts, defaultHTTPClient, true)
+	return requestFunding(ctx, address, "", DefaultFaucetPath, opts, defaultHTTPClient, validateFaucetResponse)
 }
 
 // HostForNetwork returns the default XRPL faucet hostname for a known network ID
@@ -63,7 +63,7 @@ func requestFunding(
 	defaultPath string,
 	opts *common.FaucetRequestOptions,
 	fallbackClient *http.Client,
-	allow2xx bool,
+	validateResponse func(*http.Response) error,
 ) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -143,17 +143,23 @@ func requestFunding(
 	defer func() {
 		_ = resp.Body.Close()
 	}()
-	if allow2xx {
-		if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-			return ErrUnexpectedStatusCode{Code: resp.StatusCode}
-		}
-		if ct := strings.TrimSpace(resp.Header.Get("Content-Type")); ct != "" && !isJSONContentType(ct) {
-			return ErrUnexpectedContentType{ContentType: ct}
-		}
-	} else if resp.StatusCode != http.StatusOK {
+	return validateResponse(resp)
+}
+
+func validateFaucetResponse(resp *http.Response) error {
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		return ErrUnexpectedStatusCode{Code: resp.StatusCode}
 	}
+	if ct := strings.TrimSpace(resp.Header.Get("Content-Type")); ct != "" && !isJSONContentType(ct) {
+		return ErrUnexpectedContentType{ContentType: ct}
+	}
+	return nil
+}
 
+func validateLegacyFaucetResponse(resp *http.Response) error {
+	if resp.StatusCode != http.StatusOK {
+		return ErrUnexpectedStatusCode{Code: resp.StatusCode}
+	}
 	return nil
 }
 

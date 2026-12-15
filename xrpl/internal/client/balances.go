@@ -66,6 +66,7 @@ func GetBalances(
 		}, &info); err != nil {
 			return nil, err
 		}
+		ledgerIndex = pinLedgerSpecifier(cfg.LedgerHash, ledgerIndex, info.LedgerIndex)
 		if info.AccountData.Balance > 0 {
 			xrp, err := currency.DropsToXrp(info.AccountData.Balance.String())
 			if err != nil {
@@ -79,8 +80,8 @@ func GetBalances(
 	}
 
 	var (
-		marker      any
-		seenMarkers = make(map[string]struct{})
+		marker  any
+		tracker markerTracker
 	)
 	for {
 		if err := ctx.Err(); err != nil {
@@ -106,6 +107,7 @@ func GetBalances(
 		if err := requestResult(ctx, req, &linesResp); err != nil {
 			return nil, err
 		}
+		ledgerIndex = pinLedgerSpecifier(cfg.LedgerHash, ledgerIndex, linesResp.LedgerIndex)
 
 		for _, line := range linesResp.Lines {
 			balances = append(balances, Balance{
@@ -115,21 +117,17 @@ func GetBalances(
 			})
 		}
 
-		if !HasMarker(linesResp.Marker) {
-			break
-		}
 		if cfg.Limit > 0 && len(balances) >= cfg.Limit {
 			break
 		}
 
-		key, err := canonicalMarkerKey(linesResp.Marker)
+		more, err := tracker.next(linesResp.Marker)
 		if err != nil {
 			return nil, err
 		}
-		if _, seen := seenMarkers[key]; seen {
-			return nil, ErrPaginationLoop
+		if !more {
+			break
 		}
-		seenMarkers[key] = struct{}{}
 		marker = linesResp.Marker
 	}
 
@@ -138,6 +136,23 @@ func GetBalances(
 	}
 
 	return balances, nil
+}
+
+// pinLedgerSpecifier locks a moving named ledger specifier (validated or closed)
+// to the concrete numeric ledger index returned by an earlier response so
+// multi-request operations read from a single consistent ledger snapshot.
+func pinLedgerSpecifier(
+	ledgerHash common.LedgerHash,
+	current common.LedgerSpecifier,
+	resolved common.LedgerIndex,
+) common.LedgerSpecifier {
+	if ledgerHash != "" || resolved == 0 {
+		return current
+	}
+	if current == common.Validated || current == common.Closed {
+		return resolved
+	}
+	return current
 }
 
 func clampInt(v, minVal, maxVal int) int {

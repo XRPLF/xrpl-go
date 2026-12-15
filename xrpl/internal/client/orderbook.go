@@ -8,6 +8,7 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/internal/decimal"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/path"
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
@@ -36,21 +37,12 @@ type Orderbook struct {
 	Sell []pathtypes.BookOffer `json:"sell"`
 }
 
-// FetchBookOffersFunc retrieves raw book_offers for one direction of a currency pair.
-// opts carries normalized LedgerIndex and Limit values.
-type FetchBookOffersFunc func(
-	ctx context.Context,
-	takerPays ledger.Asset,
-	takerGets ledger.Asset,
-	opts GetOrderbookOptions,
-) ([]pathtypes.BookOffer, error)
-
 // GetOrderbook fetches both forward and reverse book_offers for the given currency pair,
 // splits offers into buy and sell sides using LsfSell, sorts each side by exact rational
 // quality, and applies opts.Limit when specified.
 func GetOrderbook(
 	ctx context.Context,
-	fetchOffers FetchBookOffersFunc,
+	requestResult RequestResultFunc,
 	takerPays ledger.Asset,
 	takerGets ledger.Asset,
 	opts *GetOrderbookOptions,
@@ -77,16 +69,33 @@ func GetOrderbook(
 		cfg.LedgerIndex = common.Validated
 	}
 
-	forwardOffers, err := fetchOffers(ctx, takerPays, takerGets, cfg)
+	fetch := func(ctx context.Context, pays, gets ledger.Asset) (path.BookOffersResponse, error) {
+		var resp path.BookOffersResponse
+		if err := requestResult(ctx, &path.BookOffersRequest{
+			TakerPays:   pays,
+			TakerGets:   gets,
+			Taker:       cfg.Taker,
+			LedgerHash:  cfg.LedgerHash,
+			LedgerIndex: cfg.LedgerIndex,
+			Limit:       cfg.Limit,
+			Domain:      cfg.Domain,
+		}, &resp); err != nil {
+			return path.BookOffersResponse{}, err
+		}
+		return resp, nil
+	}
+
+	forwardResp, err := fetch(ctx, takerPays, takerGets)
 	if err != nil {
 		return nil, err
 	}
+	cfg.LedgerIndex = pinLedgerSpecifier(cfg.LedgerHash, cfg.LedgerIndex, forwardResp.LedgerIndex)
 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 
-	reverseOffers, err := fetchOffers(ctx, takerGets, takerPays, cfg)
+	reverseResp, err := fetch(ctx, takerGets, takerPays)
 	if err != nil {
 		return nil, err
 	}
@@ -103,8 +112,8 @@ func GetOrderbook(
 			}
 		}
 	}
-	appendSeparated(forwardOffers)
-	appendSeparated(reverseOffers)
+	appendSeparated(forwardResp.Offers)
+	appendSeparated(reverseResp.Offers)
 
 	buy = sortAndLimitBookOffers(buy, userLimit)
 	sell = sortAndLimitBookOffers(sell, userLimit)

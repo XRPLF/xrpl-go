@@ -141,4 +141,44 @@ func TestGetBalances(t *testing.T) {
 		require.ErrorIs(t, err, ErrPaginationLoop)
 		require.Nil(t, got)
 	})
+
+	t.Run("pins validated ledger_index across account_lines pages", func(t *testing.T) {
+		var seenLedgerSpecs []common.LedgerSpecifier
+		linesCalls := 0
+		reqFn := func(_ context.Context, req Request, result any) error {
+			switch r := req.(type) {
+			case *account.InfoRequest:
+				seenLedgerSpecs = append(seenLedgerSpecs, r.LedgerIndex)
+				*result.(*account.InfoResponse) = account.InfoResponse{
+					LedgerIndex: common.LedgerIndex(12345),
+					AccountData: ledgerentry.AccountRoot{Balance: 1_000_000},
+				}
+			case *account.LinesRequest:
+				linesCalls++
+				seenLedgerSpecs = append(seenLedgerSpecs, r.LedgerIndex)
+				if linesCalls == 1 {
+					*result.(*account.LinesResponse) = account.LinesResponse{
+						LedgerIndex: common.LedgerIndex(12345),
+						Lines:       []accounttypes.TrustLine{{Account: "rIss1", Currency: "USD", Balance: "10"}},
+						Marker:      "p2",
+					}
+				} else {
+					*result.(*account.LinesResponse) = account.LinesResponse{
+						LedgerIndex: common.LedgerIndex(12345),
+						Lines:       []accounttypes.TrustLine{{Account: "rIss2", Currency: "EUR", Balance: "20"}},
+					}
+				}
+			}
+			return nil
+		}
+
+		got, err := GetBalances(context.Background(), reqFn, "rAccount", nil)
+		require.NoError(t, err)
+		require.Len(t, got, 3)
+		require.Equal(t, []common.LedgerSpecifier{
+			common.Validated,
+			common.LedgerIndex(12345),
+			common.LedgerIndex(12345),
+		}, seenLedgerSpecs)
+	})
 }

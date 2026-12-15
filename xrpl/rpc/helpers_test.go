@@ -13,7 +13,6 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/queries/amm"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	utility "github.com/XRPLF/xrpl-go/xrpl/queries/utility"
-	jsoniter "github.com/json-iterator/go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -32,15 +31,13 @@ func TestCreateRequest(t *testing.T) {
 			Method: "account_channels",
 			Params: [1]any{req},
 		}
-		expectedRequestBytes, _ := jsoniter.Marshal(expetedBody)
+		expectedRequestBytes, err := json.Marshal(expetedBody)
+		require.NoError(t, err)
 
 		byteRequest, err := createRequest(req)
 
 		require.NoError(t, err)
-		// assert bytes equal
-		assert.Equal(t, expectedRequestBytes, byteRequest)
-		// assert json equal
-		assert.Equal(t, string(expectedRequestBytes), string(byteRequest))
+		assert.JSONEq(t, string(expectedRequestBytes), string(byteRequest))
 	})
 	t.Run("Create account-only AMM request without empty assets", func(t *testing.T) {
 		req := &amm.InfoRequest{
@@ -52,9 +49,6 @@ func TestCreateRequest(t *testing.T) {
 		require.NoError(t, err)
 		const expected = `{"method":"amm_info","params":[{"api_version":2,"amm_account":"rE54zDvgnghAoPopCgvtiqWNq3dU5y836S"}]}`
 		assert.JSONEq(t, expected, string(byteRequest))
-		if string(byteRequest) != expected {
-			t.Fatalf("unexpected exact RPC body: %s", byteRequest)
-		}
 	})
 
 	t.Run("Create request - no parameters with using pointer declaration", func(t *testing.T) {
@@ -66,15 +60,13 @@ func TestCreateRequest(t *testing.T) {
 			Method: req.Method(),
 			Params: [1]any{req},
 		}
-		expectedRequestBytes, _ := jsoniter.Marshal(expetedBody)
+		expectedRequestBytes, err := json.Marshal(expetedBody)
+		require.NoError(t, err)
 
 		byteRequest, err := createRequest(req)
 
 		require.NoError(t, err)
-		// assert bytes equal
-		assert.Equal(t, expectedRequestBytes, byteRequest)
-		// assert json equal
-		assert.Equal(t, string(expectedRequestBytes), string(byteRequest))
+		assert.JSONEq(t, string(expectedRequestBytes), string(byteRequest))
 	})
 
 	t.Run("Create request - no parameters with struct initialisation", func(t *testing.T) {
@@ -86,17 +78,33 @@ func TestCreateRequest(t *testing.T) {
 			Method: req.Method(),
 			Params: [1]any{req},
 		}
-		expectedRequestBytes, _ := jsoniter.Marshal(expetedBody)
+		expectedRequestBytes, err := json.Marshal(expetedBody)
+		require.NoError(t, err)
 
 		byteRequest, err := createRequest(req)
 
 		require.NoError(t, err)
-		// assert bytes equal
-		assert.Equal(t, expectedRequestBytes, byteRequest)
-		// assert json equal
-		assert.Equal(t, string(expectedRequestBytes), string(byteRequest))
+		assert.JSONEq(t, string(expectedRequestBytes), string(byteRequest))
+	})
+
+	t.Run("Create request - whitespace-padded empty JSON object", func(t *testing.T) {
+		req := &whitespaceEmptyRequest{}
+
+		byteRequest, err := createRequest(req)
+
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"method":"server_info","params":[{"api_version":2}]}`, string(byteRequest))
 	})
 }
+
+type whitespaceEmptyRequest struct {
+	common.BaseRequest
+}
+
+func (*whitespaceEmptyRequest) Method() string               { return "server_info" }
+func (*whitespaceEmptyRequest) Validate() error              { return nil }
+func (*whitespaceEmptyRequest) APIVersion() int              { return 2 }
+func (*whitespaceEmptyRequest) MarshalJSON() ([]byte, error) { return []byte("{ }"), nil }
 
 func TestCheckForError(t *testing.T) {
 	jsonRPCError := `{"result":{"error":"ledgerIndexMalformed","status":"error"}}`

@@ -2,10 +2,24 @@ package client
 
 import (
 	"context"
+	"reflect"
 
 	"github.com/XRPLF/xrpl-go/pkg/decodehook"
 	"github.com/go-viper/mapstructure/v2"
 )
+
+// IsNilRequest reports whether req is nil or holds a typed-nil pointer.
+func IsNilRequest(req any) bool {
+	return isNilPointer(req)
+}
+
+func isNilPointer(v any) bool {
+	if v == nil {
+		return true
+	}
+	rv := reflect.ValueOf(v)
+	return rv.Kind() == reflect.Pointer && rv.IsNil()
+}
 
 // Request is the request contract shared client helpers need. Its method set
 // is the union of the RPC and WebSocket client request interfaces, so a value of

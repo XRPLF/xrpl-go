@@ -6,6 +6,7 @@ import (
 
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/path"
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/stretchr/testify/require"
 )
@@ -17,37 +18,40 @@ func TestGetOrderbook(t *testing.T) {
 
 	t.Run("splits buy and sell, sorts by exact rational quality, and applies limit", func(t *testing.T) {
 		calls := 0
-		fetchFn := func(
-			_ context.Context,
-			takerPays ledger.Asset,
-			takerGets ledger.Asset,
-			opts GetOrderbookOptions,
-		) ([]pathtypes.BookOffer, error) {
-			require.Equal(t, common.Validated, opts.LedgerIndex)
-			require.Equal(t, minOrderbookLimit, opts.Limit) // clamped from user limit 2 to 10
-			require.Equal(t, &domain, opts.Domain)
+		reqFn := func(_ context.Context, req Request, result any) error {
+			r, ok := req.(*path.BookOffersRequest)
+			require.True(t, ok)
+			require.Equal(t, common.Validated, r.LedgerIndex)
+			require.Equal(t, minOrderbookLimit, r.Limit) // clamped from user limit 2 to 10
+			require.Equal(t, &domain, r.Domain)
 			calls++
 			if calls == 1 {
-				require.Equal(t, xrp, takerPays)
-				require.Equal(t, usd, takerGets)
-				return []pathtypes.BookOffer{
-					// Precision beyond float64 (53 bits ~ 15-17 digits):
-					// float64 cannot distinguish 1.00000000000000002 from 1.00000000000000001.
-					{Sequence: 2, Flags: 0, Quality: "1.00000000000000002"},
-					{Sequence: 1, Flags: 0, Quality: "1.00000000000000001"},
-					{Sequence: 3, Flags: ledger.LsfSell, Quality: "2e-9"},
-				}, nil
+				require.Equal(t, xrp, r.TakerPays)
+				require.Equal(t, usd, r.TakerGets)
+				*result.(*path.BookOffersResponse) = path.BookOffersResponse{
+					Offers: []pathtypes.BookOffer{
+						// Precision beyond float64 (53 bits ~ 15-17 digits):
+						// float64 cannot distinguish 1.00000000000000002 from 1.00000000000000001.
+						{Sequence: 2, Flags: 0, Quality: "1.00000000000000002"},
+						{Sequence: 1, Flags: 0, Quality: "1.00000000000000001"},
+						{Sequence: 3, Flags: ledger.LsfSell, Quality: "2e-9"},
+					},
+				}
+				return nil
 			}
-			require.Equal(t, usd, takerPays)
-			require.Equal(t, xrp, takerGets)
-			return []pathtypes.BookOffer{
-				{Sequence: 4, Flags: 0, Quality: "0.5"},
-				{Sequence: 5, Flags: ledger.LsfSell, Quality: "1e-9"},
-				{Sequence: 6, Flags: ledger.LsfSell, Quality: "3e-9"},
-			}, nil
+			require.Equal(t, usd, r.TakerPays)
+			require.Equal(t, xrp, r.TakerGets)
+			*result.(*path.BookOffersResponse) = path.BookOffersResponse{
+				Offers: []pathtypes.BookOffer{
+					{Sequence: 4, Flags: 0, Quality: "0.5"},
+					{Sequence: 5, Flags: ledger.LsfSell, Quality: "1e-9"},
+					{Sequence: 6, Flags: ledger.LsfSell, Quality: "3e-9"},
+				},
+			}
+			return nil
 		}
 
-		book, err := GetOrderbook(context.Background(), fetchFn, xrp, usd, &GetOrderbookOptions{
+		book, err := GetOrderbook(context.Background(), reqFn, xrp, usd, &GetOrderbookOptions{
 			Limit:  2,
 			Domain: &domain,
 		})
@@ -64,24 +68,22 @@ func TestGetOrderbook(t *testing.T) {
 
 	t.Run("default limit is 20 and empty quality sorts as zero", func(t *testing.T) {
 		calls := 0
-		fetchFn := func(
-			_ context.Context,
-			_ ledger.Asset,
-			_ ledger.Asset,
-			opts GetOrderbookOptions,
-		) ([]pathtypes.BookOffer, error) {
-			require.Equal(t, DefaultOrderbookLimit, opts.Limit)
+		reqFn := func(_ context.Context, req Request, result any) error {
+			r := req.(*path.BookOffersRequest)
+			require.Equal(t, DefaultOrderbookLimit, r.Limit)
 			calls++
 			if calls == 1 {
-				return []pathtypes.BookOffer{
-					{Sequence: 10, Flags: 0, Quality: "5"},
-					{Sequence: 11, Flags: 0, Quality: ""},
-				}, nil
+				*result.(*path.BookOffersResponse) = path.BookOffersResponse{
+					Offers: []pathtypes.BookOffer{
+						{Sequence: 10, Flags: 0, Quality: "5"},
+						{Sequence: 11, Flags: 0, Quality: ""},
+					},
+				}
 			}
-			return nil, nil
+			return nil
 		}
 
-		book, err := GetOrderbook(context.Background(), fetchFn, xrp, usd, nil)
+		book, err := GetOrderbook(context.Background(), reqFn, xrp, usd, nil)
 		require.NoError(t, err)
 		require.Equal(t, 2, calls)
 		require.Len(t, book.Buy, 2)
@@ -92,28 +94,30 @@ func TestGetOrderbook(t *testing.T) {
 
 	t.Run("large limit clamps server request to 400 and unparseable qualities sort deterministically last", func(t *testing.T) {
 		calls := 0
-		fetchFn := func(
-			_ context.Context,
-			_ ledger.Asset,
-			_ ledger.Asset,
-			opts GetOrderbookOptions,
-		) ([]pathtypes.BookOffer, error) {
-			require.Equal(t, maxOrderbookLimit, opts.Limit)
+		reqFn := func(_ context.Context, req Request, result any) error {
+			r := req.(*path.BookOffersRequest)
+			require.Equal(t, maxOrderbookLimit, r.Limit)
 			calls++
 			if calls == 1 {
-				return []pathtypes.BookOffer{
-					{Sequence: 1, Flags: 0, Quality: "not-a-number"},
-					{Sequence: 2, Flags: 0, Quality: "3"},
-					{Sequence: 3, Flags: 0, Quality: "NaN"},
-					{Sequence: 4, Flags: 0, Quality: "1"},
-				}, nil
+				*result.(*path.BookOffersResponse) = path.BookOffersResponse{
+					Offers: []pathtypes.BookOffer{
+						{Sequence: 1, Flags: 0, Quality: "not-a-number"},
+						{Sequence: 2, Flags: 0, Quality: "3"},
+						{Sequence: 3, Flags: 0, Quality: "NaN"},
+						{Sequence: 4, Flags: 0, Quality: "1"},
+					},
+				}
+				return nil
 			}
-			return []pathtypes.BookOffer{
-				{Sequence: 5, Flags: 0, Quality: "2"},
-			}, nil
+			*result.(*path.BookOffersResponse) = path.BookOffersResponse{
+				Offers: []pathtypes.BookOffer{
+					{Sequence: 5, Flags: 0, Quality: "2"},
+				},
+			}
+			return nil
 		}
 
-		book, err := GetOrderbook(context.Background(), fetchFn, xrp, usd, &GetOrderbookOptions{Limit: 500})
+		book, err := GetOrderbook(context.Background(), reqFn, xrp, usd, &GetOrderbookOptions{Limit: 500})
 		require.NoError(t, err)
 		require.Len(t, book.Buy, 5)
 		require.Equal(t, []uint32{4, 5, 2, 1, 3}, []uint32{
@@ -123,6 +127,37 @@ func TestGetOrderbook(t *testing.T) {
 			book.Buy[3].Sequence,
 			book.Buy[4].Sequence,
 		})
+	})
+
+	t.Run("pins validated ledger_index from forward response on reverse call", func(t *testing.T) {
+		var seenSpecs []common.LedgerSpecifier
+		calls := 0
+		reqFn := func(_ context.Context, req Request, result any) error {
+			r := req.(*path.BookOffersRequest)
+			seenSpecs = append(seenSpecs, r.LedgerIndex)
+			calls++
+			if calls == 1 {
+				*result.(*path.BookOffersResponse) = path.BookOffersResponse{
+					LedgerIndex: common.LedgerIndex(98765),
+					Offers:      []pathtypes.BookOffer{{Sequence: 1, Flags: 0, Quality: "1"}},
+				}
+				return nil
+			}
+			*result.(*path.BookOffersResponse) = path.BookOffersResponse{
+				LedgerIndex: common.LedgerIndex(98765),
+				Offers:      []pathtypes.BookOffer{{Sequence: 2, Flags: ledger.LsfSell, Quality: "2"}},
+			}
+			return nil
+		}
+
+		book, err := GetOrderbook(context.Background(), reqFn, xrp, usd, nil)
+		require.NoError(t, err)
+		require.Len(t, book.Buy, 1)
+		require.Len(t, book.Sell, 1)
+		require.Equal(t, []common.LedgerSpecifier{
+			common.Validated,
+			common.LedgerIndex(98765),
+		}, seenSpecs)
 	})
 
 	t.Run("negative limit returns ErrInvalidLimit", func(t *testing.T) {
