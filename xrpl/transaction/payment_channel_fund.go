@@ -1,9 +1,6 @@
 package transaction
 
 import (
-	"time"
-
-	rippletime "github.com/XRPLF/xrpl-go/xrpl/time"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -56,10 +53,6 @@ func (p *PaymentChannelFund) Flatten() FlatTransaction {
 
 // Validate validates the PaymentChannelFund fields.
 func (p *PaymentChannelFund) Validate() (bool, error) {
-	return p.validateAt(time.Now())
-}
-
-func (p *PaymentChannelFund) validateAt(now time.Time) (bool, error) {
 	ok, err := p.BaseTx.Validate()
 	if err != nil || !ok {
 		return false, err
@@ -69,14 +62,8 @@ func (p *PaymentChannelFund) validateAt(now time.Time) (bool, error) {
 		return false, ErrInvalidChannel
 	}
 
-	if p.Amount.IsZero() || !p.Amount.IsValid() {
+	if p.Amount.IsZeroAmount() || !p.Amount.IsValid() {
 		return false, ErrPaymentChannelFundInvalidAmount
-	}
-
-	// check the expiration time is in the future. /!\ Incomplete as the channel SettleDelay is not taken into account but it's already a good check.
-	currentRippleTime := rippletime.UnixTimeToRippleTime(now.Unix())
-	if (p.Expiration != 0) && (int64(p.Expiration) < currentRippleTime) {
-		return false, ErrInvalidExpiration
 	}
 
 	return true, nil

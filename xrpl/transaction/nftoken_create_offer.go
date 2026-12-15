@@ -115,7 +115,7 @@ func (n *NFTokenCreateOffer) Validate() (bool, error) {
 	}
 
 	isSellOffer := flag.Contains(n.Flags, TfSellNFToken)
-	if n.Amount.IsZero() && (!isSellOffer || n.Amount.Kind() != types.XRP) {
+	if n.Amount.IsZeroAmount() && (!isSellOffer || n.Amount.Kind() != types.XRP) {
 		return false, ErrInvalidTokenValue
 	}
 

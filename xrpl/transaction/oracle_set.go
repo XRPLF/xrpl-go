@@ -118,13 +118,13 @@ func (tx *OracleSet) Validate() (bool, error) {
 
 	// xrpld OracleSet::preflight rejects a present Provider, URI, or AssetClass that is empty or
 	// too long. Flatten omits an empty one.
-	if tx.Provider != "" && !isHexBlobUpTo(tx.Provider, OracleSetProviderMaxLength) {
+	if !isOptionalHexBlobUpTo(tx.Provider, OracleSetProviderMaxLength) {
 		return false, ErrOracleProviderInvalid
 	}
-	if tx.URI != "" && !isHexBlobUpTo(tx.URI, OracleSetURIMaxLength) {
+	if !isOptionalHexBlobUpTo(tx.URI, OracleSetURIMaxLength) {
 		return false, ErrOracleURIInvalid
 	}
-	if tx.AssetClass != "" && !isHexBlobUpTo(tx.AssetClass, OracleSetAssetClassMaxLength) {
+	if !isOptionalHexBlobUpTo(tx.AssetClass, OracleSetAssetClassMaxLength) {
 		return false, ErrOracleAssetClassInvalid
 	}
 

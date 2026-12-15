@@ -61,6 +61,11 @@ func TestCredentialType_IsValid(t *testing.T) {
 			expected: false,
 		},
 		{
+			name:     "fail - odd-length hex string",
+			credType: "ABC",
+			expected: false,
+		},
+		{
 			name:     "fail - short hex string",
 			credType: CredentialType(strings.Repeat("0", MinCredentialTypeLength-1)),
 			expected: false,
@@ -78,4 +83,9 @@ func TestCredentialType_IsValid(t *testing.T) {
 			assert.Equal(t, test.expected, result)
 		})
 	}
+
+	t.Run("fail - nil receiver", func(t *testing.T) {
+		var nilCredType *CredentialType
+		assert.False(t, nilCredType.IsValid())
+	})
 }
