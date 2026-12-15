@@ -36,7 +36,7 @@ const (
 	EscrowCancelTx                      TxType = "EscrowCancel"
 	EscrowCreateTx                      TxType = "EscrowCreate"
 	EscrowFinishTx                      TxType = "EscrowFinish"
-	EnableAmendmentTx                   TxType = "EnableAmendment"
+	EnableAmendmentTx                   TxType = txtype.EnableAmendment
 	LedgerStateFixTx                    TxType = "LedgerStateFix"
 	MPTokenAuthorizeTx                  TxType = "MPTokenAuthorize"
 	MPTokenIssuanceCreateTx             TxType = "MPTokenIssuanceCreate"  //nolint:gosec // G101 false positive, not credentials
@@ -58,14 +58,14 @@ const (
 	PaymentChannelFundTx                TxType = "PaymentChannelFund"
 	PermissionedDomainDeleteTx          TxType = "PermissionedDomainDelete"
 	PermissionedDomainSetTx             TxType = "PermissionedDomainSet"
-	SetFeeTx                            TxType = "SetFee"
+	SetFeeTx                            TxType = txtype.SetFee
 	SetRegularKeyTx                     TxType = "SetRegularKey"
 	SignerListSetTx                     TxType = "SignerListSet"
 	SponsorshipSetTx                    TxType = "SponsorshipSet"
 	SponsorshipTransferTx               TxType = "SponsorshipTransfer"
 	TrustSetTx                          TxType = "TrustSet"
 	TicketCreateTx                      TxType = "TicketCreate"
-	UNLModifyTx                         TxType = "UNLModify"
+	UNLModifyTx                         TxType = txtype.UNLModify
 	HashedTx                            TxType = "HASH"   // TX stored as a string, rather than complete tx obj
 	BinaryTx                            TxType = "BINARY" // TX stored as a string, json tagged as 'tx_blob'
 	XChainAccountCreateCommitTx         TxType = "XChainAccountCreateCommit"

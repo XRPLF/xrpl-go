@@ -21,6 +21,11 @@ func TestSetFee_Flatten(t *testing.T) {
 	reserveInc := uint32(5000000)
 	zeroU32 := uint32(0)
 
+	ledgerSeq := uint32(86000000)
+	gasLimit := uint32(100)
+	bytecodeSizeLimit := uint32(1024)
+	gasPrice := uint32(100000)
+
 	baseFeeDrops := types.XRPCurrencyAmount(10)
 	reserveBaseDrops := types.XRPCurrencyAmount(10000000)
 	reserveIncDrops := types.XRPCurrencyAmount(2000000)
@@ -85,7 +90,7 @@ func TestSetFee_Flatten(t *testing.T) {
 					Account:         testAddrZero,
 					TransactionType: SetFeeTx,
 				},
-				LedgerSequence:        86000000,
+				LedgerSequence:        &ledgerSeq,
 				BaseFeeDrops:          &baseFeeDrops,
 				ReserveBaseDrops:      &reserveBaseDrops,
 				ReserveIncrementDrops: &reserveIncDrops,
@@ -95,6 +100,36 @@ func TestSetFee_Flatten(t *testing.T) {
 				"BaseFeeDrops":          "10",
 				"Fee":                   "0",
 				"LedgerSequence":        uint32(86000000),
+				"ReserveBaseDrops":      "10000000",
+				"ReserveIncrementDrops": "2000000",
+				"Sequence":              uint32(0),
+				"SigningPubKey":         "",
+				"TransactionType":       "SetFee",
+			},
+		},
+		{
+			name: "pass - post-XRPFees SetFee with explicit zero LedgerSequence and SmartEscrow fields",
+			tx: &SetFee{
+				BaseTx: BaseTx{
+					Account:         testAddrZero,
+					TransactionType: SetFeeTx,
+				},
+				LedgerSequence:        &zeroU32,
+				BaseFeeDrops:          &baseFeeDrops,
+				ReserveBaseDrops:      &reserveBaseDrops,
+				ReserveIncrementDrops: &reserveIncDrops,
+				GasLimit:              &gasLimit,
+				BytecodeSizeLimit:     &bytecodeSizeLimit,
+				GasPrice:              &gasPrice,
+			},
+			expected: FlatTransaction{
+				"Account":               string(testAddrZero),
+				"BaseFeeDrops":          "10",
+				"BytecodeSizeLimit":     uint32(1024),
+				"Fee":                   "0",
+				"GasLimit":              uint32(100),
+				"GasPrice":              uint32(100000),
+				"LedgerSequence":        uint32(0),
 				"ReserveBaseDrops":      "10000000",
 				"ReserveIncrementDrops": "2000000",
 				"Sequence":              uint32(0),
@@ -127,6 +162,7 @@ func TestSetFee_JSONRoundTrip(t *testing.T) {
 		valid, err := tx.Validate()
 		require.NoError(t, err)
 		require.True(t, valid)
+		require.Nil(t, tx.LedgerSequence)
 		require.Equal(t, "000000000000000A", tx.BaseFee)
 		require.NotNil(t, tx.ReferenceFeeUnits)
 		require.Equal(t, uint32(10), *tx.ReferenceFeeUnits)
@@ -138,22 +174,49 @@ func TestSetFee_JSONRoundTrip(t *testing.T) {
 
 		marshaled, err := json.Marshal(&tx)
 		require.NoError(t, err)
-		require.Contains(t, string(marshaled), `"ReserveBase":0`)
-		require.Contains(t, string(marshaled), `"ReserveIncrement":0`)
+		require.JSONEq(t, raw, string(marshaled))
 	})
 
-	t.Run("XRPFees", func(t *testing.T) {
-		raw := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","BaseFeeDrops":"10","Fee":"0","LedgerSequence":86000000,"ReserveBaseDrops":"10000000","ReserveIncrementDrops":"2000000","Sequence":0,"SigningPubKey":"","TransactionType":"SetFee"}`
+	t.Run("XRPFees with explicit zero LedgerSequence and SmartEscrow fields matches raw wire encoding", func(t *testing.T) {
+		raw := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","BaseFeeDrops":"10","BytecodeSizeLimit":1024,"Fee":"0","GasLimit":100,"GasPrice":100000,"LedgerSequence":0,"ReserveBaseDrops":"10000000","ReserveIncrementDrops":"2000000","Sequence":0,"SigningPubKey":"","TransactionType":"SetFee"}`
+		var rawMap map[string]any
+		require.NoError(t, json.Unmarshal([]byte(raw), &rawMap))
+		wantEncoded, err := binarycodec.Encode(rawMap)
+		require.NoError(t, err)
+
 		var tx SetFee
 		require.NoError(t, json.Unmarshal([]byte(raw), &tx))
 
 		valid, err := tx.Validate()
 		require.NoError(t, err)
 		require.True(t, valid)
+		require.NotNil(t, tx.LedgerSequence)
+		require.Equal(t, uint32(0), *tx.LedgerSequence)
 		require.NotNil(t, tx.BaseFeeDrops)
 		require.Equal(t, types.XRPCurrencyAmount(10), *tx.BaseFeeDrops)
 		require.Equal(t, types.XRPCurrencyAmount(10000000), *tx.ReserveBaseDrops)
 		require.Equal(t, types.XRPCurrencyAmount(2000000), *tx.ReserveIncrementDrops)
+		require.NotNil(t, tx.GasLimit)
+		require.Equal(t, uint32(100), *tx.GasLimit)
+		require.NotNil(t, tx.BytecodeSizeLimit)
+		require.Equal(t, uint32(1024), *tx.BytecodeSizeLimit)
+		require.NotNil(t, tx.GasPrice)
+		require.Equal(t, uint32(100000), *tx.GasPrice)
+
+		gotEncoded, err := binarycodec.Encode(tx.Flatten())
+		require.NoError(t, err)
+		require.Equal(t, wantEncoded, gotEncoded)
+
+		marshaled, err := json.Marshal(tx)
+		require.NoError(t, err)
+		require.JSONEq(t, raw, string(marshaled))
+	})
+
+	t.Run("rejects PreviousTxnID on unmarshal", func(t *testing.T) {
+		raw := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","BaseFeeDrops":"10","Fee":"0","PreviousTxnID":"0000000000000000000000000000000000000000000000000000000000000001","ReserveBaseDrops":"10000000","ReserveIncrementDrops":"2000000","Sequence":0,"SigningPubKey":"","TransactionType":"SetFee"}`
+		var tx SetFee
+		err := json.Unmarshal([]byte(raw), &tx)
+		require.ErrorIs(t, err, ErrPseudoTransactionPreviousTxnID)
 	})
 }
 
@@ -161,17 +224,26 @@ func TestSetFee_Validate(t *testing.T) {
 	refFeeUnits := uint32(10)
 	reserveBase := uint32(20000000)
 	reserveInc := uint32(5000000)
+	ledgerSeq := uint32(86000000)
 	zeroU32 := uint32(0)
+	gasLimitMax := maxSetFeeGasLimit
+	gasLimitTooHigh := maxSetFeeGasLimit + 1
+	bytecodeMax := maxSetFeeBytecodeSizeLimit
+	bytecodeTooHigh := maxSetFeeBytecodeSizeLimit + 1
+	gasPriceMin := minSetFeeGasPrice
 
 	drops10 := types.XRPCurrencyAmount(10)
 	drops0 := types.XRPCurrencyAmount(0)
 	dropsMax := types.XRPCurrencyAmount(currency.MaxNativeDrops)
 	dropsTooHigh := types.XRPCurrencyAmount(currency.MaxNativeDrops + 1)
+	xAddrZero := xAddr(t, testAddrZero, 0, false)
+	xAddrZeroTagged := xAddr(t, testAddrZero, 42, true)
 
 	tests := []struct {
-		name        string
-		tx          SetFee
-		expectedErr error
+		name           string
+		tx             SetFee
+		expectedErr    error
+		expectedErrSub string
 	}{
 		{
 			name: "pass - legacy SetFee",
@@ -184,30 +256,37 @@ func TestSetFee_Validate(t *testing.T) {
 			},
 		},
 		{
-			name: "pass - legacy SetFee with explicit zero values",
+			name: "pass - legacy SetFee with explicit zero values and SmartEscrow fields",
 			tx: SetFee{
 				BaseTx:            BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
+				LedgerSequence:    &zeroU32,
 				BaseFee:           "000000000000000A",
 				ReferenceFeeUnits: &zeroU32,
 				ReserveBase:       &zeroU32,
 				ReserveIncrement:  &zeroU32,
+				GasLimit:          &zeroU32,
+				BytecodeSizeLimit: &zeroU32,
+				GasPrice:          &gasPriceMin,
 			},
 		},
 		{
-			name: "pass - post-XRPFees SetFee including zero and max drops",
+			name: "pass - post-XRPFees SetFee including zero and max drops and max SmartEscrow bounds",
 			tx: SetFee{
 				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
-				LedgerSequence:        86000000,
+				LedgerSequence:        &ledgerSeq,
 				BaseFeeDrops:          &dropsMax,
 				ReserveBaseDrops:      &drops0,
 				ReserveIncrementDrops: &drops0,
+				GasLimit:              &gasLimitMax,
+				BytecodeSizeLimit:     &bytecodeMax,
+				GasPrice:              &gasPriceMin,
 			},
 		},
 		{
-			name: "pass - post-XRPFees SetFee with TfFullyCanonicalSig",
+			name: "pass - post-XRPFees SetFee with Change.cpp flags mask",
 			tx: SetFee{
-				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx, Flags: types.TfFullyCanonicalSig},
-				LedgerSequence:        86000000,
+				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx, Flags: types.TfFullyCanonicalSig | TfGotMajority | TfLostMajority},
+				LedgerSequence:        &ledgerSeq,
 				BaseFeeDrops:          &drops10,
 				ReserveBaseDrops:      &drops10,
 				ReserveIncrementDrops: &drops10,
@@ -244,16 +323,6 @@ func TestSetFee_Validate(t *testing.T) {
 			expectedErr: ErrInvalidFlags,
 		},
 		{
-			name: "fail - EnableAmendment flag rejected",
-			tx: SetFee{
-				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx, Flags: TfGotMajority},
-				BaseFeeDrops:          &drops10,
-				ReserveBaseDrops:      &drops10,
-				ReserveIncrementDrops: &drops10,
-			},
-			expectedErr: ErrInvalidFlags,
-		},
-		{
 			name: "fail - non-zero Account",
 			tx: SetFee{
 				BaseTx:                BaseTx{Account: testAddrAccount, TransactionType: SetFeeTx},
@@ -266,7 +335,7 @@ func TestSetFee_Validate(t *testing.T) {
 		{
 			name: "fail - X-address encoding of ACCOUNT_ZERO rejected",
 			tx: SetFee{
-				BaseTx:                BaseTx{Account: xAddr(t, testAddrZero, 0, false), TransactionType: SetFeeTx},
+				BaseTx:                BaseTx{Account: xAddrZero, TransactionType: SetFeeTx},
 				BaseFeeDrops:          &drops10,
 				ReserveBaseDrops:      &drops10,
 				ReserveIncrementDrops: &drops10,
@@ -276,7 +345,7 @@ func TestSetFee_Validate(t *testing.T) {
 		{
 			name: "fail - tagged X-address encoding of ACCOUNT_ZERO rejected",
 			tx: SetFee{
-				BaseTx:                BaseTx{Account: xAddr(t, testAddrZero, 42, true), TransactionType: SetFeeTx},
+				BaseTx:                BaseTx{Account: xAddrZeroTagged, TransactionType: SetFeeTx},
 				BaseFeeDrops:          &drops10,
 				ReserveBaseDrops:      &drops10,
 				ReserveIncrementDrops: &drops10,
@@ -292,6 +361,16 @@ func TestSetFee_Validate(t *testing.T) {
 				ReserveIncrementDrops: &drops10,
 			},
 			expectedErr: ErrPseudoTransactionNonZeroFee,
+		},
+		{
+			name: "fail - empty non-nil Signers rejected",
+			tx: SetFee{
+				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx, Signers: []types.Signer{}},
+				BaseFeeDrops:          &drops10,
+				ReserveBaseDrops:      &drops10,
+				ReserveIncrementDrops: &drops10,
+			},
+			expectedErr: ErrPseudoTransactionSigned,
 		},
 		{
 			name: "fail - missing fee fields",
@@ -328,7 +407,8 @@ func TestSetFee_Validate(t *testing.T) {
 				ReserveBaseDrops:      &drops10,
 				ReserveIncrementDrops: &drops10,
 			},
-			expectedErr: ErrSetFeeDropsExceedsMax,
+			expectedErr:    ErrSetFeeDropsExceedsMax,
+			expectedErrSub: "BaseFeeDrops=" + dropsTooHigh.String(),
 		},
 		{
 			name: "fail - ReserveBaseDrops exceeds MaxNativeDrops",
@@ -338,7 +418,8 @@ func TestSetFee_Validate(t *testing.T) {
 				ReserveBaseDrops:      &dropsTooHigh,
 				ReserveIncrementDrops: &drops10,
 			},
-			expectedErr: ErrSetFeeDropsExceedsMax,
+			expectedErr:    ErrSetFeeDropsExceedsMax,
+			expectedErrSub: "ReserveBaseDrops=" + dropsTooHigh.String(),
 		},
 		{
 			name: "fail - ReserveIncrementDrops exceeds MaxNativeDrops",
@@ -348,7 +429,59 @@ func TestSetFee_Validate(t *testing.T) {
 				ReserveBaseDrops:      &drops10,
 				ReserveIncrementDrops: &dropsTooHigh,
 			},
-			expectedErr: ErrSetFeeDropsExceedsMax,
+			expectedErr:    ErrSetFeeDropsExceedsMax,
+			expectedErrSub: "ReserveIncrementDrops=" + dropsTooHigh.String(),
+		},
+		{
+			name: "fail - partial SmartEscrow fields",
+			tx: SetFee{
+				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
+				BaseFeeDrops:          &drops10,
+				ReserveBaseDrops:      &drops10,
+				ReserveIncrementDrops: &drops10,
+				GasLimit:              &gasLimitMax,
+				BytecodeSizeLimit:     &bytecodeMax,
+			},
+			expectedErr: ErrSetFeeMissingSmartEscrowFields,
+		},
+		{
+			name: "fail - GasLimit exceeds max",
+			tx: SetFee{
+				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
+				BaseFeeDrops:          &drops10,
+				ReserveBaseDrops:      &drops10,
+				ReserveIncrementDrops: &drops10,
+				GasLimit:              &gasLimitTooHigh,
+				BytecodeSizeLimit:     &bytecodeMax,
+				GasPrice:              &gasPriceMin,
+			},
+			expectedErr: ErrSetFeeInvalidGasLimit,
+		},
+		{
+			name: "fail - BytecodeSizeLimit exceeds max",
+			tx: SetFee{
+				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
+				BaseFeeDrops:          &drops10,
+				ReserveBaseDrops:      &drops10,
+				ReserveIncrementDrops: &drops10,
+				GasLimit:              &gasLimitMax,
+				BytecodeSizeLimit:     &bytecodeTooHigh,
+				GasPrice:              &gasPriceMin,
+			},
+			expectedErr: ErrSetFeeInvalidBytecodeSizeLimit,
+		},
+		{
+			name: "fail - GasPrice below min (zero)",
+			tx: SetFee{
+				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
+				BaseFeeDrops:          &drops10,
+				ReserveBaseDrops:      &drops10,
+				ReserveIncrementDrops: &drops10,
+				GasLimit:              &gasLimitMax,
+				BytecodeSizeLimit:     &bytecodeMax,
+				GasPrice:              &zeroU32,
+			},
+			expectedErr: ErrSetFeeInvalidGasPrice,
 		},
 		{
 			name: "fail - legacy missing BaseFee",
@@ -400,6 +533,9 @@ func TestSetFee_Validate(t *testing.T) {
 			if tc.expectedErr != nil {
 				require.False(t, valid)
 				require.ErrorIs(t, err, tc.expectedErr)
+				if tc.expectedErrSub != "" {
+					require.Contains(t, err.Error(), tc.expectedErrSub)
+				}
 				return
 			}
 			require.NoError(t, err)

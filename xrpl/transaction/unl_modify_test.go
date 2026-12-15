@@ -16,6 +16,8 @@ func TestUNLModify_TxType(t *testing.T) {
 
 func TestUNLModify_Flatten(t *testing.T) {
 	const validator = "EDB6FC8E803EE8EDC2793F1EC917B2EE41D35255618DEB91D3F9B1FC89B75D4539"
+	disablingOne := uint8(1)
+	disablingZero := uint8(0)
 
 	tests := []struct {
 		name     string
@@ -30,7 +32,7 @@ func TestUNLModify_Flatten(t *testing.T) {
 					TransactionType: UNLModifyTx,
 				},
 				LedgerSequence:     67850752,
-				UNLModifyDisabling: 1,
+				UNLModifyDisabling: &disablingOne,
 				UNLModifyValidator: validator,
 			},
 			expected: FlatTransaction{
@@ -52,7 +54,7 @@ func TestUNLModify_Flatten(t *testing.T) {
 					TransactionType: UNLModifyTx,
 				},
 				LedgerSequence:     67850752,
-				UNLModifyDisabling: 0,
+				UNLModifyDisabling: &disablingZero,
 				UNLModifyValidator: validator,
 			},
 			expected: FlatTransaction{
@@ -79,7 +81,7 @@ func TestUNLModify_Flatten(t *testing.T) {
 			require.NoError(t, err)
 			// binary-codec decodes UNLModify's default STAccount as "" and UInt8 as int.
 			require.Empty(t, decoded["Account"])
-			require.Equal(t, int(tc.tx.UNLModifyDisabling), decoded["UNLModifyDisabling"])
+			require.Equal(t, int(*tc.tx.UNLModifyDisabling), decoded["UNLModifyDisabling"])
 			require.Equal(t, validator, decoded["UNLModifyValidator"])
 		})
 	}
@@ -93,12 +95,35 @@ func TestUNLModify_JSONRoundTrip(t *testing.T) {
 	valid, err := tx.Validate()
 	require.NoError(t, err)
 	require.True(t, valid)
-	require.Equal(t, uint8(0), tx.UNLModifyDisabling)
+	require.NotNil(t, tx.UNLModifyDisabling)
+	require.Equal(t, uint8(0), *tx.UNLModifyDisabling)
 	require.Equal(t, uint32(67850752), tx.LedgerSequence)
 
 	marshaled, err := json.Marshal(&tx)
 	require.NoError(t, err)
-	require.Contains(t, string(marshaled), `"UNLModifyDisabling":0`)
+	require.JSONEq(t, raw, string(marshaled))
+
+	t.Run("missing or null UNLModifyDisabling does not become 0", func(t *testing.T) {
+		for _, payload := range []string{
+			`{"Account":"","Fee":"0","LedgerSequence":67850752,"Sequence":0,"SigningPubKey":"","TransactionType":"UNLModify","UNLModifyValidator":"EDB6FC8E803EE8EDC2793F1EC917B2EE41D35255618DEB91D3F9B1FC89B75D4539"}`,
+			`{"Account":"","Fee":"0","LedgerSequence":67850752,"Sequence":0,"SigningPubKey":"","TransactionType":"UNLModify","UNLModifyDisabling":null,"UNLModifyValidator":"EDB6FC8E803EE8EDC2793F1EC917B2EE41D35255618DEB91D3F9B1FC89B75D4539"}`,
+		} {
+			var missingTx UNLModify
+			require.NoError(t, json.Unmarshal([]byte(payload), &missingTx))
+			require.Nil(t, missingTx.UNLModifyDisabling)
+			require.NotContains(t, missingTx.Flatten(), "UNLModifyDisabling")
+			ok, err := missingTx.Validate()
+			require.False(t, ok)
+			require.ErrorIs(t, err, ErrInvalidUNLModifyDisabling)
+		}
+	})
+
+	t.Run("rejects PreviousTxnID on unmarshal", func(t *testing.T) {
+		rawPrev := `{"Account":"","Fee":"0","LedgerSequence":67850752,"PreviousTxnID":"0000000000000000000000000000000000000000000000000000000000000001","Sequence":0,"SigningPubKey":"","TransactionType":"UNLModify","UNLModifyDisabling":1,"UNLModifyValidator":"EDB6FC8E803EE8EDC2793F1EC917B2EE41D35255618DEB91D3F9B1FC89B75D4539"}`
+		var prevTx UNLModify
+		err := json.Unmarshal([]byte(rawPrev), &prevTx)
+		require.ErrorIs(t, err, ErrPseudoTransactionPreviousTxnID)
+	})
 }
 
 func TestUNLModify_Validate(t *testing.T) {
@@ -108,35 +133,39 @@ func TestUNLModify_Validate(t *testing.T) {
 		validatorSecp03  = "03B6FC8E803EE8EDC2793F1EC917B2EE41D35255618DEB91D3F9B1FC89B75D4539"
 		validatorBadPfx  = "04B6FC8E803EE8EDC2793F1EC917B2EE41D35255618DEB91D3F9B1FC89B75D4539"
 	)
+	xAddrZero := xAddr(t, testAddrZero, 0, false)
 
 	validTx := func() UNLModify {
+		disabling := uint8(1)
 		return UNLModify{
 			BaseTx: BaseTx{
 				Account:         "",
 				TransactionType: UNLModifyTx,
 			},
 			LedgerSequence:     67850752,
-			UNLModifyDisabling: 1,
+			UNLModifyDisabling: &disabling,
 			UNLModifyValidator: validatorEd25519,
 		}
 	}
 
 	tests := []struct {
-		name        string
-		mutate      func(*UNLModify)
-		expectedErr error
+		name         string
+		mutate       func(*UNLModify)
+		expectedErr  error
+		expectedErr2 error
 	}{
 		{name: "pass - empty Account and Ed25519 validator"},
 		{name: "pass - ACCOUNT_ZERO and secp256k1 02 validator", mutate: func(tx *UNLModify) {
+			zero := uint8(0)
 			tx.Account = testAddrZero
-			tx.UNLModifyDisabling = 0
+			tx.UNLModifyDisabling = &zero
 			tx.UNLModifyValidator = validatorSecp02
 		}},
 		{name: "pass - secp256k1 03 validator", mutate: func(tx *UNLModify) {
 			tx.UNLModifyValidator = validatorSecp03
 		}},
-		{name: "pass - TfFullyCanonicalSig allowed", mutate: func(tx *UNLModify) {
-			tx.Flags = types.TfFullyCanonicalSig
+		{name: "pass - Change.cpp flags mask allowed", mutate: func(tx *UNLModify) {
+			tx.Flags = types.TfFullyCanonicalSig | TfGotMajority | TfLostMajority
 		}},
 		{
 			name:        "fail - wrong TransactionType",
@@ -154,18 +183,13 @@ func TestUNLModify_Validate(t *testing.T) {
 			expectedErr: ErrInvalidFlags,
 		},
 		{
-			name:        "fail - EnableAmendment flag rejected",
-			mutate:      func(tx *UNLModify) { tx.Flags = TfGotMajority },
-			expectedErr: ErrInvalidFlags,
-		},
-		{
 			name:        "fail - non-zero Account",
 			mutate:      func(tx *UNLModify) { tx.Account = testAddrAccount },
 			expectedErr: ErrPseudoTransactionNonZeroAccount,
 		},
 		{
 			name:        "fail - X-address encoding of ACCOUNT_ZERO rejected",
-			mutate:      func(tx *UNLModify) { tx.Account = xAddr(t, testAddrZero, 0, false) },
+			mutate:      func(tx *UNLModify) { tx.Account = xAddrZero },
 			expectedErr: ErrPseudoTransactionNonZeroAccount,
 		},
 		{
@@ -184,36 +208,53 @@ func TestUNLModify_Validate(t *testing.T) {
 			expectedErr: ErrPseudoTransactionSigned,
 		},
 		{
+			name:        "fail - empty non-nil Signers rejected",
+			mutate:      func(tx *UNLModify) { tx.Signers = []types.Signer{} },
+			expectedErr: ErrPseudoTransactionSigned,
+		},
+		{
 			name:        "fail - missing LedgerSequence",
 			mutate:      func(tx *UNLModify) { tx.LedgerSequence = 0 },
 			expectedErr: ErrMissingLedgerSequence,
 		},
 		{
-			name:        "fail - UNLModifyDisabling > 1",
-			mutate:      func(tx *UNLModify) { tx.UNLModifyDisabling = 2 },
+			name:        "fail - missing UNLModifyDisabling",
+			mutate:      func(tx *UNLModify) { tx.UNLModifyDisabling = nil },
 			expectedErr: ErrInvalidUNLModifyDisabling,
 		},
 		{
-			name:        "fail - missing UNLModifyValidator",
-			mutate:      func(tx *UNLModify) { tx.UNLModifyValidator = "" },
-			expectedErr: ErrInvalidUNLModifyValidator,
+			name: "fail - UNLModifyDisabling > 1",
+			mutate: func(tx *UNLModify) {
+				v := uint8(2)
+				tx.UNLModifyDisabling = &v
+			},
+			expectedErr: ErrInvalidUNLModifyDisabling,
 		},
 		{
-			name:        "fail - wrong length hex UNLModifyValidator",
-			mutate:      func(tx *UNLModify) { tx.UNLModifyValidator = "ED1122" },
-			expectedErr: ErrInvalidUNLModifyValidator,
+			name:         "fail - missing UNLModifyValidator",
+			mutate:       func(tx *UNLModify) { tx.UNLModifyValidator = "" },
+			expectedErr:  ErrInvalidUNLModifyValidator,
+			expectedErr2: ErrInvalidHexPublicKey,
 		},
 		{
-			name:        "fail - invalid prefix 33-byte UNLModifyValidator",
-			mutate:      func(tx *UNLModify) { tx.UNLModifyValidator = validatorBadPfx },
-			expectedErr: ErrInvalidUNLModifyValidator,
+			name:         "fail - wrong length hex UNLModifyValidator",
+			mutate:       func(tx *UNLModify) { tx.UNLModifyValidator = "ED1122" },
+			expectedErr:  ErrInvalidUNLModifyValidator,
+			expectedErr2: ErrInvalidHexPublicKey,
+		},
+		{
+			name:         "fail - invalid prefix 33-byte UNLModifyValidator",
+			mutate:       func(tx *UNLModify) { tx.UNLModifyValidator = validatorBadPfx },
+			expectedErr:  ErrInvalidUNLModifyValidator,
+			expectedErr2: ErrInvalidHexPublicKey,
 		},
 		{
 			name: "fail - non-hex 66-char UNLModifyValidator",
 			mutate: func(tx *UNLModify) {
 				tx.UNLModifyValidator = "ED" + "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ"
 			},
-			expectedErr: ErrInvalidUNLModifyValidator,
+			expectedErr:  ErrInvalidUNLModifyValidator,
+			expectedErr2: ErrInvalidHexPublicKey,
 		},
 	}
 
@@ -227,10 +268,32 @@ func TestUNLModify_Validate(t *testing.T) {
 			if tc.expectedErr != nil {
 				require.False(t, valid)
 				require.ErrorIs(t, err, tc.expectedErr)
+				if tc.expectedErr2 != nil {
+					require.ErrorIs(t, err, tc.expectedErr2)
+				}
 				return
 			}
 			require.NoError(t, err)
 			require.True(t, valid)
 		})
 	}
+}
+
+func TestUNLModify_EmptyAccountExemptionDoesNotEscape(t *testing.T) {
+	offerCancel := OfferCancel{
+		BaseTx: BaseTx{
+			TransactionType: UNLModifyTx,
+		},
+		OfferSequence: 1,
+	}
+	valid, err := offerCancel.Validate()
+	require.False(t, valid)
+	require.ErrorIs(t, err, ErrInvalidAccount)
+
+	base := BaseTx{
+		TransactionType: UNLModifyTx,
+	}
+	valid, err = base.Validate()
+	require.False(t, valid)
+	require.ErrorIs(t, err, ErrInvalidAccount)
 }

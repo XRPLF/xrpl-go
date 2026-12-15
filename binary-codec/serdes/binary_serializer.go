@@ -52,7 +52,11 @@ func (s *BinarySerializer) WriteFieldAndValue(fi definitions.FieldInstance, valu
 	s.put(value)
 
 	if fi.Type == "STObject" {
-		s.put([]byte{0xE1})
+		endMarker, err := s.fieldIDCodec.Encode("ObjectEndMarker")
+		if err != nil {
+			return err
+		}
+		s.put(endMarker)
 	}
 	return nil
 }

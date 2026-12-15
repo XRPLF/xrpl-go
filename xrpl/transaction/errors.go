@@ -824,6 +824,9 @@ var (
 	ErrPseudoTransactionNonZeroFee = errors.New("pseudo-transaction Fee must be 0")
 	// ErrPseudoTransactionNonZeroSequence is returned when a pseudo-transaction has a non-zero Sequence.
 	ErrPseudoTransactionNonZeroSequence = errors.New("pseudo-transaction Sequence must be 0")
+	// ErrPseudoTransactionPreviousTxnID is returned when a pseudo-transaction carries PreviousTxnID.
+	// It wraps ErrPseudoTransactionNonZeroSequence, matching xrpld's Change::preflight temBAD_SEQUENCE.
+	ErrPseudoTransactionPreviousTxnID = fmt.Errorf("%w: pseudo-transaction must not carry PreviousTxnID", ErrPseudoTransactionNonZeroSequence)
 	// ErrPseudoTransactionSigned is returned when a pseudo-transaction carries SigningPubKey, TxnSignature, or Signers.
 	ErrPseudoTransactionSigned = errors.New("pseudo-transaction must not carry signing fields")
 	// ErrInvalidAmendment is returned when Amendment is not a valid 64-character hexadecimal string.
@@ -834,14 +837,23 @@ var (
 	ErrSetFeeMixedFields = errors.New("set fee: legacy fee fields and XRPFees drops fields cannot be mixed")
 	// ErrSetFeeMissingFields is returned when a SetFee transaction lacks either all legacy fee fields or all XRPFees drops fields.
 	ErrSetFeeMissingFields = errors.New("set fee: must set either all legacy fee fields (BaseFee, ReferenceFeeUnits, ReserveBase, ReserveIncrement) or all XRPFees drops fields (BaseFeeDrops, ReserveBaseDrops, ReserveIncrementDrops)")
+	// ErrSetFeeMissingSmartEscrowFields is returned when a SetFee transaction sets only a subset of the SmartEscrow fee fields (GasLimit, BytecodeSizeLimit, GasPrice).
+	ErrSetFeeMissingSmartEscrowFields = errors.New("set fee: SmartEscrow fee fields (GasLimit, BytecodeSizeLimit, GasPrice) must either all be set or all be omitted")
+	// ErrSetFeeInvalidGasLimit is returned when GasLimit exceeds the protocol maximum (2000000).
+	ErrSetFeeInvalidGasLimit = errors.New("set fee: GasLimit exceeds maximum allowed (2000000)")
+	// ErrSetFeeInvalidBytecodeSizeLimit is returned when BytecodeSizeLimit exceeds the protocol maximum (200000).
+	ErrSetFeeInvalidBytecodeSizeLimit = errors.New("set fee: BytecodeSizeLimit exceeds maximum allowed (200000)")
+	// ErrSetFeeInvalidGasPrice is returned when GasPrice is below the protocol minimum (1).
+	ErrSetFeeInvalidGasPrice = errors.New("set fee: GasPrice must be at least 1")
 	// ErrSetFeeInvalidBaseFee is returned when BaseFee is not a valid hexadecimal UInt64 string.
 	ErrSetFeeInvalidBaseFee = errors.New("set fee: BaseFee must be a valid hexadecimal UInt64 string")
 	// ErrSetFeeDropsExceedsMax is returned when a SetFee drops field exceeds the native XRP limit.
 	ErrSetFeeDropsExceedsMax = errors.New("set fee: drops field exceeds the native XRP limit")
-	// ErrInvalidUNLModifyDisabling is returned when UNLModifyDisabling is neither 0 nor 1.
+	// ErrInvalidUNLModifyDisabling is returned when UNLModifyDisabling is missing or neither 0 nor 1.
 	ErrInvalidUNLModifyDisabling = errors.New("unl modify: UNLModifyDisabling must be 0 or 1")
 	// ErrInvalidUNLModifyValidator is returned when UNLModifyValidator is not a valid 33-byte hex-encoded public key (02, 03, or ED prefix).
-	ErrInvalidUNLModifyValidator = errors.New("unl modify: UNLModifyValidator must be a valid 33-byte hex-encoded public key")
+	// It wraps ErrInvalidHexPublicKey so callers can match either the field or the shared key format condition.
+	ErrInvalidUNLModifyValidator = fmt.Errorf("unl modify: UNLModifyValidator: %w", ErrInvalidHexPublicKey)
 )
 
 // ErrAMMTradingFeeTooHigh is returned when the AMM trading fee exceeds the maximum allowed.

@@ -104,10 +104,48 @@ func TestEnableAmendment_JSONRoundTrip(t *testing.T) {
 	require.Equal(t, types.Hash256("AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E"), tx.Amendment)
 	require.Equal(t, uint32(84206081), tx.LedgerSequence)
 	require.Equal(t, TfGotMajority, tx.Flags)
+
+	marshaledPtr, err := json.Marshal(&tx)
+	require.NoError(t, err)
+	require.JSONEq(t, raw, string(marshaledPtr))
+
+	marshaledVal, err := json.Marshal(tx)
+	require.NoError(t, err)
+	require.JSONEq(t, raw, string(marshaledVal))
+
+	t.Run("accepts extra RPC metadata fields on unmarshal", func(t *testing.T) {
+		rawWithMeta := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","Amendment":"AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E","Fee":"0","LedgerSequence":84206081,"Sequence":0,"SigningPubKey":"","TransactionType":"EnableAmendment","hash":"CA4562711E4679FE9317DD767871E90A404C7A8B84FAFD35EC2CF0231F1F6DAF","date":755000000,"ledger_index":84206081,"validated":true}`
+		var metaTx EnableAmendment
+		require.NoError(t, json.Unmarshal([]byte(rawWithMeta), &metaTx))
+		ok, err := metaTx.Validate()
+		require.NoError(t, err)
+		require.True(t, ok)
+	})
+
+	t.Run("rejects PreviousTxnID on unmarshal", func(t *testing.T) {
+		rawWithPrev := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","Amendment":"AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E","Fee":"0","LedgerSequence":84206081,"PreviousTxnID":"0000000000000000000000000000000000000000000000000000000000000001","Sequence":0,"SigningPubKey":"","TransactionType":"EnableAmendment"}`
+		var prevTx EnableAmendment
+		err := json.Unmarshal([]byte(rawWithPrev), &prevTx)
+		require.ErrorIs(t, err, ErrPseudoTransactionPreviousTxnID)
+		require.ErrorIs(t, err, ErrPseudoTransactionNonZeroSequence)
+	})
+
+	t.Run("preserves empty or null Signers for Validate rejection", func(t *testing.T) {
+		for _, signersJSON := range []string{`[]`, `null`} {
+			rawWithSigners := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","Amendment":"AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E","Fee":"0","LedgerSequence":84206081,"Sequence":0,"Signers":` + signersJSON + `,"SigningPubKey":"","TransactionType":"EnableAmendment"}`
+			var signedTx EnableAmendment
+			require.NoError(t, json.Unmarshal([]byte(rawWithSigners), &signedTx))
+			ok, err := signedTx.Validate()
+			require.False(t, ok)
+			require.ErrorIs(t, err, ErrPseudoTransactionSigned)
+		}
+	})
 }
 
 func TestEnableAmendment_Validate(t *testing.T) {
 	const amendment types.Hash256 = "AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E"
+	xAddrZero := xAddr(t, testAddrZero, 0, false)
+	xAddrZeroTagged := xAddr(t, testAddrZero, 42, true)
 
 	validTx := func() EnableAmendment {
 		return EnableAmendment{
@@ -145,12 +183,12 @@ func TestEnableAmendment_Validate(t *testing.T) {
 		},
 		{
 			name:        "fail - X-address encoding of ACCOUNT_ZERO rejected",
-			mutate:      func(tx *EnableAmendment) { tx.Account = xAddr(t, testAddrZero, 0, false) },
+			mutate:      func(tx *EnableAmendment) { tx.Account = xAddrZero },
 			expectedErr: ErrPseudoTransactionNonZeroAccount,
 		},
 		{
 			name:        "fail - tagged X-address encoding of ACCOUNT_ZERO rejected",
-			mutate:      func(tx *EnableAmendment) { tx.Account = xAddr(t, testAddrZero, 42, true) },
+			mutate:      func(tx *EnableAmendment) { tx.Account = xAddrZeroTagged },
 			expectedErr: ErrPseudoTransactionNonZeroAccount,
 		},
 		{
@@ -171,6 +209,24 @@ func TestEnableAmendment_Validate(t *testing.T) {
 		{
 			name:        "fail - carries TxnSignature",
 			mutate:      func(tx *EnableAmendment) { tx.TxnSignature = "AABB" },
+			expectedErr: ErrPseudoTransactionSigned,
+		},
+		{
+			name:        "fail - carries empty non-nil Signers",
+			mutate:      func(tx *EnableAmendment) { tx.Signers = []types.Signer{} },
+			expectedErr: ErrPseudoTransactionSigned,
+		},
+		{
+			name:        "fail - malformed Signers entry reports ErrPseudoTransactionSigned before signer validation",
+			mutate:      func(tx *EnableAmendment) { tx.Signers = []types.Signer{{}} },
+			expectedErr: ErrPseudoTransactionSigned,
+		},
+		{
+			name: "fail - SigningPubKey takes precedence over non-zero Sequence (Change.cpp order)",
+			mutate: func(tx *EnableAmendment) {
+				tx.SigningPubKey = "ED01"
+				tx.Sequence = 1
+			},
 			expectedErr: ErrPseudoTransactionSigned,
 		},
 		{

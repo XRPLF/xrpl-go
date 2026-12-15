@@ -15,9 +15,10 @@ func TestRejectPseudoTransaction(t *testing.T) {
 	validInner := map[string]any{"RawTransaction": map[string]any{"TransactionType": "Payment", "Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": ""}}
 
 	tests := []struct {
-		name    string
-		tx      map[string]any
-		wantErr error
+		name       string
+		tx         map[string]any
+		wantErr    error
+		wantErrSub string
 	}{
 		{name: "EnableAmendment string", tx: map[string]any{"TransactionType": "EnableAmendment"}, wantErr: ErrPseudoTransactionNotSubmittable},
 		{name: "SetFee string", tx: map[string]any{"TransactionType": "SetFee"}, wantErr: ErrPseudoTransactionNotSubmittable},
@@ -27,8 +28,11 @@ func TestRejectPseudoTransaction(t *testing.T) {
 		{name: "SetFee numeric uint16 101", tx: map[string]any{"TransactionType": uint16(101)}, wantErr: ErrPseudoTransactionNotSubmittable},
 		{name: "UNLModify numeric float64 102", tx: map[string]any{"TransactionType": float64(102)}, wantErr: ErrPseudoTransactionNotSubmittable},
 		{name: "EnableAmendment numeric json.Number 100", tx: map[string]any{"TransactionType": json.Number("100")}, wantErr: ErrPseudoTransactionNotSubmittable},
-		{name: "Batch with pseudo-tx inner by name", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []map[string]any{{"RawTransaction": map[string]any{"TransactionType": "SetFee"}}, validInner}}, wantErr: ErrPseudoTransactionNotSubmittable},
-		{name: "Batch with pseudo-tx inner by numeric code", tx: map[string]any{"TransactionType": 71, "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": uint16(102)}}, validInner}}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "Batch with pseudo-tx inner by name", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []map[string]any{{"RawTransaction": map[string]any{"TransactionType": "SetFee"}}, validInner}}, wantErr: ErrPseudoTransactionNotSubmittable, wantErrSub: "RawTransactions[0]"},
+		{name: "Batch with pseudo-tx inner by numeric code", tx: map[string]any{"TransactionType": 71, "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": uint16(102)}}, validInner}}, wantErr: ErrPseudoTransactionNotSubmittable, wantErrSub: "RawTransactions[0]"},
+		{name: "Batch pseudo-tx before malformed wrapper still rejects pseudo-tx", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []map[string]any{{"RawTransaction": map[string]any{"TransactionType": "SetFee"}}, {"RawTransaction": nil}}}, wantErr: ErrPseudoTransactionNotSubmittable, wantErrSub: "RawTransactions[0]"},
+		{name: "Batch malformed wrapper before pseudo-tx rejects wrapper shape locally", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []map[string]any{{"RawTransaction": nil}, {"RawTransaction": map[string]any{"TransactionType": "SetFee"}}}}, wantErr: ErrRawTransactionFieldIsNotAnObject, wantErrSub: "RawTransactions[0]"},
+		{name: "Batch non-array RawTransactions rejected locally", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": "not-an-array"}, wantErr: ErrRawTransactionsFieldIsNotAnArray},
 		{name: "Payment allowed", tx: map[string]any{"TransactionType": "Payment"}},
 		{name: "Payment numeric 0 allowed", tx: map[string]any{"TransactionType": 0}},
 		{name: "missing TransactionType allowed", tx: map[string]any{}},
@@ -39,6 +43,9 @@ func TestRejectPseudoTransaction(t *testing.T) {
 			err := RejectPseudoTransaction(tt.tx)
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
+				if tt.wantErrSub != "" {
+					require.Contains(t, err.Error(), tt.wantErrSub)
+				}
 				return
 			}
 			require.NoError(t, err)

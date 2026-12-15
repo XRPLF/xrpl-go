@@ -79,7 +79,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### binary-codec
 
 - Added `definitions.LoadDefinitions`, `definitions.DefaultDefinitionsJSON`, and `definitions.ErrInvalidDefinitions` to load standalone binary codec definitions without mutating the package singleton.
-- Added `Codec` (`NewCodec`), per-call `*WithDefinitions` functions (`EncodeWithDefinitions`, `DecodeWithDefinitions`, `EncodeForSigningWithDefinitions`, `EncodeForMultisigningWithDefinitions`, `EncodeForSigningCounterpartyWithDefinitions`, `EncodeForMultisigningCounterpartyWithDefinitions`, `EncodeForSigningSponsorWithDefinitions`, and `EncodeForMultisigningSponsorWithDefinitions`), `types.NewSTObjectWithDefinitions`, and `types.GetSerializedTypeWithDefinitions` for concurrency-safe encoding and decoding with custom definitions.
+- Added `Codec` (`NewCodec`), per-call `*WithDefinitions` functions (`EncodeWithDefinitions`, `DecodeWithDefinitions`, `EncodeForSigningWithDefinitions`, `EncodeForMultisigningWithDefinitions`, `EncodeForSigningCounterpartyWithDefinitions`, `EncodeForMultisigningCounterpartyWithDefinitions`, `EncodeForSigningSponsorWithDefinitions`, and `EncodeForMultisigningSponsorWithDefinitions`), `types.NewSTObjectWithDefinitions`, `types.GetSerializedTypeWithDefinitions`, and `types.ErrUnexpectedEnumValueType` for concurrency-safe encoding and decoding with custom definitions.
 - Added `definitions.FormatField`, `definitions.FieldOptionality` (`SOEInvalid`, `SOERequired`, `SOEOptional`, `SOEDefault`), and `definitions.Definitions.LedgerEntryFormats`, decoded from `LEDGER_ENTRY_FORMATS` in `definitions.json`.
 - Added `ErrInvalidSigningClaimAmount`, returned by `EncodeForSigningClaim` when `Amount` is not a non-negative 64-bit integer in drops.
 - Added MPT path hop support (`mpt_issuance_id`, type bit `0x40`) in `PathSet` encoding and decoding. On encode, hops that combine `currency` with `mpt_issuance_id` or specify an `issuer` that does not match the issuer embedded in `mpt_issuance_id` are rejected.
@@ -137,7 +137,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/transaction
 
 - Added 64 missing `TxResult` constants matching `binary-codec/definitions/definitions.json`, while preserving existing legacy Go-only constants.
-- Added typed pseudo-transaction models `EnableAmendment` (including `TfGotMajority` and `TfLostMajority`), `SetFee` (legacy and post-`XRPFees` fields), and `UNLModify`, along with their validation sentinel errors, and `types.ErrBatchPseudoTransaction` for pseudo-transactions inside `Batch.RawTransactions`.
+- Added typed pseudo-transaction models `EnableAmendment` (including `TfGotMajority` and `TfLostMajority`), `SetFee` (legacy, post-`XRPFees`, and `SmartEscrow` fields), and `UNLModify` with canonical JSON round-trips, `xrpld`-aligned validation sentinel errors, and `types.ErrBatchPseudoTransaction` for pseudo-transactions inside `Batch.RawTransactions`.
 - Added `DomainID`, `TfLoanBrokerPrivate`, and `SetLoanBrokerPrivateFlag()` to `LoanBrokerSet` for private loan brokers (`LendingProtocolV1_2`), along with preflight validation and `ErrLoanBrokerSetDomainIDInvalid` (wrapping `ErrInvalidDomainID`), `ErrLoanBrokerSetDomainIDRequiresPrivateFlag`, and `ErrLoanBrokerSetPrivateFlagImmutable` (wrapping `ErrInvalidFlags`).
 - Added `ErrAMMDuplicateAssets`, returned when `AMMBid`, `AMMVote`, `AMMDelete`, `AMMDeposit`, or `AMMWithdraw` specify two equivalent non-XRP assets.
 - Added the `FlattenableTx` interface (`Tx` plus `Flatten() FlatTransaction`), `FlatTransaction.Flatten()`, and `RawTransaction.Inner()`.
@@ -202,7 +202,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/transaction
 
-- `BaseTx.Validate` now accepts an empty `Account` string for `UNLModify`, matching rippled's JSON representation of a default `STAccount`. `Batch.Validate` and `RawTransaction.Validate` now reject pseudo-transaction inner transactions with `types.ErrBatchPseudoTransaction`.
+- `Batch.Validate` and `RawTransaction.Validate` now reject pseudo-transaction inner transactions (by name or numeric code) before envelope, account, and sponsorship checks with `types.ErrBatchPseudoTransaction` (wrapping `types.ErrBatchInnerTransactionInvalid`), superseding the previous `ErrInvalidTransactionType`, `ErrAccountZero`, and `ErrPseudoTransactionSponsorship` errors for pseudo inners.
 - `ErrInvalidTokenCurrency` now returns `invalid token currency: issued currency cannot be native XRP` instead of `invalid or missing token currency, it also cannot have a similar standard code as XRP`.
 - `ErrInvalidAssetIssuer` now returns `invalid asset issuer` instead of `issuer field must be a valid XRPL classic address`, and `IsAsset` wraps it with specific context for native XRP assets with an issuer vs. non-XRP assets with an invalid classic address.
 - `VaultCreate.Validate()` now includes the invalid numeric value in errors wrapping `ErrVaultCreateScaleInvalid`, `ErrVaultCreateKindInvalid`, and `ErrVaultCreateInvestmentPeriodInvalid`, while preserving `errors.Is` matching.

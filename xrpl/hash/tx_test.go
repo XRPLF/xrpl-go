@@ -1,6 +1,7 @@
 package hash
 
 import (
+	"encoding/json"
 	"maps"
 	"testing"
 
@@ -186,6 +187,7 @@ func TestSignTxPseudoTransactions(t *testing.T) {
 	refFeeUnits := uint32(10)
 	reserveBase := uint32(20000000)
 	reserveInc := uint32(5000000)
+	disablingOne := uint8(1)
 	tests := []struct {
 		name   string
 		txType transaction.TxType
@@ -253,7 +255,7 @@ func TestSignTxPseudoTransactions(t *testing.T) {
 			typed: &transaction.UNLModify{
 				BaseTx:             transaction.BaseTx{Account: "", TransactionType: transaction.UNLModifyTx},
 				LedgerSequence:     67850752,
-				UNLModifyDisabling: 1,
+				UNLModifyDisabling: &disablingOne,
 				UNLModifyValidator: "EDB6FC8E803EE8EDC2793F1EC917B2EE41D35255618DEB91D3F9B1FC89B75D4539",
 			},
 			expected: "80CDD04AC3C26F02C678881C546280C116648C9B116F87320B1CE68490F13907",
@@ -269,6 +271,15 @@ func TestSignTxPseudoTransactions(t *testing.T) {
 			actualTyped, err := SignTx(tt.typed.Flatten())
 			require.NoError(t, err)
 			require.Equal(t, tt.expected, actualTyped)
+
+			// JSON marshaling of typed pseudo-transactions must preserve the exact transaction ID.
+			marshaled, err := json.Marshal(tt.typed)
+			require.NoError(t, err)
+			var roundTripped map[string]any
+			require.NoError(t, json.Unmarshal(marshaled, &roundTripped))
+			actualRoundTrip, err := SignTx(roundTripped)
+			require.NoError(t, err)
+			require.Equal(t, tt.expected, actualRoundTrip)
 
 			namedTx := maps.Clone(tt.tx)
 			namedTx["TransactionType"] = tt.txType

@@ -274,6 +274,20 @@ func TestLoadDefinitionsErrors(t *testing.T) {
 		{name: "type code out of wire range", input: `{"TYPES":{"CustomType":300},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["Sequence",{"nth":4,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"CustomType"}]]}`},
 		{name: "high-level type marked serialized", input: `{"TYPES":{"FutureContainer":10005},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["FutureField",{"nth":1,"isVLEncoded":false,"isSerialized":true,"isSigningField":false,"type":"FutureContainer"}]]}`},
 		{name: "high-level type code overflows int16 ordinal", input: `{"TYPES":{"TooHighType":32768},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["FutureField",{"nth":1,"isVLEncoded":false,"isSerialized":false,"isSigningField":false,"type":"TooHighType"}]]}`},
+		{name: "null enum value in TRANSACTION_TYPES", input: `{"TYPES":{"UInt16":1},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Transfer":null},"FIELDS":[["TransactionType",{"nth":2,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"UInt16"}]]}`},
+		{name: "quoted enum value in TRANSACTION_TYPES", input: `{"TYPES":{"UInt16":1},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Transfer":"3"},"FIELDS":[["TransactionType",{"nth":2,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"UInt16"}]]}`},
+		{name: "float enum value in TRANSACTION_TYPES", input: `{"TYPES":{"UInt16":1},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Transfer":1.5},"FIELDS":[["TransactionType",{"nth":2,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"UInt16"}]]}`},
+		{name: "boolean enum value in TYPES", input: `{"TYPES":{"UInt32":true},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["Sequence",{"nth":4,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"UInt32"}]]}`},
+		{name: "duplicate enum key in TRANSACTION_TYPES", input: `{"TYPES":{"UInt16":1},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Transfer":0,"Other":1,"Transfer":5},"FIELDS":[["TransactionType",{"nth":2,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"UInt16"}]]}`},
+		{name: "null enum section", input: `{"TYPES":{"UInt32":2},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":null,"FIELDS":[["Sequence",{"nth":4,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"UInt32"}]]}`},
+		{name: "missing ObjectEndMarker for serialized STObject", input: `{"TYPES":{"STObject":14},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["Memo",{"nth":10,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"STObject"}]]}`},
+		{name: "missing ArrayEndMarker for serialized STArray", input: `{"TYPES":{"STArray":15},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["Memos",{"nth":9,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"STArray"}]]}`},
+		{name: "ObjectEndMarker wrong nth", input: `{"TYPES":{"STObject":14},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["ObjectEndMarker",{"nth":2,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"STObject"}]]}`},
+		{name: "ArrayEndMarker wrong type", input: `{"TYPES":{"STObject":14,"STArray":15},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["ArrayEndMarker",{"nth":1,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"STObject"}]]}`},
+		{name: "TransactionType wrong wire type UInt8", input: `{"TYPES":{"UInt8":16},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["TransactionType",{"nth":2,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"UInt8"}]]}`},
+		{name: "LedgerEntryType wrong wire type UInt8", input: `{"TYPES":{"UInt8":16},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["LedgerEntryType",{"nth":1,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"UInt8"}]]}`},
+		{name: "TransactionResult wrong wire type UInt16", input: `{"TYPES":{"UInt16":1},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["TransactionResult",{"nth":3,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"UInt16"}]]}`},
+		{name: "PermissionValue wrong wire type UInt16", input: `{"TYPES":{"UInt16":1},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["PermissionValue",{"nth":1,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"UInt16"}]]}`},
 	}
 
 	for _, tc := range tests {
@@ -287,6 +301,13 @@ func TestLoadDefinitionsErrors(t *testing.T) {
 			require.ErrorIs(t, err, ErrInvalidDefinitions)
 		})
 	}
+
+	t.Run("genuine numeric zero in enum map succeeds", func(t *testing.T) {
+		defs, err := LoadDefinitions([]byte(validMin))
+		require.NoError(t, err)
+		require.Equal(t, int32(0), defs.TransactionTypes["Payment"])
+		require.Equal(t, int32(0), defs.TransactionResults["tesSUCCESS"])
+	})
 }
 
 func TestLedgerEntryFormatsExplicitFields(t *testing.T) {

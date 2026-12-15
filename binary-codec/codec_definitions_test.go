@@ -4,11 +4,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/binary-codec/types"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -207,18 +210,23 @@ func TestCustomDefinitionsDecodeEnumTypeMismatchDoesNotPanic(t *testing.T) {
 		name      string
 		fieldName string
 		wireType  string
+		typeCode  int32
 		value     any
 	}{
-		{name: "TransactionType as UInt32", fieldName: "TransactionType", wireType: "UInt32", value: uint32(0)},
-		{name: "TransactionResult as UInt32", fieldName: "TransactionResult", wireType: "UInt32", value: uint32(0)},
-		{name: "LedgerEntryType as UInt32", fieldName: "LedgerEntryType", wireType: "UInt32", value: uint32(97)},
-		{name: "PermissionValue as UInt16", fieldName: "PermissionValue", wireType: "UInt16", value: uint16(1)},
+		{name: "TransactionType as UInt8", fieldName: "TransactionType", wireType: "UInt8", typeCode: 16, value: uint8(0)},
+		{name: "TransactionType as UInt32", fieldName: "TransactionType", wireType: "UInt32", typeCode: 2, value: uint32(0)},
+		{name: "TransactionResult as UInt16", fieldName: "TransactionResult", wireType: "UInt16", typeCode: 1, value: uint16(0)},
+		{name: "TransactionResult as UInt32", fieldName: "TransactionResult", wireType: "UInt32", typeCode: 2, value: uint32(0)},
+		{name: "LedgerEntryType as UInt8", fieldName: "LedgerEntryType", wireType: "UInt8", typeCode: 16, value: uint8(97)},
+		{name: "LedgerEntryType as UInt32", fieldName: "LedgerEntryType", wireType: "UInt32", typeCode: 2, value: uint32(97)},
+		{name: "PermissionValue as UInt16", fieldName: "PermissionValue", wireType: "UInt16", typeCode: 1, value: uint16(1)},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			raw := map[string]any{
 				"TYPES": map[string]int32{
+					"UInt8":  16,
 					"UInt16": 1,
 					"UInt32": 2,
 				},
@@ -240,18 +248,98 @@ func TestCustomDefinitionsDecodeEnumTypeMismatchDoesNotPanic(t *testing.T) {
 			}
 			encodedDefs, err := json.Marshal(raw)
 			require.NoError(t, err)
-			customDefs, err := definitions.LoadDefinitions(encodedDefs)
-			require.NoError(t, err)
+			_, err = definitions.LoadDefinitions(encodedDefs)
+			require.ErrorIs(t, err, definitions.ErrInvalidDefinitions)
 
-			blob, err := EncodeWithDefinitions(map[string]any{tc.fieldName: tc.value}, customDefs)
+			// Defense in depth: even a hand-constructed Definitions bypassing LoadDefinitions
+			// must reject mismatched wire types on decode with ErrUnexpectedEnumValueType.
+			header := definitions.FieldHeader{TypeCode: tc.typeCode, FieldCode: 1}
+			handBuiltDefs := &definitions.Definitions{
+				Types:              map[string]int32{"UInt8": 16, "UInt16": 1, "UInt32": 2},
+				LedgerEntryTypes:   map[string]int32{"AccountRoot": 97},
+				TransactionResults: map[string]int32{"tesSUCCESS": 0},
+				TransactionTypes:   map[string]int32{"Payment": 0},
+				Fields: map[string]*definitions.FieldInstance{
+					tc.fieldName: {
+						FieldName: tc.fieldName,
+						FieldInfo: &definitions.FieldInfo{
+							Nth:            1,
+							IsVLEncoded:    false,
+							IsSerialized:   true,
+							IsSigningField: true,
+							Type:           tc.wireType,
+						},
+						FieldHeader: &header,
+						Ordinal:     tc.typeCode<<16 | 1,
+					},
+				},
+				FieldIDNameMap: map[definitions.FieldHeader]string{
+					header: tc.fieldName,
+				},
+			}
+
+			blob, err := EncodeWithDefinitions(map[string]any{tc.fieldName: tc.value}, handBuiltDefs)
 			require.NoError(t, err)
 
 			var decoded map[string]any
 			require.NotPanics(t, func() {
-				decoded, err = DecodeWithDefinitions(blob, customDefs)
+				decoded, err = DecodeWithDefinitions(blob, handBuiltDefs)
 			})
-			require.Error(t, err)
+			require.ErrorIs(t, err, types.ErrUnexpectedEnumValueType)
 			require.Nil(t, decoded)
+		})
+	}
+}
+
+func TestCustomDefinitionsRemappedContainerMarkersRoundTrip(t *testing.T) {
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal(definitions.DefaultDefinitionsJSON(), &raw))
+
+	typesMap := raw["TYPES"].(map[string]any)
+	typesMap["STArray"] = 28
+	typesMap["STObject"] = 29
+
+	encodedDefs, err := json.Marshal(raw)
+	require.NoError(t, err)
+	customDefs, err := definitions.LoadDefinitions(encodedDefs)
+	require.NoError(t, err)
+
+	tests := []struct {
+		name string
+		tx   map[string]any
+	}{
+		{
+			name: "empty STArray",
+			tx: map[string]any{
+				"TransactionType": "Payment",
+				"Memos":           []any{},
+			},
+		},
+		{
+			name: "STArray with nested STObject",
+			tx: map[string]any{
+				"TransactionType": "Payment",
+				"Memos": []any{
+					map[string]any{
+						"Memo": map[string]any{
+							"MemoData": "68656C6C6F",
+						},
+					},
+				},
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			blob, err := EncodeWithDefinitions(tc.tx, customDefs)
+			require.NoError(t, err)
+			// Must emit custom 2-byte ArrayEndMarker (011C), not hardcoded F1.
+			require.True(t, strings.HasSuffix(blob, "011C"), "expected custom ArrayEndMarker 011C in %s", blob)
+
+			decoded, err := DecodeWithDefinitions(blob, customDefs)
+			require.NoError(t, err)
+			require.Equal(t, tc.tx, decoded)
 		})
 	}
 }
@@ -259,6 +347,9 @@ func TestCustomDefinitionsDecodeEnumTypeMismatchDoesNotPanic(t *testing.T) {
 func TestCustomDefinitionsSigningHelpers(t *testing.T) {
 	customDefs := buildCustomTestDefinitions(t, 250, 99, 210, 200)
 	const signer = "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"
+	_, signerAccountID, err := addresscodec.DecodeClassicAddressToAccountID(signer)
+	require.NoError(t, err)
+	signerSuffix := hexutil.EncodeToUpperHex(signerAccountID)
 
 	tx := map[string]any{
 		"TransactionType":  "CustomSidechainTx",
@@ -269,37 +360,41 @@ func TestCustomDefinitionsSigningHelpers(t *testing.T) {
 		"CustomNonSigning": uint32(7),
 	}
 
-	// Signing payload includes CustomTag (isSigningField: true) and omits CustomNonSigning (isSigningField: false).
+	assertSigningPayload := func(t *testing.T, payloadHex, wantPrefix, wantSuffix string) {
+		t.Helper()
+		require.True(t, strings.HasPrefix(payloadHex, wantPrefix), "expected prefix %s in %s", wantPrefix, payloadHex)
+		require.True(t, strings.HasSuffix(payloadHex, wantSuffix), "expected suffix %s in %s", wantSuffix, payloadHex)
+		bodyHex := payloadHex[len(wantPrefix) : len(payloadHex)-len(wantSuffix)]
+		decoded, err := DecodeWithDefinitions(bodyHex, customDefs)
+		require.NoError(t, err)
+		require.Equal(t, "CustomSidechainTx", decoded["TransactionType"])
+		require.Equal(t, uint32(42), decoded["CustomTag"])
+		require.NotContains(t, decoded, "CustomNonSigning")
+	}
+
 	signingHex, err := EncodeForSigningWithDefinitions(tx, customDefs)
 	require.NoError(t, err)
-	require.Greater(t, len(signingHex), len(txSigPrefix))
-	require.Equal(t, txSigPrefix, signingHex[:len(txSigPrefix)])
+	assertSigningPayload(t, signingHex, txSigPrefix, "")
 
-	decodedSigningBody, err := DecodeWithDefinitions(signingHex[len(txSigPrefix):], customDefs)
-	require.NoError(t, err)
-	require.Equal(t, uint32(42), decodedSigningBody["CustomTag"])
-	require.NotContains(t, decodedSigningBody, "CustomNonSigning")
-
-	// Verify multisigning, counterparty, and sponsor signing helpers with custom definitions.
 	multiHex, err := EncodeForMultisigningWithDefinitions(tx, signer, customDefs)
 	require.NoError(t, err)
-	require.Equal(t, txMultiSigPrefix, multiHex[:len(txMultiSigPrefix)])
+	assertSigningPayload(t, multiHex, txMultiSigPrefix, signerSuffix)
 
 	cpHex, err := EncodeForSigningCounterpartyWithDefinitions(tx, customDefs)
 	require.NoError(t, err)
-	require.Equal(t, counterpartySigPrefix, cpHex[:len(counterpartySigPrefix)])
+	assertSigningPayload(t, cpHex, counterpartySigPrefix, "")
 
 	cpMultiHex, err := EncodeForMultisigningCounterpartyWithDefinitions(tx, signer, customDefs)
 	require.NoError(t, err)
-	require.Equal(t, counterpartyMultiSigPrefix, cpMultiHex[:len(counterpartyMultiSigPrefix)])
+	assertSigningPayload(t, cpMultiHex, counterpartyMultiSigPrefix, signerSuffix)
 
 	spHex, err := EncodeForSigningSponsorWithDefinitions(tx, customDefs)
 	require.NoError(t, err)
-	require.Equal(t, sponsorSigPrefix, spHex[:len(sponsorSigPrefix)])
+	assertSigningPayload(t, spHex, sponsorSigPrefix, "")
 
 	spMultiHex, err := EncodeForMultisigningSponsorWithDefinitions(tx, signer, customDefs)
 	require.NoError(t, err)
-	require.Equal(t, sponsorMultiSigPrefix, spMultiHex[:len(sponsorMultiSigPrefix)])
+	assertSigningPayload(t, spMultiHex, sponsorMultiSigPrefix, signerSuffix)
 }
 
 func TestCustomDefinitionsNilFallback(t *testing.T) {

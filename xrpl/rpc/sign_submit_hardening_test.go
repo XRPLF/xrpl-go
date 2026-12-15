@@ -807,7 +807,7 @@ func TestClientSubmitRejectsPseudoTransactions(t *testing.T) {
 			name: "SetFee",
 			tx: (&transaction.SetFee{
 				BaseTx:                transaction.BaseTx{Account: "rrrrrrrrrrrrrrrrrrrrrhoLvTp", TransactionType: transaction.SetFeeTx},
-				LedgerSequence:        86000000,
+				LedgerSequence:        new(uint32(86000000)),
 				BaseFeeDrops:          &baseFeeDrops,
 				ReserveBaseDrops:      &reserveBaseDrops,
 				ReserveIncrementDrops: &reserveIncDrops,
@@ -818,7 +818,7 @@ func TestClientSubmitRejectsPseudoTransactions(t *testing.T) {
 			tx: (&transaction.UNLModify{
 				BaseTx:             transaction.BaseTx{Account: "", TransactionType: transaction.UNLModifyTx},
 				LedgerSequence:     67850752,
-				UNLModifyDisabling: 1,
+				UNLModifyDisabling: new(uint8(1)),
 				UNLModifyValidator: "EDB6FC8E803EE8EDC2793F1EC917B2EE41D35255618DEB91D3F9B1FC89B75D4539",
 			}).Flatten(),
 		},
@@ -891,6 +891,59 @@ func TestClientSubmitRejectsPseudoTransactions(t *testing.T) {
 			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
 		}
 		require.Empty(t, *requestsSeen)
+	})
+
+	t.Run("cold client with uncached identity rejects Batch pseudo-tx and malformed wrappers with zero RPC I/O", func(t *testing.T) {
+		var requestsSeen int
+		mock := &testutil.JSONRPCMockClient{}
+		mock.DoFunc = func(req *http.Request) (*http.Response, error) {
+			requestsSeen++
+			return testutil.MockResponse(rpcSubmitSuccess, http.StatusOK, mock)(req)
+		}
+		cfg, err := NewClientConfig("http://testnode/", WithHTTPClient(mock))
+		require.NoError(t, err)
+		cl := NewClient(cfg)
+
+		cases := []struct {
+			name    string
+			tx      transaction.FlatTransaction
+			wantErr error
+		}{
+			{
+				name: "pseudo-tx first, malformed wrapper second",
+				tx: transaction.FlatTransaction{
+					"TransactionType": "Batch",
+					"Account":         signer.ClassicAddress.String(),
+					"RawTransactions": []map[string]any{
+						{"RawTransaction": map[string]any{"TransactionType": "SetFee"}},
+						{"RawTransaction": nil},
+					},
+				},
+				wantErr: ErrPseudoTransactionNotSubmittable,
+			},
+			{
+				name: "malformed wrapper first, pseudo-tx second",
+				tx: transaction.FlatTransaction{
+					"TransactionType": "Batch",
+					"Account":         signer.ClassicAddress.String(),
+					"RawTransactions": []map[string]any{
+						{"RawTransaction": nil},
+						{"RawTransaction": map[string]any{"TransactionType": "SetFee"}},
+					},
+				},
+				wantErr: ErrRawTransactionFieldIsNotAnObject,
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				autofillTx := maps.Clone(tc.tx)
+				err := cl.Autofill(&autofillTx)
+				require.ErrorIs(t, err, tc.wantErr)
+				require.Contains(t, err.Error(), "RawTransactions[0]")
+			})
+		}
+		require.Zero(t, requestsSeen, "cold client must not issue server_info or any RPC before rejecting Batch wrappers")
 	})
 
 	t.Run("signed, multisigned, and Batch blobs carrying pseudo-transactions rejected locally", func(t *testing.T) {

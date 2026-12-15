@@ -185,3 +185,36 @@ func TestSTArrayToJson(t *testing.T) {
 		})
 	}
 }
+
+func TestSTArray_NilReceiver(t *testing.T) {
+	var arr *STArray
+	empty, err := arr.FromJSON([]any{})
+	require.NoError(t, err)
+	require.Equal(t, []byte{ArrayEndMarker}, empty)
+
+	nested, err := arr.FromJSON([]any{
+		map[string]any{
+			"Memo": map[string]any{
+				"MemoData": "68656C6C6F",
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	parser := serdes.NewBinaryParser(nested, definitions.Get())
+	decoded, err := arr.ToJSON(parser, DecodeContext{})
+	require.NoError(t, err)
+	require.Equal(t, []any{
+		map[string]any{
+			"Memo": map[string]any{
+				"MemoData": "68656C6C6F",
+			},
+		},
+	}, decoded)
+
+	var obj *STObject
+	objParser := serdes.NewBinaryParser([]byte{0x12, 0x00, 0x00}, definitions.Get())
+	decodedObj, err := obj.ToJSON(objParser, DecodeContext{})
+	require.NoError(t, err)
+	require.Equal(t, map[string]any{"TransactionType": "Payment"}, decodedObj)
+}

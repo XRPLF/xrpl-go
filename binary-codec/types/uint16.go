@@ -16,6 +16,13 @@ type UInt16 struct {
 	definitions *definitions.Definitions
 }
 
+func (u *UInt16) defs() *definitions.Definitions {
+	if u == nil {
+		return definitions.Get()
+	}
+	return resolveDefinitions(u.definitions)
+}
+
 var _ fieldAwareEncoder = (*UInt16)(nil)
 
 // checkRange validates that a value fits within the uint16 range (0-65535).
@@ -31,7 +38,7 @@ func (u *UInt16) checkRange(value int64) error {
 // The method returns an error when the name does not have a corresponding type code.
 func (u *UInt16) FromJSON(value any) ([]byte, error) {
 	if stringValue, ok := typecheck.ToString(value); ok {
-		defs := resolveDefinitions(u.definitions)
+		defs := u.defs()
 		tc, err := defs.GetTransactionTypeCodeByTransactionTypeName(stringValue)
 		if err != nil {
 			tc, err = defs.GetLedgerEntryTypeCodeByLedgerEntryTypeName(stringValue)
@@ -46,7 +53,7 @@ func (u *UInt16) FromJSON(value any) ([]byte, error) {
 
 func (u *UInt16) fromJSONForField(value any, fieldName string) ([]byte, error) {
 	if stringValue, ok := typecheck.ToString(value); ok {
-		defs := resolveDefinitions(u.definitions)
+		defs := u.defs()
 		switch fieldName {
 		case "TransactionType":
 			tc, err := defs.GetTransactionTypeCodeByTransactionTypeName(stringValue)

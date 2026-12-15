@@ -20,6 +20,13 @@ type STObject struct {
 	definitions      *definitions.Definitions
 }
 
+func (t *STObject) defs() *definitions.Definitions {
+	if t == nil {
+		return definitions.Get()
+	}
+	return resolveDefinitions(t.definitions)
+}
+
 // RawFieldValueOverrides maps field names to their serialized value bytes.
 // STObject still writes each field header and variable-length prefix in canonical field order.
 type RawFieldValueOverrides map[string][]byte
@@ -57,7 +64,8 @@ func (t *STObject) fromJSON(json any, overrides RawFieldValueOverrides, depth in
 	if !ok {
 		return nil, errNotValidJSON
 	}
-	fimap, err := createFieldInstanceMapFromJson(object, t.definitions)
+	defs := t.defs()
+	fimap, err := createFieldInstanceMapFromJson(object, defs)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +82,7 @@ func (t *STObject) fromJSON(json any, overrides RawFieldValueOverrides, depth in
 
 		b, overridden := overrides[v.FieldName]
 		if !overridden {
-			b, err = encodeFieldValue(v, fimap[v], depth+1, t.definitions)
+			b, err = encodeFieldValue(v, fimap[v], depth+1, defs)
 			if err != nil {
 				return nil, err
 			}
@@ -130,7 +138,8 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 			return nil, ErrMaxNestingDepth
 		}
 
-		st := GetSerializedTypeWithDefinitions(fi.Type, t.definitions)
+		defs := t.defs()
+		st := GetSerializedTypeWithDefinitions(fi.Type, defs)
 		if st == nil {
 			return nil, fmt.Errorf("%w: type %q, field %q", errUnknownFieldType, fi.Type, fi.FieldName)
 		}
@@ -151,7 +160,7 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 			return nil, fmt.Errorf("ToJSON error for field %q (type=%s): %w", fi.FieldName, fi.Type, err)
 		}
 
-		res, err = enumToStr(fi.FieldName, res, t.definitions)
+		res, err = enumToStr(fi, res, defs)
 		if err != nil {
 			return nil, err
 		}
@@ -271,38 +280,38 @@ func getSortedKeys(m map[definitions.FieldInstance]any) []definitions.FieldInsta
 	return keys
 }
 
-// enumToStr is a helper function that takes a field name and its associated value,
+// enumToStr is a helper function that takes a field instance and its associated value,
 // and returns a string representation of the value if the field is an enumerated type
 // (i.e., TransactionType, TransactionResult, LedgerEntryType, PermissionValue).
 // If the field is not an enumerated type, the original value is returned.
-func enumToStr(fieldName string, value any, defs *definitions.Definitions) (any, error) {
+func enumToStr(fi *definitions.FieldInstance, value any, defs *definitions.Definitions) (any, error) {
 	resolved := resolveDefinitions(defs)
-	switch fieldName {
+	switch fi.FieldName {
 	case "TransactionType":
 		v, ok := value.(int)
-		if !ok {
-			return nil, fmt.Errorf("%w for %s: got %T", errUnexpectedEnumValueType, fieldName, value)
+		if fi.Type != "UInt16" || !ok {
+			return nil, fmt.Errorf("%w for %s: expected UInt16, got %s (%T)", ErrUnexpectedEnumValueType, fi.FieldName, fi.Type, value)
 		}
 		//nolint:gosec // G115: integer overflow conversion int -> int32, value is bounded by protocol
 		return resolved.GetTransactionTypeNameByTransactionTypeCode(int32(v))
 	case "TransactionResult":
 		v, ok := value.(int)
-		if !ok {
-			return nil, fmt.Errorf("%w for %s: got %T", errUnexpectedEnumValueType, fieldName, value)
+		if fi.Type != "UInt8" || !ok {
+			return nil, fmt.Errorf("%w for %s: expected UInt8, got %s (%T)", ErrUnexpectedEnumValueType, fi.FieldName, fi.Type, value)
 		}
 		//nolint:gosec // G115: integer overflow conversion int -> int32, value is bounded by protocol
 		return resolved.GetTransactionResultNameByTransactionResultTypeCode(int32(v))
 	case "LedgerEntryType":
 		v, ok := value.(int)
-		if !ok {
-			return nil, fmt.Errorf("%w for %s: got %T", errUnexpectedEnumValueType, fieldName, value)
+		if fi.Type != "UInt16" || !ok {
+			return nil, fmt.Errorf("%w for %s: expected UInt16, got %s (%T)", ErrUnexpectedEnumValueType, fi.FieldName, fi.Type, value)
 		}
 		//nolint:gosec // G115: integer overflow conversion int -> int32, value is bounded by protocol
 		return resolved.GetLedgerEntryTypeNameByLedgerEntryTypeCode(int32(v))
 	case "PermissionValue":
 		v, ok := value.(uint32)
-		if !ok {
-			return nil, fmt.Errorf("%w for %s: got %T", errUnexpectedEnumValueType, fieldName, value)
+		if fi.Type != "UInt32" || !ok {
+			return nil, fmt.Errorf("%w for %s: expected UInt32, got %s (%T)", ErrUnexpectedEnumValueType, fi.FieldName, fi.Type, value)
 		}
 		// Convert permission value to permission name if available, otherwise return numeric value
 		//nolint:gosec // G115: integer overflow conversion int -> int32, value is bounded by protocol

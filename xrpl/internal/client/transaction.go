@@ -49,19 +49,20 @@ func isBatchTransactionType(value any) bool {
 
 // RejectPseudoTransaction returns ErrPseudoTransactionNotSubmittable when tx is
 // a consensus-generated pseudo-transaction (by name or numeric transaction type code)
-// or a Batch carrying a pseudo-transaction inner transaction.
+// or a Batch carrying a pseudo-transaction inner transaction. For Batch transactions,
+// malformed RawTransactions wrappers are also rejected locally in index order so a
+// bad wrapper never suppresses earlier pseudo-transaction checks or triggers network I/O.
 func RejectPseudoTransaction(tx map[string]any) error {
 	if txType, ok := pseudoTransactionType(tx["TransactionType"]); ok {
 		return fmt.Errorf("%w: %s", ErrPseudoTransactionNotSubmittable, txType)
 	}
 	if isBatchTransactionType(tx["TransactionType"]) {
-		if inners, err := rawTransactionObjects(tx["RawTransactions"]); err == nil {
-			for _, inner := range inners {
-				if innerType, ok := pseudoTransactionType(inner["TransactionType"]); ok {
-					return fmt.Errorf("%w: %s", ErrPseudoTransactionNotSubmittable, innerType)
-				}
+		return walkRawTransactionObjects(tx["RawTransactions"], func(i int, inner map[string]any) error {
+			if innerType, ok := pseudoTransactionType(inner["TransactionType"]); ok {
+				return fmt.Errorf("RawTransactions[%d]: %w: %s", i, ErrPseudoTransactionNotSubmittable, innerType)
 			}
-		}
+			return nil
+		})
 	}
 	return nil
 }
@@ -149,14 +150,13 @@ func InspectSignedBatchInners(tx map[string]any) error {
 	return nil
 }
 
-// rawTransactionObjects extracts the inner transaction maps from a Batch
-// RawTransactions array, accepting both the flattened ([]map[string]any) and
-// binary-decoded ([]any) representations.
-func rawTransactionObjects(value any) ([]map[string]any, error) {
+// walkRawTransactionObjects validates each wrapper in a Batch RawTransactions array
+// (accepting both []map[string]any and []any) and invokes fn in index order.
+func walkRawTransactionObjects(value any, fn func(index int, inner map[string]any) error) error {
 	var wrappers []any
 	switch typed := value.(type) {
 	case nil:
-		return nil, nil
+		return nil
 	case []map[string]any:
 		wrappers = make([]any, len(typed))
 		for i := range typed {
@@ -165,20 +165,36 @@ func rawTransactionObjects(value any) ([]map[string]any, error) {
 	case []any:
 		wrappers = typed
 	default:
-		return nil, ErrRawTransactionsFieldIsNotAnArray
+		return ErrRawTransactionsFieldIsNotAnArray
 	}
 
-	inners := make([]map[string]any, 0, len(wrappers))
-	for _, wrapper := range wrappers {
+	for i, wrapper := range wrappers {
 		wrapperMap, ok := wrapper.(map[string]any)
 		if !ok {
-			return nil, ErrRawTransactionFieldIsNotAnObject
+			return fmt.Errorf("RawTransactions[%d]: %w", i, ErrRawTransactionFieldIsNotAnObject)
 		}
 		inner, ok := wrapperMap["RawTransaction"].(map[string]any)
 		if !ok {
-			return nil, ErrRawTransactionFieldIsNotAnObject
+			return fmt.Errorf("RawTransactions[%d]: %w", i, ErrRawTransactionFieldIsNotAnObject)
 		}
+		if err := fn(i, inner); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// rawTransactionObjects extracts the inner transaction maps from a Batch
+// RawTransactions array, accepting both the flattened ([]map[string]any) and
+// binary-decoded ([]any) representations.
+func rawTransactionObjects(value any) ([]map[string]any, error) {
+	var inners []map[string]any
+	err := walkRawTransactionObjects(value, func(_ int, inner map[string]any) error {
 		inners = append(inners, inner)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return inners, nil
 }

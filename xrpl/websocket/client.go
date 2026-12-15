@@ -580,9 +580,10 @@ func (c *Client) requestResult(ctx context.Context, req interfaces.Request, resu
 }
 
 // SubmitTxBlob sends a pre-signed transaction blob to the server.
-// Its preflight validates only the structure of signing fields. rippled remains
-// authoritative for cryptographic signature validity. AccountDelete always uses
-// fail_hard as required by reliable-submission safety guidance.
+// Its preflight rejects consensus-generated pseudo-transactions (including inside
+// Batch inner transactions) and validates the structure of signing fields. rippled
+// remains authoritative for cryptographic signature validity. AccountDelete always
+// uses fail_hard as required by reliable-submission safety guidance.
 func (c *Client) SubmitTxBlob(txBlob string, failHard bool) (*requests.SubmitResponse, error) {
 	tx, err := clientinternal.DecodeTransactionBlob(txBlob)
 	if err != nil {

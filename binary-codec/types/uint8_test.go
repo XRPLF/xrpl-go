@@ -148,3 +148,14 @@ func TestUint8_ToJson(t *testing.T) {
 		})
 	}
 }
+
+func TestUint8_NilReceiverFromJSON(t *testing.T) {
+	var u *UInt8
+	actual, err := u.FromJSON("tesSUCCESS")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !bytes.Equal(actual, []byte{0x00}) {
+		t.Fatalf("expected [0x00], got %x", actual)
+	}
+}

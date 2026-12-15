@@ -786,7 +786,7 @@ func TestClientSubmitRejectsPseudoTransactions(t *testing.T) {
 			name: "SetFee",
 			tx: (&transaction.SetFee{
 				BaseTx:                transaction.BaseTx{Account: "rrrrrrrrrrrrrrrrrrrrrhoLvTp", TransactionType: transaction.SetFeeTx},
-				LedgerSequence:        86000000,
+				LedgerSequence:        new(uint32(86000000)),
 				BaseFeeDrops:          &baseFeeDrops,
 				ReserveBaseDrops:      &reserveBaseDrops,
 				ReserveIncrementDrops: &reserveIncDrops,
@@ -797,7 +797,7 @@ func TestClientSubmitRejectsPseudoTransactions(t *testing.T) {
 			tx: (&transaction.UNLModify{
 				BaseTx:             transaction.BaseTx{Account: "", TransactionType: transaction.UNLModifyTx},
 				LedgerSequence:     67850752,
-				UNLModifyDisabling: 1,
+				UNLModifyDisabling: new(uint8(1)),
 				UNLModifyValidator: "EDB6FC8E803EE8EDC2793F1EC917B2EE41D35255618DEB91D3F9B1FC89B75D4539",
 			}).Flatten(),
 		},

@@ -258,6 +258,7 @@ func TestBinarySerializer_WriteFieldAndValue(t *testing.T) {
 			malleate: func() interfaces.FieldIDCodec {
 				codec := testutil.NewMockFieldIDCodec(gomock.NewController(t))
 				codec.EXPECT().Encode("LedgerEntry").Return([]byte{1, 2}, nil)
+				codec.EXPECT().Encode("ObjectEndMarker").Return([]byte{0xE1}, nil)
 				return codec
 			},
 			fieldInstance: definitions.FieldInstance{
@@ -269,6 +270,47 @@ func TestBinarySerializer_WriteFieldAndValue(t *testing.T) {
 			value:       []byte{3, 4, 5},
 			expected:    []byte{1, 2, 3, 4, 5, 0xE1},
 			expectedErr: nil,
+		},
+		{
+			name: "pass - type STObject with custom multi-byte ObjectEndMarker",
+			malleate: func() interfaces.FieldIDCodec {
+				codec := testutil.NewMockFieldIDCodec(gomock.NewController(t))
+				codec.EXPECT().Encode("LedgerEntry").Return([]byte{0x01, 0x1D}, nil)
+				codec.EXPECT().Encode("ObjectEndMarker").Return([]byte{0x01, 0x1D}, nil)
+				return codec
+			},
+			fieldInstance: definitions.FieldInstance{
+				FieldName: "LedgerEntry",
+				FieldInfo: &definitions.FieldInfo{
+					Type: "STObject",
+				},
+			},
+			value:       []byte{3, 4, 5},
+			expected:    []byte{0x01, 0x1D, 3, 4, 5, 0x01, 0x1D},
+			expectedErr: nil,
+		},
+		{
+			name: "fail - type STObject missing ObjectEndMarker",
+			malleate: func() interfaces.FieldIDCodec {
+				codec := testutil.NewMockFieldIDCodec(gomock.NewController(t))
+				codec.EXPECT().Encode("LedgerEntry").Return([]byte{1, 2}, nil)
+				codec.EXPECT().Encode("ObjectEndMarker").Return(nil, &definitions.NotFoundError{
+					Instance: "FieldName",
+					Input:    "ObjectEndMarker",
+				})
+				return codec
+			},
+			fieldInstance: definitions.FieldInstance{
+				FieldName: "LedgerEntry",
+				FieldInfo: &definitions.FieldInfo{
+					Type: "STObject",
+				},
+			},
+			value: []byte{3, 4, 5},
+			expectedErr: &definitions.NotFoundError{
+				Instance: "FieldName",
+				Input:    "ObjectEndMarker",
+			},
 		},
 	}
 

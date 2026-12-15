@@ -16,6 +16,13 @@ type UInt8 struct {
 	definitions *definitions.Definitions
 }
 
+func (u *UInt8) defs() *definitions.Definitions {
+	if u == nil {
+		return definitions.Get()
+	}
+	return resolveDefinitions(u.definitions)
+}
+
 var _ fieldAwareEncoder = (*UInt8)(nil)
 
 // checkRange validates that a value fits within the uint8 range (0-255).
@@ -31,7 +38,7 @@ func (u *UInt8) checkRange(value int64) error {
 // and the method will attempt to convert it into a transaction result type code. If the conversion fails, an error is returned.
 func (u *UInt8) FromJSON(value any) ([]byte, error) {
 	if s, ok := typecheck.ToString(value); ok {
-		tc, err := resolveDefinitions(u.definitions).GetTransactionResultTypeCodeByTransactionResultName(s)
+		tc, err := u.defs().GetTransactionResultTypeCodeByTransactionResultName(s)
 		if err != nil {
 			return nil, err
 		}

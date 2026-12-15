@@ -4,6 +4,7 @@ package transaction
 
 import (
 	"bytes"
+	"encoding/json"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
@@ -245,6 +246,10 @@ func (tx *BaseTx) Validate() (bool, error) {
 // Account carried an X-address tag so transaction types can reuse them without decoding
 // Account a second time.
 func (tx *BaseTx) validateBase() ([]byte, bool, error) {
+	return tx.validateBaseWithAccountPolicy(false)
+}
+
+func (tx *BaseTx) validateBaseWithAccountPolicy(allowEmptyAccount bool) ([]byte, bool, error) {
 	flattenTx := tx.Flatten()
 
 	// Account, Delegate, and each Signers entry are the fields checked against ACCOUNT_ZERO,
@@ -259,7 +264,7 @@ func (tx *BaseTx) validateBase() ([]byte, bool, error) {
 	// that works today. The transaction types that resolve the tag themselves check it.
 	var accountID []byte
 	var accountHasTag bool
-	if tx.TransactionType == UNLModifyTx && tx.Account == "" {
+	if allowEmptyAccount && tx.Account == "" {
 		// rippled encodes UNLModify's default STAccount as an empty string in JSON.
 		accountID = make([]byte, addresscodec.AccountAddressLength)
 	} else {
@@ -375,33 +380,65 @@ func flattenPseudoBaseTx(base *BaseTx, txType TxType) FlatTransaction {
 	return flattened
 }
 
-const xrplClassicZeroAccount types.Address = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
+const (
+	xrplClassicZeroAccount types.Address = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
+	// pseudoTxAllowedFlags mirrors xrpld's Change::preflight mask (tfEnableAmendmentMask
+	// plus universal tfFullyCanonicalSig). TfInnerBatchTxn and unknown bits are rejected.
+	pseudoTxAllowedFlags uint32 = types.TfFullyCanonicalSig | TfGotMajority | TfLostMajority
+)
+
+// unmarshalPseudoTx decodes JSON into dst (a pointer to an alias of a concrete
+// pseudo-transaction struct) while rejecting forbidden PreviousTxnID presence
+// (Change.cpp) and preserving explicit Signers presence (including null) without
+// rejecting extra RPC metadata fields such as hash, date, ledger_index, or meta.
+func unmarshalPseudoTx(data []byte, dst any, base *BaseTx) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if _, exists := raw["PreviousTxnID"]; exists {
+		return ErrPseudoTransactionPreviousTxnID
+	}
+	if err := json.Unmarshal(data, dst); err != nil {
+		return err
+	}
+	if _, hasSigners := raw["Signers"]; hasSigners && base.Signers == nil {
+		base.Signers = []types.Signer{}
+	}
+	return nil
+}
 
 // validatePseudoBaseTx enforces common preflight invariants for consensus-generated
-// pseudo-transactions (Transactor.cpp / Change.cpp): only TfFullyCanonicalSig plus
-// type-specific extraFlags (rejecting TfInnerBatchTxn and unknown bits), classic
-// ACCOUNT_ZERO source (or empty for UNLModify), zero Fee, zero Sequence, and no signing fields.
-func validatePseudoBaseTx(base *BaseTx, expectedType TxType, extraFlags uint32) error {
+// pseudo-transactions in xrpld's Change::preflight order (Change.cpp):
+// TransactionType, shared flag mask (TfFullyCanonicalSig | TfGotMajority | TfLostMajority,
+// rejecting TfInnerBatchTxn and unknown bits), classic ACCOUNT_ZERO source (or empty for
+// UNLModify), zero Fee, absence of signing fields (including empty non-nil Signers),
+// zero Sequence, and remaining shared BaseTx invariants (such as Sponsor and Memos).
+func validatePseudoBaseTx(base *BaseTx, expectedType TxType) error {
 	if base.TransactionType != expectedType {
 		return ErrInvalidTransactionType
 	}
-	if ok, err := base.Validate(); !ok {
-		return err
-	}
-	if !flag.ContainsOnly(base.Flags, types.TfFullyCanonicalSig|extraFlags) {
+	if !flag.ContainsOnly(base.Flags, pseudoTxAllowedFlags) {
 		return ErrInvalidFlags
 	}
-	if base.Account != xrplClassicZeroAccount && (expectedType != UNLModifyTx || base.Account != "") {
+	allowEmptyAccount := expectedType == UNLModifyTx
+	if base.Account != xrplClassicZeroAccount && (!allowEmptyAccount || base.Account != "") {
 		return ErrPseudoTransactionNonZeroAccount
 	}
 	if base.Fee != 0 {
 		return ErrPseudoTransactionNonZeroFee
 	}
+	if base.SigningPubKey != "" || base.TxnSignature != "" || base.Signers != nil {
+		return ErrPseudoTransactionSigned
+	}
 	if base.Sequence != 0 {
 		return ErrPseudoTransactionNonZeroSequence
 	}
-	if base.SigningPubKey != "" || base.TxnSignature != "" || len(base.Signers) > 0 {
-		return ErrPseudoTransactionSigned
+	if _, _, err := base.validateBaseWithAccountPolicy(allowEmptyAccount); err != nil {
+		return err
 	}
 	return nil
 }

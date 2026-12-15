@@ -4,8 +4,22 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/stretchr/testify/require"
 )
+
+func TestPseudoCodesMatchDefinitions(t *testing.T) {
+	defs := definitions.Get()
+	for name, wantCode := range map[string]uint32{
+		EnableAmendment: enableAmendmentCode,
+		SetFee:          setFeeCode,
+		UNLModify:       unlModifyCode,
+	} {
+		got, err := defs.GetTransactionTypeCodeByTransactionTypeName(name)
+		require.NoError(t, err)
+		require.Equal(t, int32(wantCode), got, "code mismatch for %s", name)
+	}
+}
 
 func TestPseudoName(t *testing.T) {
 	type namedString string

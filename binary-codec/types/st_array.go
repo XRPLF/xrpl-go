@@ -21,6 +21,13 @@ type STArray struct {
 	definitions *definitions.Definitions
 }
 
+func (t *STArray) defs() *definitions.Definitions {
+	if t == nil {
+		return definitions.Get()
+	}
+	return resolveDefinitions(t.definitions)
+}
+
 // ErrNotSTObjectInSTArray is returned when a non-STObject value is found in an STArray.
 var ErrNotSTObjectInSTArray = errors.New("not STObject in STArray. Array fields must be STObjects")
 
@@ -28,7 +35,7 @@ var ErrNotSTObjectInSTArray = errors.New("not STObject in STArray. Array fields 
 // serialized form of the STArray, including the array end marker.
 // It returns an error if the JSON value is not a slice.
 func (t *STArray) FromJSON(json any) ([]byte, error) {
-	return arrayFromJSON(json, 0, t.definitions)
+	return arrayFromJSON(json, 0, t.defs())
 }
 
 func arrayFromJSON(json any, depth int, defs *definitions.Definitions) ([]byte, error) {
@@ -45,16 +52,22 @@ func arrayFromJSON(json any, depth int, defs *definitions.Definitions) ([]byte, 
 	}
 
 	resolved := resolveDefinitions(defs)
+	fieldIDCodec := serdes.NewFieldIDCodec(resolved)
+	endMarker, err := fieldIDCodec.Encode("ArrayEndMarker")
+	if err != nil {
+		return nil, err
+	}
+
 	var sink []byte
 	for _, v := range json.([]any) {
-		st := NewSTObjectWithDefinitions(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(resolved)), defs)
+		st := NewSTObjectWithDefinitions(serdes.NewBinarySerializer(fieldIDCodec), resolved)
 		b, err := st.fromJSON(v, nil, depth)
 		if err != nil {
 			return nil, err
 		}
 		sink = append(sink, b...)
 	}
-	sink = append(sink, ArrayEndMarker)
+	sink = append(sink, endMarker...)
 
 	return sink, nil
 }
@@ -84,7 +97,7 @@ func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, err
 			return nil, ErrMaxNestingDepth
 		}
 
-		res, err := (&STObject{definitions: t.definitions}).ToJSON(p, DecodeContext{FieldName: fi.FieldName, depth: ctx.depth + 1})
+		res, err := (&STObject{definitions: t.defs()}).ToJSON(p, DecodeContext{FieldName: fi.FieldName, depth: ctx.depth + 1})
 		if err != nil {
 			return nil, err
 		}
