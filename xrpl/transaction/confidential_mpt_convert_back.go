@@ -94,7 +94,7 @@ func (tx *ConfidentialMPTConvertBack) Validate() (bool, error) {
 		return false, err
 	}
 
-	if tx.MPTAmount.IsZero() || !tx.MPTAmount.IsValid() {
+	if tx.MPTAmount.IsZeroAmount() || !tx.MPTAmount.IsValid() {
 		return false, ErrConfidentialConvertBackInvalidAmount
 	}
 

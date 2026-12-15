@@ -183,6 +183,40 @@ func TestXChainAddAccountCreateAttestation_Validate(t *testing.T) {
 			expectedErr: ErrInvalidPublicKey,
 		},
 		{
+			name: "fail - non-hex public key",
+			tx: &XChainAddAccountCreateAttestation{
+				BaseTx: BaseTx{
+					Account:         "rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo",
+					TransactionType: XChainAddAccountCreateAttestationTx,
+				},
+				Amount:                   types.XRPCurrencyAmount(100),
+				AttestationRewardAccount: types.Address("rpFp36UHW6FpEcZjZqq5jSJWY6UCj3k4Es"),
+				AttestationSignerAccount: types.Address("rpWLegmW9WrFBzHUj7brhQNZzrxgLj9oxw"),
+				Destination:              types.Address("rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo"),
+				OtherChainSource:         types.Address("rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo"),
+				PublicKey:                "not-hex-pubkey",
+			},
+			expected:    false,
+			expectedErr: ErrInvalidPublicKey,
+		},
+		{
+			name: "fail - odd-length hex public key",
+			tx: &XChainAddAccountCreateAttestation{
+				BaseTx: BaseTx{
+					Account:         "rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo",
+					TransactionType: XChainAddAccountCreateAttestationTx,
+				},
+				Amount:                   types.XRPCurrencyAmount(100),
+				AttestationRewardAccount: types.Address("rpFp36UHW6FpEcZjZqq5jSJWY6UCj3k4Es"),
+				AttestationSignerAccount: types.Address("rpWLegmW9WrFBzHUj7brhQNZzrxgLj9oxw"),
+				Destination:              types.Address("rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo"),
+				OtherChainSource:         types.Address("rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo"),
+				PublicKey:                "ABC",
+			},
+			expected:    false,
+			expectedErr: ErrInvalidPublicKey,
+		},
+		{
 			name: "fail - invalid signature",
 			tx: &XChainAddAccountCreateAttestation{
 				BaseTx: BaseTx{
@@ -196,6 +230,42 @@ func TestXChainAddAccountCreateAttestation_Validate(t *testing.T) {
 				OtherChainSource:         types.Address("rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo"),
 				PublicKey:                "030000000000000000000000000000000000000000000000000000000000000000",
 				Signature:                "",
+			},
+			expected:    false,
+			expectedErr: ErrInvalidSignature,
+		},
+		{
+			name: "fail - non-hex signature",
+			tx: &XChainAddAccountCreateAttestation{
+				BaseTx: BaseTx{
+					Account:         "rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo",
+					TransactionType: XChainAddAccountCreateAttestationTx,
+				},
+				Amount:                   types.XRPCurrencyAmount(100),
+				AttestationRewardAccount: types.Address("rpFp36UHW6FpEcZjZqq5jSJWY6UCj3k4Es"),
+				AttestationSignerAccount: types.Address("rpWLegmW9WrFBzHUj7brhQNZzrxgLj9oxw"),
+				Destination:              types.Address("rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo"),
+				OtherChainSource:         types.Address("rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo"),
+				PublicKey:                "030000000000000000000000000000000000000000000000000000000000000000",
+				Signature:                "not-hex-signature",
+			},
+			expected:    false,
+			expectedErr: ErrInvalidSignature,
+		},
+		{
+			name: "fail - odd-length hex signature",
+			tx: &XChainAddAccountCreateAttestation{
+				BaseTx: BaseTx{
+					Account:         "rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo",
+					TransactionType: XChainAddAccountCreateAttestationTx,
+				},
+				Amount:                   types.XRPCurrencyAmount(100),
+				AttestationRewardAccount: types.Address("rpFp36UHW6FpEcZjZqq5jSJWY6UCj3k4Es"),
+				AttestationSignerAccount: types.Address("rpWLegmW9WrFBzHUj7brhQNZzrxgLj9oxw"),
+				Destination:              types.Address("rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo"),
+				OtherChainSource:         types.Address("rD323VyRjgzzhY4bFpo44rmyh2neB5d8Mo"),
+				PublicKey:                "030000000000000000000000000000000000000000000000000000000000000000",
+				Signature:                "DEF",
 			},
 			expected:    false,
 			expectedErr: ErrInvalidSignature,

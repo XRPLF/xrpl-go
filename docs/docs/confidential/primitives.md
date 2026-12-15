@@ -1,12 +1,13 @@
 # Cryptographic helpers
 
-Most applications should use [builders](/docs/confidential/builders). Use these higher-level helpers for custom transaction assembly and tests. They accept hex strings and addresses rather than the fixed-size byte arrays used by the [native API](/docs/confidential/mptcrypto). They still require the [native toolchain](/docs/confidential/installation#native-build-requirements).
+Most applications should use [builders](/docs/confidential/builders). Use these higher-level helpers for custom transaction assembly and tests. They accept hex strings and addresses rather than the fixed-size byte arrays used by the [native API](/docs/confidential/mptcrypto). All native operations still require the [native toolchain](/docs/confidential/installation#native-build-requirements); `elgamal.DeriveKeypair` is the exception and runs in pure Go.
 
 ## `confidential/elgamal`
 
 Use this package when you need raw confidential amount encryption helpers.
 
-- `GenerateKeypair()` creates a confidential holder, issuer, or auditor keypair.
+- `GenerateKeypair()` creates a random confidential holder, issuer, or auditor keypair.
+- `DeriveKeypair(seed)` deterministically derives a secp256k1 ElGamal keypair from any XRPL family seed (forcing secp256k1 even for Ed25519 seeds) so balances remain recoverable from a backed-up secret. Prefer a dedicated seed separate from the account signing seed. Unlike the native operations below, `DeriveKeypair` runs in pure Go and does not require CGo.
 - `GenerateBlindingFactor()` creates the shared randomness used across ciphertexts and commitments.
 - `Encrypt(amount, pubKeyHex, bfHex)` encrypts a `uint64` amount to a compressed secp256k1 public key under a given blinding factor. Reusing one blinding factor across the ciphertexts of a single transaction is what lets a proof tie them together.
 - `Decrypt(ciphertextHex, privateKeyHex, amountRange)` decrypts a confidential balance ciphertext with the matching private key by searching an inclusive `AmountRange`.

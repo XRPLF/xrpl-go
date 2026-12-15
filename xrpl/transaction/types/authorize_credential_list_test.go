@@ -1,17 +1,39 @@
 package types
 
 import (
-	"errors"
+	"fmt"
 	"testing"
+
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAuthorizeCredentialList_Validate(t *testing.T) {
+	issuerClassic := Address("rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD")
+	issuerXAddrStr, err := addresscodec.ClassicAddressToXAddress(issuerClassic.String(), 0, false, false)
+	require.NoError(t, err)
+	issuerXAddr := Address(issuerXAddrStr)
+	issuerTaggedXAddrStr, err := addresscodec.ClassicAddressToXAddress(issuerClassic.String(), 7, true, false)
+	require.NoError(t, err)
+	issuerTaggedXAddr := Address(issuerTaggedXAddrStr)
+
+	tooManyCreds := make(AuthorizeCredentialList, MaxAcceptedCredentials+1)
+	for i := range tooManyCreds {
+		tooManyCreds[i] = AuthorizeCredential{
+			Credential: Credential{
+				Issuer:         issuerClassic,
+				CredentialType: CredentialType(fmt.Sprintf("12%02X", i)),
+			},
+		}
+	}
+
 	tests := []struct {
-		name        string
-		ac          AuthorizeCredentialList
-		wantValid   bool
-		wantErr     bool
-		expectedErr error
+		name          string
+		ac            AuthorizeCredentialList
+		wantErr       bool
+		expectedErr   error
+		expectedErrIs []error
 	}{
 		{
 			name: "pass - valid credential list",
@@ -23,14 +45,12 @@ func TestAuthorizeCredentialList_Validate(t *testing.T) {
 					},
 				},
 			},
-			wantValid:   true,
 			wantErr:     false,
 			expectedErr: nil,
 		},
 		{
 			name:        "fail - empty credential list",
 			ac:          AuthorizeCredentialList{},
-			wantValid:   false,
 			wantErr:     true,
 			expectedErr: ErrEmptyCredentials,
 		},
@@ -39,12 +59,11 @@ func TestAuthorizeCredentialList_Validate(t *testing.T) {
 			ac: AuthorizeCredentialList{
 				AuthorizeCredential{
 					Credential: Credential{
-						Issuer:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-						CredentialType: CredentialType("1234"),
+						Issuer:         issuerClassic,
+						CredentialType: CredentialType("invalid"),
 					},
 				},
 			},
-			wantValid:   false,
 			wantErr:     true,
 			expectedErr: ErrInvalidCredentialType,
 		},
@@ -53,33 +72,93 @@ func TestAuthorizeCredentialList_Validate(t *testing.T) {
 			ac: AuthorizeCredentialList{
 				AuthorizeCredential{
 					Credential: Credential{
-						Issuer:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+						Issuer:         issuerClassic,
 						CredentialType: CredentialType("1234"),
 					},
 				},
 				AuthorizeCredential{
 					Credential: Credential{
-						Issuer:         "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+						Issuer:         issuerClassic,
 						CredentialType: CredentialType("1234"),
 					},
 				},
 			},
-			wantValid:   false,
 			wantErr:     true,
 			expectedErr: ErrDuplicateCredentials,
+		},
+		{
+			name: "fail - duplicated credential across hex case and X-address",
+			ac: AuthorizeCredentialList{
+				AuthorizeCredential{
+					Credential: Credential{
+						Issuer:         issuerClassic,
+						CredentialType: CredentialType("abcd"),
+					},
+				},
+				AuthorizeCredential{
+					Credential: Credential{
+						Issuer:         issuerXAddr,
+						CredentialType: CredentialType("ABCD"),
+					},
+				},
+			},
+			wantErr:     true,
+			expectedErr: ErrDuplicateCredentials,
+		},
+		{
+			name: "fail - zero issuer",
+			ac: AuthorizeCredentialList{
+				AuthorizeCredential{
+					Credential: Credential{
+						Issuer:         "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+						CredentialType: CredentialType("1234"),
+					},
+				},
+			},
+			wantErr:       true,
+			expectedErr:   ErrZeroCredentialIssuer,
+			expectedErrIs: []error{ErrInvalidCredentialIssuer, ErrZeroAccountID},
+		},
+		{
+			name: "fail - tagged X-address issuer",
+			ac: AuthorizeCredentialList{
+				AuthorizeCredential{
+					Credential: Credential{
+						Issuer:         issuerTaggedXAddr,
+						CredentialType: CredentialType("1234"),
+					},
+				},
+			},
+			wantErr:       true,
+			expectedErr:   ErrCredentialIssuerTagNotAllowed,
+			expectedErrIs: []error{ErrInvalidCredentialIssuer, bctypes.ErrAccountIDTagNotAllowed},
+		},
+		{
+			name:        "fail - exceeds max credential count",
+			ac:          tooManyCreds,
+			wantErr:     true,
+			expectedErr: ErrInvalidCredentialCount,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := tt.ac.Validate()
-			if err != nil {
-				if !errors.Is(err, tt.expectedErr) {
-					t.Errorf("expected error %v, got %v", tt.expectedErr, err)
+			if tt.wantErr {
+				require.ErrorIs(t, err, tt.expectedErr)
+				for _, target := range tt.expectedErrIs {
+					require.ErrorIs(t, err, target)
 				}
+			} else {
+				require.NoError(t, err)
 			}
 		})
 	}
+
+	t.Run("fail - nil receiver", func(t *testing.T) {
+		var nilList *AuthorizeCredentialList
+		require.ErrorIs(t, nilList.Validate(), ErrEmptyCredentials)
+	})
 }
 
 func TestAuthorizeCredentialList_Flatten(t *testing.T) {

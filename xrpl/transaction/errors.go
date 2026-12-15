@@ -25,8 +25,9 @@ var (
 	ErrInvalidAccount = errors.New("invalid xrpl address for Account")
 	// ErrZeroAccountID is wrapped by the field-specific error when an address decodes to
 	// ACCOUNT_ZERO. The address is well-formed in either form, but no keypair can produce
-	// it, so the account it names can never sign.
-	ErrZeroAccountID = errors.New("address decodes to ACCOUNT_ZERO")
+	// it, so the account it names can never sign. It aliases types.ErrZeroAccountID so
+	// transaction and transaction/types validators report one error identity for this condition.
+	ErrZeroAccountID = types.ErrZeroAccountID
 	// ErrAccountZero is returned when Account decodes to ACCOUNT_ZERO. It wraps both
 	// ErrInvalidAccount and ErrZeroAccountID so a caller can match the field or the condition.
 	ErrAccountZero = fmt.Errorf("%w: %w", ErrInvalidAccount, ErrZeroAccountID)
@@ -269,6 +270,8 @@ var (
 	ErrSponsorCreatedAccountRequiresXRP = errors.New("TfSponsorCreatedAccount requires a native XRP Amount")
 
 	// ErrInvalidExpiration indicates the expiration time must be either later than the current time plus the SettleDelay of the channel, or the existing Expiration of the channel.
+	//
+	// Deprecated: PaymentChannelFund.Validate no longer checks Expiration against local wall-clock time; expiration bounds are validated by the ledger.
 	ErrInvalidExpiration = errors.New("expiration time must be either later than the current time plus the SettleDelay of the channel, or the existing Expiration of the channel")
 
 	// ErrInvalidChannel is returned when Channel is empty, all zeros, or not a 64-character hexadecimal string.
@@ -411,6 +414,12 @@ var (
 
 	// ErrDIDSetMustSetEitherDataOrDIDDocumentOrURI is returned when Data, DIDDocument, and URI are all unset in a DIDSet transaction.
 	ErrDIDSetMustSetEitherDataOrDIDDocumentOrURI = errors.New("did set: must set either Data, DIDDocument, or URI")
+	// ErrDIDSetInvalidData is returned when Data is not a valid hex string or exceeds 256 bytes.
+	ErrDIDSetInvalidData = errors.New("did set: Data must be a valid hex string and at most 256 bytes")
+	// ErrDIDSetInvalidDIDDocument is returned when DIDDocument is not a valid hex string or exceeds 256 bytes.
+	ErrDIDSetInvalidDIDDocument = errors.New("did set: DIDDocument must be a valid hex string and at most 256 bytes")
+	// ErrDIDSetInvalidURI is returned when URI is not a valid hex string or exceeds 256 bytes.
+	ErrDIDSetInvalidURI = errors.New("did set: URI must be a valid hex string and at most 256 bytes")
 
 	// deposit preauth
 
@@ -514,10 +523,19 @@ var (
 	ErrAMMDuplicateAssets = errors.New("AMM assets must be distinct")
 	// ErrAMMAuthAccountsTooMany is returned when more than four AuthAccount objects are provided.
 	ErrAMMAuthAccountsTooMany = errors.New("authAccounts should have at most 4 AuthAccount objects")
+	// ErrAMMDepositTradingFeeRequiresTwoAssetIfEmpty is returned when TradingFee is set on AMMDeposit without the TfTwoAssetIfEmpty flag.
+	ErrAMMDepositTradingFeeRequiresTwoAssetIfEmpty = errors.New("amm deposit: TradingFee requires TfTwoAssetIfEmpty flag")
 	// ErrAMMInvalidAuthAccount is returned when an AuthAccount entry contains an invalid XRPL address.
 	ErrAMMInvalidAuthAccount = errors.New("invalid xrpl address for AuthAccount")
 
 	// account
+
+	// ErrAccountSetInvalidDomain is returned when Domain is not empty or a valid hex string of at most 256 bytes.
+	ErrAccountSetInvalidDomain = errors.New("account set: Domain must be empty or a valid hex string of at most 256 bytes")
+	// ErrAccountSetInvalidEmailHash is returned when EmailHash is not empty or a valid 32-character hexadecimal string.
+	ErrAccountSetInvalidEmailHash = errors.New("account set: EmailHash must be empty or a valid 32-character hexadecimal string")
+	// ErrAccountSetInvalidMessageKey is returned when MessageKey is not empty or a valid 33-byte hexadecimal public key.
+	ErrAccountSetInvalidMessageKey = errors.New("account set: MessageKey must be empty or a valid 33-byte hexadecimal public key")
 
 	// ErrAccountSetInvalidSetFlag is returned when SetFlag is not a valid AccountSet flag.
 	ErrAccountSetInvalidSetFlag = fmt.Errorf(

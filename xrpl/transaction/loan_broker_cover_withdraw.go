@@ -91,7 +91,7 @@ func (tx *LoanBrokerCoverWithdraw) Validate() (bool, error) {
 		return false, err
 	}
 
-	if tx.Amount.IsZero() {
+	if tx.Amount.IsZeroAmount() {
 		return false, ErrLoanBrokerCoverWithdrawAmountZero
 	}
 

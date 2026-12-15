@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 )
 
 var (
@@ -46,17 +48,28 @@ var (
 	// ErrBatchSignerInvalidTxnSignature is returned when a BatchSigner has an invalid TxnSignature field.
 	ErrBatchSignerInvalidTxnSignature = errors.New("batch BatchSigner TxnSignature is invalid")
 
+	// address
+
+	// ErrZeroAccountID is returned when an address decodes to ACCOUNT_ZERO.
+	ErrZeroAccountID = errors.New("address decodes to ACCOUNT_ZERO")
+
 	// credential
 
 	// ErrInvalidCredentialType is returned when the credential type is invalid; it must be a hexadecimal string between 1 and 64 bytes.
 	ErrInvalidCredentialType = errors.New("invalid credential type, must be a hexadecimal string between 1 and 64 bytes")
-	// ErrInvalidCredentialIssuer is returned when the credential Issuer field is missing.
-	ErrInvalidCredentialIssuer = errors.New("credential type: missing field Issuer")
+	// ErrInvalidCredentialIssuer is returned when the credential Issuer field is missing or not a valid XRPL address.
+	ErrInvalidCredentialIssuer = errors.New("invalid credential issuer")
+	// ErrZeroCredentialIssuer is returned when the credential Issuer decodes to ACCOUNT_ZERO.
+	ErrZeroCredentialIssuer = fmt.Errorf("%w: %w", ErrInvalidCredentialIssuer, ErrZeroAccountID)
+	// ErrCredentialIssuerTagNotAllowed is returned when the credential Issuer is an X-address with an embedded tag.
+	ErrCredentialIssuerTagNotAllowed = fmt.Errorf("%w: %w", ErrInvalidCredentialIssuer, bctypes.ErrAccountIDTagNotAllowed)
 
 	// ErrEmptyCredentials is returned when the credential list is empty.
 	ErrEmptyCredentials = errors.New("credentials list cannot be empty")
 	// ErrInvalidCredentialCount is returned when the credential list size is out of allowed range.
-	ErrInvalidCredentialCount = errors.New("accepted credentials list must contain at least one and no more than the maximum allowed number of items")
+	ErrInvalidCredentialCount = errors.New("invalid credential count")
+	// ErrNilCredentialExtractor is returned when ValidateCredentialList is called with a nil extractor callback.
+	ErrNilCredentialExtractor = errors.New("credential extractor cannot be nil")
 	// ErrDuplicateCredentials is returned when duplicate credentials are present in the list.
 	ErrDuplicateCredentials = errors.New("credentials list cannot contain duplicate elements")
 

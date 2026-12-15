@@ -70,7 +70,7 @@ func (tx *LoanBrokerCoverDeposit) Validate() (bool, error) {
 		return false, err
 	}
 
-	if tx.Amount.IsZero() {
+	if tx.Amount.IsZeroAmount() {
 		return false, ErrLoanBrokerCoverDepositAmountZero
 	}
 
