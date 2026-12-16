@@ -11,7 +11,9 @@ import (
 	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
 )
 
-const maxNestingDepth = 10
+// MaxNestingDepth is the maximum STObject/STArray nesting depth accepted during encoding and
+// decoding, matching xrpld.
+const MaxNestingDepth = 10
 
 // STObject represents a map of serialized field instances, where each key is a field name
 // and the associated value is the field's value. This structure allows us to represent nested
@@ -77,7 +79,7 @@ func (t *STObject) fromJSON(json any, overrides RawFieldValueOverrides, depth in
 		if !v.IsSerialized {
 			continue
 		}
-		if depth+1 > maxNestingDepth {
+		if depth >= MaxNestingDepth {
 			return nil, ErrMaxNestingDepth
 		}
 
@@ -166,13 +168,22 @@ func (t *STObject) decodeFields(
 			return nil, fmt.Errorf("ReadField error: %w", err)
 		}
 
-		if fi.FieldName == "ObjectEndMarker" || fi.FieldName == "ArrayEndMarker" {
+		if fi.FieldName == "ObjectEndMarker" {
 			if forbidEndMarker {
 				return nil, fmt.Errorf("%w: unexpected %s inside payload", errInvalidVLEncodedSTObject, fi.FieldName)
 			}
+			if depth == 0 {
+				return nil, fmt.Errorf("%w: %s", ErrUnexpectedEndMarker, fi.FieldName)
+			}
 			break
 		}
-		if depth >= maxNestingDepth {
+		if fi.FieldName == "ArrayEndMarker" {
+			if forbidEndMarker {
+				return nil, fmt.Errorf("%w: unexpected %s inside payload", errInvalidVLEncodedSTObject, fi.FieldName)
+			}
+			return nil, fmt.Errorf("%w: %s", ErrUnexpectedEndMarker, fi.FieldName)
+		}
+		if depth >= MaxNestingDepth {
 			return nil, ErrMaxNestingDepth
 		}
 
@@ -207,6 +218,9 @@ func (t *STObject) decodeFields(
 			return nil, err
 		}
 
+		if _, exists := m[fi.FieldName]; exists {
+			return nil, fmt.Errorf("%w: %s", ErrDuplicateField, fi.FieldName)
+		}
 		m[fi.FieldName] = res
 	}
 	return m, nil
@@ -221,13 +235,13 @@ func (t *STObject) decodeFields(
 //
 //lint:ignore U1000 // ignore this for now
 func createFieldInstanceMapFromJson(json map[string]any, defs *definitions.Definitions) (map[definitions.FieldInstance]any, error) {
-	// First pass: handle X-addresses and extract tags
+	// First pass: copy fields and handle X-addresses.
 	processedJSON := make(map[string]any, len(json))
 	for k, v := range json {
 		processedJSON[k] = v
 	}
 
-	// Process X-addresses
+	// Process X-addresses without mutating the map being ranged over.
 	for k, v := range json {
 		strVal, ok := v.(string)
 		if !ok {

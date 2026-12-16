@@ -82,7 +82,7 @@ func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, err
 	for p.HasMore() {
 		fi, err := p.ReadField()
 		if err != nil {
-			return nil, err
+			return nil, wrapArrayElementErr(ctx.FieldName, len(value), err)
 		}
 
 		// Check for ArrayEndMarker FIRST (handles empty arrays)
@@ -92,10 +92,10 @@ func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, err
 
 		// All array elements must be STObjects
 		if fi.Type != "STObject" {
-			return nil, ErrNotSTObjectInSTArray
+			return nil, wrapArrayElementErr(ctx.FieldName, len(value), ErrNotSTObjectInSTArray)
 		}
-		if ctx.depth >= maxNestingDepth {
-			return nil, ErrMaxNestingDepth
+		if ctx.depth >= MaxNestingDepth {
+			return nil, wrapArrayElementErr(ctx.FieldName, len(value), ErrMaxNestingDepth)
 		}
 
 		field := DecodeContext{FieldName: fi.FieldName, depth: ctx.depth + 1}
@@ -109,7 +109,7 @@ func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, err
 
 		res, err := (&STObject{definitions: defs}).ToJSON(p, field)
 		if err != nil {
-			return nil, err
+			return nil, wrapArrayElementErr(ctx.FieldName, len(value), err)
 		}
 
 		stObj := make(map[string]any)
@@ -117,4 +117,11 @@ func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, err
 		value = append(value, stObj)
 	}
 	return value, nil
+}
+
+func wrapArrayElementErr(fieldName string, index int, err error) error {
+	if fieldName == "" {
+		return fmt.Errorf("[%d]: %w", index, err)
+	}
+	return fmt.Errorf("%s[%d]: %w", fieldName, index, err)
 }

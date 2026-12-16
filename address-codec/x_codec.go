@@ -40,6 +40,7 @@ func EncodeXAddress(accountID []byte, tag uint32, tagFlag, testnetFlag bool) (st
 		xAddressBytes = append(xAddressBytes, byte(1))
 	} else {
 		xAddressBytes = append(xAddressBytes, byte(0))
+		tag = 0
 	}
 
 	xAddressBytes = append(

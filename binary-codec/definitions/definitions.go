@@ -47,7 +47,9 @@ type Definitions struct {
 	Types                  map[string]int32
 	LedgerEntryTypes       map[string]int32
 	LedgerEntryFormats     map[string][]FormatField
+	LedgerEntryFlags       map[string]map[string]uint32
 	Fields                 map[string]*FieldInstance
+	TransactionFlags       map[string]map[string]uint32
 	TransactionResults     map[string]int32
 	TransactionTypes       map[string]int32
 	FieldIDNameMap         map[FieldHeader]string
@@ -76,7 +78,9 @@ type definitionsDoc struct {
 	Types              json.RawMessage
 	LedgerEntryTypes   json.RawMessage
 	LedgerEntryFormats json.RawMessage
+	LedgerEntryFlags   json.RawMessage
 	Fields             json.RawMessage
+	TransactionFlags   json.RawMessage
 	TransactionResults json.RawMessage
 	TransactionTypes   json.RawMessage
 }
@@ -152,8 +156,12 @@ func parseDefinitionsDoc(jsonBytes []byte) (definitionsDoc, error) {
 			data.LedgerEntryTypes = val
 		case "LEDGER_ENTRY_FORMATS":
 			data.LedgerEntryFormats = val
+		case "LEDGER_ENTRY_FLAGS":
+			data.LedgerEntryFlags = val
 		case "FIELDS":
 			data.Fields = val
+		case "TRANSACTION_FLAGS":
+			data.TransactionFlags = val
 		case "TRANSACTION_RESULTS":
 			data.TransactionResults = val
 		case "TRANSACTION_TYPES":
@@ -188,6 +196,37 @@ func parseLedgerEntryFormats(raw json.RawMessage) (map[string][]FormatField, err
 	return out, nil
 }
 
+func parseFlagMaps(section string, raw json.RawMessage) (map[string]map[string]uint32, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return nil, nil
+	}
+
+	out := make(map[string]map[string]uint32)
+	err := decodeObject(trimmed, ErrInvalidDefinitions, section, func(typeName string, val json.RawMessage) error {
+		flags := make(map[string]uint32)
+		innerSection := fmt.Sprintf("%s[%q]", section, typeName)
+		err := decodeObject(val, ErrInvalidDefinitions, innerSection, func(flagName string, flagVal json.RawMessage) error {
+			trimmedVal := bytes.TrimSpace(flagVal)
+			parsed, err := strconv.ParseUint(string(trimmedVal), 10, 32)
+			if err != nil {
+				return fmt.Errorf("%w: %s[%q]: invalid uint32 flag %s", ErrInvalidDefinitions, innerSection, flagName, string(trimmedVal))
+			}
+			flags[flagName] = uint32(parsed)
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		out[typeName] = flags
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LoadDefinitions parses a JSON definitions document (matching definitions.json or
 // the result of a server_definitions RPC call) into a standalone Definitions instance.
 // It does not modify the package singleton returned by Get.
@@ -202,6 +241,14 @@ func LoadDefinitions(jsonBytes []byte) (*Definitions, error) {
 	}
 
 	ledgerEntryFormats, err := parseLedgerEntryFormats(data.LedgerEntryFormats)
+	if err != nil {
+		return nil, err
+	}
+	ledgerEntryFlags, err := parseFlagMaps("LEDGER_ENTRY_FLAGS", data.LedgerEntryFlags)
+	if err != nil {
+		return nil, err
+	}
+	transactionFlags, err := parseFlagMaps("TRANSACTION_FLAGS", data.TransactionFlags)
 	if err != nil {
 		return nil, err
 	}
@@ -232,6 +279,8 @@ func LoadDefinitions(jsonBytes []byte) (*Definitions, error) {
 		Fields:             fields,
 		LedgerEntryTypes:   ledgerEntryTypes,
 		LedgerEntryFormats: ledgerEntryFormats,
+		LedgerEntryFlags:   ledgerEntryFlags,
+		TransactionFlags:   transactionFlags,
 		TransactionResults: transactionResults,
 		TransactionTypes:   transactionTypes,
 	}

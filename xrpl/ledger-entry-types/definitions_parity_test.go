@@ -373,3 +373,52 @@ func isZeroOmittedScalar(t reflect.Type) bool {
 		return false
 	}
 }
+
+func TestLedgerEntryFlagsParity(t *testing.T) {
+	ledgerEntryFlags := definitions.Get().LedgerEntryFlags
+	require.NotEmpty(t, ledgerEntryFlags)
+
+	tests := []struct {
+		entryType string
+		parse     func(uint32) any
+	}{
+		{entryType: "AccountRoot", parse: func(f uint32) any { return ParseAccountRootFlags(f) }},
+		{entryType: "MPTokenIssuance", parse: func(f uint32) any { return ParseMPTokenIssuanceFlags(f) }},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.entryType, func(t *testing.T) {
+			expectedFlags, ok := ledgerEntryFlags[tt.entryType]
+			require.True(t, ok, "missing LEDGER_ENTRY_FLAGS[%q] in definitions", tt.entryType)
+
+			zeroVal := reflect.ValueOf(tt.parse(0))
+			typ := zeroVal.Type()
+			structFields := make(map[string]int, typ.NumField())
+			for i := range typ.NumField() {
+				tagName, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+				structFields[tagName] = i
+			}
+
+			require.Equal(t, slices.Sorted(maps.Keys(expectedFlags)), slices.Sorted(maps.Keys(structFields)))
+
+			for flagName, bit := range expectedFlags {
+				parsed := reflect.ValueOf(tt.parse(bit))
+				for name, idx := range structFields {
+					assert.Equal(t, name == flagName, parsed.Field(idx).Bool(), "%s bit 0x%x field %s", tt.entryType, bit, name)
+				}
+			}
+		})
+	}
+
+	t.Run("ParseLedgerEntryFlags covers all definitions", func(t *testing.T) {
+		for defKey, expectedFlags := range ledgerEntryFlags {
+			entryType := EntryType(defKey)
+			if defKey == "DirNode" {
+				entryType = DirectoryNodeEntry
+			}
+			for flagName, bit := range expectedFlags {
+				require.Equal(t, map[string]bool{flagName: true}, ParseLedgerEntryFlags(entryType, bit), "%s bit 0x%x", entryType, bit)
+			}
+		}
+	})
+}

@@ -408,11 +408,12 @@ func TestCustomDefinitionsSigningHelpers(t *testing.T) {
 	}
 
 	codec := NewCodec(customDefs)
-	assertSigningPayload := func(t *testing.T, payloadHex, wantPrefix, wantSuffix string) {
+	assertSigningPayload := func(t *testing.T, payloadHex string, wantPrefix uint32, wantSuffix string) {
 		t.Helper()
-		require.True(t, strings.HasPrefix(payloadHex, wantPrefix), "expected prefix %s in %s", wantPrefix, payloadHex)
+		wantPrefixHex := fmt.Sprintf("%08X", wantPrefix)
+		require.True(t, strings.HasPrefix(payloadHex, wantPrefixHex), "expected prefix %s in %s", wantPrefixHex, payloadHex)
 		require.True(t, strings.HasSuffix(payloadHex, wantSuffix), "expected suffix %s in %s", wantSuffix, payloadHex)
-		bodyHex := payloadHex[len(wantPrefix) : len(payloadHex)-len(wantSuffix)]
+		bodyHex := payloadHex[len(wantPrefixHex) : len(payloadHex)-len(wantSuffix)]
 		decoded, err := codec.Decode(bodyHex)
 		require.NoError(t, err)
 		require.Equal(t, "CustomSidechainTx", decoded["TransactionType"])
@@ -422,7 +423,7 @@ func TestCustomDefinitionsSigningHelpers(t *testing.T) {
 
 	signingHex, err := codec.EncodeForSigning(tx)
 	require.NoError(t, err)
-	assertSigningPayload(t, signingHex, txSigPrefix, "")
+	assertSigningPayload(t, signingHex, TxSigningPrefix, "")
 
 	multiHex, err := codec.EncodeForMultisigning(tx, signer)
 	require.NoError(t, err)

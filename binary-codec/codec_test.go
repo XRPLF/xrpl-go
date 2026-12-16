@@ -1,6 +1,7 @@
 package binarycodec
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"math"
@@ -9,6 +10,7 @@ import (
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/binary-codec/types"
+	"github.com/XRPLF/xrpl-go/pkg/hexutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -1553,4 +1555,282 @@ func TestFeeAmountDeltaDecodesExistingNegativeZero(t *testing.T) {
 	decoded, err := Decode("60220000000000000000")
 	require.NoError(t, err)
 	require.Equal(t, map[string]any{"FeeAmountDelta": "-0"}, decoded)
+}
+
+func TestEncodeBytesMatchesEncode(t *testing.T) {
+	input := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+	}
+	const expectedHex = "120003240000000168400000000000000C811495F14B0E44F78A264E41713C64B5F89242540EE2"
+
+	raw, err := EncodeBytes(input)
+	require.NoError(t, err)
+	require.Equal(t, expectedHex, hexutil.EncodeToUpperHex(raw))
+
+	encodedHex, err := Encode(input)
+	require.NoError(t, err)
+	require.Equal(t, expectedHex, encodedHex)
+}
+
+func TestEncodeForSigningBytesMatchesEncodeForSigning(t *testing.T) {
+	input := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"TxnSignature":    "AABBCC",
+	}
+	const expectedHex = "53545800120003240000000168400000000000000C811495F14B0E44F78A264E41713C64B5F89242540EE2"
+
+	raw, err := EncodeForSigningBytes(input)
+	require.NoError(t, err)
+	require.Equal(t, expectedHex, hexutil.EncodeToUpperHex(raw))
+
+	encodedHex, err := EncodeForSigning(input)
+	require.NoError(t, err)
+	require.Equal(t, expectedHex, encodedHex)
+}
+
+func TestDecodeBytesMatchesDecode(t *testing.T) {
+	const encodedHex = "120003240000000168400000000000000C811495F14B0E44F78A264E41713C64B5F89242540EE2"
+	raw, err := hex.DecodeString(encodedHex)
+	require.NoError(t, err)
+
+	fromHex, err := Decode(encodedHex)
+	require.NoError(t, err)
+
+	fromBytes, err := DecodeBytes(raw)
+	require.NoError(t, err)
+	require.Equal(t, fromHex, fromBytes)
+}
+
+func TestEncodeBytesRejectsUnknownFieldsAtEveryDepth(t *testing.T) {
+	tests := []struct {
+		name      string
+		input     map[string]any
+		wantField string
+	}{
+		{
+			name: "top-level unknown uppercase field",
+			input: map[string]any{
+				"TransactionType": "AccountSet",
+				"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+				"UnknownField":    "value",
+			},
+			wantField: "UnknownField",
+		},
+		{
+			name: "top-level unknown lowercase typo",
+			input: map[string]any{
+				"TransactionType": "AccountSet",
+				"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+				"accout":          "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+			},
+			wantField: "accout",
+		},
+		{
+			name: "nested unknown lowercase field",
+			input: map[string]any{
+				"TransactionType": "AccountSet",
+				"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+				"Fee":             "12",
+				"Sequence":        uint32(1),
+				"Memos": []any{
+					map[string]any{
+						"Memo": map[string]any{
+							"MemoType":         "74657374",
+							"parsed_memo_type": "test",
+						},
+					},
+				},
+			},
+			wantField: "parsed_memo_type",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := EncodeBytes(tt.input)
+			require.Error(t, err)
+			require.ErrorContains(t, err, tt.wantField)
+		})
+	}
+}
+
+func TestEncodeForSigningUnknownFieldRule(t *testing.T) {
+	const signerAccount = "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2"
+	base := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         signerAccount,
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+	}
+	withAllowedExtras := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         signerAccount,
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"TxnSignature":    "AABBCC",
+		"hash":            "0000000000000000000000000000000000000000000000000000000000000000",
+	}
+	withUnknownField := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         signerAccount,
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"UnknownField":    "value",
+	}
+	withUnknownLowercase := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         signerAccount,
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"accout":          signerAccount,
+	}
+	withUnknownInSigners := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         signerAccount,
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"Signers": []any{
+			map[string]any{
+				"Signer": map[string]any{
+					"Account": signerAccount,
+					"accout":  signerAccount,
+				},
+			},
+		},
+	}
+	withUnknownInSponsorSignature := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         signerAccount,
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"SponsorSignature": map[string]any{
+			"accout": signerAccount,
+		},
+	}
+
+	encoders := []struct {
+		name   string
+		encode func(map[string]any) (string, error)
+	}{
+		{name: "EncodeForSigning", encode: EncodeForSigning},
+		{name: "EncodeForSigningCounterparty", encode: EncodeForSigningCounterparty},
+		{name: "EncodeForSigningSponsor", encode: EncodeForSigningSponsor},
+		{name: "EncodeForMultisigning", encode: func(tx map[string]any) (string, error) { return EncodeForMultisigning(tx, signerAccount) }},
+		{name: "EncodeForMultisigningCounterparty", encode: func(tx map[string]any) (string, error) { return EncodeForMultisigningCounterparty(tx, signerAccount) }},
+		{name: "EncodeForMultisigningSponsor", encode: func(tx map[string]any) (string, error) { return EncodeForMultisigningSponsor(tx, signerAccount) }},
+	}
+
+	unknownCases := []struct {
+		name      string
+		tx        map[string]any
+		wantField string
+	}{
+		{
+			name:      "top-level uppercase unknown field",
+			tx:        withUnknownField,
+			wantField: "UnknownField",
+		},
+		{
+			name:      "top-level lowercase typo",
+			tx:        withUnknownLowercase,
+			wantField: "accout",
+		},
+		{
+			name:      "unknown field inside Signers",
+			tx:        withUnknownInSigners,
+			wantField: "accout",
+		},
+		{
+			name:      "unknown field inside SponsorSignature",
+			tx:        withUnknownInSponsorSignature,
+			wantField: "accout",
+		},
+	}
+
+	for _, enc := range encoders {
+		t.Run(enc.name, func(t *testing.T) {
+			want, err := enc.encode(base)
+			require.NoError(t, err)
+
+			got, err := enc.encode(withAllowedExtras)
+			require.NoError(t, err)
+			require.Equal(t, want, got)
+
+			for _, uc := range unknownCases {
+				t.Run(uc.name, func(t *testing.T) {
+					got, err := enc.encode(uc.tx)
+					require.Error(t, err)
+					require.ErrorContains(t, err, uc.wantField)
+					require.Empty(t, got)
+				})
+			}
+		})
+	}
+
+	t.Run("non-signing container depth boundary matches MaxNestingDepth", func(t *testing.T) {
+		buildNested := func(wraps int) map[string]any {
+			nested := map[string]any{"Account": signerAccount}
+			for range wraps {
+				nested = map[string]any{"Memo": nested}
+			}
+			return map[string]any{
+				"TransactionType":  "AccountSet",
+				"Account":          signerAccount,
+				"Fee":              "12",
+				"Sequence":         uint32(1),
+				"SponsorSignature": nested,
+			}
+		}
+
+		// MaxNestingDepth-2 wraps (depth 9 at leaf Account) succeeds.
+		want, err := EncodeForSigning(base)
+		require.NoError(t, err)
+		got, err := EncodeForSigning(buildNested(types.MaxNestingDepth - 2))
+		require.NoError(t, err)
+		require.Equal(t, want, got)
+
+		// MaxNestingDepth-1 wraps (depth 10 at leaf Account) fails with field name + ErrMaxNestingDepth.
+		got, err = EncodeForSigning(buildNested(types.MaxNestingDepth - 1))
+		require.ErrorIs(t, err, types.ErrMaxNestingDepth)
+		require.ErrorContains(t, err, "Account")
+		require.Empty(t, got)
+	})
+}
+
+func TestDecodeRejectsDuplicateFieldsAndEndMarkers(t *testing.T) {
+	tests := []struct {
+		name    string
+		blob    string
+		wantErr error
+	}{
+		{
+			name:    "fail - duplicate TransactionResult",
+			blob:    "031069031000",
+			wantErr: types.ErrDuplicateField,
+		},
+		{
+			name:    "fail - top-level ObjectEndMarker with trailing byte",
+			blob:    "031000E1FF",
+			wantErr: types.ErrUnexpectedEndMarker,
+		},
+		{
+			name:    "fail - top-level ArrayEndMarker",
+			blob:    "031000F1",
+			wantErr: types.ErrUnexpectedEndMarker,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Decode(tt.blob)
+			require.ErrorIs(t, err, tt.wantErr)
+			require.Nil(t, got)
+		})
+	}
 }

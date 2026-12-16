@@ -851,6 +851,13 @@ var (
 	// ErrConfidentialSendInvalidProof is returned when ZKProof does not match the required send proof length.
 	ErrConfidentialSendInvalidProof = errors.New("confidential MPT send: ZKProof must be 1892 hex characters (946-byte proof bundle)")
 
+	// NFT utilities
+
+	// ErrInvalidNFTokenMintMeta is returned when metadata passed to GetNFTokenID or GetNFTokenIDFromBlob is nil, invalid, or lacks required fields such as AffectedNodes or TransactionResult.
+	ErrInvalidNFTokenMintMeta = errors.New("nftoken: metadata must contain AffectedNodes and TransactionResult from an NFTokenMint transaction")
+	// ErrNFTokenIDNotFound is returned when no newly minted NFTokenID is found in transaction metadata.
+	ErrNFTokenIDNotFound = errors.New("nftoken: minted NFTokenID not found in transaction metadata")
+
 	// pseudo-transactions
 
 	// ErrPseudoTransactionNonZeroAccount is returned when a pseudo-transaction Account is not the canonical classic ACCOUNT_ZERO address (or empty for UNLModify).

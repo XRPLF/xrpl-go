@@ -50,6 +50,18 @@ func TestStObject_FromJson(t *testing.T) {
 			expectedErr: nil,
 		},
 		{
+			name: "fail - rejects unknown lowercase field matching rippled",
+			input: map[string]any{
+				"Fee":           "10",
+				"Flags":         uint32(524288),
+				"OfferSequence": uint32(1752791),
+				"TakerGets":     "150000000000",
+				"accout":        "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+			},
+			output:      nil,
+			expectedErr: &definitions.NotFoundError{Instance: "FieldName", Input: "accout"},
+		},
+		{
 			name: "pass - convert valid STObject with variable length",
 			input: map[string]any{
 				"TransactionType":   "Payment",
@@ -358,6 +370,41 @@ func TestStObject_ToJson(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, tc.output, got)
 			}
+		})
+	}
+}
+
+func TestStObject_ToJSON_StrictErrors(t *testing.T) {
+	defs := definitions.Get()
+	tests := []struct {
+		name    string
+		payload []byte
+		wantErr error
+	}{
+		{
+			name:    "fail - duplicate field in STObject",
+			payload: []byte{0x03, 0x10, 0x69, 0x03, 0x10, 0x00},
+			wantErr: ErrDuplicateField,
+		},
+		{
+			name:    "fail - top-level ObjectEndMarker",
+			payload: []byte{0x03, 0x10, 0x00, 0xE1, 0xFF},
+			wantErr: ErrUnexpectedEndMarker,
+		},
+		{
+			name:    "fail - top-level ArrayEndMarker",
+			payload: []byte{0x03, 0x10, 0x00, 0xF1},
+			wantErr: ErrUnexpectedEndMarker,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			parser := serdes.NewBinaryParser(tt.payload, defs)
+			stObject := NewSTObject(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(defs)))
+			got, err := stObject.ToJSON(parser, DecodeContext{})
+			require.ErrorIs(t, err, tt.wantErr)
+			require.Nil(t, got)
 		})
 	}
 }
