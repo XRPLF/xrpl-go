@@ -9,6 +9,9 @@ var (
 	// Invariant failures are not part of the caller's errors.Is contract.
 	// Export a sentinel when callers are expected to branch on it.
 	errUnknownFieldType = errors.New("unknown field type")
+	// errInvalidVLEncodedSTObject is returned when a variable-length STObject's declared
+	// byte length does not match its content boundary and trailing ObjectEndMarker.
+	errInvalidVLEncodedSTObject = errors.New("invalid variable-length STObject")
 	// ErrUnexpectedEnumValueType is returned when an enumerated field decodes to a value
 	// whose wire or Go type does not match the enum's wire representation (for example under custom definitions).
 	ErrUnexpectedEnumValueType = errors.New("unexpected enum value type")

@@ -7,6 +7,7 @@ import (
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
+	"github.com/XRPLF/xrpl-go/binary-codec/serdes"
 	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
 )
 
@@ -121,21 +122,57 @@ func encodeFieldValue(fi definitions.FieldInstance, value any, depth int, defs *
 }
 
 // ToJSON reads fields until an end marker or the end of the input.
+// When ctx.Length is set (for variable-length STObject fields in custom definitions),
+// it enforces the declared byte boundary for the inner fields and requires
+// ObjectEndMarker immediately following that payload.
 func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, error) {
 	defs := t.defs()
+	if ctx.Length != nil {
+		if *ctx.Length < 0 {
+			return nil, fmt.Errorf("%w: negative length %d", errInvalidVLEncodedSTObject, *ctx.Length)
+		}
+		content, err := p.ReadBytes(*ctx.Length)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", errInvalidVLEncodedSTObject, err)
+		}
+		sub := serdes.NewBinaryParser(content, defs)
+		m, err := t.decodeFields(sub, defs, ctx.depth, true)
+		if err != nil {
+			return nil, err
+		}
+		endField, err := p.ReadField()
+		if err != nil {
+			return nil, fmt.Errorf("%w: missing ObjectEndMarker: %w", errInvalidVLEncodedSTObject, err)
+		}
+		if endField.FieldName != "ObjectEndMarker" {
+			return nil, fmt.Errorf("%w: expected ObjectEndMarker, got %q", errInvalidVLEncodedSTObject, endField.FieldName)
+		}
+		return m, nil
+	}
+	return t.decodeFields(p, defs, ctx.depth, false)
+}
+
+func (t *STObject) decodeFields(
+	p interfaces.BinaryParser,
+	defs *definitions.Definitions,
+	depth int,
+	forbidEndMarker bool,
+) (map[string]any, error) {
 	m := make(map[string]any)
 
 	for p.HasMore() {
-
 		fi, err := p.ReadField()
 		if err != nil {
 			return nil, fmt.Errorf("ReadField error: %w", err)
 		}
 
 		if fi.FieldName == "ObjectEndMarker" || fi.FieldName == "ArrayEndMarker" {
+			if forbidEndMarker {
+				return nil, fmt.Errorf("%w: unexpected %s inside payload", errInvalidVLEncodedSTObject, fi.FieldName)
+			}
 			break
 		}
-		if ctx.depth >= maxNestingDepth {
+		if depth >= maxNestingDepth {
 			return nil, ErrMaxNestingDepth
 		}
 
@@ -149,7 +186,7 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 			return nil, fmt.Errorf("%w: type %q, field %q", errUnknownFieldType, fi.Type, fi.FieldName)
 		}
 
-		field := DecodeContext{FieldName: fi.FieldName, depth: ctx.depth + 1}
+		field := DecodeContext{FieldName: fi.FieldName, depth: depth + 1}
 		if fi.IsVLEncoded {
 			length, err := p.ReadVariableLength()
 			if err != nil {

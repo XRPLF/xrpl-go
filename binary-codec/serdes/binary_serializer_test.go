@@ -321,6 +321,7 @@ func TestBinarySerializer_WriteFieldAndValue(t *testing.T) {
 			err := s.WriteFieldAndValue(tc.fieldInstance, tc.value)
 			if tc.expectedErr != nil {
 				require.Error(t, err, tc.expectedErr.Error())
+				require.Empty(t, s.GetSink())
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, tc.expected, s.GetSink())

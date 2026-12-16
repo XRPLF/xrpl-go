@@ -1,6 +1,7 @@
 package types
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -255,4 +256,24 @@ func TestSTArray_VLEncodedElementRoundTrip(t *testing.T) {
 	decoded, err := NewSTObjectWithDefinitions(nil, customDefs).ToJSON(parser, DecodeContext{})
 	require.NoError(t, err)
 	require.Equal(t, input, decoded)
+
+	t.Run("rejects mismatched declared length", func(t *testing.T) {
+		badCases := []struct {
+			name string
+			hex  string
+		}{
+			// Valid encoding is F9 EA 04 7D 02 CA FE E1 F1.
+			{name: "declared length shorter than content", hex: "F9EA007D02CAFEE1F1"},
+			{name: "declared length swallows ObjectEndMarker", hex: "F9EA057D02CAFEE1F1"},
+		}
+		for _, tc := range badCases {
+			t.Run(tc.name, func(t *testing.T) {
+				rawBytes, err := hex.DecodeString(tc.hex)
+				require.NoError(t, err)
+				p := serdes.NewBinaryParser(rawBytes, customDefs)
+				_, err = NewSTObjectWithDefinitions(nil, customDefs).ToJSON(p, DecodeContext{})
+				require.Error(t, err)
+			})
+		}
+	})
 }
