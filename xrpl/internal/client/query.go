@@ -1,7 +1,9 @@
 package client
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"reflect"
 
 	"github.com/XRPLF/xrpl-go/pkg/decodehook"
@@ -50,6 +52,23 @@ func IsNilRequest(req any) bool {
 	}
 	rv := reflect.ValueOf(req)
 	return rv.Kind() == reflect.Pointer && rv.IsNil()
+}
+
+// MarshalRequestObject marshals req to JSON and verifies that it is non-nil and
+// encodes as a JSON object.
+func MarshalRequestObject(req any) ([]byte, error) {
+	if IsNilRequest(req) {
+		return nil, ErrInvalidRequestPayload
+	}
+	raw, err := json.Marshal(req)
+	if err != nil {
+		return nil, err
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return nil, ErrInvalidRequestPayload
+	}
+	return trimmed, nil
 }
 
 // DecodeResultInto decodes an unpacked query result using JSON field names and

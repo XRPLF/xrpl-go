@@ -4,7 +4,6 @@ package v1
 import (
 	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
-	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -37,27 +36,9 @@ func (*BookOffersRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate checks that the BookOffersRequest is non-nil and its book asset selectors are well-formed.
+// Validate checks that the BookOffersRequest book asset selectors are well-formed.
 func (r *BookOffersRequest) Validate() error {
-	if r == nil {
-		return pathtypes.ErrInvalidBookOffersRequest
-	}
 	return common.ValidateBook(r.TakerGets, r.TakerPays)
-}
-
-// UnmarshalJSON decodes BookOffersRequest, supporting numeric and named ledger_index specifiers.
-func (r *BookOffersRequest) UnmarshalJSON(data []byte) error {
-	type fields BookOffersRequest
-	var aux struct {
-		fields
-		LedgerIndex queryjson.OptionalLedgerSpecifier `json:"ledger_index"`
-	}
-	return queryjson.UnmarshalStruct(data, r, &aux, func() error {
-		decoded := BookOffersRequest(aux.fields)
-		decoded.LedgerIndex = aux.LedgerIndex.Value
-		*r = decoded
-		return nil
-	})
 }
 
 // ############################################################################

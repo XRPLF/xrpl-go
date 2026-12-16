@@ -4,10 +4,9 @@ package queryjson
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"reflect"
-
-	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 )
 
 // DecodeUseNumber decodes a single JSON value from data into dst with UseNumber
@@ -18,11 +17,11 @@ func DecodeUseNumber(data []byte, dst any) error {
 	if err := dec.Decode(dst); err != nil {
 		return err
 	}
-	if err := dec.Decode(&struct{}{}); err != io.EOF {
+	if _, err := dec.Token(); err != io.EOF {
 		if err == nil {
-			return &json.SyntaxError{Offset: dec.InputOffset()}
+			return fmt.Errorf("%w at offset %d", ErrTrailingJSONData, dec.InputOffset())
 		}
-		return err
+		return fmt.Errorf("invalid trailing JSON at offset %d: %w", dec.InputOffset(), err)
 	}
 	return nil
 }
@@ -41,25 +40,6 @@ func UnmarshalStruct[T any](data []byte, dst *T, aux any, commit func() error) e
 		return err
 	}
 	return commit()
-}
-
-// OptionalLedgerSpecifier decodes an optional JSON ledger_index field (numeric or named)
-// via common.UnmarshalLedgerSpecifier.
-type OptionalLedgerSpecifier struct {
-	Value common.LedgerSpecifier
-}
-
-// UnmarshalJSON decodes a numeric or named ledger specifier into Value.
-func (o *OptionalLedgerSpecifier) UnmarshalJSON(data []byte) error {
-	if o == nil {
-		return &json.InvalidUnmarshalError{Type: reflect.TypeFor[*OptionalLedgerSpecifier]()}
-	}
-	spec, err := common.UnmarshalLedgerSpecifier(data)
-	if err != nil {
-		return err
-	}
-	o.Value = spec
-	return nil
 }
 
 // MetaField encodes and decodes a v1 JSON "meta" field that may be either a hex

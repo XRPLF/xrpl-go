@@ -256,52 +256,8 @@ func TestBookOffersMPTLedgerSpecifierAndDomainOfferFields(t *testing.T) {
 	require.Equal(t, "7E5F614417C2D0A7CEFEB73C4AA773ED5B078DE2B5771F6D55055E4C405218EB", got.Offers[0].AdditionalBooks[0].Book.BookDirectory)
 }
 
-func TestBookOffersRequestUnmarshalLedgerIndex(t *testing.T) {
-	tests := []struct {
-		name    string
-		payload string
-		want    common.LedgerSpecifier
-		wantErr error
-	}{
-		{
-			name:    "numeric ledger index",
-			payload: `{"taker_gets":{"currency":"XRP"},"taker_pays":{"currency":"USD"},"ledger_index":54300932}`,
-			want:    common.LedgerIndex(54300932),
-		},
-		{
-			name:    "named ledger specifier",
-			payload: `{"taker_gets":{"currency":"XRP"},"taker_pays":{"currency":"USD"},"ledger_index":"validated"}`,
-			want:    common.Validated,
-		},
-		{
-			name:    "invalid named ledger specifier",
-			payload: `{"taker_gets":{"currency":"XRP"},"taker_pays":{"currency":"USD"},"ledger_index":"bogus"}`,
-			wantErr: common.ErrInvalidLedgerSpecifier,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var got BookOffersRequest
-			err := json.Unmarshal([]byte(tt.payload), &got)
-			if tt.wantErr != nil {
-				require.ErrorIs(t, err, tt.wantErr)
-				return
-			}
-			require.NoError(t, err)
-			require.Equal(t, tt.want, got.LedgerIndex)
-		})
-	}
-
-	existing := BookOffersRequest{Taker: "rKeep", LedgerIndex: common.Closed}
-	require.NoError(t, json.Unmarshal([]byte(`null`), &existing))
-	require.Equal(t, BookOffersRequest{Taker: "rKeep", LedgerIndex: common.Closed}, existing)
-
-	var nilReq *BookOffersRequest
-	require.ErrorIs(t, nilReq.Validate(), pathtypes.ErrInvalidBookOffersRequest)
+func TestBookOffersOfferUnmarshal(t *testing.T) {
 	var inv *json.InvalidUnmarshalError
-	require.ErrorAs(t, nilReq.UnmarshalJSON([]byte(`{}`)), &inv)
-
 	var nilOffer *pathtypes.BookOffer
 	require.ErrorAs(t, nilOffer.UnmarshalJSON([]byte(`{}`)), &inv)
 

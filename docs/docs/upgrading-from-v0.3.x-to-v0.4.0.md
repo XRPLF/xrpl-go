@@ -108,7 +108,7 @@ if ledgerResp.Validated {
 	fmt.Println(ledgerResp.Ledger.LedgerHash)
 }
 
-var meta transaction.TxMeta = txResp.Meta
+var meta transaction.TxMeta = accountTxEntry.Meta
 
 featureResp := server.FeatureResponse{}
 status := featureResp[amendmentID]
@@ -123,7 +123,7 @@ aggReq := &oracle.GetAggregatePriceRequest{
 	BaseAsset:     "XRP",
 	QuoteAsset:    "USD",
 	Oracles:       []oracletypes.Oracle{{Account: oracleAddr, OracleDocumentID: uint32(1)}},
-	TimeThreshold: new(uint32(60)), // nil omits; new(uint32(0)) sends explicit 0
+	TimeThreshold: new(uint32(60)), // nil omits; new(uint32(0)) sends explicit 0 (Go 1.26 new(expr) syntax; on older Go, take the address of a uint32 variable)
 }
 
 ledgerResp, _ := client.GetLedger(&ledger.Request{LedgerIndex: common.Validated})
@@ -131,9 +131,9 @@ if ledgerResp.Validated != nil && *ledgerResp.Validated && ledgerResp.Ledger != 
 	fmt.Println(ledgerResp.Ledger.LedgerHash)
 }
 
-var meta transaction.TxMeta = txResp.Meta.AsTxObjMeta()
-if txResp.Meta.NFTokenID != nil {
-	fmt.Println(*txResp.Meta.NFTokenID)
+var meta transaction.TxMeta = accountTxEntry.Meta.AsTxObjMeta()
+if accountTxEntry.Meta.NFTokenID != nil {
+	fmt.Println(*accountTxEntry.Meta.NFTokenID)
 }
 
 featureResp := server.FeatureResponse{}

@@ -7,6 +7,7 @@ import (
 )
 
 func TestUnmarshalLedgerSpecifier(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		input   string
@@ -44,6 +45,7 @@ func TestUnmarshalLedgerSpecifier(t *testing.T) {
 }
 
 func TestValidateLedgerHelpers(t *testing.T) {
+	t.Parallel()
 	t.Run("ValidateClioLedgerSpecifier", func(t *testing.T) {
 		idx := LedgerIndex(29)
 		title := LedgerTitle("29")
@@ -75,6 +77,7 @@ func TestValidateLedgerHelpers(t *testing.T) {
 }
 
 func TestUnmarshalLedgerSpecifier_InvalidTitle(t *testing.T) {
+	t.Parallel()
 	got, err := UnmarshalLedgerSpecifier([]byte(`"foo"`))
 	require.ErrorIs(t, err, ErrInvalidLedgerSpecifier)
 	require.EqualError(t, err, `invalid ledger specifier: "foo"`)

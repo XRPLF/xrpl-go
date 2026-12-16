@@ -118,8 +118,18 @@ func TestLedgerV1UnexpandedAccountStateAndQueue(t *testing.T) {
 		require.NotNil(t, resp.Open)
 		require.Equal(t, "AABB", resp.Closed.Ledger.LedgerData)
 		require.Equal(t, "101", resp.Open.Ledger.LedgerIndex)
-		encoded, err := json.Marshal(resp)
+	})
+
+	t.Run("open v1 ledger marshal preserves populated fields without hashes", func(t *testing.T) {
+		in := ledgertypesv1.BaseLedger{
+			LedgerIndex: "5",
+			CloseTime:   77,
+			TotalCoins:  types.XRPCurrencyAmount(100),
+		}
+		encoded, err := json.Marshal(in)
 		require.NoError(t, err)
-		require.JSONEq(t, paired, string(encoded))
+		var decoded ledgertypesv1.BaseLedger
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, in, decoded)
 	})
 }

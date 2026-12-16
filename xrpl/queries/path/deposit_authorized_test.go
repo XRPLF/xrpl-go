@@ -46,9 +46,7 @@ func TestDepositAuthorizedRequest(t *testing.T) {
 	// Clio accepts both ledger_hash and ledger_index (prioritizing ledger_hash).
 	require.NoError(t, (&DepositAuthorizedRequest{LedgerHash: "AA", LedgerIndex: common.Validated}).Validate())
 
-	// Validate rejects nil receiver and empty/malformed/duplicate/zero/>8 credentials.
-	var nilReq *DepositAuthorizedRequest
-	require.ErrorIs(t, nilReq.Validate(), pathtypes.ErrInvalidDepositAuthorizedRequest)
+	// Validate rejects empty/malformed/duplicate/zero/>8 credentials.
 	require.ErrorIs(t, (&DepositAuthorizedRequest{Credentials: types.CredentialIDs{}}).Validate(), pathtypes.ErrInvalidCredentials)
 	require.ErrorIs(t, (&DepositAuthorizedRequest{Credentials: types.CredentialIDs{"bad"}}).Validate(), pathtypes.ErrInvalidCredentials)
 	require.ErrorIs(t, (&DepositAuthorizedRequest{Credentials: types.CredentialIDs{"0000000000000000000000000000000000000000000000000000000000000000"}}).Validate(), pathtypes.ErrInvalidCredentials)

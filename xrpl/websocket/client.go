@@ -477,6 +477,9 @@ func (c *Client) request(ctx context.Context, req interfaces.Request) (*ClientRe
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if clientinternal.IsNilRequest(req) {
+		return nil, ErrInvalidRequestPayload
+	}
 	if err := req.Validate(); err != nil {
 		return nil, err
 	}
@@ -807,7 +810,7 @@ func (c *Client) submitRequest(
 }
 
 func (c *Client) formatRequest(req interfaces.Request, id uint64, marker any) ([]byte, error) {
-	requestJSON, err := json.Marshal(req)
+	requestJSON, err := clientinternal.MarshalRequestObject(req)
 	if err != nil {
 		return nil, err
 	}

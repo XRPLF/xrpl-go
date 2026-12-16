@@ -12,6 +12,7 @@ import (
 )
 
 func TestAccountInfoFlagsQueueAndLedgerHashDecode(t *testing.T) {
+	t.Parallel()
 	payload := `{
   "account_data": {
     "Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
@@ -154,6 +155,7 @@ func TestAccountInfoFlagsQueueAndLedgerHashDecode(t *testing.T) {
 }
 
 func TestAccountResponsesWireParityFields(t *testing.T) {
+	t.Parallel()
 	decode := func(t *testing.T, payload string, target any) {
 		t.Helper()
 		var raw map[string]any

@@ -31,7 +31,8 @@ func TestCreateRequest(t *testing.T) {
 			Method: "account_channels",
 			Params: [1]any{req},
 		}
-		expectedRequestBytes, _ := json.Marshal(expetedBody)
+		expectedRequestBytes, err := json.Marshal(expetedBody)
+		require.NoError(t, err)
 
 		byteRequest, err := createRequest(req)
 
@@ -65,7 +66,8 @@ func TestCreateRequest(t *testing.T) {
 			Method: req.Method(),
 			Params: [1]any{req},
 		}
-		expectedRequestBytes, _ := json.Marshal(expetedBody)
+		expectedRequestBytes, err := json.Marshal(expetedBody)
+		require.NoError(t, err)
 
 		byteRequest, err := createRequest(req)
 
@@ -85,7 +87,8 @@ func TestCreateRequest(t *testing.T) {
 			Method: req.Method(),
 			Params: [1]any{req},
 		}
-		expectedRequestBytes, _ := json.Marshal(expetedBody)
+		expectedRequestBytes, err := json.Marshal(expetedBody)
+		require.NoError(t, err)
 
 		byteRequest, err := createRequest(req)
 
@@ -103,6 +106,25 @@ func TestCreateRequest(t *testing.T) {
 
 		_, err = createRequest(nil)
 		require.ErrorIs(t, err, ErrInvalidRequestPayload)
+	})
+
+	t.Run("Does not mutate caller BaseRequest.Version", func(t *testing.T) {
+		req := &amm.InfoRequest{
+			AMMAccount: "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+		}
+		got, err := createRequest(req)
+		require.NoError(t, err)
+		require.Equal(t, 0, req.Version)
+		require.JSONEq(t, `{"method":"amm_info","params":[{"api_version":2,"amm_account":"rE54zDvgnghAoPopCgvtiqWNq3dU5y836S"}]}`, string(got))
+
+		stale := &amm.InfoRequest{
+			AMMAccount: "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+		}
+		stale.SetAPIVersion(99)
+		got, err = createRequest(stale)
+		require.NoError(t, err)
+		require.Equal(t, 99, stale.Version)
+		require.JSONEq(t, `{"method":"amm_info","params":[{"api_version":2,"amm_account":"rE54zDvgnghAoPopCgvtiqWNq3dU5y836S"}]}`, string(got))
 	})
 }
 

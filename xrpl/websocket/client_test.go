@@ -479,6 +479,38 @@ func TestClient_formatRequest(t *testing.T) {
 	})
 }
 
+type scalarWSRequest struct {
+	common.BaseRequest
+}
+
+func (scalarWSRequest) Method() string               { return "bad" }
+func (scalarWSRequest) Validate() error              { return nil }
+func (scalarWSRequest) MarshalJSON() ([]byte, error) { return []byte("42"), nil }
+
+func TestClient_RequestRejectsInvalidPayloads(t *testing.T) {
+	ws := NewClient(*NewClientConfig())
+	var typedNil *account.ChannelsRequest
+
+	tests := []struct {
+		name string
+		req  interfaces.Request
+	}{
+		{name: "nil interface", req: nil},
+		{name: "typed nil request", req: typedNil},
+		{name: "non-object JSON payload", req: &scalarWSRequest{}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := ws.Request(tc.req)
+			require.ErrorIs(t, err, ErrInvalidRequestPayload)
+
+			_, err = ws.RequestContext(context.Background(), tc.req)
+			require.ErrorIs(t, err, ErrInvalidRequestPayload)
+		})
+	}
+}
+
 // Exhaustive X-address and tag policy cases live in xrpl/internal/client.
 // These cases only verify the client wiring: delegation through
 // FlatTransaction and the re-exported error identities.

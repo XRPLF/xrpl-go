@@ -7,15 +7,9 @@ import (
 	txtypes "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
-var (
-	// ErrInvalidBookOffersRequest is returned when a BookOffersRequest receiver is nil.
-	ErrInvalidBookOffersRequest = errors.New("book_offers: request is nil")
-	// ErrInvalidDepositAuthorizedRequest is returned when a DepositAuthorizedRequest receiver is nil.
-	ErrInvalidDepositAuthorizedRequest = errors.New("deposit_authorized: request is nil")
-	// ErrInvalidCredentials is returned when deposit_authorized credentials is non-nil and not
-	// 1 to 8 distinct, nonzero 64-character hexadecimal credential IDs.
-	ErrInvalidCredentials = errors.New("deposit_authorized: credentials must contain 1 to 8 distinct nonzero 64-character hex IDs")
-)
+// ErrInvalidCredentials is returned when deposit_authorized credentials is non-nil and not
+// 1 to 8 distinct, nonzero 64-character hexadecimal credential IDs.
+var ErrInvalidCredentials = errors.New("deposit_authorized: credentials must contain 1 to 8 distinct nonzero 64-character hex IDs")
 
 // ValidateDepositAuthorized validates the stateless credentials rules shared by v1 and v2
 // deposit_authorized requests. Ledger selector precedence is left to the server (Clio accepts

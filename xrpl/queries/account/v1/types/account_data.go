@@ -1,18 +1,25 @@
 //revive:disable:var-naming
 package types
 
-import "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+import (
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
+)
 
 // AccountData represents an account's root ledger fields along with any
 // signer lists associated with that account.
-//
-// The per-field `json:",squash"` tag flattens AccountRoot in mapstructure
-// (DecodeResultInto) without enabling global Squash (which would flatten
-// explicitly tagged embedded structs in caller-defined result types).
-// encoding/json ignores the unknown `,squash` option and flattens embedded
-// structs natively.
 type AccountData struct {
-	//nolint:staticcheck // SA5008: mapstructure reads ",squash" from json tags (TagName:"json"); encoding/json ignores unknown options.
-	ledger.AccountRoot `json:",squash"`
-	SignerLists        []ledger.SignerList `json:"signer_lists,omitzero"`
+	ledger.AccountRoot
+	SignerLists []ledger.SignerList `json:"signer_lists,omitzero"`
+}
+
+// UnmarshalJSON decodes AccountData, flattening embedded AccountRoot fields alongside
+// signer_lists consistently across encoding/json and client response decoding.
+func (a *AccountData) UnmarshalJSON(data []byte) error {
+	type fields AccountData
+	var aux fields
+	return queryjson.UnmarshalStruct(data, a, &aux, func() error {
+		*a = AccountData(aux)
+		return nil
+	})
 }

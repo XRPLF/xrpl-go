@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
+	"reflect"
 
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
@@ -67,14 +68,9 @@ type TxResponse struct {
 	TxBlob      string                        `json:"-"`
 }
 
-func isTxResponseEnvelopeKey(key string) bool {
-	switch key {
-	case "date", "ctid", "hash", "inLedger", "ledger_index", "meta", "validated", "tx",
-		"status", "warning", "warnings", "forwarded", "api_version":
-		return true
-	default:
-		return false
-	}
+var txResponseEnvelopeKeys = []string{
+	"date", "ctid", "hash", "inLedger", "ledger_index", "meta", "validated", "tx",
+	"status", "warning", "warnings", "forwarded", "api_version",
 }
 
 // UnmarshalJSON decodes both v1 JSON responses (root-level transaction fields and object meta)
@@ -107,20 +103,12 @@ func (r *TxResponse) UnmarshalJSON(data []byte) error {
 				}
 			}
 		} else {
-			var raw map[string]json.RawMessage
-			if err := json.Unmarshal(data, &raw); err != nil {
+			var txFields transaction.FlatTransaction
+			if err := queryjson.DecodeUseNumber(data, &txFields); err != nil {
 				return err
 			}
-			txFields := make(transaction.FlatTransaction)
-			for k, v := range raw {
-				if isTxResponseEnvelopeKey(k) {
-					continue
-				}
-				var val any
-				if err := queryjson.DecodeUseNumber(v, &val); err != nil {
-					return err
-				}
-				txFields[k] = val
+			for _, k := range txResponseEnvelopeKeys {
+				delete(txFields, k)
 			}
 			if len(txFields) > 0 {
 				decoded.Tx = txFields
@@ -134,31 +122,32 @@ func (r *TxResponse) UnmarshalJSON(data []byte) error {
 
 // MarshalJSON encodes TxResponse in v1 wire format (root-level transaction fields or binary "tx"/"meta" strings).
 func (r TxResponse) MarshalJSON() ([]byte, error) {
-	type fields TxResponse
-	envBytes, err := json.Marshal(struct {
-		fields
-		Meta queryjson.MetaField[transaction.TxMetadataBuilder] `json:"meta,omitzero"`
-		Tx   string                                             `json:"tx,omitempty"`
-	}{
-		fields: fields(r),
-		Meta:   queryjson.MetaField[transaction.TxMetadataBuilder]{Object: r.Meta, Blob: r.MetaBlob},
-		Tx:     r.TxBlob,
-	})
-	if err != nil {
-		return nil, err
+	out := make(map[string]any, len(r.Tx)+8)
+	if r.TxBlob == "" {
+		maps.Copy(out, r.Tx)
+	} else {
+		out["tx"] = r.TxBlob
 	}
-	if r.TxBlob != "" || len(r.Tx) == 0 {
-		return envBytes, nil
+	if r.Date != 0 {
+		out["date"] = r.Date
 	}
-
-	var envFields map[string]json.RawMessage
-	if err := json.Unmarshal(envBytes, &envFields); err != nil {
-		return nil, err
+	if r.CtID != "" {
+		out["ctid"] = r.CtID
 	}
-	out := make(map[string]any, len(r.Tx)+len(envFields))
-	maps.Copy(out, r.Tx)
-	for k, v := range envFields {
-		out[k] = v
+	if r.Hash != "" {
+		out["hash"] = r.Hash
 	}
+	if r.InLedger != 0 {
+		out["inLedger"] = r.InLedger
+	}
+	if r.LedgerIndex != 0 {
+		out["ledger_index"] = r.LedgerIndex
+	}
+	if r.MetaBlob != "" {
+		out["meta"] = r.MetaBlob
+	} else if !reflect.ValueOf(r.Meta).IsZero() {
+		out["meta"] = r.Meta
+	}
+	out["validated"] = r.Validated
 	return json.Marshal(out)
 }

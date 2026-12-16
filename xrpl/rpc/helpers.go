@@ -9,7 +9,7 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"strings"
+	"strconv"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	account "github.com/XRPLF/xrpl-go/xrpl/queries/account"
@@ -37,27 +37,19 @@ func createRequest(reqParams XRPLRequest) ([]byte, error) {
 	if clientinternal.IsNilRequest(reqParams) {
 		return nil, ErrInvalidRequestPayload
 	}
-	var body Request
 
-	reqParams.SetAPIVersion(
-		reqParams.APIVersion(),
-	)
-
-	body = Request{
-		Method: reqParams.Method(),
-		// each param object will have a struct with json serialising tags
-		Params: [1]any{reqParams},
-	}
-
-	// Omit the Params field if method doesn't require any
-	paramBytes, err := json.Marshal(body.Params)
+	paramBytes, err := clientinternal.MarshalRequestObject(reqParams)
 	if err != nil {
 		return nil, err
 	}
-	paramString := string(paramBytes)
-	if strings.Compare(paramString, "[{}]") == 0 {
-		// need to remove params field from the body if it is empty
-		body = Request{
+	paramBytes, err = injectAPIVersion(paramBytes, reqParams.APIVersion())
+	if err != nil {
+		return nil, err
+	}
+
+	// Omit the Params field if method doesn't require any
+	if bytes.Equal(paramBytes, []byte("{}")) {
+		body := Request{
 			Method: reqParams.Method(),
 		}
 
@@ -67,6 +59,12 @@ func createRequest(reqParams XRPLRequest) ([]byte, error) {
 		}
 
 		return jsonBytes, nil
+	}
+
+	body := Request{
+		Method: reqParams.Method(),
+		// each param object will have a struct with json serialising tags
+		Params: [1]any{json.RawMessage(paramBytes)},
 	}
 
 	jsonBytes, err := json.Marshal(body)
@@ -79,6 +77,37 @@ func createRequest(reqParams XRPLRequest) ([]byte, error) {
 	}
 
 	return jsonBytes, nil
+}
+
+// injectAPIVersion sets the top-level "api_version" field on a marshaled JSON
+// object without mutating the caller's request struct.
+func injectAPIVersion(obj []byte, apiVersion int) ([]byte, error) {
+	if apiVersion == 0 {
+		return obj, nil
+	}
+	if bytes.Equal(obj, []byte("{}")) {
+		return fmt.Appendf(nil, `{"api_version":%d}`, apiVersion), nil
+	}
+	versionRaw := strconv.AppendInt(nil, int64(apiVersion), 10)
+	if bytes.Contains(obj, []byte(`"api_version":`)) {
+		var top map[string]json.RawMessage
+		if err := json.Unmarshal(obj, &top); err != nil {
+			return nil, err
+		}
+		if existing, ok := top["api_version"]; ok {
+			if bytes.Equal(bytes.TrimSpace(existing), versionRaw) {
+				return obj, nil
+			}
+			top["api_version"] = versionRaw
+			return json.Marshal(top)
+		}
+	}
+	out := make([]byte, 0, len(`{"api_version":,`)+len(versionRaw)+len(obj)-1)
+	out = append(out, `{"api_version":`...)
+	out = append(out, versionRaw...)
+	out = append(out, ',')
+	out = append(out, obj[1:]...)
+	return out, nil
 }
 
 // checkForError reads the http response and formats the error if it exists

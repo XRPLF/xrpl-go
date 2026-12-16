@@ -95,11 +95,6 @@ func TestSubscribeRequest(t *testing.T) {
 	encSnap, err := json.Marshal(emptySnap)
 	require.NoError(t, err)
 	require.JSONEq(t, `{"bids":[],"asks":[]}`, string(encSnap))
-
-	var nilSub *Request
-	require.ErrorIs(t, nilSub.Validate(), streamtypes.ErrInvalidSubscribeRequest)
-	var nilUnsub *UnsubscribeRequest
-	require.ErrorIs(t, nilUnsub.Validate(), streamtypes.ErrInvalidUnsubscribeRequest)
 }
 
 func TestSubscribeResponseBookSnapshotsAndMetadata(t *testing.T) {

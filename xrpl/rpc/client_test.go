@@ -466,7 +466,46 @@ func TestClient_Request(t *testing.T) {
 			t.Fatal("request did not return after cancellation")
 		}
 	})
+	t.Run("SendRequest - rejects nil, typed nil, and non-object requests before I/O", func(t *testing.T) {
+		mc := &testutil.JSONRPCMockClient{}
+		mc.DoFunc = func(*http.Request) (*http.Response, error) {
+			t.Fatal("unexpected HTTP call for invalid request payload")
+			return nil, nil
+		}
+
+		cfg, err := NewClientConfig("http://testnode/", WithHTTPClient(mc))
+		require.NoError(t, err)
+		jsonRpcClient := NewClient(cfg)
+
+		var typedNil *account.ChannelsRequest
+		tests := []struct {
+			name string
+			req  XRPLRequest
+		}{
+			{name: "nil interface", req: nil},
+			{name: "typed nil request", req: typedNil},
+			{name: "non-object JSON payload", req: &scalarJSONRequest{}},
+		}
+
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				_, err := jsonRpcClient.Request(tc.req)
+				require.ErrorIs(t, err, ErrInvalidRequestPayload)
+
+				_, err = jsonRpcClient.RequestContext(context.Background(), tc.req)
+				require.ErrorIs(t, err, ErrInvalidRequestPayload)
+			})
+		}
+	})
 }
+
+type scalarJSONRequest struct {
+	common.BaseRequest
+}
+
+func (scalarJSONRequest) Method() string               { return "bad" }
+func (scalarJSONRequest) Validate() error              { return nil }
+func (scalarJSONRequest) MarshalJSON() ([]byte, error) { return []byte("42"), nil }
 
 func TestClient_SubmitTxBlob(t *testing.T) {
 	// We'll run two sets of subtests: one for SubmitTxBlob and one for SubmitTx.

@@ -124,6 +124,9 @@ func (c *Client) GetChannelVerify(req *channel.VerifyRequest) (*channel.VerifyRe
 // to the network. Results reflect current ledger state and do not guarantee the
 // outcome of a later submission. Request fields are validated by the server.
 func (c *Client) Simulate(req *transactions.SimulateRequest) (*transactions.SimulateResponse, error) {
+	if req == nil {
+		return nil, transactions.ErrInvalidSimulateRequest
+	}
 	response, err := c.Request(req)
 	return clientinternal.DecodeSimulate(req, response, err)
 }

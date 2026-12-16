@@ -40,13 +40,10 @@ func (*NFTHistoryRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate checks that NFTHistoryRequest is non-nil, uses a Clio-compatible
-// ledger_index specifier, and does not combine a point ledger selector (including
-// common.Validated) with concrete ledger_index_min/ledger_index_max bounds.
+// Validate checks that NFTHistoryRequest uses a Clio-compatible ledger_index specifier
+// and does not combine a point ledger selector (including common.Validated) with
+// concrete ledger_index_min/ledger_index_max bounds.
 func (r *NFTHistoryRequest) Validate() error {
-	if r == nil {
-		return cliotypes.ErrInvalidNFTHistoryRequest
-	}
 	if err := common.ValidateClioLedgerSpecifier(r.LedgerIndex); err != nil {
 		return err
 	}
@@ -60,21 +57,6 @@ func (r *NFTHistoryRequest) Validate() error {
 		return err
 	}
 	return nil
-}
-
-// UnmarshalJSON decodes NFTHistoryRequest, supporting numeric and named ledger_index specifiers.
-func (r *NFTHistoryRequest) UnmarshalJSON(data []byte) error {
-	type fields NFTHistoryRequest
-	var aux struct {
-		fields
-		LedgerIndex queryjson.OptionalLedgerSpecifier `json:"ledger_index"`
-	}
-	return queryjson.UnmarshalStruct(data, r, &aux, func() error {
-		decoded := NFTHistoryRequest(aux.fields)
-		decoded.LedgerIndex = aux.LedgerIndex.Value
-		*r = decoded
-		return nil
-	})
 }
 
 // ############################################################################

@@ -5,11 +5,39 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/stretchr/testify/require"
 )
 
+func TestDecodeUseNumberTrailingTokens(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		input        string
+		wantTrailing bool
+	}{
+		{name: "trailing object", input: `{} {}`, wantTrailing: true},
+		{name: "trailing null", input: `{} null`, wantTrailing: true},
+		{name: "trailing number", input: `{} 123`, wantTrailing: true},
+		{name: "trailing garbage", input: `{} garbage`, wantTrailing: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var got map[string]any
+			err := DecodeUseNumber([]byte(tt.input), &got)
+			require.Error(t, err)
+			require.NotEmpty(t, err.Error())
+			if tt.wantTrailing {
+				require.ErrorIs(t, err, ErrTrailingJSONData)
+			}
+		})
+	}
+}
+
 func TestUnmarshalStruct(t *testing.T) {
+	t.Parallel()
 	type sample struct {
 		Name string `json:"name"`
 	}
@@ -57,30 +85,8 @@ func TestUnmarshalStruct(t *testing.T) {
 	})
 }
 
-func TestOptionalLedgerSpecifier(t *testing.T) {
-	t.Run("nil receiver", func(t *testing.T) {
-		var o *OptionalLedgerSpecifier
-		var inv *json.InvalidUnmarshalError
-		require.ErrorAs(t, o.UnmarshalJSON([]byte(`"validated"`)), &inv)
-	})
-
-	var o OptionalLedgerSpecifier
-	require.NoError(t, json.Unmarshal([]byte(`"validated"`), &o))
-	require.Equal(t, common.Validated, o.Value)
-
-	require.NoError(t, json.Unmarshal([]byte(`42`), &o))
-	require.Equal(t, common.LedgerIndex(42), o.Value)
-
-	require.NoError(t, json.Unmarshal([]byte(`"42"`), &o))
-	require.Equal(t, common.LedgerIndex(42), o.Value)
-
-	require.NoError(t, json.Unmarshal([]byte(`null`), &o))
-	require.Nil(t, o.Value)
-
-	require.ErrorIs(t, json.Unmarshal([]byte(`"bogus"`), &o), common.ErrInvalidLedgerSpecifier)
-}
-
 func TestMetaField(t *testing.T) {
+	t.Parallel()
 	type sampleMeta struct {
 		Result    string  `json:"TransactionResult"`
 		NFTokenID *string `json:"nftoken_id,omitempty"`

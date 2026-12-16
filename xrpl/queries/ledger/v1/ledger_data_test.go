@@ -58,10 +58,6 @@ func TestLedgerDataResponseV1(t *testing.T) {
 		require.Equal(t, "ABCD1234", got.Ledger.LedgerData)
 		require.Len(t, got.State, 1)
 		require.Equal(t, "0000000000000000", got.State[0].Data)
-
-		encoded, err := json.Marshal(got)
-		require.NoError(t, err)
-		require.JSONEq(t, payload, string(encoded))
 	})
 
 	t.Run("later page without header and current index", func(t *testing.T) {

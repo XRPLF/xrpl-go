@@ -5,10 +5,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
-	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/oracle/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 )
@@ -58,9 +58,6 @@ const (
 
 // Validate ensures the GetAggregatePriceRequest contains valid stateless fields.
 func (r *GetAggregatePriceRequest) Validate() error {
-	if r == nil {
-		return ErrInvalidGetAggregatePriceRequest
-	}
 	if r.BaseAsset == "" {
 		return ErrMissingBaseAsset
 	}
@@ -85,6 +82,34 @@ func isValidOracleDocumentID(v any) bool {
 	if v == nil {
 		return false
 	}
+	switch x := v.(type) {
+	case uint32, uint16, uint8:
+		return true
+	case uint:
+		return uint64(x) <= math.MaxUint32
+	case uint64:
+		return x <= math.MaxUint32
+	case int:
+		return x >= 0 && uint64(x) <= math.MaxUint32
+	case int8:
+		return x >= 0
+	case int16:
+		return x >= 0
+	case int32:
+		return x >= 0
+	case int64:
+		return x >= 0 && x <= math.MaxUint32
+	case string:
+		_, err := strconv.ParseUint(x, 10, 32)
+		return err == nil
+	case json.Number:
+		if len(x) > 1 && x[0] == '0' {
+			return false
+		}
+		_, err := strconv.ParseUint(string(x), 10, 32)
+		return err == nil
+	}
+
 	raw, err := json.Marshal(v)
 	if err != nil {
 		return false
@@ -103,21 +128,6 @@ func isValidOracleDocumentID(v any) bool {
 	}
 	_, err = strconv.ParseUint(string(trimmed), 10, 32)
 	return err == nil
-}
-
-// UnmarshalJSON decodes GetAggregatePriceRequest, supporting numeric and named ledger_index specifiers.
-func (r *GetAggregatePriceRequest) UnmarshalJSON(data []byte) error {
-	type fields GetAggregatePriceRequest
-	var aux struct {
-		fields
-		LedgerIndex queryjson.OptionalLedgerSpecifier `json:"ledger_index"`
-	}
-	return queryjson.UnmarshalStruct(data, r, &aux, func() error {
-		decoded := GetAggregatePriceRequest(aux.fields)
-		decoded.LedgerIndex = aux.LedgerIndex.Value
-		*r = decoded
-		return nil
-	})
 }
 
 // ############################################################################

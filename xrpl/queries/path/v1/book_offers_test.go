@@ -155,24 +155,7 @@ func TestBookOffersResponse(t *testing.T) {
 	require.Contains(t, string(reEncoded), `"validated":false`)
 }
 
-func TestBookOffersRequestV1UnmarshalLedgerIndex(t *testing.T) {
-	var numeric BookOffersRequest
-	require.NoError(t, json.Unmarshal([]byte(`{"taker_gets":{"currency":"XRP"},"taker_pays":{"currency":"USD"},"ledger_index":54300932}`), &numeric))
-	require.Equal(t, common.LedgerIndex(54300932), numeric.LedgerIndex)
-
-	var named BookOffersRequest
-	require.NoError(t, json.Unmarshal([]byte(`{"taker_gets":{"currency":"XRP"},"taker_pays":{"currency":"USD"},"ledger_index":"validated"}`), &named))
-	require.Equal(t, common.Validated, named.LedgerIndex)
-
-	existing := BookOffersRequest{Taker: "rKeep", LedgerIndex: common.Closed}
-	require.NoError(t, json.Unmarshal([]byte(`null`), &existing))
-	require.Equal(t, BookOffersRequest{Taker: "rKeep", LedgerIndex: common.Closed}, existing)
-
-	var nilReq *BookOffersRequest
-	require.ErrorIs(t, nilReq.Validate(), pathtypes.ErrInvalidBookOffersRequest)
-	var inv *json.InvalidUnmarshalError
-	require.ErrorAs(t, nilReq.UnmarshalJSON([]byte(`{}`)), &inv)
-
+func TestBookOffersRequestV1Validate(t *testing.T) {
 	badReq := BookOffersRequest{
 		TakerGets: ledger.Asset{Currency: "XRP"},
 		TakerPays: ledger.Asset{Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB"},

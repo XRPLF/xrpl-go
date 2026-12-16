@@ -89,7 +89,7 @@ func (c *Client) request(ctx context.Context, reqParams XRPLRequest) (XRPLRespon
 		return nil, err
 	}
 
-	if reqParams == nil {
+	if clientinternal.IsNilRequest(reqParams) {
 		return nil, ErrInvalidRequestPayload
 	}
 

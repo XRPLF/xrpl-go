@@ -68,9 +68,6 @@ func (*TransactionsRequest) APIVersion() int {
 // Validate performs stateless validation of the TransactionsRequest, rejecting
 // empty accounts, invalid delegate filters, reversed bounds, and v2 point+range conflicts.
 func (r *TransactionsRequest) Validate() error {
-	if r == nil {
-		return accounttypes.ErrInvalidTransactionsRequest
-	}
 	return accounttypes.ValidateTransactionsRequest(
 		r.Account, r.Delegate, r.LedgerHash, r.LedgerIndex, r.LedgerIndexMin, r.LedgerIndexMax, false,
 	)

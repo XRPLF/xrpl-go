@@ -17,6 +17,7 @@ import (
 var _ clientinternal.Request = (*transactions.EntryRequest)(nil)
 
 func TestEntryRequestContract(t *testing.T) {
+	t.Parallel()
 	req := &transactions.EntryRequest{
 		LedgerIndex: common.Validated,
 		TxHash:      "E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F",
@@ -32,14 +33,13 @@ func TestEntryRequestContract(t *testing.T) {
 	var nilReq *transactions.EntryRequest
 	require.ErrorIs(t, nilReq.Validate(), transactions.ErrNoTxHash)
 
-	var decoded transactions.EntryRequest
-	require.NoError(t, json.Unmarshal([]byte(`{"tx_hash":"ABC","ledger_index":42}`), &decoded))
-	require.Equal(t, common.LedgerIndex(42), decoded.LedgerIndex)
-	require.NoError(t, json.Unmarshal([]byte(`{"tx_hash":"ABC","ledger_index":"validated"}`), &decoded))
-	require.Equal(t, common.Validated, decoded.LedgerIndex)
+	encoded, err := json.Marshal(req)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"api_version":2,"ledger_index":"validated","tx_hash":"E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F"}`, string(encoded))
 }
 
 func TestEntryResponseV2Decode(t *testing.T) {
+	t.Parallel()
 	payload := `{
   "close_time_iso": "2024-06-01T12:00:00Z",
   "hash": "E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F",

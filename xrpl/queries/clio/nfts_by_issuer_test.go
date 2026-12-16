@@ -30,26 +30,10 @@ func TestNFTsByIssuerRequest(t *testing.T) {
 	"nft_taxon": 1
 }`
 
-	if err := testutil.SerializeAndDeserialize(t, s, j); err != nil {
+	if err := testutil.Serialize(t, s, j); err != nil {
 		t.Error(err)
 	}
 
-	var numeric NFTsByIssuerRequest
-	require.NoError(t, json.Unmarshal([]byte(`{"issuer":"abc","ledger_index":42}`), &numeric))
-	require.Equal(t, common.LedgerIndex(42), numeric.LedgerIndex)
-
-	var bad NFTsByIssuerRequest
-	require.ErrorIs(t, json.Unmarshal([]byte(`{"issuer":"abc","ledger_index":"unknown"}`), &bad), common.ErrInvalidLedgerSpecifier)
-
-	existing := NFTsByIssuerRequest{Issuer: "KEEP", LedgerIndex: common.Closed}
-	require.NoError(t, json.Unmarshal([]byte(`null`), &existing))
-	require.Equal(t, NFTsByIssuerRequest{Issuer: "KEEP", LedgerIndex: common.Closed}, existing)
-
-	var nilReq *NFTsByIssuerRequest
-	var inv *json.InvalidUnmarshalError
-	require.ErrorAs(t, nilReq.UnmarshalJSON([]byte(`{}`)), &inv)
-
-	require.ErrorIs(t, nilReq.Validate(), cliotypes.ErrInvalidNFTsByIssuerRequest)
 	require.NoError(t, (&NFTsByIssuerRequest{Issuer: "abc", LedgerIndex: common.Validated}).Validate())
 	require.NoError(t, (&NFTsByIssuerRequest{Issuer: "abc", LedgerIndex: common.LedgerIndex(42)}).Validate())
 	require.ErrorIs(t, (&NFTsByIssuerRequest{Issuer: "abc", LedgerIndex: common.Current}).Validate(), common.ErrUnsupportedClioLedgerSpecifier)

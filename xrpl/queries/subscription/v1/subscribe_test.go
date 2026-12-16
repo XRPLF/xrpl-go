@@ -8,7 +8,6 @@ import (
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
-	subtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
 	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/v1/types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -88,11 +87,6 @@ func TestSubscribeRequest(t *testing.T) {
 	err = badUnsub.Validate()
 	require.ErrorIs(t, err, common.ErrConflictingBookAsset)
 	require.Contains(t, err.Error(), "books[0]: taker_pays")
-
-	var nilSub *Request
-	require.ErrorIs(t, nilSub.Validate(), subtypes.ErrInvalidSubscribeRequest)
-	var nilUnsub *UnsubscribeRequest
-	require.ErrorIs(t, nilUnsub.Validate(), subtypes.ErrInvalidUnsubscribeRequest)
 }
 
 func TestSubscribeResponseV1SnapshotsAndMetadata(t *testing.T) {

@@ -13,6 +13,7 @@ import (
 )
 
 func TestTxRequestValidateAndMarshal(t *testing.T) {
+	t.Parallel()
 	const validHash = "E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F"
 	tests := []struct {
 		name     string
@@ -108,6 +109,7 @@ func TestTxRequestValidateAndMarshal(t *testing.T) {
 }
 
 func TestTxResponseV2JSONAndBinaryDecode(t *testing.T) {
+	t.Parallel()
 	t.Run("v2 JSON payload", func(t *testing.T) {
 		payload := `{
   "close_time_iso": "2024-06-01T12:00:00Z",
