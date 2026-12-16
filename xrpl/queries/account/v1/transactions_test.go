@@ -23,7 +23,7 @@ func TestAccountTransactionsRequest(t *testing.T) {
 		LedgerIndexMax: 120,
 		LedgerHash:     "def",
 		LedgerIndex:    common.LedgerIndex(10),
-		Marker:         "123",
+		Marker:         map[string]any{"ledger": 110, "seq": 2, "delegate": true},
 	}
 
 	j := `{
@@ -36,13 +36,25 @@ func TestAccountTransactionsRequest(t *testing.T) {
 	"ledger_index_max": 120,
 	"ledger_hash": "def",
 	"ledger_index": 10,
-	"marker": "123"
+	"marker": {
+		"delegate": true,
+		"ledger": 110,
+		"seq": 2
+	}
 }`
 
+	// v1 preserves range precedence when point + range are combined.
 	require.NoError(t, s.Validate())
 	if err := testutil.Serialize(t, s, j); err != nil {
 		t.Error(err)
 	}
+
+	require.ErrorIs(t, (&TransactionsRequest{}).Validate(), accounttypes.ErrNoAccountID)
+	require.ErrorIs(t, (&TransactionsRequest{
+		Account:        "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+		LedgerIndexMin: 120,
+		LedgerIndexMax: 100,
+	}).Validate(), common.ErrInvalidLedgerRange)
 
 	invalid := TransactionsRequest{
 		Account:  "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",

@@ -25,11 +25,12 @@ func TestSubscribeRequest(t *testing.T) {
 			{
 				TakerGets: ledger.Asset{
 					Currency: "EUR",
+					Issuer:   "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
 				},
 				TakerPays: ledger.Asset{
 					MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB",
 				},
-				Taker:  "jkl",
+				Taker:  "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 				Domain: &domain,
 			},
 		},
@@ -51,12 +52,13 @@ func TestSubscribeRequest(t *testing.T) {
 	"books": [
 		{
 			"taker_gets": {
-				"currency": "EUR"
+				"currency": "EUR",
+				"issuer": "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"
 			},
 			"taker_pays": {
 				"mpt_issuance_id": "00000123456789ABCDEF0123456789ABCDEF0123456789AB"
 			},
-			"taker": "jkl",
+			"taker": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 			"domain": "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
 		}
 	]
@@ -73,7 +75,9 @@ func TestSubscribeRequest(t *testing.T) {
 			TakerPays: ledger.Asset{Currency: "XRP"},
 		}},
 	}
-	require.ErrorIs(t, bad.Validate(), common.ErrConflictingBookAsset)
+	err := bad.Validate()
+	require.ErrorIs(t, err, common.ErrConflictingBookAsset)
+	require.Contains(t, err.Error(), "books[0]: taker_gets")
 
 	badUnsub := UnsubscribeRequest{
 		Books: []UnsubscribeOrderBook{{
@@ -81,7 +85,9 @@ func TestSubscribeRequest(t *testing.T) {
 			TakerPays: ledger.Asset{Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB"},
 		}},
 	}
-	require.ErrorIs(t, badUnsub.Validate(), common.ErrConflictingBookAsset)
+	err = badUnsub.Validate()
+	require.ErrorIs(t, err, common.ErrConflictingBookAsset)
+	require.Contains(t, err.Error(), "books[0]: taker_pays")
 
 	var nilSub *Request
 	require.ErrorIs(t, nilSub.Validate(), subtypes.ErrInvalidSubscribeRequest)

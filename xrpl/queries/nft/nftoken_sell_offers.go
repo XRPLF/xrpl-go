@@ -50,5 +50,5 @@ type NFTokenSellOffersResponse struct {
 	LedgerIndex        common.LedgerIndex      `json:"ledger_index,omitempty"`
 	Limit              int                     `json:"limit,omitempty"`
 	Marker             any                     `json:"marker,omitempty"`
-	Validated          bool                    `json:"validated,omitempty"`
+	Validated          bool                    `json:"validated"`
 }

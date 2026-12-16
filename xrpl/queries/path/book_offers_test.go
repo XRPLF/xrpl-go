@@ -81,7 +81,7 @@ func bookOffersResponseFixture() (BookOffersResponse, string) {
 		LedgerCurrentIndex: 7035305,
 		LedgerIndex:        7035305,
 		LedgerHash:         "123",
-		Validated:          true,
+		Validated:          new(true),
 		Offers: []pathtypes.BookOffer{
 			{
 				Account:           "rM3X3QSr8icjTGpaF52dozhbT2BZSXJQYM",

@@ -63,13 +63,6 @@ func (*EntryRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// MarshalJSON uses the standard library encoder so omitzero selector fields are
-// handled consistently by both RPC and WebSocket transports.
-func (r EntryRequest) MarshalJSON() ([]byte, error) {
-	type entryRequestAlias EntryRequest
-	return json.Marshal(entryRequestAlias(r))
-}
-
 // Validate requires exactly one ledger entry selector and validates selectors
 // that have multiple wire representations.
 func (r *EntryRequest) Validate() error {

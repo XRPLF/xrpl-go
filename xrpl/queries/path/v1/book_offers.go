@@ -42,10 +42,7 @@ func (r *BookOffersRequest) Validate() error {
 	if r == nil {
 		return pathtypes.ErrInvalidBookOffersRequest
 	}
-	if err := common.ValidateBookAsset(r.TakerGets); err != nil {
-		return err
-	}
-	return common.ValidateBookAsset(r.TakerPays)
+	return common.ValidateBook(r.TakerGets, r.TakerPays)
 }
 
 // UnmarshalJSON decodes BookOffersRequest, supporting numeric and named ledger_index specifiers.
@@ -74,5 +71,5 @@ type BookOffersResponse struct {
 	LedgerIndex        common.LedgerIndex    `json:"ledger_index,omitempty"`
 	LedgerHash         common.LedgerHash     `json:"ledger_hash,omitempty"`
 	Offers             []pathtypes.BookOffer `json:"offers"`
-	Validated          bool                  `json:"validated,omitempty"`
+	Validated          *bool                 `json:"validated,omitempty"`
 }

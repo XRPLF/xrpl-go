@@ -16,26 +16,46 @@ import (
 
 func TestAccountTransactionsRequest(t *testing.T) {
 	s := account.TransactionsRequest{
-		Account:        "abc",
+		Account:        "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 		LedgerIndexMin: 100,
 		LedgerIndexMax: 120,
-		LedgerHash:     "def",
-		LedgerIndex:    common.LedgerIndex(10),
-		Marker:         "123",
+		Marker:         map[string]any{"ledger": 110, "seq": 2},
 	}
 
 	j := `{
-	"account": "abc",
+	"account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 	"ledger_index_min": 100,
 	"ledger_index_max": 120,
-	"ledger_hash": "def",
-	"ledger_index": 10,
-	"marker": "123"
+	"marker": {
+		"ledger": 110,
+		"seq": 2
+	}
 }`
 
+	require.NoError(t, s.Validate())
 	if err := testutil.Serialize(t, s, j); err != nil {
 		t.Error(err)
 	}
+
+	// Empty account, reversed bounds, and v2 point+range conflict are rejected.
+	require.ErrorIs(t, (&account.TransactionsRequest{}).Validate(), account.ErrNoAccountID)
+	require.ErrorIs(t, (&account.TransactionsRequest{}).Validate(), accounttypes.ErrNoAccountID)
+	require.ErrorIs(t, (&account.TransactionsRequest{
+		Account:        "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+		LedgerIndexMin: 120,
+		LedgerIndexMax: 100,
+	}).Validate(), common.ErrInvalidLedgerRange)
+	require.ErrorIs(t, (&account.TransactionsRequest{
+		Account:        "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+		LedgerIndex:    common.Validated,
+		LedgerIndexMin: 100,
+	}).Validate(), common.ErrLedgerSelectorAndRange)
+	require.NoError(t, (&account.TransactionsRequest{
+		Account:        "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+		LedgerIndex:    common.Validated,
+		LedgerIndexMin: -1,
+		LedgerIndexMax: -1,
+	}).Validate())
 }
 
 func accountTransactionsResponseFixture() (account.TransactionsResponse, string) {
@@ -52,7 +72,7 @@ func accountTransactionsResponseFixture() (account.TransactionsResponse, string)
 				LedgerHash:   "ghi",
 				LedgerIndex:  10,
 				CloseTimeISO: "2021-01-01T00:00:00Z",
-				Meta:         transaction.TxObjMeta{TransactionIndex: 1, TransactionResult: "tesSUCCESS"},
+				Meta:         transaction.TxMetadataBuilder{TransactionIndex: 1, TransactionResult: "tesSUCCESS"},
 				Validated:    true,
 				Tx: map[string]any{
 					"TransactionType": "Payment",
@@ -177,7 +197,7 @@ func TestAccountTransactionsRequestDelegateAndBinaryMetaBlob(t *testing.T) {
   "account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
   "ledger_index_min": 1,
   "ledger_index_max": 100,
-  "limit": 10,
+  "marker": {"ledger": 51, "seq": 3, "delegate": true},
   "validated": true,
   "transactions": [
     {
@@ -190,8 +210,14 @@ func TestAccountTransactionsRequestDelegateAndBinaryMetaBlob(t *testing.T) {
       "actor": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
       "authorizer": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
       "ledger_index": 51,
-      "meta": {"AffectedNodes": [], "TransactionIndex": 0, "TransactionResult": "tesSUCCESS"},
-      "tx_json": {"TransactionType": "Payment"},
+      "meta": {
+        "AffectedNodes": [],
+        "TransactionIndex": 0,
+        "TransactionResult": "tesSUCCESS",
+        "nftoken_id": "00080000B4F4AFC5FBCBD76873F18006173D2193467D3EE70000099B00000000",
+        "offer_id": "5E0601F03ECE063687D1A1D7157B953C6E9FE08D6E9754025BA2534A7870EC60"
+      },
+      "tx_json": {"TransactionType": "NFTokenMint"},
       "validated": true
     }
   ]
@@ -206,10 +232,26 @@ func TestAccountTransactionsRequestDelegateAndBinaryMetaBlob(t *testing.T) {
 	require.Len(t, got.Transactions, 2)
 	require.Equal(t, "120000", got.Transactions[0].TxBlob)
 	require.Equal(t, "201C0000", got.Transactions[0].MetaBlob)
+	require.NotNil(t, got.Transactions[1].Meta.NFTokenID)
+	require.NotNil(t, got.Transactions[1].Meta.OfferID)
+
+	// Absent limit must not re-encode as "limit": 0, and delegated marker survives verbatim.
+	respEncoded, err := json.Marshal(got)
+	require.NoError(t, err)
+	require.NotContains(t, string(respEncoded), `"limit"`)
+	require.Contains(t, string(respEncoded), `"delegate":true`)
 
 	binaryEncoded, err := json.Marshal(got.Transactions[0])
 	require.NoError(t, err)
 	require.JSONEq(t, `{"ledger_index":50,"meta_blob":"201C0000","tx_blob":"120000","validated":true}`, string(binaryEncoded))
+
+	// Reusing account.Transaction across JSON and binary modes clears stale fields.
+	reused := got.Transactions[1]
+	require.NoError(t, json.Unmarshal([]byte(`{"ledger_index":52,"meta_blob":"201C","tx_blob":"1200","validated":true}`), &reused))
+	require.Nil(t, reused.Tx)
+	require.Empty(t, reused.Meta.TransactionResult)
+	require.Nil(t, reused.Meta.NFTokenID)
+	require.Equal(t, "1200", reused.TxBlob)
 
 	require.Equal(t, "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe", string(got.Transactions[1].Actor))
 	require.Equal(t, "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh", string(got.Transactions[1].Authorizer))

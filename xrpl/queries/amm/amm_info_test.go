@@ -309,7 +309,8 @@ func ammInfoResponse_OpenLedgerWithXRPAssetsFixture() (InfoResponse, string) {
 		},
 		"trading_fee": 600
 	},
-	"ledger_current_index": 106107390
+	"ledger_current_index": 106107390,
+	"validated": false
 }`
 	return s, j
 }

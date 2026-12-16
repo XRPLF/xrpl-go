@@ -34,10 +34,13 @@ func (*NFTsByIssuerRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate checks the NFTsByIssuerRequest for valid parameters.
-// TODO implement V2
-func (*NFTsByIssuerRequest) Validate() error {
-	return nil
+// Validate checks that NFTsByIssuerRequest is non-nil and uses a Clio-compatible
+// ledger_index specifier.
+func (r *NFTsByIssuerRequest) Validate() error {
+	if r == nil {
+		return cliotypes.ErrInvalidNFTsByIssuerRequest
+	}
+	return common.ValidateClioLedgerSpecifier(r.LedgerIndex)
 }
 
 // UnmarshalJSON decodes NFTsByIssuerRequest, supporting numeric and named ledger_index specifiers.
@@ -66,6 +69,6 @@ type NFTsByIssuerResponse struct {
 	NFTs         []cliotypes.NFToken `json:"nfts"`
 	Marker       any                 `json:"marker,omitempty"`
 	Limit        int                 `json:"limit,omitempty"`
-	NFTokenTaxon uint32              `json:"nft_taxon,omitempty"`
-	Validated    bool                `json:"validated,omitempty"`
+	NFTokenTaxon *uint32             `json:"nft_taxon,omitempty"`
+	Validated    bool                `json:"validated"`
 }

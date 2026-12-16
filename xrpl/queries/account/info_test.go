@@ -211,6 +211,8 @@ func TestAccountInfoResponsePseudoAccountLinksClientDecode(t *testing.T) {
 }
 
 func accountInfoResponseFixture() (account.InfoResponse, string) {
+	authChangeQueued := true
+	maxSpend := types.XRPCurrencyAmount(500)
 	s := account.InfoResponse{
 		AccountData: ledger.AccountRoot{
 			Account:           "rG1QQv2nh2gr7RCZ1P8YYcBUKCCN633jCn",
@@ -223,12 +225,12 @@ func accountInfoResponseFixture() (account.InfoResponse, string) {
 			Sequence:          6,
 		},
 		LedgerCurrentIndex: 4,
-		QueueData: accounttypes.QueueData{
+		QueueData: &accounttypes.QueueData{
 			TxnCount:           5,
-			AuthChangeQueued:   true,
+			AuthChangeQueued:   &authChangeQueued,
 			LowestSequence:     6,
 			HighestSequence:    10,
-			MaxSpendDropsTotal: types.XRPCurrencyAmount(500),
+			MaxSpendDropsTotal: &maxSpend,
 			Transactions: []accounttypes.QueueTransaction{
 				{
 					AuthChange:    false,

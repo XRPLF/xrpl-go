@@ -49,5 +49,5 @@ type NFTInfoResponse struct {
 	NFTokenTaxon    uint               `json:"nft_taxon"`
 	NFTokenSequence uint               `json:"nft_serial"`
 	URI             types.NFTokenURI   `json:"uri"`
-	Validated       bool               `json:"validated,omitempty"`
+	Validated       bool               `json:"validated"`
 }

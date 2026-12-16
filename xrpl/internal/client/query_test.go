@@ -210,3 +210,36 @@ func TestDecodeResultInto_EmbeddedStructs(t *testing.T) {
 		require.True(t, got.Validated)
 	})
 }
+
+func TestDecodeResultInto_ReusedDestinationClearsStaleFields(t *testing.T) {
+	type page struct {
+		LedgerIndex uint32 `json:"ledger_index,omitempty"`
+		Validated   *bool  `json:"validated,omitempty"`
+		Marker      any    `json:"marker,omitempty"`
+	}
+
+	var dst page
+	require.NoError(t, DecodeResultInto(map[string]any{
+		"ledger_index": json.Number("10"),
+		"validated":    true,
+		"marker":       map[string]any{"ledger": json.Number("9"), "seq": json.Number("1"), "delegate": true},
+	}, &dst))
+	require.Equal(t, uint32(10), dst.LedgerIndex)
+	require.NotNil(t, dst.Validated)
+	require.True(t, *dst.Validated)
+	require.NotNil(t, dst.Marker)
+
+	// Next page omits marker and validated: stale fields must be cleared.
+	require.NoError(t, DecodeResultInto(map[string]any{
+		"ledger_index": json.Number("11"),
+	}, &dst))
+	require.Equal(t, uint32(11), dst.LedgerIndex)
+	require.Nil(t, dst.Validated)
+	require.Nil(t, dst.Marker)
+
+	// Failed decode leaves previous destination intact.
+	require.Error(t, DecodeResultInto(map[string]any{
+		"ledger_index": "not-a-number",
+	}, &dst))
+	require.Equal(t, uint32(11), dst.LedgerIndex)
+}

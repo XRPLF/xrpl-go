@@ -14,5 +14,5 @@ import "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 type AccountData struct {
 	//nolint:staticcheck // SA5008: mapstructure reads ",squash" from json tags (TagName:"json"); encoding/json ignores unknown options.
 	ledger.AccountRoot `json:",squash"`
-	SignerLists        []ledger.SignerList `json:"signer_lists,omitempty"`
+	SignerLists        []ledger.SignerList `json:"signer_lists,omitzero"`
 }

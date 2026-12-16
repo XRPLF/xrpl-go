@@ -4,6 +4,7 @@ package account
 import (
 	accounttypes "github.com/XRPLF/xrpl-go/xrpl/queries/account/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -11,17 +12,28 @@ import (
 
 // Transaction represents a transaction entry in an account transactions response.
 type Transaction struct {
-	Actor        types.Address               `json:"actor,omitempty"`
-	Authorizer   types.Address               `json:"authorizer,omitempty"`
-	CloseTimeISO string                      `json:"close_time_iso,omitempty"`
-	Hash         common.LedgerHash           `json:"hash,omitempty"`
-	LedgerHash   common.LedgerHash           `json:"ledger_hash,omitempty"`
-	LedgerIndex  uint64                      `json:"ledger_index"`
-	Meta         transaction.TxObjMeta       `json:"meta,omitzero"`
-	MetaBlob     string                      `json:"meta_blob,omitempty"`
-	Tx           transaction.FlatTransaction `json:"tx_json,omitempty"`
-	TxBlob       string                      `json:"tx_blob,omitempty"`
-	Validated    bool                        `json:"validated"`
+	Actor        types.Address                 `json:"actor,omitempty"`
+	Authorizer   types.Address                 `json:"authorizer,omitempty"`
+	CloseTimeISO string                        `json:"close_time_iso,omitempty"`
+	Hash         common.LedgerHash             `json:"hash,omitempty"`
+	LedgerHash   common.LedgerHash             `json:"ledger_hash,omitempty"`
+	LedgerIndex  uint64                        `json:"ledger_index"`
+	Meta         transaction.TxMetadataBuilder `json:"meta,omitzero"`
+	MetaBlob     string                        `json:"meta_blob,omitempty"`
+	Tx           transaction.FlatTransaction   `json:"tx_json,omitempty"`
+	TxBlob       string                        `json:"tx_blob,omitempty"`
+	Validated    bool                          `json:"validated"`
+}
+
+// UnmarshalJSON resets the receiver before decoding so reusing a Transaction across
+// JSON and binary responses never retains stale fields from the previous entry.
+func (t *Transaction) UnmarshalJSON(data []byte) error {
+	type fields Transaction
+	var aux fields
+	return queryjson.UnmarshalStruct(data, t, &aux, func() error {
+		*t = Transaction(aux)
+		return nil
+	})
 }
 
 // ############################################################################
@@ -53,12 +65,15 @@ func (*TransactionsRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate performs validation of the TransactionsRequest.
+// Validate performs stateless validation of the TransactionsRequest, rejecting
+// empty accounts, invalid delegate filters, reversed bounds, and v2 point+range conflicts.
 func (r *TransactionsRequest) Validate() error {
 	if r == nil {
 		return accounttypes.ErrInvalidTransactionsRequest
 	}
-	return r.Delegate.Validate()
+	return accounttypes.ValidateTransactionsRequest(
+		r.Account, r.Delegate, r.LedgerHash, r.LedgerIndex, r.LedgerIndexMin, r.LedgerIndexMax, false,
+	)
 }
 
 // ############################################################################
@@ -70,7 +85,7 @@ type TransactionsResponse struct {
 	Account        types.Address      `json:"account"`
 	LedgerIndexMin common.LedgerIndex `json:"ledger_index_min"`
 	LedgerIndexMax common.LedgerIndex `json:"ledger_index_max"`
-	Limit          int                `json:"limit"`
+	Limit          int                `json:"limit,omitempty"`
 	Marker         any                `json:"marker,omitempty"`
 	Transactions   []Transaction      `json:"transactions"`
 	Validated      bool               `json:"validated"`

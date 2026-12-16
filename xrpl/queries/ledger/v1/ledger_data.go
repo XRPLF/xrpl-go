@@ -45,5 +45,5 @@ type DataResponse struct {
 	Ledger             *ledgertypesv1.BaseLedger `json:"ledger,omitempty"`
 	State              []ledgertypes.State       `json:"state"`
 	Marker             any                       `json:"marker,omitempty"`
-	Validated          bool                      `json:"validated,omitempty"`
+	Validated          bool                      `json:"validated"`
 }

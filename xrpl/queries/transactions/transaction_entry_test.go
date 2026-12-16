@@ -31,6 +31,12 @@ func TestEntryRequestContract(t *testing.T) {
 	require.ErrorIs(t, empty.Validate(), transactions.ErrNoTxHash)
 	var nilReq *transactions.EntryRequest
 	require.ErrorIs(t, nilReq.Validate(), transactions.ErrNoTxHash)
+
+	var decoded transactions.EntryRequest
+	require.NoError(t, json.Unmarshal([]byte(`{"tx_hash":"ABC","ledger_index":42}`), &decoded))
+	require.Equal(t, common.LedgerIndex(42), decoded.LedgerIndex)
+	require.NoError(t, json.Unmarshal([]byte(`{"tx_hash":"ABC","ledger_index":"validated"}`), &decoded))
+	require.Equal(t, common.Validated, decoded.LedgerIndex)
 }
 
 func TestEntryResponseV2Decode(t *testing.T) {

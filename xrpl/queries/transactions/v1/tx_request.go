@@ -37,17 +37,13 @@ func (*TxRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate verifies that exactly one of Transaction or CTID is specified.
+// Validate verifies that exactly one valid Transaction hash or CTID is specified
+// and that any bounded min_ledger/max_ledger range is valid.
 func (r *TxRequest) Validate() error {
 	if r == nil {
 		return ErrInvalidTxRequest
 	}
-	hasTx := r.Transaction != ""
-	hasCTID := r.CTID != ""
-	if hasTx == hasCTID {
-		return ErrInvalidTxRequest
-	}
-	return nil
+	return common.ValidateTxLookup(r.Transaction, r.CTID, r.MinLedger, r.MaxLedger, ErrInvalidTxRequest)
 }
 
 // ############################################################################
@@ -106,7 +102,7 @@ func (r *TxResponse) UnmarshalJSON(data []byte) error {
 					return err
 				}
 			default:
-				if err := json.Unmarshal(trimmed, &decoded.Tx); err != nil {
+				if err := queryjson.DecodeUseNumber(trimmed, &decoded.Tx); err != nil {
 					return err
 				}
 			}
@@ -121,7 +117,7 @@ func (r *TxResponse) UnmarshalJSON(data []byte) error {
 					continue
 				}
 				var val any
-				if err := json.Unmarshal(v, &val); err != nil {
+				if err := queryjson.DecodeUseNumber(v, &val); err != nil {
 					return err
 				}
 				txFields[k] = val

@@ -29,7 +29,7 @@ func TestLedgerRequest(t *testing.T) {
 
 func TestLedgerResponse(t *testing.T) {
 	s := Response{
-		Ledger: ledgertypesv1.BaseLedger{
+		Ledger: &ledgertypesv1.BaseLedger{
 			AccountHash:         "53BD4650A024E27DEB52DBB6A52EDB26528B987EC61C895C48D1EB44CEDD9AD3",
 			CloseTime:           638329241,
 			CloseTimeHuman:      "2020-Mar-24 01:40:41.000000000 UTC",
@@ -44,7 +44,7 @@ func TestLedgerResponse(t *testing.T) {
 		},
 		LedgerHash:  "1723099E269C77C4BDE86C83FA6415D71CF20AA5CB4A94E5C388ED97123FB55B",
 		LedgerIndex: 54300932,
-		Validated:   true,
+		Validated:   new(true),
 	}
 	j := `{
 	"ledger": {
@@ -104,4 +104,22 @@ func TestLedgerV1UnexpandedAccountStateAndQueue(t *testing.T) {
 	require.Len(t, got.QueueData, 1)
 	require.Equal(t, "E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F", got.QueueData[0].Tx)
 	require.Equal(t, uint32(54300950), got.QueueData[0].LastLedgerSequence)
+
+	t.Run("paired open and closed v1 response", func(t *testing.T) {
+		paired := `{"closed":{"ledger":{"closed":true,"ledger_data":"AABB"}},"open":{"ledger":{"closed":false,"ledger_index":"101","parent_hash":"CC"}}}`
+		var pairedRaw map[string]any
+		d := json.NewDecoder(strings.NewReader(paired))
+		d.UseNumber()
+		require.NoError(t, d.Decode(&pairedRaw))
+		var resp Response
+		require.NoError(t, clientinternal.DecodeResultInto(pairedRaw, &resp))
+		require.Nil(t, resp.Ledger)
+		require.NotNil(t, resp.Closed)
+		require.NotNil(t, resp.Open)
+		require.Equal(t, "AABB", resp.Closed.Ledger.LedgerData)
+		require.Equal(t, "101", resp.Open.Ledger.LedgerIndex)
+		encoded, err := json.Marshal(resp)
+		require.NoError(t, err)
+		require.JSONEq(t, paired, string(encoded))
+	})
 }

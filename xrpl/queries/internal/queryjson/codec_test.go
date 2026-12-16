@@ -58,11 +58,20 @@ func TestUnmarshalStruct(t *testing.T) {
 }
 
 func TestOptionalLedgerSpecifier(t *testing.T) {
+	t.Run("nil receiver", func(t *testing.T) {
+		var o *OptionalLedgerSpecifier
+		var inv *json.InvalidUnmarshalError
+		require.ErrorAs(t, o.UnmarshalJSON([]byte(`"validated"`)), &inv)
+	})
+
 	var o OptionalLedgerSpecifier
 	require.NoError(t, json.Unmarshal([]byte(`"validated"`), &o))
 	require.Equal(t, common.Validated, o.Value)
 
 	require.NoError(t, json.Unmarshal([]byte(`42`), &o))
+	require.Equal(t, common.LedgerIndex(42), o.Value)
+
+	require.NoError(t, json.Unmarshal([]byte(`"42"`), &o))
 	require.Equal(t, common.LedgerIndex(42), o.Value)
 
 	require.NoError(t, json.Unmarshal([]byte(`null`), &o))
@@ -73,43 +82,64 @@ func TestOptionalLedgerSpecifier(t *testing.T) {
 
 func TestMetaField(t *testing.T) {
 	type sampleMeta struct {
-		Result string `json:"TransactionResult"`
+		Result    string  `json:"TransactionResult"`
+		NFTokenID *string `json:"nftoken_id,omitempty"`
+	}
+	type envelope struct {
+		Meta MetaField[sampleMeta] `json:"meta,omitzero"`
 	}
 
-	t.Run("empty and null", func(t *testing.T) {
-		var m MetaField[sampleMeta]
-		require.True(t, m.IsZero())
-		require.NoError(t, json.Unmarshal([]byte(`null`), &m))
-		require.True(t, m.IsZero())
+	t.Run("nil receiver", func(t *testing.T) {
+		var m *MetaField[sampleMeta]
+		var inv *json.InvalidUnmarshalError
+		require.ErrorAs(t, m.UnmarshalJSON([]byte(`"201C0000"`)), &inv)
+		require.ErrorAs(t, m.UnmarshalJSON([]byte(`null`)), &inv)
+	})
+
+	t.Run("empty and null omitted by omitzero", func(t *testing.T) {
+		var env envelope
+		encoded, err := json.Marshal(env)
+		require.NoError(t, err)
+		require.JSONEq(t, `{}`, string(encoded))
+
+		require.NoError(t, json.Unmarshal([]byte(`null`), &env.Meta))
+		encoded, err = json.Marshal(env)
+		require.NoError(t, err)
+		require.JSONEq(t, `{}`, string(encoded))
 	})
 
 	t.Run("binary string", func(t *testing.T) {
 		var m MetaField[sampleMeta]
 		require.NoError(t, json.Unmarshal([]byte(`"201C0000"`), &m))
-		require.False(t, m.IsZero())
 		require.Equal(t, "201C0000", m.Blob)
 		require.Empty(t, m.Object.Result)
 
-		encoded, err := json.Marshal(m)
+		encoded, err := json.Marshal(envelope{Meta: m})
 		require.NoError(t, err)
-		require.JSONEq(t, `"201C0000"`, string(encoded))
+		require.JSONEq(t, `{"meta":"201C0000"}`, string(encoded))
 	})
 
 	t.Run("json object", func(t *testing.T) {
 		var m MetaField[sampleMeta]
 		require.NoError(t, json.Unmarshal([]byte(`{"TransactionResult":"tesSUCCESS"}`), &m))
-		require.False(t, m.IsZero())
 		require.Equal(t, "tesSUCCESS", m.Object.Result)
 		require.Empty(t, m.Blob)
 
-		encoded, err := json.Marshal(m)
+		encoded, err := json.Marshal(envelope{Meta: m})
 		require.NoError(t, err)
-		require.JSONEq(t, `{"TransactionResult":"tesSUCCESS"}`, string(encoded))
+		require.JSONEq(t, `{"meta":{"TransactionResult":"tesSUCCESS"}}`, string(encoded))
 	})
 
-	t.Run("omitzero omits empty MetaField", func(t *testing.T) {
+	t.Run("synthetic-only field preserved by omitzero", func(t *testing.T) {
+		nftID := "000800001234"
+		encoded, err := json.Marshal(envelope{Meta: MetaField[sampleMeta]{Object: sampleMeta{NFTokenID: &nftID}}})
+		require.NoError(t, err)
+		require.JSONEq(t, `{"meta":{"TransactionResult":"","nftoken_id":"000800001234"}}`, string(encoded))
+	})
+
+	t.Run("interface type zero value omitted without panic", func(t *testing.T) {
 		encoded, err := json.Marshal(struct {
-			Meta MetaField[sampleMeta] `json:"meta,omitzero"`
+			Meta MetaField[any] `json:"meta,omitzero"`
 		}{})
 		require.NoError(t, err)
 		require.JSONEq(t, `{}`, string(encoded))
@@ -128,6 +158,12 @@ func TestMetaField(t *testing.T) {
 		require.NoError(t, json.Unmarshal([]byte(`{"TransactionResult":"tecCLAIM"}`), &m))
 		require.Empty(t, m.Blob)
 		require.Equal(t, "tecCLAIM", m.Object.Result)
+	})
+
+	t.Run("preserves json.Number inside dynamic metadata maps", func(t *testing.T) {
+		var m MetaField[map[string]any]
+		require.NoError(t, json.Unmarshal([]byte(`{"Large":9007199254740993}`), &m))
+		require.Equal(t, json.Number("9007199254740993"), m.Object["Large"])
 	})
 
 	t.Run("invalid type", func(t *testing.T) {

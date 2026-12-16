@@ -19,6 +19,8 @@ type CurrenciesRequest struct {
 	LedgerHash  common.LedgerHash      `json:"ledger_hash,omitempty"`
 	LedgerIndex common.LedgerSpecifier `json:"ledger_index,omitempty"`
 	Strict      bool                   `json:"strict,omitempty"`
+	Limit       int                    `json:"limit,omitempty"`
+	Marker      any                    `json:"marker,omitempty"`
 }
 
 // Method returns the JSON-RPC method name for the CurrenciesRequest.
@@ -46,6 +48,8 @@ type CurrenciesResponse struct {
 	LedgerCurrentIndex common.LedgerIndex `json:"ledger_current_index,omitempty"`
 	LedgerHash         common.LedgerHash  `json:"ledger_hash,omitempty"`
 	LedgerIndex        common.LedgerIndex `json:"ledger_index,omitempty"`
+	Limit              int                `json:"limit,omitempty"`
+	Marker             any                `json:"marker,omitempty"`
 	ReceiveCurrencies  []string           `json:"receive_currencies"`
 	SendCurrencies     []string           `json:"send_currencies"`
 	Validated          bool               `json:"validated"`

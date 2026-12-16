@@ -11,4 +11,7 @@ var (
 	ErrInvalidDefinitionField = errors.New("server_definitions: invalid FIELDS entry")
 	// ErrInvalidDefinitionFormatField is returned when a TRANSACTION_FORMATS or LEDGER_ENTRY_FORMATS field has an empty name or an out-of-range optionality.
 	ErrInvalidDefinitionFormatField = errors.New("server_definitions: invalid format field")
+	// ErrInvalidFeatureResponse is returned when a single-feature response contains a malformed
+	// amendment key or non-object amendment value.
+	ErrInvalidFeatureResponse = errors.New("feature: invalid feature response")
 )

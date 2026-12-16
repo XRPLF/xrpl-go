@@ -35,6 +35,7 @@ type Info struct {
 	Ports                    []ServerPort         `json:"ports,omitempty"`
 	PubkeyNode               string               `json:"pubkey_node"`
 	PubkeyValidator          string               `json:"pubkey_validator,omitempty"`
+	ServerDomain             string               `json:"server_domain,omitempty"`
 	ServerState              string               `json:"server_state"`
 	ServerStateDurationUS    string               `json:"server_state_duration_us"`
 	StateAccounting          StateAccountingFinal `json:"state_accounting"`
@@ -112,11 +113,13 @@ type State struct {
 	LoadFactorFeeReference   uint                 `json:"load_factor_fee_reference,omitempty"`
 	LoadFactorServer         uint                 `json:"load_factor_server,omitempty"`
 	NetworkID                *uint32              `json:"network_id,omitempty"`
+	NetworkLedger            string               `json:"network_ledger,omitempty"`
 	PeerDisconnects          string               `json:"peer_disconnects,omitempty"`
 	PeerDisconnectsResources string               `json:"peer_disconnects_resources,omitempty"`
 	Peers                    uint                 `json:"peers,omitempty"`
 	PubkeyNode               string               `json:"pubkey_node"`
 	PubkeyValidator          string               `json:"pubkey_validator,omitempty"`
+	ServerDomain             string               `json:"server_domain,omitempty"`
 	ServerState              string               `json:"server_state"`
 	ServerStateDurationUS    string               `json:"server_state_duration_us"`
 	StateAccounting          StateAccountingFinal `json:"state_accounting"`
@@ -124,53 +127,14 @@ type State struct {
 	Uptime                   uint                 `json:"uptime"`
 	ValidatedLedger          LedgerState          `json:"validated_ledger,omitzero"`
 	ValidationQuorum         uint                 `json:"validation_quorum"`
-	ValidatorListExpires     string               `json:"validator_list_expires,omitempty"`
+	ValidatorListExpires     *uint32              `json:"validator_list_expires,omitempty"`
 }
 
-// UnmarshalJSON implements json.Unmarshaler for State. It decodes all fields normally
-// except validator_list_expires, which the server may return as either a string or a
-// number (e.g. 0 when no expiry is set). Both representations are accepted and the
-// value is always stored as a string.
-func (s *State) UnmarshalJSON(data []byte) error {
-	// Alias breaks the recursion — it has the same fields but no UnmarshalJSON method.
-	type Alias State
-	aux := struct {
-		// ValidatorListExpires shadows the same-named field on Alias so the standard
-		// decoder fills this RawMessage instead of trying to put a number into a string.
-		ValidatorListExpires json.RawMessage `json:"validator_list_expires,omitempty"`
-		Alias
-	}{}
-
-	if err := json.Unmarshal(data, &aux); err != nil {
-		return err
-	}
-
-	// Copy all normally-decoded fields.
-	*s = State(aux.Alias)
-
-	// Handle validator_list_expires: accept a JSON string or any numeric value.
-	if len(aux.ValidatorListExpires) > 0 {
-		raw := aux.ValidatorListExpires
-		if raw[0] == '"' {
-			// JSON string — strip the surrounding quotes.
-			var str string
-			if err := json.Unmarshal(raw, &str); err != nil {
-				return err
-			}
-			s.ValidatorListExpires = str
-		} else {
-			// JSON number or other scalar — use the raw text as the string value.
-			s.ValidatorListExpires = string(raw)
-		}
-	}
-
-	return nil
-}
-
-// ClosedLedgerState contains metadata for a closed ledger, such as age, fees, and sequence.
+// ClosedLedgerState contains metadata for a closed ledger in server_state responses.
 type ClosedLedgerState struct {
-	Age         uint          `json:"age"`
+	Age         uint          `json:"age,omitempty"`
 	BaseFee     uint64        `json:"base_fee"`
+	CloseTime   uint          `json:"close_time"`
 	Hash        types.Hash256 `json:"hash"`
 	ReserveBase uint64        `json:"reserve_base"`
 	ReserveInc  *uint64       `json:"reserve_inc"`

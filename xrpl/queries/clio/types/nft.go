@@ -22,5 +22,5 @@ type NFToken struct {
 	Issuer          types.Address      `json:"issuer"`
 	NFTokenTaxon    uint               `json:"nft_taxon"`
 	NFTokenSequence uint               `json:"nft_serial"`
-	URI             types.NFTokenURI   `json:"uri,omitempty"`
+	URI             types.NFTokenURI   `json:"uri"`
 }

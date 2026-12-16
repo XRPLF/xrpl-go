@@ -20,8 +20,6 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 
-	jsoniter "github.com/json-iterator/go"
-
 	commonconstants "github.com/XRPLF/xrpl-go/xrpl/common"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 )
@@ -36,6 +34,9 @@ const (
 // CreateRequest formats the parameters and method name ready for sending request
 // Params will have been serialised if required and added to request struct before being passed to this method
 func createRequest(reqParams XRPLRequest) ([]byte, error) {
+	if clientinternal.IsNilRequest(reqParams) {
+		return nil, ErrInvalidRequestPayload
+	}
 	var body Request
 
 	reqParams.SetAPIVersion(
@@ -49,7 +50,7 @@ func createRequest(reqParams XRPLRequest) ([]byte, error) {
 	}
 
 	// Omit the Params field if method doesn't require any
-	paramBytes, err := jsoniter.Marshal(body.Params)
+	paramBytes, err := json.Marshal(body.Params)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +61,7 @@ func createRequest(reqParams XRPLRequest) ([]byte, error) {
 			Method: reqParams.Method(),
 		}
 
-		jsonBytes, err := jsoniter.Marshal(body)
+		jsonBytes, err := json.Marshal(body)
 		if err != nil {
 			return nil, err
 		}
@@ -68,7 +69,7 @@ func createRequest(reqParams XRPLRequest) ([]byte, error) {
 		return jsonBytes, nil
 	}
 
-	jsonBytes, err := jsoniter.Marshal(body)
+	jsonBytes, err := json.Marshal(body)
 	if err != nil {
 		return nil, ErrFailedToMarshalJSONRPCRequest{
 			Method: reqParams.Method(),

@@ -13,7 +13,6 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/queries/amm"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	utility "github.com/XRPLF/xrpl-go/xrpl/queries/utility"
-	jsoniter "github.com/json-iterator/go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -32,7 +31,7 @@ func TestCreateRequest(t *testing.T) {
 			Method: "account_channels",
 			Params: [1]any{req},
 		}
-		expectedRequestBytes, _ := jsoniter.Marshal(expetedBody)
+		expectedRequestBytes, _ := json.Marshal(expetedBody)
 
 		byteRequest, err := createRequest(req)
 
@@ -66,7 +65,7 @@ func TestCreateRequest(t *testing.T) {
 			Method: req.Method(),
 			Params: [1]any{req},
 		}
-		expectedRequestBytes, _ := jsoniter.Marshal(expetedBody)
+		expectedRequestBytes, _ := json.Marshal(expetedBody)
 
 		byteRequest, err := createRequest(req)
 
@@ -86,7 +85,7 @@ func TestCreateRequest(t *testing.T) {
 			Method: req.Method(),
 			Params: [1]any{req},
 		}
-		expectedRequestBytes, _ := jsoniter.Marshal(expetedBody)
+		expectedRequestBytes, _ := json.Marshal(expetedBody)
 
 		byteRequest, err := createRequest(req)
 
@@ -95,6 +94,15 @@ func TestCreateRequest(t *testing.T) {
 		assert.Equal(t, expectedRequestBytes, byteRequest)
 		// assert json equal
 		assert.Equal(t, string(expectedRequestBytes), string(byteRequest))
+	})
+
+	t.Run("Rejects nil and typed nil requests", func(t *testing.T) {
+		var nilPing *utility.PingRequest
+		_, err := createRequest(nilPing)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
+
+		_, err = createRequest(nil)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
 	})
 }
 
