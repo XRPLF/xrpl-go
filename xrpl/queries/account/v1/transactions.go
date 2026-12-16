@@ -14,14 +14,14 @@ import (
 // Transaction represents a transaction with metadata and blob returned by account_tx.
 // In v1 binary mode, xrpld returns a hex string in "meta", which is decoded into MetaBlob.
 type Transaction struct {
-	Actor       types.Address               `json:"actor,omitempty"`
-	Authorizer  types.Address               `json:"authorizer,omitempty"`
-	LedgerIndex uint64                      `json:"ledger_index,omitempty"`
-	Meta        transaction.TxObjMeta       `json:"meta,omitzero"`
-	MetaBlob    string                      `json:"-"`
-	Tx          transaction.FlatTransaction `json:"tx,omitempty"`
-	TxBlob      string                      `json:"tx_blob,omitempty"`
-	Validated   bool                        `json:"validated"`
+	Actor       types.Address                 `json:"actor,omitempty"`
+	Authorizer  types.Address                 `json:"authorizer,omitempty"`
+	LedgerIndex uint64                        `json:"ledger_index,omitempty"`
+	Meta        transaction.TxMetadataBuilder `json:"meta,omitzero"`
+	MetaBlob    string                        `json:"-"`
+	Tx          transaction.FlatTransaction   `json:"tx,omitempty"`
+	TxBlob      string                        `json:"tx_blob,omitempty"`
+	Validated   bool                          `json:"validated"`
 }
 
 // UnmarshalJSON decodes both JSON-mode (object "meta") and binary-mode (string "meta") v1 transactions.
@@ -29,7 +29,7 @@ func (t *Transaction) UnmarshalJSON(data []byte) error {
 	type fields Transaction
 	var aux struct {
 		fields
-		Meta queryjson.MetaField[transaction.TxObjMeta] `json:"meta"`
+		Meta queryjson.MetaField[transaction.TxMetadataBuilder] `json:"meta"`
 	}
 	return queryjson.UnmarshalStruct(data, t, &aux, func() error {
 		decoded := Transaction(aux.fields)
@@ -46,10 +46,10 @@ func (t Transaction) MarshalJSON() ([]byte, error) {
 	type fields Transaction
 	return json.Marshal(struct {
 		fields
-		Meta queryjson.MetaField[transaction.TxObjMeta] `json:"meta,omitzero"`
+		Meta queryjson.MetaField[transaction.TxMetadataBuilder] `json:"meta,omitzero"`
 	}{
 		fields: fields(t),
-		Meta:   queryjson.MetaField[transaction.TxObjMeta]{Object: t.Meta, Blob: t.MetaBlob},
+		Meta:   queryjson.MetaField[transaction.TxMetadataBuilder]{Object: t.Meta, Blob: t.MetaBlob},
 	})
 }
 
@@ -82,12 +82,14 @@ func (*TransactionsRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate checks the TransactionsRequest for valid parameters.
+// Validate checks the TransactionsRequest for valid parameters, preserving v1 range precedence.
 func (r *TransactionsRequest) Validate() error {
 	if r == nil {
 		return accounttypes.ErrInvalidTransactionsRequest
 	}
-	return r.Delegate.Validate()
+	return accounttypes.ValidateTransactionsRequest(
+		r.Account, r.Delegate, r.LedgerHash, r.LedgerIndex, r.LedgerIndexMin, r.LedgerIndexMax, true,
+	)
 }
 
 // ############################################################################
@@ -99,7 +101,7 @@ type TransactionsResponse struct {
 	Account        types.Address      `json:"account"`
 	LedgerIndexMin common.LedgerIndex `json:"ledger_index_min"`
 	LedgerIndexMax common.LedgerIndex `json:"ledger_index_max"`
-	Limit          int                `json:"limit"`
+	Limit          int                `json:"limit,omitempty"`
 	Marker         any                `json:"marker,omitempty"`
 	Transactions   []Transaction      `json:"transactions"`
 	Validated      bool               `json:"validated"`

@@ -364,10 +364,16 @@ func TestRipplePathFindResponseIssuedSourceAmountClientDecode(t *testing.T) {
 
 func TestRipplePathFindResponseWireParityFields(t *testing.T) {
 	payload := `{
-  "alternatives": [],
+  "alternatives": [
+    {
+      "destination_amount": {"currency": "USD", "issuer": "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", "value": "1"},
+      "paths_computed": [],
+      "source_amount": "1000000"
+    }
+  ],
   "destination_account": "rDest",
-  "destination_amount": "1000000",
-  "destination_currencies": ["XRP"],
+  "destination_amount": "-1",
+  "destination_currencies": ["USD"],
   "id": "req-1",
   "ledger_hash": "842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8",
   "ledger_index": 54321,
@@ -381,7 +387,9 @@ func TestRipplePathFindResponseWireParityFields(t *testing.T) {
 
 	var got path.RipplePathFindResponse
 	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
-	require.Equal(t, "1000000", got.DestinationAmount)
+	require.Equal(t, "-1", got.DestinationAmount)
+	require.Len(t, got.Alternatives, 1)
+	require.Equal(t, map[string]any{"currency": "USD", "issuer": "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", "value": "1"}, got.Alternatives[0].DestinationAmount)
 	require.Equal(t, "req-1", got.ID)
 	require.Equal(t, common.LedgerHash("842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8"), got.LedgerHash)
 	require.Equal(t, common.LedgerIndex(54321), got.LedgerIndex)

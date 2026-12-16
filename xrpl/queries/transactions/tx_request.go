@@ -2,6 +2,7 @@ package transactions
 
 import (
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -32,17 +33,13 @@ func (*TxRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate verifies that exactly one of Transaction or CTID is specified.
+// Validate verifies that exactly one valid Transaction hash or CTID is specified
+// and that any bounded min_ledger/max_ledger range is valid.
 func (r *TxRequest) Validate() error {
 	if r == nil {
 		return ErrInvalidTxRequest
 	}
-	hasTx := r.Transaction != ""
-	hasCTID := r.CTID != ""
-	if hasTx == hasCTID {
-		return ErrInvalidTxRequest
-	}
-	return nil
+	return common.ValidateTxLookup(r.Transaction, r.CTID, r.MinLedger, r.MaxLedger, ErrInvalidTxRequest)
 }
 
 // ############################################################################
@@ -65,4 +62,15 @@ type TxResponse struct {
 	Validated    bool                          `json:"validated"`
 	TxJSON       transaction.FlatTransaction   `json:"tx_json,omitempty"`
 	TxBlob       string                        `json:"tx_blob,omitempty"`
+}
+
+// UnmarshalJSON resets the receiver before decoding so reusing a TxResponse across
+// JSON and binary responses never retains stale fields from the previous transaction.
+func (r *TxResponse) UnmarshalJSON(data []byte) error {
+	type fields TxResponse
+	var aux fields
+	return queryjson.UnmarshalStruct(data, r, &aux, func() error {
+		*r = TxResponse(aux)
+		return nil
+	})
 }

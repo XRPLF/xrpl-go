@@ -118,6 +118,6 @@ type FindResponse struct {
 	SourceAccount     types.Address `json:"source_account"`
 	FullReply         bool          `json:"full_reply"`
 	Closed            bool          `json:"closed,omitempty"`
-	Status            bool          `json:"status,omitempty"`
+	Status            string        `json:"status,omitempty"`
 	Domain            string        `json:"domain,omitempty"`
 }

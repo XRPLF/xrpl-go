@@ -2,6 +2,7 @@ package transactions
 
 import (
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -38,6 +39,21 @@ func (r *EntryRequest) Validate() error {
 	return nil
 }
 
+// UnmarshalJSON decodes EntryRequest, supporting numeric and named ledger_index specifiers.
+func (r *EntryRequest) UnmarshalJSON(data []byte) error {
+	type fields EntryRequest
+	var aux struct {
+		fields
+		LedgerIndex queryjson.OptionalLedgerSpecifier `json:"ledger_index"`
+	}
+	return queryjson.UnmarshalStruct(data, r, &aux, func() error {
+		decoded := EntryRequest(aux.fields)
+		decoded.LedgerIndex = aux.LedgerIndex.Value
+		*r = decoded
+		return nil
+	})
+}
+
 // ############################################################################
 // Response
 // ############################################################################
@@ -51,5 +67,5 @@ type EntryResponse struct {
 	Tx           transaction.FlatTransaction   `json:"tx_json"`
 	Hash         types.Hash256                 `json:"hash,omitempty"`
 	CloseTimeISO string                        `json:"close_time_iso,omitempty"`
-	Validated    bool                          `json:"validated,omitempty"`
+	Validated    bool                          `json:"validated"`
 }

@@ -48,5 +48,5 @@ type AccountSponsoringResponse struct {
 	LedgerCurrentIndex common.LedgerIndex        `json:"ledger_current_index,omitempty"`
 	Limit              int                       `json:"limit,omitempty"`
 	Marker             any                       `json:"marker,omitempty"`
-	Validated          bool                      `json:"validated,omitempty"`
+	Validated          bool                      `json:"validated"`
 }

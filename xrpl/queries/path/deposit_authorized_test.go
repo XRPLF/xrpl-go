@@ -8,8 +8,9 @@ import (
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/path"
-
+	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
 
@@ -30,9 +31,35 @@ func TestDepositAuthorizedRequest(t *testing.T) {
 	]
 }`
 
+	require.NoError(t, s.Validate())
 	if err := testutil.Serialize(t, s, j); err != nil {
 		t.Error(err)
 	}
+
+	// Nil credentials omit the field cleanly.
+	noCreds, err := json.Marshal(&path.DepositAuthorizedRequest{
+		SourceAccount:      "rEhxGqkqPPSxQ3P25J66ft5TwpzV14k2de",
+		DestinationAccount: "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+	})
+	require.NoError(t, err)
+	require.NotContains(t, string(noCreds), "credentials")
+
+	// Clio accepts both ledger_hash and ledger_index (prioritizing ledger_hash).
+	require.NoError(t, (&path.DepositAuthorizedRequest{LedgerHash: "AA", LedgerIndex: common.Validated}).Validate())
+
+	// Validate rejects nil receiver and empty/malformed/duplicate/zero/>8 credentials.
+	var nilReq *path.DepositAuthorizedRequest
+	require.ErrorIs(t, nilReq.Validate(), pathtypes.ErrInvalidDepositAuthorizedRequest)
+	require.ErrorIs(t, (&path.DepositAuthorizedRequest{Credentials: types.CredentialIDs{}}).Validate(), pathtypes.ErrInvalidCredentials)
+	require.ErrorIs(t, (&path.DepositAuthorizedRequest{Credentials: types.CredentialIDs{"bad"}}).Validate(), pathtypes.ErrInvalidCredentials)
+	require.ErrorIs(t, (&path.DepositAuthorizedRequest{Credentials: types.CredentialIDs{"0000000000000000000000000000000000000000000000000000000000000000"}}).Validate(), pathtypes.ErrInvalidCredentials)
+	dup := "7DB0788C020F02780A673DC74757F23823FA3014C1866E72CC4CD8B226CD6EF4"
+	require.ErrorIs(t, (&path.DepositAuthorizedRequest{Credentials: types.CredentialIDs{dup, strings.ToLower(dup)}}).Validate(), pathtypes.ErrInvalidCredentials)
+	tooMany := make(types.CredentialIDs, 9)
+	for i := range tooMany {
+		tooMany[i] = strings.Repeat("0", 62) + string([]byte{'0', byte('1' + i)})
+	}
+	require.ErrorIs(t, (&path.DepositAuthorizedRequest{Credentials: tooMany}).Validate(), pathtypes.ErrInvalidCredentials)
 }
 
 func depositAuthorizedResponseFixture() (path.DepositAuthorizedResponse, string) {

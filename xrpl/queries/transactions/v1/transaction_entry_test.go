@@ -30,6 +30,12 @@ func TestEntryRequestV1Contract(t *testing.T) {
 	require.ErrorIs(t, empty.Validate(), txv1.ErrNoTxHash)
 	var nilReq *txv1.EntryRequest
 	require.ErrorIs(t, nilReq.Validate(), txv1.ErrNoTxHash)
+
+	var decoded txv1.EntryRequest
+	require.NoError(t, json.Unmarshal([]byte(`{"tx_hash":"ABC","ledger_index":42}`), &decoded))
+	require.Equal(t, common.LedgerIndex(42), decoded.LedgerIndex)
+	require.NoError(t, json.Unmarshal([]byte(`{"tx_hash":"ABC","ledger_index":"validated"}`), &decoded))
+	require.Equal(t, common.Validated, decoded.LedgerIndex)
 }
 
 func TestEntryResponseV1Decode(t *testing.T) {
@@ -51,7 +57,7 @@ func TestEntryResponseV1Decode(t *testing.T) {
 	want := txv1.EntryResponse{
 		LedgerHash:  "842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8",
 		LedgerIndex: 54300932,
-		Metadata: transaction.TxObjMeta{
+		Metadata: transaction.TxMetadataBuilder{
 			AffectedNodes:     []transaction.AffectedNode{},
 			TransactionIndex:  2,
 			TransactionResult: "tesSUCCESS",

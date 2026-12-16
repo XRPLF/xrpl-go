@@ -95,6 +95,15 @@ func TestCreateRequest(t *testing.T) {
 		require.NoError(t, err)
 		assert.JSONEq(t, `{"method":"server_info","params":[{"api_version":2}]}`, string(byteRequest))
 	})
+
+	t.Run("Rejects nil and typed nil requests", func(t *testing.T) {
+		var nilPing *utility.PingRequest
+		_, err := createRequest(nilPing)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
+
+		_, err = createRequest(nil)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
+	})
 }
 
 type whitespaceEmptyRequest struct {

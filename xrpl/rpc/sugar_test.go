@@ -221,7 +221,7 @@ func TestClient_GetOrderbook(t *testing.T) {
 	})
 
 	xrp := ledger.Asset{Currency: "XRP"}
-	usd := ledger.Asset{Currency: "USD", Issuer: "rIssuer"}
+	usd := ledger.Asset{Currency: "USD", Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"}
 	domain := "0000000000000000000000000000000000000000000000000000000000000001"
 
 	book, err := client.GetOrderbook(context.Background(), xrp, usd, &GetOrderbookOptions{
@@ -250,21 +250,21 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 	}{
 		{
 			name:      "tx partial payment attaches warning 2001",
-			req:       &transactions.TxRequest{Transaction: "HASH1"},
+			req:       &transactions.TxRequest{Transaction: "0000000000000000000000000000000000000000000000000000000000000001"},
 			body:      `{"result":{"validated":true,"tx_json":{"TransactionType":"Payment","Flags":131072,"DeliverMax":"1000"},"meta":{"TransactionResult":"tesSUCCESS","delivered_amount":"500"}}}`,
 			wantWarn:  true,
 			wantCount: 1,
 		},
 		{
 			name:      "tx equal delivered_amount has no warning",
-			req:       &transactions.TxRequest{Transaction: "HASH2"},
+			req:       &transactions.TxRequest{Transaction: "0000000000000000000000000000000000000000000000000000000000000002"},
 			body:      `{"result":{"validated":true,"tx_json":{"TransactionType":"Payment","Flags":131072,"DeliverMax":"1000"},"meta":{"TransactionResult":"tesSUCCESS","delivered_amount":"1000"}}}`,
 			wantWarn:  false,
 			wantCount: 0,
 		},
 		{
 			name:      "tx failed payment has no warning",
-			req:       &transactions.TxRequest{Transaction: "HASH3"},
+			req:       &transactions.TxRequest{Transaction: "0000000000000000000000000000000000000000000000000000000000000003"},
 			body:      `{"result":{"validated":true,"tx_json":{"TransactionType":"Payment","Flags":131072,"DeliverMax":"1000"},"meta":{"TransactionResult":"tecPATH_PARTIAL","delivered_amount":"0"}}}`,
 			wantWarn:  false,
 			wantCount: 0,
@@ -278,14 +278,14 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 		},
 		{
 			name:      "transaction_entry partial payment attaches warning 2001",
-			req:       &transactions.EntryRequest{TxHash: "HASH4", LedgerIndex: common.Validated},
+			req:       &transactions.EntryRequest{TxHash: "0000000000000000000000000000000000000000000000000000000000000004", LedgerIndex: common.Validated},
 			body:      `{"result":{"validated":true,"tx_json":{"TransactionType":"Payment","Flags":131072,"Amount":"1000"},"metadata":{"TransactionResult":"tesSUCCESS","delivered_amount":"250"}}}`,
 			wantWarn:  true,
 			wantCount: 1,
 		},
 		{
 			name:      "existing warning 2001 is not duplicated",
-			req:       &transactions.TxRequest{Transaction: "HASH5"},
+			req:       &transactions.TxRequest{Transaction: "0000000000000000000000000000000000000000000000000000000000000005"},
 			body:      `{"warnings":[{"id":2001,"message":"This response contains a Partial Payment"}],"result":{"validated":true,"tx_json":{"TransactionType":"Payment","Flags":131072,"Amount":"1000"},"meta":{"TransactionResult":"tesSUCCESS","delivered_amount":"250"}}}`,
 			wantWarn:  true,
 			wantCount: 1,

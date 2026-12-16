@@ -171,7 +171,7 @@ func TestClientWaitForTransactionFinalityMatrix(t *testing.T) {
 			if tt.cancelBefore {
 				cancel()
 			}
-			response, err := client.waitForTransaction(ctx, "ABC", lastLedger, preliminaryResult)
+			response, err := client.waitForTransaction(ctx, "E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F", lastLedger, preliminaryResult)
 
 			if tt.wantResult == "" {
 				require.Nil(t, response)

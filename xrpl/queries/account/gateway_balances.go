@@ -90,5 +90,5 @@ type GatewayBalancesResponse struct {
 	LedgerIndex common.LedgerIndex `json:"ledger_index,omitempty"`
 
 	// True if this data is from a validated ledger version.
-	Validated bool `json:"validated,omitempty"`
+	Validated bool `json:"validated"`
 }

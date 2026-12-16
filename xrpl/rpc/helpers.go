@@ -39,6 +39,10 @@ func createRequest(reqParams XRPLRequest) ([]byte, error) {
 // createRequestWithMarker formats a JSON-RPC request while overlaying api_version
 // and (when non-nil) marker on the serialized params without mutating reqParams.
 func createRequestWithMarker(reqParams XRPLRequest, marker any) ([]byte, error) {
+	if clientinternal.IsNilRequest(reqParams) {
+		return nil, ErrInvalidRequestPayload
+	}
+
 	rawParams, err := json.Marshal(reqParams)
 	if err != nil {
 		return nil, ErrFailedToMarshalJSONRPCRequest{
@@ -58,17 +62,14 @@ func createRequestWithMarker(reqParams XRPLRequest, marker any) ([]byte, error) 
 			Err:    err,
 		}
 	}
+	if paramsMap == nil {
+		return nil, ErrInvalidRequestPayload
+	}
 
 	if apiVersion := reqParams.APIVersion(); apiVersion != 0 {
-		if paramsMap == nil {
-			paramsMap = make(map[string]any)
-		}
 		paramsMap["api_version"] = apiVersion
 	}
 	if marker != nil {
-		if paramsMap == nil {
-			paramsMap = make(map[string]any)
-		}
 		paramsMap["marker"] = marker
 	}
 

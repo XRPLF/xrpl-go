@@ -24,7 +24,7 @@ func TestGetAggregatePriceRequest(t *testing.T) {
 			},
 		},
 		Trim:          10,
-		TimeThreshold: 3600,
+		TimeThreshold: new(uint32(3600)),
 		LedgerIndex:   common.Validated,
 	}
 
@@ -41,9 +41,47 @@ func TestGetAggregatePriceRequest(t *testing.T) {
 	"time_threshold": 3600,
 	"ledger_index": "validated"
 }`
+	require.NoError(t, s.Validate())
 	if err := testutil.SerializeAndDeserialize(t, s, j); err != nil {
 		t.Error(err)
 	}
+
+	t.Run("explicit zero time_threshold is serialized while nil is omitted", func(t *testing.T) {
+		zeroReq := s
+		zeroReq.TimeThreshold = new(uint32(0))
+		encZero, err := json.Marshal(zeroReq)
+		require.NoError(t, err)
+		require.Contains(t, string(encZero), `"time_threshold":0`)
+
+		nilReq := s
+		nilReq.TimeThreshold = nil
+		encNil, err := json.Marshal(nilReq)
+		require.NoError(t, err)
+		require.NotContains(t, string(encNil), `"time_threshold"`)
+	})
+
+	t.Run("stateless validation bounds", func(t *testing.T) {
+		var nilReq *GetAggregatePriceRequest
+		require.ErrorIs(t, nilReq.Validate(), ErrInvalidGetAggregatePriceRequest)
+		require.ErrorIs(t, (&GetAggregatePriceRequest{QuoteAsset: "USD", Oracles: s.Oracles}).Validate(), ErrMissingBaseAsset)
+		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", Oracles: s.Oracles}).Validate(), ErrMissingQuoteAsset)
+		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD"}).Validate(), ErrInvalidOracleCount)
+		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: make([]types.Oracle, 201)}).Validate(), ErrInvalidOracleCount)
+		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{{}}}).Validate(), ErrInvalidOracle)
+		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{{Account: "rA", OracleDocumentID: -1}}}).Validate(), ErrInvalidOracle)
+		type customDocID uint32
+		var nilDocID *uint32
+		require.NoError(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{
+			{Account: "rA", OracleDocumentID: 0},
+			{Account: "rB", OracleDocumentID: float64(5)},
+			{Account: "rC", OracleDocumentID: new(uint32(4))},
+			{Account: "rD", OracleDocumentID: customDocID(7)},
+		}, Trim: 25}).Validate())
+		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{{Account: "rA", OracleDocumentID: nilDocID}}}).Validate(), ErrInvalidOracle)
+		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: s.Oracles, Trim: 26}).Validate(), ErrInvalidTrim)
+		// Clio accepts both ledger_hash and ledger_index (prioritizing ledger_hash).
+		require.NoError(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: s.Oracles, LedgerHash: "AA", LedgerIndex: common.Validated}).Validate())
+	})
 }
 
 func TestGetAggregatePriceRequestLedgerSelectors(t *testing.T) {

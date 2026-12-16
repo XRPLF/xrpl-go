@@ -113,6 +113,8 @@ var (
 	ErrMissingTxSignatureOrSigningPubKey = errors.New("transaction must include a complete TxnSignature/SigningPubKey or Signers form")
 	// ErrNilTransaction is returned when a nil transaction is submitted or autofilled.
 	ErrNilTransaction = errors.New("transaction must not be nil")
+	// ErrInvalidRequestPayload is returned when a request is nil or does not encode as a JSON object.
+	ErrInvalidRequestPayload = errors.New("request must encode as a JSON object")
 	// ErrMissingLastLedgerSequenceInTransaction is returned when a reliable-submission transaction does not contain LastLedgerSequence.
 	ErrMissingLastLedgerSequenceInTransaction = errors.New("missing LastLedgerSequence in transaction")
 	// ErrMissingWallet is returned when a wallet is required but not provided for an unsigned transaction.

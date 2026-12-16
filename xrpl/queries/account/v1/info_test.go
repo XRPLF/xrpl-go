@@ -70,12 +70,12 @@ func TestAccountInfoResponse(t *testing.T) {
 			},
 		},
 		LedgerCurrentIndex: 4,
-		QueueData: accounttypes.QueueData{
+		QueueData: &accounttypes.QueueData{
 			TxnCount:           5,
-			AuthChangeQueued:   true,
+			AuthChangeQueued:   new(true),
 			LowestSequence:     6,
 			HighestSequence:    10,
-			MaxSpendDropsTotal: types.XRPCurrencyAmount(500),
+			MaxSpendDropsTotal: new(types.XRPCurrencyAmount(500)),
 			Transactions: []accounttypes.QueueTransaction{
 				{
 					AuthChange:    false,

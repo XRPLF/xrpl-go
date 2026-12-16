@@ -40,6 +40,9 @@ func (s *State) UnmarshalJSON(data []byte) error {
 			if !ok {
 				return fmt.Errorf("%w: data got %T", ErrInvalidStateField, v)
 			}
+			if binData == "" {
+				return fmt.Errorf("%w: data must not be empty", ErrInvalidStateField)
+			}
 			decoded.Data = binData
 			isBinary = true
 		}

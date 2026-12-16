@@ -76,9 +76,12 @@ func TestNFTHistoryRequestV1Validate(t *testing.T) {
 		{name: "nil request", req: nil, wantErr: cliotypes.ErrInvalidNFTHistoryRequest},
 		{name: "point index only", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.LedgerIndex(10)}},
 		{name: "range only", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndexMin: 11, LedgerIndexMax: 20}},
-		{name: "validated with range", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.Validated, LedgerIndexMin: 11, LedgerIndexMax: 20}},
+		{name: "validated with -1 default bounds", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.Validated, LedgerIndexMin: -1, LedgerIndexMax: -1}},
+		{name: "min below -1 rejected", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.Validated, LedgerIndexMin: -2}, wantErr: common.ErrInvalidLedgerRange},
+		{name: "validated with range rejected", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.Validated, LedgerIndexMin: 11, LedgerIndexMax: 20}, wantErr: cliotypes.ErrNFTHistoryLedgerAndRange},
+		{name: "reversed range rejected", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndexMin: 20, LedgerIndexMax: 11}, wantErr: common.ErrInvalidLedgerRange},
 		{name: "index with min", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.LedgerIndex(10), LedgerIndexMin: 11}, wantErr: cliotypes.ErrNFTHistoryLedgerAndRange},
-		{name: "closed with max", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.Closed, LedgerIndexMax: 20}, wantErr: cliotypes.ErrNFTHistoryLedgerAndRange},
+		{name: "closed rejected for clio", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.Closed}, wantErr: common.ErrUnsupportedClioLedgerSpecifier},
 		{name: "hash with max", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerHash: "HASH", LedgerIndexMax: 20}, wantErr: cliotypes.ErrNFTHistoryLedgerAndRange},
 	}
 

@@ -1,6 +1,6 @@
 package account
 
-import "errors"
+import accounttypes "github.com/XRPLF/xrpl-go/xrpl/queries/account/types"
 
 // ErrNoAccountID is returned when no account ID is specified in a request.
-var ErrNoAccountID = errors.New("no account ID specified")
+var ErrNoAccountID = accounttypes.ErrNoAccountID

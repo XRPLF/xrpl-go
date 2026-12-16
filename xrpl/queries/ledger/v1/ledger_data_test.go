@@ -74,7 +74,8 @@ func TestLedgerDataResponseV1(t *testing.T) {
       "LedgerEntryType": "AccountRoot",
       "index": "2B6AC232AA4C4BE41BF49D2459FA4A0347E1B543A4D92FCEE0821C0201E2E9A8"
     }
-  ]
+  ],
+  "validated": false
 }`
 		var got DataResponse
 		require.NoError(t, json.Unmarshal([]byte(payload), &got))

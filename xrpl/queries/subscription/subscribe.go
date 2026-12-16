@@ -2,6 +2,8 @@
 package subscribe
 
 import (
+	"fmt"
+
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
@@ -35,12 +37,9 @@ func (r *Request) Validate() error {
 	if r == nil {
 		return streamtypes.ErrInvalidSubscribeRequest
 	}
-	for _, book := range r.Books {
-		if err := common.ValidateBookAsset(book.TakerGets); err != nil {
-			return err
-		}
-		if err := common.ValidateBookAsset(book.TakerPays); err != nil {
-			return err
+	for i, book := range r.Books {
+		if err := common.ValidateBook(book.TakerGets, book.TakerPays); err != nil {
+			return fmt.Errorf("books[%d]: %w", i, err)
 		}
 	}
 	return nil
@@ -71,7 +70,7 @@ type Response struct {
 	ReserveBase      uint                  `json:"reserve_base,omitempty"`
 	ReserveInc       uint                  `json:"reserve_inc,omitempty"`
 	ValidatedLedgers string                `json:"validated_ledgers,omitempty"`
-	Offers           []pathtypes.BookOffer `json:"offers,omitempty"`
-	Bids             []pathtypes.BookOffer `json:"bids,omitempty"`
-	Asks             []pathtypes.BookOffer `json:"asks,omitempty"`
+	Offers           []pathtypes.BookOffer `json:"offers,omitzero"`
+	Bids             []pathtypes.BookOffer `json:"bids,omitzero"`
+	Asks             []pathtypes.BookOffer `json:"asks,omitzero"`
 }

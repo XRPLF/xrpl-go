@@ -19,7 +19,6 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/hash"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/ledger"
 	transaction "github.com/XRPLF/xrpl-go/xrpl/transaction"
-	"github.com/go-viper/mapstructure/v2"
 
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
@@ -768,24 +767,20 @@ func (c *Client) submitRequest(
 }
 
 func (c *Client) formatRequest(req interfaces.Request, id uint64, marker any) ([]byte, error) {
-	m := make(map[string]any)
-	if _, ok := req.(json.Marshaler); ok {
-		requestJSON, err := json.Marshal(req)
-		if err != nil {
-			return nil, err
-		}
-		// UseNumber preserves numeric fidelity through the map round trip
-		// (plain Unmarshal would coerce every number to float64).
-		dec := json.NewDecoder(bytes.NewReader(requestJSON))
-		dec.UseNumber()
-		if err := dec.Decode(&m); err != nil {
-			return nil, err
-		}
-	} else {
-		dec, _ := mapstructure.NewDecoder(&mapstructure.DecoderConfig{TagName: "json", Result: &m})
-		if err := dec.Decode(req); err != nil {
-			return nil, err
-		}
+	requestJSON, err := json.Marshal(req)
+	if err != nil {
+		return nil, err
+	}
+	var m map[string]any
+	// UseNumber preserves numeric fidelity through the map round trip
+	// (plain Unmarshal would coerce every number to float64).
+	dec := json.NewDecoder(bytes.NewReader(requestJSON))
+	dec.UseNumber()
+	if err := dec.Decode(&m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		return nil, ErrInvalidRequestPayload
 	}
 
 	m["id"] = id

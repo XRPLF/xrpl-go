@@ -2,6 +2,11 @@
 package oracle
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"strconv"
+
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/oracle/types"
@@ -25,9 +30,11 @@ type GetAggregatePriceRequest struct {
 	// The percentage of outliers to trim. Valid trim range is 1-25. If included, the API
 	// returns statistics for the trimmed mean.
 	Trim uint32 `json:"trim,omitempty"`
-	// Defines a time range in seconds for filtering out older price data. Default value is 0,
-	// which doesn't filter any data.
-	TimeThreshold uint32 `json:"time_threshold,omitempty"`
+	// Defines a time range in seconds for filtering out older price data.
+	// Nil omits the field (no filtering on xrpld or Clio). An explicit &0 sends
+	// literal 0: xrpld treats 0 as no filtering, while Clio retains only prices
+	// tied at the latest timestamp.
+	TimeThreshold *uint32 `json:"time_threshold,omitempty"`
 	// A 32-byte hex string for the ledger version to use.
 	LedgerHash common.LedgerHash `json:"ledger_hash,omitempty"`
 	// The ledger index of the ledger to use, or a shortcut string to choose a ledger automatically.
@@ -44,9 +51,58 @@ func (r *GetAggregatePriceRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate ensures the GetAggregatePriceRequest contains valid fields.
+const (
+	maxOracleCount = 200
+	maxTrimPercent = 25
+)
+
+// Validate ensures the GetAggregatePriceRequest contains valid stateless fields.
 func (r *GetAggregatePriceRequest) Validate() error {
+	if r == nil {
+		return ErrInvalidGetAggregatePriceRequest
+	}
+	if r.BaseAsset == "" {
+		return ErrMissingBaseAsset
+	}
+	if r.QuoteAsset == "" {
+		return ErrMissingQuoteAsset
+	}
+	if len(r.Oracles) == 0 || len(r.Oracles) > maxOracleCount {
+		return ErrInvalidOracleCount
+	}
+	for i, o := range r.Oracles {
+		if o.Account == "" || !isValidOracleDocumentID(o.OracleDocumentID) {
+			return fmt.Errorf("oracles[%d]: %w", i, ErrInvalidOracle)
+		}
+	}
+	if r.Trim > maxTrimPercent {
+		return ErrInvalidTrim
+	}
 	return nil
+}
+
+func isValidOracleDocumentID(v any) bool {
+	if v == nil {
+		return false
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return false
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return false
+	}
+	if trimmed[0] == '"' {
+		var s string
+		if err := json.Unmarshal(trimmed, &s); err != nil {
+			return false
+		}
+		_, err := strconv.ParseUint(s, 10, 32)
+		return err == nil
+	}
+	_, err = strconv.ParseUint(string(trimmed), 10, 32)
+	return err == nil
 }
 
 // UnmarshalJSON decodes GetAggregatePriceRequest, supporting numeric and named ledger_index specifiers.

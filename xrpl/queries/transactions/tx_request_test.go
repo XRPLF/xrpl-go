@@ -13,6 +13,7 @@ import (
 )
 
 func TestTxRequestValidateAndMarshal(t *testing.T) {
+	const validHash = "E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F"
 	tests := []struct {
 		name     string
 		req      *transactions.TxRequest
@@ -21,13 +22,58 @@ func TestTxRequestValidateAndMarshal(t *testing.T) {
 	}{
 		{
 			name:     "transaction hash only",
-			req:      &transactions.TxRequest{Transaction: "ABC"},
-			wantJSON: `{"transaction":"ABC"}`,
+			req:      &transactions.TxRequest{Transaction: validHash},
+			wantJSON: `{"transaction":"` + validHash + `"}`,
+		},
+		{
+			name:     "transaction hash zero shorthand",
+			req:      &transactions.TxRequest{Transaction: "0"},
+			wantJSON: `{"transaction":"0"}`,
 		},
 		{
 			name:     "ctid only omits transaction",
 			req:      &transactions.TxRequest{CTID: "C000000100000000"},
 			wantJSON: `{"ctid":"C000000100000000"}`,
+		},
+		{
+			name:     "lowercase ctid allowed",
+			req:      &transactions.TxRequest{CTID: "c000000100000000"},
+			wantJSON: `{"ctid":"c000000100000000"}`,
+		},
+		{
+			name:     "exact 1000 ledger range allowed",
+			req:      &transactions.TxRequest{Transaction: validHash, MinLedger: 12, MaxLedger: 1012},
+			wantJSON: `{"transaction":"` + validHash + `","min_ledger":12,"max_ledger":1012}`,
+		},
+		{
+			name:     "single bound min_ledger only allowed",
+			req:      &transactions.TxRequest{Transaction: validHash, MinLedger: 12},
+			wantJSON: `{"transaction":"` + validHash + `","min_ledger":12}`,
+		},
+		{
+			name:    "malformed transaction hash",
+			req:     &transactions.TxRequest{Transaction: "ABC"},
+			wantErr: common.ErrInvalidTxHash,
+		},
+		{
+			name:    "malformed ctid",
+			req:     &transactions.TxRequest{CTID: "bad"},
+			wantErr: common.ErrInvalidCTID,
+		},
+		{
+			name:    "ctid wrong prefix",
+			req:     &transactions.TxRequest{CTID: "D000000100000000"},
+			wantErr: common.ErrInvalidCTID,
+		},
+		{
+			name:    "swapped ledger bounds",
+			req:     &transactions.TxRequest{Transaction: validHash, MinLedger: 20, MaxLedger: 10},
+			wantErr: common.ErrInvalidLedgerRange,
+		},
+		{
+			name:    "excessive ledger range 1001",
+			req:     &transactions.TxRequest{Transaction: validHash, MinLedger: 12, MaxLedger: 1013},
+			wantErr: common.ErrExcessiveTxLedgerRange,
 		},
 		{
 			name:    "neither set",
@@ -36,7 +82,7 @@ func TestTxRequestValidateAndMarshal(t *testing.T) {
 		},
 		{
 			name:    "both set",
-			req:     &transactions.TxRequest{Transaction: "ABC", CTID: "C000000100000000"},
+			req:     &transactions.TxRequest{Transaction: validHash, CTID: "C000000100000000"},
 			wantErr: transactions.ErrInvalidTxRequest,
 		},
 		{
@@ -139,5 +185,45 @@ func TestTxResponseV2JSONAndBinaryDecode(t *testing.T) {
 		var gotClient transactions.TxResponse
 		require.NoError(t, clientinternal.DecodeResultInto(raw, &gotClient))
 		require.Equal(t, gotJSON, gotClient)
+	})
+
+	t.Run("reusing v2 TxResponse clears stale fields across JSON and binary modes", func(t *testing.T) {
+		jsonPayload := `{
+  "hash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "meta": {"AffectedNodes": [], "TransactionIndex": 1, "TransactionResult": "tesSUCCESS"},
+  "tx_json": {"TransactionType": "Payment"},
+  "validated": true
+}`
+		binPayload := `{
+  "hash": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+  "meta_blob": "201C0000",
+  "tx_blob": "120000",
+  "validated": true
+}`
+		var reused transactions.TxResponse
+		require.NoError(t, json.Unmarshal([]byte(jsonPayload), &reused))
+		require.Equal(t, "Payment", reused.TxJSON["TransactionType"])
+		require.Equal(t, "tesSUCCESS", reused.Meta.TransactionResult)
+
+		require.NoError(t, json.Unmarshal([]byte(binPayload), &reused))
+		require.Equal(t, types.Hash256("BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"), reused.Hash)
+		require.Equal(t, "120000", reused.TxBlob)
+		require.Equal(t, "201C0000", reused.MetaBlob)
+		require.Nil(t, reused.TxJSON)
+		require.Empty(t, reused.Meta.TransactionResult)
+
+		var rawJSON map[string]any
+		require.NoError(t, json.Unmarshal([]byte(jsonPayload), &rawJSON))
+		require.NoError(t, clientinternal.DecodeResultInto(rawJSON, &reused))
+		require.Empty(t, reused.TxBlob)
+		require.Empty(t, reused.MetaBlob)
+		require.Equal(t, "Payment", reused.TxJSON["TransactionType"])
+
+		var rawBin map[string]any
+		require.NoError(t, json.Unmarshal([]byte(binPayload), &rawBin))
+		require.NoError(t, clientinternal.DecodeResultInto(rawBin, &reused))
+		require.Nil(t, reused.TxJSON)
+		require.Empty(t, reused.Meta.TransactionResult)
+		require.Equal(t, "120000", reused.TxBlob)
 	})
 }

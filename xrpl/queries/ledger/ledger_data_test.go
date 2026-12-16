@@ -199,12 +199,10 @@ func TestStateCodecEdgeCases(t *testing.T) {
 		}
 	})
 
-	t.Run("empty lowercase data stays binary mode", func(t *testing.T) {
-		var s ledgertypes.State
-		require.NoError(t, json.Unmarshal([]byte(`{"data":"","index":"AAA"}`), &s))
-		require.Equal(t, "AAA", s.Index)
-		require.Empty(t, s.Data)
-		require.Nil(t, s.LedgerObject)
+	t.Run("empty lowercase data is rejected", func(t *testing.T) {
+		s := ledgertypes.State{Index: "KEEP", Data: "AABB"}
+		require.ErrorIs(t, json.Unmarshal([]byte(`{"data":"","index":"AAA"}`), &s), ledgertypes.ErrInvalidStateField)
+		require.Equal(t, ledgertypes.State{Index: "KEEP", Data: "AABB"}, s)
 	})
 
 	t.Run("uppercase Data field on DID stays JSON mode", func(t *testing.T) {

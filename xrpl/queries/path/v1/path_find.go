@@ -70,6 +70,11 @@ func (*FindCloseRequest) Method() string {
 	return "path_find"
 }
 
+// APIVersion returns the API version required by the FindCloseRequest.
+func (*FindCloseRequest) APIVersion() int {
+	return version.RippledAPIV1
+}
+
 // Validate verifies the FindCloseRequest parameters.
 // TODO: implement V2.
 func (*FindCloseRequest) Validate() error {
@@ -92,6 +97,11 @@ func (*FindStatusRequest) Method() string {
 	return "path_find"
 }
 
+// APIVersion returns the API version required by the FindStatusRequest.
+func (*FindStatusRequest) APIVersion() int {
+	return version.RippledAPIV1
+}
+
 // Validate verifies the FindStatusRequest parameters.
 // TODO: implement V2.
 func (*FindStatusRequest) Validate() error {
@@ -112,5 +122,6 @@ type FindResponse struct {
 	SourceAccount      types.Address           `json:"source_account"`
 	FullReply          bool                    `json:"full_reply"`
 	Closed             bool                    `json:"closed,omitempty"`
-	Status             bool                    `json:"status,omitempty"`
+	Status             string                  `json:"status,omitempty"`
+	Domain             string                  `json:"domain,omitempty"`
 }

@@ -55,7 +55,7 @@ type ChannelsResponse struct {
 	LedgerCurrentIndex common.LedgerIndex           `json:"ledger_current_index,omitempty"`
 	LedgerIndex        common.LedgerIndex           `json:"ledger_index,omitempty"`
 	LedgerHash         common.LedgerHash            `json:"ledger_hash,omitempty"`
-	Validated          bool                         `json:"validated,omitempty"`
+	Validated          bool                         `json:"validated"`
 	Limit              int                          `json:"limit,omitempty"`
 	Marker             any                          `json:"marker,omitempty"`
 }

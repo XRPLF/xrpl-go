@@ -144,6 +144,15 @@ func TestBookOffersResponse(t *testing.T) {
 	if err := testutil.Serialize(t, s, j); err != nil {
 		t.Error(err)
 	}
+
+	// Explicit validated:false survives round trips while nil omits it (Clio).
+	var falseResp BookOffersResponse
+	require.NoError(t, json.Unmarshal([]byte(`{"offers":[],"validated":false}`), &falseResp))
+	require.NotNil(t, falseResp.Validated)
+	require.False(t, *falseResp.Validated)
+	reEncoded, err := json.Marshal(falseResp)
+	require.NoError(t, err)
+	require.Contains(t, string(reEncoded), `"validated":false`)
 }
 
 func TestBookOffersRequestV1UnmarshalLedgerIndex(t *testing.T) {

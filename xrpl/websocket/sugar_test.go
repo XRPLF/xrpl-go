@@ -188,7 +188,7 @@ func TestClient_GetOrderbook(t *testing.T) {
 	})
 
 	xrp := ledger.Asset{Currency: "XRP"}
-	usd := ledger.Asset{Currency: "USD", Issuer: "rIssuer"}
+	usd := ledger.Asset{Currency: "USD", Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"}
 	domain := "0000000000000000000000000000000000000000000000000000000000000001"
 
 	book, err := cl.GetOrderbook(context.Background(), xrp, usd, &GetOrderbookOptions{
@@ -217,7 +217,7 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 	}{
 		{
 			name: "tx partial payment attaches warning 2001",
-			req:  &transactions.TxRequest{Transaction: "HASH1"},
+			req:  &transactions.TxRequest{Transaction: "0000000000000000000000000000000000000000000000000000000000000001"},
 			response: map[string]any{
 				"status": "success", "type": "response",
 				"result": map[string]any{
@@ -231,7 +231,7 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 		},
 		{
 			name: "tx equal delivered_amount has no warning",
-			req:  &transactions.TxRequest{Transaction: "HASH2"},
+			req:  &transactions.TxRequest{Transaction: "0000000000000000000000000000000000000000000000000000000000000002"},
 			response: map[string]any{
 				"status": "success", "type": "response",
 				"result": map[string]any{
@@ -262,7 +262,7 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 		},
 		{
 			name: "transaction_entry partial payment attaches warning 2001",
-			req:  &transactions.EntryRequest{TxHash: "HASH3", LedgerIndex: common.Validated},
+			req:  &transactions.EntryRequest{TxHash: "0000000000000000000000000000000000000000000000000000000000000003", LedgerIndex: common.Validated},
 			response: map[string]any{
 				"status": "success", "type": "response",
 				"result": map[string]any{

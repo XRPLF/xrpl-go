@@ -14,6 +14,7 @@ import (
 )
 
 func TestTxRequestV1ValidateAndMarshal(t *testing.T) {
+	const validHash = "E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F"
 	tests := []struct {
 		name     string
 		req      *txv1.TxRequest
@@ -22,13 +23,38 @@ func TestTxRequestV1ValidateAndMarshal(t *testing.T) {
 	}{
 		{
 			name:     "transaction hash only",
-			req:      &txv1.TxRequest{Transaction: "ABC"},
-			wantJSON: `{"transaction":"ABC"}`,
+			req:      &txv1.TxRequest{Transaction: validHash},
+			wantJSON: `{"transaction":"` + validHash + `"}`,
+		},
+		{
+			name:     "transaction hash zero shorthand",
+			req:      &txv1.TxRequest{Transaction: "0"},
+			wantJSON: `{"transaction":"0"}`,
 		},
 		{
 			name:     "ctid only omits transaction",
 			req:      &txv1.TxRequest{CTID: "C000000100000000"},
 			wantJSON: `{"ctid":"C000000100000000"}`,
+		},
+		{
+			name:     "exact 1000 ledger range allowed",
+			req:      &txv1.TxRequest{Transaction: validHash, MinLedger: 12, MaxLedger: 1012},
+			wantJSON: `{"transaction":"` + validHash + `","min_ledger":12,"max_ledger":1012}`,
+		},
+		{
+			name:    "malformed transaction hash",
+			req:     &txv1.TxRequest{Transaction: "ABC"},
+			wantErr: common.ErrInvalidTxHash,
+		},
+		{
+			name:    "malformed ctid",
+			req:     &txv1.TxRequest{CTID: "bad"},
+			wantErr: common.ErrInvalidCTID,
+		},
+		{
+			name:    "excessive ledger range 1001",
+			req:     &txv1.TxRequest{Transaction: validHash, MinLedger: 12, MaxLedger: 1013},
+			wantErr: common.ErrExcessiveTxLedgerRange,
 		},
 		{
 			name:    "neither set",
@@ -37,7 +63,7 @@ func TestTxRequestV1ValidateAndMarshal(t *testing.T) {
 		},
 		{
 			name:    "both set",
-			req:     &txv1.TxRequest{Transaction: "ABC", CTID: "C000000100000000"},
+			req:     &txv1.TxRequest{Transaction: validHash, CTID: "C000000100000000"},
 			wantErr: txv1.ErrInvalidTxRequest,
 		},
 		{
@@ -118,7 +144,7 @@ func TestTxResponseV1JSONAndBinaryDecode(t *testing.T) {
 			"Amount":          "1000000",
 			"Destination":     "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
 			"Fee":             "12",
-			"Sequence":        float64(1),
+			"Sequence":        json.Number("1"),
 			"TransactionType": "Payment",
 		}, gotJSON.Tx)
 		require.Empty(t, gotJSON.TxBlob)

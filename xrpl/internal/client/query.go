@@ -58,15 +58,28 @@ func DecodeResult[T any](response ResponseDecoder, requestErr error) (*T, error)
 
 // DecodeResultInto decodes an unpacked query result using JSON field names and
 // the JSON and text unmarshaling hooks shared by both client transports.
+// It decodes into a fresh zero value of the target's element type and replaces
+// the target atomically on success so reusing a destination never retains stale fields.
 //
 // Global Squash is intentionally left false: mapstructure's global Squash flattens
 // even explicitly tagged anonymous fields (such as `AccountRoot json:"account_data"`),
 // silently dropping nested JSON objects that encoding/json preserves. Types that
 // want flattened embedded structs should use per-field `json:",squash"` instead.
 func DecodeResultInto(data any, result any) error {
+	target := result
+	var dstElem reflect.Value
+	var fresh reflect.Value
+	if result != nil {
+		rv := reflect.ValueOf(result)
+		if rv.Kind() == reflect.Pointer && !rv.IsNil() {
+			dstElem = rv.Elem()
+			fresh = reflect.New(dstElem.Type())
+			target = fresh.Interface()
+		}
+	}
 	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		TagName: "json",
-		Result:  &result,
+		Result:  target,
 		DecodeHook: mapstructure.ComposeDecodeHookFunc(
 			decodehook.JSON(),
 			mapstructure.TextUnmarshallerHookFunc(),
@@ -75,5 +88,11 @@ func DecodeResultInto(data any, result any) error {
 	if err != nil {
 		return err
 	}
-	return decoder.Decode(data)
+	if err := decoder.Decode(data); err != nil {
+		return err
+	}
+	if fresh.IsValid() {
+		dstElem.Set(fresh.Elem())
+	}
+	return nil
 }

@@ -48,6 +48,12 @@ func TestNFTsByIssuerRequest(t *testing.T) {
 	var nilReq *NFTsByIssuerRequest
 	var inv *json.InvalidUnmarshalError
 	require.ErrorAs(t, nilReq.UnmarshalJSON([]byte(`{}`)), &inv)
+
+	require.ErrorIs(t, nilReq.Validate(), cliotypes.ErrInvalidNFTsByIssuerRequest)
+	require.NoError(t, (&NFTsByIssuerRequest{Issuer: "abc", LedgerIndex: common.Validated}).Validate())
+	require.NoError(t, (&NFTsByIssuerRequest{Issuer: "abc", LedgerIndex: common.LedgerIndex(42)}).Validate())
+	require.ErrorIs(t, (&NFTsByIssuerRequest{Issuer: "abc", LedgerIndex: common.Current}).Validate(), common.ErrUnsupportedClioLedgerSpecifier)
+	require.ErrorIs(t, (&NFTsByIssuerRequest{Issuer: "abc", LedgerIndex: common.Closed}).Validate(), common.ErrUnsupportedClioLedgerSpecifier)
 }
 
 func TestNFTsByIssuerRequestExplicitZeroTaxon(t *testing.T) {
@@ -67,6 +73,7 @@ func TestNFTsByIssuerRequestExplicitZeroTaxon(t *testing.T) {
 }
 
 func TestNFTsByIssuerResponse(t *testing.T) {
+	taxon := uint32(1)
 	s := NFTsByIssuerResponse{
 		Issuer:      "abc",
 		LedgerIndex: 99,
@@ -86,7 +93,7 @@ func TestNFTsByIssuerResponse(t *testing.T) {
 		},
 		Marker:       "123",
 		Limit:        10,
-		NFTokenTaxon: 1,
+		NFTokenTaxon: &taxon,
 		Validated:    true,
 	}
 
@@ -124,4 +131,21 @@ func TestNFTsByIssuerResponse(t *testing.T) {
 	var got NFTsByIssuerResponse
 	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
 	require.Equal(t, s, got)
+
+	t.Run("preserves explicit zero taxon and empty uri", func(t *testing.T) {
+		zeroTaxon := uint32(0)
+		resp := NFTsByIssuerResponse{
+			Issuer: "rIssuer",
+			NFTs: []cliotypes.NFToken{
+				{NFTokenID: "123", URI: ""},
+			},
+			NFTokenTaxon: &zeroTaxon,
+			Validated:    false,
+		}
+		encoded, err := json.Marshal(resp)
+		require.NoError(t, err)
+		require.Contains(t, string(encoded), `"nft_taxon":0`)
+		require.Contains(t, string(encoded), `"uri":""`)
+		require.Contains(t, string(encoded), `"validated":false`)
+	})
 }
