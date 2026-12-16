@@ -326,9 +326,25 @@ func DecodeTransactionBlob(txBlob string) (map[string]any, error) {
 	return decodeTransactionBlob(txBlob, binarycodec.Decode)
 }
 
+// DecodeTransactionBytes decodes raw transaction bytes and converts malformed
+// codec panics into ordinary errors at public client/hash boundaries.
+func DecodeTransactionBytes(txBytes []byte) (map[string]any, error) {
+	return decodeTransactionWithRecovery(func() (map[string]any, error) {
+		return binarycodec.DecodeBytes(txBytes)
+	})
+}
+
 func decodeTransactionBlob(
 	txBlob string,
 	decode func(string) (map[string]any, error),
+) (map[string]any, error) {
+	return decodeTransactionWithRecovery(func() (map[string]any, error) {
+		return decode(txBlob)
+	})
+}
+
+func decodeTransactionWithRecovery(
+	decode func() (map[string]any, error),
 ) (tx map[string]any, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -340,7 +356,7 @@ func decodeTransactionBlob(
 			err = fmt.Errorf("%w: %v", errDecodeTransactionBlob, recovered)
 		}
 	}()
-	return decode(txBlob)
+	return decode()
 }
 
 // CloneTransaction recursively copies the map and JSON-like nested maps/slices

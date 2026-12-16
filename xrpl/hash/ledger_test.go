@@ -41,29 +41,15 @@ func TestAccountRoot(t *testing.T) {
 
 func TestSignerList(t *testing.T) {
 	tests := []struct {
-		name         string
-		address      string
-		signerListID []uint32
-		want         string
-		wantErr      error
-		wantError    bool
+		name      string
+		address   string
+		want      string
+		wantError bool
 	}{
 		{
-			name:    "pass - default signer list ID 0",
+			name:    "pass - signer list ID 0",
 			address: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 			want:    "778365D5180F5DF3016817D1F318527AD7410D83F8636CF48C43E8AF72AB49BF",
-		},
-		{
-			name:         "pass - explicit signer list ID 0",
-			address:      "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
-			signerListID: []uint32{0},
-			want:         "778365D5180F5DF3016817D1F318527AD7410D83F8636CF48C43E8AF72AB49BF",
-		},
-		{
-			name:         "fail - too many signer list IDs",
-			address:      "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
-			signerListID: []uint32{0, 1},
-			wantErr:      ErrTooManySignerListIDs,
 		},
 		{
 			name:      "fail - invalid address",
@@ -74,18 +60,14 @@ func TestSignerList(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := SignerList(tt.address, tt.signerListID...)
-			switch {
-			case tt.wantErr != nil:
-				require.ErrorIs(t, err, tt.wantErr)
-				require.Empty(t, got)
-			case tt.wantError:
+			got, err := SignerList(tt.address)
+			if tt.wantError {
 				require.Error(t, err)
 				require.Empty(t, got)
-			default:
-				require.NoError(t, err)
-				require.Equal(t, tt.want, got)
+				return
 			}
+			require.NoError(t, err)
+			require.Equal(t, tt.want, got)
 		})
 	}
 }
@@ -199,6 +181,13 @@ func TestTrustline(t *testing.T) {
 			address2: "rB5TihdPbKgMrkFqrqUC3yLdE8hhv4BdeY",
 			currency: "0000000000000000000000005553440000000000",
 			want:     "C683B5BB928F025F1E860D9D69D6C554C2202DE0D45877ADB3077DA4CB9E125C",
+		},
+		{
+			name:     "fail - same account twice",
+			address1: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+			address2: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+			currency: "USD",
+			wantErr:  ErrSameTrustlineAccounts,
 		},
 		{
 			name:     "fail - invalid currency length",

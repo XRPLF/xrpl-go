@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 
@@ -161,7 +162,9 @@ func TxTree(transactions []map[string]any) (string, error) {
 			return "", fmt.Errorf("transactions[%d]: %w", i, err)
 		}
 
-		metaBytes, err := binarycodec.EncodeBytes(metaObj)
+		cleanMeta := maps.Clone(metaObj)
+		stripKeys(cleanMeta, rpcMetaSyntheticFields)
+		metaBytes, err := binarycodec.EncodeBytes(cleanMeta)
 		if err != nil {
 			return "", fmt.Errorf("transactions[%d]: failed to encode transaction metadata: %w", i, err)
 		}
@@ -222,7 +225,7 @@ func Ledger(ledger LedgerData) (string, error) {
 
 	computedTxHash, err := TxTree(ledger.Transactions)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("transaction tree: %w", err)
 	}
 	if !strings.EqualFold(ledger.TransactionHash, computedTxHash) {
 		return "", fmt.Errorf("%w: header=%s computed=%s", ErrTransactionHashMismatch, ledger.TransactionHash, computedTxHash)
@@ -230,7 +233,7 @@ func Ledger(ledger LedgerData) (string, error) {
 
 	computedStateHash, err := StateTree(ledger.AccountState)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("state tree: %w", err)
 	}
 	if !strings.EqualFold(ledger.AccountHash, computedStateHash) {
 		return "", fmt.Errorf("%w: header=%s computed=%s", ErrStateHashMismatch, ledger.AccountHash, computedStateHash)

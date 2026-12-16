@@ -1,10 +1,7 @@
 package ledger
 
 import (
-	"encoding/json"
 	"maps"
-	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -378,13 +375,8 @@ func isZeroOmittedScalar(t reflect.Type) bool {
 }
 
 func TestLedgerEntryFlagsParity(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "binary-codec", "definitions", "definitions.json"))
-	require.NoError(t, err)
-
-	var doc struct {
-		LedgerEntryFlags map[string]map[string]uint32 `json:"LEDGER_ENTRY_FLAGS"`
-	}
-	require.NoError(t, json.Unmarshal(raw, &doc))
+	ledgerEntryFlags := definitions.Get().LedgerEntryFlags
+	require.NotEmpty(t, ledgerEntryFlags)
 
 	tests := []struct {
 		entryType string
@@ -396,8 +388,8 @@ func TestLedgerEntryFlagsParity(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.entryType, func(t *testing.T) {
-			expectedFlags, ok := doc.LedgerEntryFlags[tt.entryType]
-			require.True(t, ok, "missing LEDGER_ENTRY_FLAGS[%q] in definitions.json", tt.entryType)
+			expectedFlags, ok := ledgerEntryFlags[tt.entryType]
+			require.True(t, ok, "missing LEDGER_ENTRY_FLAGS[%q] in definitions", tt.entryType)
 
 			zeroVal := reflect.ValueOf(tt.parse(0))
 			typ := zeroVal.Type()
@@ -417,4 +409,16 @@ func TestLedgerEntryFlagsParity(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("ParseLedgerEntryFlags covers all definitions", func(t *testing.T) {
+		for defKey, expectedFlags := range ledgerEntryFlags {
+			entryType := EntryType(defKey)
+			if defKey == "DirNode" {
+				entryType = DirectoryNodeEntry
+			}
+			for flagName, bit := range expectedFlags {
+				require.Equal(t, map[string]bool{flagName: true}, ParseLedgerEntryFlags(entryType, bit), "%s bit 0x%x", entryType, bit)
+			}
+		}
+	})
 }

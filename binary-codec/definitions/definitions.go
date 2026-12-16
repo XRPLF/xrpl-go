@@ -47,6 +47,7 @@ type Definitions struct {
 	Types                  map[string]int32
 	LedgerEntryTypes       map[string]int32
 	LedgerEntryFormats     map[string][]FormatField
+	LedgerEntryFlags       map[string]map[string]uint32
 	Fields                 fieldInstanceMap
 	TransactionFlags       map[string]map[string]uint32
 	TransactionResults     map[string]int32
@@ -65,6 +66,7 @@ type definitionsDoc struct {
 	Types              map[string]int32             `json:"TYPES"`
 	LedgerEntryTypes   map[string]int32             `json:"LEDGER_ENTRY_TYPES"`
 	LedgerEntryFormats map[string][]FormatField     `json:"LEDGER_ENTRY_FORMATS"`
+	LedgerEntryFlags   map[string]map[string]uint32 `json:"LEDGER_ENTRY_FLAGS"`
 	Fields             fieldInstanceMap             `json:"FIELDS"`
 	TransactionFlags   map[string]map[string]uint32 `json:"TRANSACTION_FLAGS"`
 	TransactionResults map[string]int32             `json:"TRANSACTION_RESULTS"`
@@ -90,6 +92,7 @@ func loadDefinitions() {
 		Fields:             data.Fields,
 		LedgerEntryTypes:   data.LedgerEntryTypes,
 		LedgerEntryFormats: data.LedgerEntryFormats,
+		LedgerEntryFlags:   data.LedgerEntryFlags,
 		TransactionFlags:   data.TransactionFlags,
 		TransactionResults: data.TransactionResults,
 		TransactionTypes:   data.TransactionTypes,

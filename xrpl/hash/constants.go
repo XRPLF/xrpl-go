@@ -1,6 +1,8 @@
 // Package hash provides constants for prefixes used in hashing XRPL objects.
 package hash
 
+import binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+
 // Prefix for hashing functions.
 //
 // These prefixes are inserted before the source material used to
@@ -28,7 +30,7 @@ const (
 	LeafNodePrefix uint32 = 0x4D4C4E00
 
 	// TxSigningPrefix is the 4-byte prefix for hashing an unsigned transaction for single-signing ('STX').
-	TxSigningPrefix uint32 = 0x53545800
+	TxSigningPrefix uint32 = binarycodec.TxSigningPrefix
 
 	// LedgerPrefix is the 4-byte prefix for hashing a ledger header ('LWR').
 	LedgerPrefix uint32 = 0x4C575200

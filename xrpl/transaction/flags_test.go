@@ -269,12 +269,6 @@ func TestParseTransactionFlags(t *testing.T) {
 			flags:  types.TfFullyCanonicalSig,
 			want:   map[string]bool{},
 		},
-		{
-			name:   "reserved universal key does not bypass TfFullyCanonicalSig exclusion",
-			txType: TxType("universal"),
-			flags:  types.TfFullyCanonicalSig,
-			want:   map[string]bool{},
-		},
 	}
 
 	for _, tt := range tests {

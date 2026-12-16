@@ -69,11 +69,11 @@ func unscrambleNFTokenTaxon(taxon, sequence uint32) uint32 {
 // The metadata must include AffectedNodes and TransactionResult, and TransactionResult must
 // be "tesSUCCESS" (returning ErrInvalidNFTokenMintMeta if missing or ErrNFTokenIDNotFound
 // for non-tesSUCCESS results).
-// It inspects CreatedNode, ModifiedNode, and DeletedNode NFTokenPage entries in AffectedNodes
-// and returns the unique valid 32-byte NFTokenID present in final/new fields that did not exist
-// in previous (or deleted) fields, comparing normalized uppercase hexadecimal IDs.
-// Matching xrpld's NFTokenID extraction, it requires a net growth of one distinct NFTokenID across
-// the affected pages and returns ErrNFTokenIDNotFound otherwise.
+// Matching xrpld's getNFTokenIDFromPage (NFTokenID.cpp), it inspects CreatedNode and ModifiedNode
+// NFTokenPage entries in AffectedNodes and returns the unique valid 32-byte NFTokenID present in
+// final/new fields that did not exist in previous fields, comparing normalized uppercase hexadecimal IDs.
+// It requires a net growth of one distinct NFTokenID across the affected pages and returns
+// ErrNFTokenIDNotFound otherwise.
 func GetNFTokenID(meta *TxObjMeta) (string, error) {
 	if meta == nil || meta.AffectedNodes == nil || meta.TransactionResult == "" {
 		return "", ErrInvalidNFTokenMintMeta
@@ -83,14 +83,15 @@ func GetNFTokenID(meta *TxObjMeta) (string, error) {
 	}
 
 	var diff nftokenPageDiff
-	for _, node := range meta.AffectedNodes {
-		switch {
-		case node.CreatedNode != nil && node.CreatedNode.LedgerEntryType == ledger.NFTokenPageEntry:
-			diff.addFinal(node.CreatedNode.NewFields["NFTokens"])
-		case node.ModifiedNode != nil && node.ModifiedNode.LedgerEntryType == ledger.NFTokenPageEntry:
-			diff.addModified(node.ModifiedNode.PreviousFields["NFTokens"], node.ModifiedNode.FinalFields["NFTokens"])
-		case node.DeletedNode != nil && node.DeletedNode.LedgerEntryType == ledger.NFTokenPageEntry:
-			diff.addDeleted(node.DeletedNode.PreviousFields["NFTokens"], node.DeletedNode.FinalFields["NFTokens"])
+	for _, node := range normalizeNodes(meta.AffectedNodes) {
+		if node.LedgerEntryType != ledger.NFTokenPageEntry {
+			continue
+		}
+		switch node.NodeType {
+		case "CreatedNode":
+			diff.addFinal(node.NewFields["NFTokens"])
+		case "ModifiedNode":
+			diff.addModified(node.PreviousFields["NFTokens"], node.FinalFields["NFTokens"])
 		}
 	}
 
@@ -106,25 +107,35 @@ func GetNFTokenIDFromBlob(metaBlob string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrInvalidNFTokenMintMeta, err)
 	}
+	meta, err := decodeTxObjMeta(decoded)
+	if err != nil {
+		return "", err
+	}
+
+	return GetNFTokenID(meta)
+}
+
+func decodeTxObjMeta(decoded map[string]any) (*TxObjMeta, error) {
 	rawNodes, ok := decoded["AffectedNodes"].([]any)
 	if !ok {
-		return "", ErrInvalidNFTokenMintMeta
+		return nil, ErrInvalidNFTokenMintMeta
 	}
 	if _, ok := decoded["TransactionIndex"]; !ok {
-		return "", ErrInvalidNFTokenMintMeta
+		return nil, ErrInvalidNFTokenMintMeta
 	}
 	txResult, ok := typecheck.ToString(decoded["TransactionResult"])
 	if !ok || txResult == "" {
-		return "", ErrInvalidNFTokenMintMeta
+		return nil, ErrInvalidNFTokenMintMeta
 	}
 
-	var diff nftokenPageDiff
-	for _, rawNode := range rawNodes {
+	nodes := make([]AffectedNode, 0, len(rawNodes))
+	for i, rawNode := range rawNodes {
 		wrapper, ok := rawNode.(map[string]any)
 		if !ok {
-			return "", ErrInvalidNFTokenMintMeta
+			return nil, fmt.Errorf("%w: AffectedNodes[%d] must be an object", ErrInvalidNFTokenMintMeta, i)
 		}
 
+		var node AffectedNode
 		for _, kind := range []string{"CreatedNode", "ModifiedNode", "DeletedNode"} {
 			rawBody := wrapper[kind]
 			if rawBody == nil {
@@ -132,32 +143,46 @@ func GetNFTokenIDFromBlob(metaBlob string) (string, error) {
 			}
 			body, ok := rawBody.(map[string]any)
 			if !ok {
-				return "", ErrInvalidNFTokenMintMeta
+				return nil, fmt.Errorf("%w: AffectedNodes[%d].%s must be an object", ErrInvalidNFTokenMintMeta, i, kind)
 			}
 			entryType, _ := typecheck.ToString(body["LedgerEntryType"])
-			if ledger.EntryType(entryType) != ledger.NFTokenPageEntry {
-				break
-			}
-			prevFields, _ := body["PreviousFields"].(map[string]any)
-			finalFields, _ := body["FinalFields"].(map[string]any)
+			ledgerIndex, _ := typecheck.ToString(body["LedgerIndex"])
 			switch kind {
 			case "CreatedNode":
 				newFields, _ := body["NewFields"].(map[string]any)
-				diff.addFinal(newFields["NFTokens"])
+				node.CreatedNode = &CreatedNode{
+					LedgerEntryType: ledger.EntryType(entryType),
+					LedgerIndex:     ledgerIndex,
+					NewFields:       ledger.FlatLedgerObject(newFields),
+				}
 			case "ModifiedNode":
-				diff.addModified(prevFields["NFTokens"], finalFields["NFTokens"])
+				prevFields, _ := body["PreviousFields"].(map[string]any)
+				finalFields, _ := body["FinalFields"].(map[string]any)
+				node.ModifiedNode = &ModifiedNode{
+					LedgerEntryType: ledger.EntryType(entryType),
+					LedgerIndex:     ledgerIndex,
+					PreviousFields:  ledger.FlatLedgerObject(prevFields),
+					FinalFields:     ledger.FlatLedgerObject(finalFields),
+				}
 			case "DeletedNode":
-				diff.addDeleted(prevFields["NFTokens"], finalFields["NFTokens"])
+				prevFields, _ := body["PreviousFields"].(map[string]any)
+				finalFields, _ := body["FinalFields"].(map[string]any)
+				node.DeletedNode = &DeletedNode{
+					LedgerEntryType: ledger.EntryType(entryType),
+					LedgerIndex:     ledgerIndex,
+					PreviousFields:  ledger.FlatLedgerObject(prevFields),
+					FinalFields:     ledger.FlatLedgerObject(finalFields),
+				}
 			}
 			break
 		}
+		nodes = append(nodes, node)
 	}
 
-	if txResult != "tesSUCCESS" {
-		return "", ErrNFTokenIDNotFound
-	}
-
-	return diff.mintedID()
+	return &TxObjMeta{
+		AffectedNodes:     nodes,
+		TransactionResult: txResult,
+	}, nil
 }
 
 type nftokenPageDiff struct {
@@ -187,13 +212,6 @@ func (d *nftokenPageDiff) addModified(prev, final any) {
 	}
 	d.addPrevious(prev)
 	d.addFinal(final)
-}
-
-// addDeleted marks tokens on a deleted NFTokenPage as pre-existing
-// (for example, during an NFTokenBurn page merge into a surviving page).
-func (d *nftokenPageDiff) addDeleted(prev, final any) {
-	d.addPrevious(prev)
-	d.addPrevious(final)
 }
 
 func (d *nftokenPageDiff) mintedID() (string, error) {

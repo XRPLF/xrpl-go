@@ -173,3 +173,58 @@ func TestParseMPTokenIssuanceImmutableFlags(t *testing.T) {
 		})
 	}
 }
+
+func TestParseLedgerEntryFlags(t *testing.T) {
+	tests := []struct {
+		name      string
+		entryType EntryType
+		flags     uint32
+		want      map[string]bool
+	}{
+		{
+			name:      "no flags set",
+			entryType: AccountRootEntry,
+			flags:     0,
+			want:      map[string]bool{},
+		},
+		{
+			name:      "AccountRoot flags",
+			entryType: AccountRootEntry,
+			flags:     LsfDefaultRipple | LsfRequireDestTag,
+			want: map[string]bool{
+				"lsfDefaultRipple":  true,
+				"lsfRequireDestTag": true,
+			},
+		},
+		{
+			name:      "Offer flags",
+			entryType: OfferEntry,
+			flags:     LsfPassive | LsfSell,
+			want: map[string]bool{
+				"lsfPassive": true,
+				"lsfSell":    true,
+			},
+		},
+		{
+			name:      "DirectoryNode maps to DirNode definitions key",
+			entryType: DirectoryNodeEntry,
+			flags:     0x00000001 | 0x00000002,
+			want: map[string]bool{
+				"lsfNFTokenBuyOffers":  true,
+				"lsfNFTokenSellOffers": true,
+			},
+		},
+		{
+			name:      "entry type without flags returns empty map",
+			entryType: TicketEntry,
+			flags:     0x00010000,
+			want:      map[string]bool{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, ParseLedgerEntryFlags(tt.entryType, tt.flags))
+		})
+	}
+}

@@ -31,11 +31,9 @@ func ParseTransactionFlags(txType TxType, flags uint32) map[string]bool {
 	}
 
 	txFlags := definitions.Get().TransactionFlags
-	if txType.String() != universalTxFlagsKey {
-		for name, value := range txFlags[txType.String()] {
-			if flag.Contains(flags, value) {
-				result[name] = true
-			}
+	for name, value := range txFlags[txType.String()] {
+		if flag.Contains(flags, value) {
+			result[name] = true
 		}
 	}
 

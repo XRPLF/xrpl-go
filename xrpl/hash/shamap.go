@@ -39,15 +39,20 @@ func (m *shaMap) addItem(tagHex string, chunks ...[]byte) error {
 }
 
 func (m *shaMap) addItemBytes(tag [shamapHashByteLen]byte, chunks ...[]byte) error {
+	prefix := uint32Bytes(m.leafPrefix)
+	parts := make([][]byte, 0, len(chunks)+2)
+	parts = append(parts, prefix[:])
+	parts = append(parts, chunks...)
+	parts = append(parts, tag[:])
 	leaf := &shaMapLeafNode{
 		tag:    tag,
-		digest: hashLeafChunks(m.leafPrefix, chunks, tag),
+		digest: sha512Half(parts...),
 	}
 	return m.root.addItem(leaf)
 }
 
 func (m *shaMap) hash() string {
-	if !m.root.hasChild {
+	if m.root.isEmpty() {
 		return zeroHashHex
 	}
 	digest := m.root.hashBytes()
@@ -57,43 +62,47 @@ func (m *shaMap) hash() string {
 type shaMapInnerNode struct {
 	children [shamapBranchFactor]shaMapNode
 	depth    int
-	hasChild bool
+}
+
+func (n *shaMapInnerNode) isEmpty() bool {
+	for _, child := range n.children {
+		if child != nil {
+			return false
+		}
+	}
+	return true
 }
 
 func (n *shaMapInnerNode) addItem(leaf *shaMapLeafNode) error {
 	slot := nibbleAt(leaf.tag, n.depth)
-	existing := n.children[slot]
-	if existing == nil {
+	switch cur := n.children[slot].(type) {
+	case nil:
 		n.children[slot] = leaf
-		n.hasChild = true
 		return nil
-	}
-
-	if cur, ok := existing.(*shaMapInnerNode); ok {
+	case *shaMapInnerNode:
 		return cur.addItem(leaf)
-	}
+	case *shaMapLeafNode:
+		if cur.tag == leaf.tag {
+			return ErrDuplicateSHAMapNode
+		}
 
-	cur := existing.(*shaMapLeafNode)
-	if cur.tag == leaf.tag {
-		return ErrDuplicateSHAMapNode
+		branch := &shaMapInnerNode{depth: n.depth + 1}
+		if err := branch.addItem(cur); err != nil {
+			return err
+		}
+		if err := branch.addItem(leaf); err != nil {
+			return err
+		}
+		n.children[slot] = branch
+		return nil
+	default:
+		return fmt.Errorf("%w: %T", errUnexpectedSHAMapNodeType, cur)
 	}
-
-	branch := &shaMapInnerNode{depth: n.depth + 1}
-	if err := branch.addItem(cur); err != nil {
-		return err
-	}
-	if err := branch.addItem(leaf); err != nil {
-		return err
-	}
-	n.children[slot] = branch
-	n.hasChild = true
-	return nil
 }
 
 func (n *shaMapInnerNode) hashBytes() [shamapHashByteLen]byte {
-	var out [shamapHashByteLen]byte
-	if !n.hasChild {
-		return out
+	if n.isEmpty() {
+		return [shamapHashByteLen]byte{}
 	}
 
 	var buf [4 + shamapBranchFactor*shamapHashByteLen]byte
@@ -108,9 +117,7 @@ func (n *shaMapInnerNode) hashBytes() [shamapHashByteLen]byte {
 		offset += shamapHashByteLen
 	}
 
-	sum := sha512.Sum512(buf[:])
-	copy(out[:], sum[:shamapHashByteLen])
-	return out
+	return sha512Half(buf[:])
 }
 
 type shaMapLeafNode struct {
@@ -122,33 +129,20 @@ func (n *shaMapLeafNode) hashBytes() [shamapHashByteLen]byte {
 	return n.digest
 }
 
-func sha512HalfPrefixed(prefix uint32, chunks ...[]byte) [shamapHashByteLen]byte {
+func sha512Half(parts ...[]byte) [shamapHashByteLen]byte {
 	h := sha512.New()
-	var prefixBytes [4]byte
-	binary.BigEndian.PutUint32(prefixBytes[:], prefix)
-	_, _ = h.Write(prefixBytes[:])
-	for _, chunk := range chunks {
-		_, _ = h.Write(chunk)
+	for _, part := range parts {
+		_, _ = h.Write(part)
 	}
-
 	var full [sha512.Size]byte
 	h.Sum(full[:0])
 	return [shamapHashByteLen]byte(full[:shamapHashByteLen])
 }
 
-func hashLeafChunks(prefix uint32, chunks [][]byte, tag [shamapHashByteLen]byte) [shamapHashByteLen]byte {
-	h := sha512.New()
-	var prefixBytes [4]byte
-	binary.BigEndian.PutUint32(prefixBytes[:], prefix)
-	_, _ = h.Write(prefixBytes[:])
-	for _, chunk := range chunks {
-		_, _ = h.Write(chunk)
-	}
-	_, _ = h.Write(tag[:])
-
-	var full [sha512.Size]byte
-	h.Sum(full[:0])
-	return [shamapHashByteLen]byte(full[:shamapHashByteLen])
+func uint32Bytes(v uint32) [4]byte {
+	var out [4]byte
+	binary.BigEndian.PutUint32(out[:], v)
+	return out
 }
 
 func nibbleAt(tag [shamapHashByteLen]byte, depth int) int {

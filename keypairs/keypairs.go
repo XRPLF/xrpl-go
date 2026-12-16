@@ -78,20 +78,14 @@ func DeriveClassicAddress(pubKey string) (string, error) {
 }
 
 // DeriveXAddress derives an X-Address from a supported public key format, optional destination tag,
-// and network flag. When tag is nil, no destination tag is encoded in the X-Address.
-func DeriveXAddress(pubKey string, tag *uint32, isTestnet bool) (string, error) {
+// and network flag. When hasTag is false, no destination tag is encoded in the X-Address.
+func DeriveXAddress(pubKey string, tag uint32, hasTag, isTestnet bool) (string, error) {
 	accountID, err := deriveAccountID(pubKey)
 	if err != nil {
 		return "", err
 	}
 
-	var tagValue uint32
-	hasTag := tag != nil
-	if hasTag {
-		tagValue = *tag
-	}
-
-	return addresscodec.EncodeXAddress(accountID, tagValue, hasTag, isTestnet)
+	return addresscodec.EncodeXAddress(accountID, tag, hasTag, isTestnet)
 }
 
 func deriveAccountID(pubKey string) ([]byte, error) {

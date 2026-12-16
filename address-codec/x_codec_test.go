@@ -100,6 +100,20 @@ func TestEncodeXAddress(t *testing.T) {
 			expectedErr: nil,
 		},
 		{
+			name: "pass - valid mainnet x-address ignores nonzero tag when tagFlag is false",
+			input: []byte{
+				94, 123, 17, 37, 35, 246,
+				141, 47, 94, 135, 157, 180,
+				234, 197, 28, 102, 152, 166,
+				147, 4,
+			},
+			tag:         123,
+			tagFlag:     false,
+			testnetFlag: false,
+			expected:    "X7AcgcsBL6XDcUb289X4mJ8djcdyKaB5hJDWMArnXr61cqZ",
+			expectedErr: nil,
+		},
+		{
 			name: "pass - valid mainnet x-address with tag",
 			input: []byte{
 				94, 123, 17, 37, 35, 246,

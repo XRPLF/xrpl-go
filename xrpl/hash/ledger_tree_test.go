@@ -267,6 +267,15 @@ func TestTxTree(t *testing.T) {
 	delete(unsignedTx, "SigningPubKey")
 	delete(unsignedTx, "TxnSignature")
 
+	var txWithSyntheticMeta map[string]any
+	require.NoError(t, json.Unmarshal([]byte(ledger38129TxJSON), &txWithSyntheticMeta))
+	txWithSyntheticMeta["metaData"].(map[string]any)["delivered_amount"] = "10000000000"
+	txWithSyntheticMeta["metaData"].(map[string]any)["nftoken_id"] = "000800006203F49C21D5D6E022CB16DE3538F248662FC73C29ABA6A90000000D"
+
+	var txWithOwnerFunds map[string]any
+	require.NoError(t, json.Unmarshal([]byte(ledger38129TxJSON), &txWithOwnerFunds))
+	txWithOwnerFunds["owner_funds"] = "50000000"
+
 	var corruptTx map[string]any
 	require.NoError(t, json.Unmarshal([]byte(ledger38129TxJSON), &corruptTx))
 	corruptTx["Amount"] = "12000000000"
@@ -311,6 +320,16 @@ func TestTxTree(t *testing.T) {
 			name:    "fail - API v2 Payment with conflicting Amount and DeliverMax",
 			txs:     []map[string]any{v2ConflictingDeliverMaxTx},
 			wantErr: ErrAmountAndDeliverMaxMustBeIdentical,
+		},
+		{
+			name: "pass - synthetic RPC metadata fields are stripped without mutating input",
+			txs:  []map[string]any{txWithSyntheticMeta},
+			want: "DB83BF807416C5B3499A73130F843CF615AB8E797D79FE7D330ADF1BFA93951A",
+		},
+		{
+			name: "pass - RPC owner_funds field is stripped without mutating input",
+			txs:  []map[string]any{txWithOwnerFunds},
+			want: "DB83BF807416C5B3499A73130F843CF615AB8E797D79FE7D330ADF1BFA93951A",
 		},
 		{
 			name: "pass - modified tx produces xrpl.js corrupt hash",
@@ -367,6 +386,9 @@ func TestTxTree(t *testing.T) {
 
 	// Verify API v2 DeliverMax normalization did not mutate caller's tx_json map.
 	require.Equal(t, "10000000000", v2TxBody["DeliverMax"])
+	// Verify synthetic metadata and owner_funds stripping did not mutate caller maps.
+	require.Equal(t, "10000000000", txWithSyntheticMeta["metaData"].(map[string]any)["delivered_amount"])
+	require.Equal(t, "50000000", txWithOwnerFunds["owner_funds"])
 	require.NotContains(t, v2TxBody, "Amount")
 
 	// Multi-transaction tree with a pseudo-transaction is order-invariant.
@@ -391,24 +413,20 @@ func TestTxTree(t *testing.T) {
 	require.Len(t, multiA, 64)
 	require.Equal(t, multiA, multiB)
 
-	// Nested client annotation in Memos is ignored without mutating caller data.
-	var unannotatedTx map[string]any
-	require.NoError(t, json.Unmarshal([]byte(ledger38129TxJSON), &unannotatedTx))
-	unannotatedTx["Memos"] = []any{map[string]any{"Memo": map[string]any{"MemoType": "74657374"}}}
-	unannotatedHash, err := TxTree([]map[string]any{unannotatedTx})
-	require.NoError(t, err)
-
-	var annotatedTx map[string]any
-	require.NoError(t, json.Unmarshal([]byte(ledger38129TxJSON), &annotatedTx))
-	memo := map[string]any{
-		"MemoType":         "74657374",
-		"parsed_memo_type": "test",
+	// Unknown nested lowercase fields are rejected (matching rippled).
+	var unknownNestedTx map[string]any
+	require.NoError(t, json.Unmarshal([]byte(ledger38129TxJSON), &unknownNestedTx))
+	unknownNestedTx["Memos"] = []any{
+		map[string]any{
+			"Memo": map[string]any{
+				"MemoType":         "74657374",
+				"parsed_memo_type": "test",
+			},
+		},
 	}
-	annotatedTx["Memos"] = []any{map[string]any{"Memo": memo}}
-	annotatedHash, err := TxTree([]map[string]any{annotatedTx})
-	require.NoError(t, err)
-	require.Equal(t, unannotatedHash, annotatedHash)
-	require.Equal(t, "test", memo["parsed_memo_type"])
+	_, err = TxTree([]map[string]any{unknownNestedTx})
+	require.Error(t, err)
+	require.ErrorContains(t, err, "parsed_memo_type")
 
 	// Error at index 1 includes array position while preserving sentinel identity.
 	_, err = TxTree([]map[string]any{tx, missingMetaTx})
@@ -664,10 +682,11 @@ func TestLedger(t *testing.T) {
 	}
 
 	tests := []struct {
-		name    string
-		data    LedgerData
-		want    string
-		wantErr error
+		name        string
+		data        LedgerData
+		want        string
+		wantErr     error
+		wantErrText string
 	}{
 		{
 			name:    "fail - missing transactions",
@@ -699,6 +718,26 @@ func TestLedger(t *testing.T) {
 				AccountState:     []map[string]any{},
 			},
 			wantErr: ErrStateHashMismatch,
+		},
+		{
+			name: "fail - transaction tree error is wrapped with context",
+			data: LedgerData{
+				LedgerHeaderData: baseHeader,
+				Transactions:     []map[string]any{{"TransactionType": "Payment"}},
+				AccountState:     []map[string]any{},
+			},
+			wantErr:     ErrNonSignedTransaction,
+			wantErrText: "transaction tree:",
+		},
+		{
+			name: "fail - state tree error is wrapped with context",
+			data: LedgerData{
+				LedgerHeaderData: baseHeader,
+				Transactions:     []map[string]any{validTx},
+				AccountState:     []map[string]any{{"LedgerEntryType": "AccountRoot"}},
+			},
+			wantErr:     ErrMissingLedgerEntryIndex,
+			wantErrText: "state tree:",
 		},
 		{
 			name: "pass - matching empty trees",
@@ -739,6 +778,9 @@ func TestLedger(t *testing.T) {
 			got, err := Ledger(tt.data)
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
+				if tt.wantErrText != "" {
+					require.ErrorContains(t, err, tt.wantErrText)
+				}
 				require.Empty(t, got)
 				return
 			}

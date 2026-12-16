@@ -49,6 +49,9 @@ func TestLoadDefinitions(t *testing.T) {
 	require.Equal(t, uint32(0x40000000), definitions.TransactionFlags["universal"]["tfInnerBatchTxn"])
 	require.Equal(t, uint32(0x00020000), definitions.TransactionFlags["Payment"]["tfPartialPayment"])
 	require.Equal(t, uint32(0x00010000), definitions.TransactionFlags["EnableAmendment"]["tfGotMajority"])
+	require.Equal(t, uint32(0x00800000), definitions.LedgerEntryFlags["AccountRoot"]["lsfDefaultRipple"])
+	require.Equal(t, uint32(0x00000001), definitions.LedgerEntryFlags["MPTokenIssuance"]["lsfMPTLocked"])
+	require.Equal(t, uint32(0x00010000), definitions.LedgerEntryFlags["Offer"]["lsfPassive"])
 
 	fields := []struct {
 		name    string

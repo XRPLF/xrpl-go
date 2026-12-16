@@ -50,17 +50,16 @@ func TestStObject_FromJson(t *testing.T) {
 			expectedErr: nil,
 		},
 		{
-			name: "pass - skips unknown lowercase client annotations at top level and nested",
+			name: "fail - rejects unknown lowercase field matching rippled",
 			input: map[string]any{
 				"Fee":           "10",
 				"Flags":         uint32(524288),
 				"OfferSequence": uint32(1752791),
 				"TakerGets":     "150000000000",
-				"validated":     true,
-				"metaData":      map[string]any{"TransactionResult": "tesSUCCESS"},
+				"accout":        "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
 			},
-			output:      []byte{0x22, 0x0, 0x8, 0x0, 0x0, 0x20, 0x19, 0x0, 0x1a, 0xbe, 0xd7, 0x65, 0x40, 0x0, 0x0, 0x22, 0xec, 0xb2, 0x5c, 0x0, 0x68, 0x40, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0xa},
-			expectedErr: nil,
+			output:      nil,
+			expectedErr: &definitions.NotFoundError{Instance: "FieldName", Input: "accout"},
 		},
 		{
 			name: "pass - convert valid STObject with variable length",

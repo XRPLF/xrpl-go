@@ -31,8 +31,8 @@ var (
 	ErrInvalidMPTokenIssuanceID = errors.New("issuance ID must be 48 hex chars (24 bytes)")
 	// ErrInvalidHex is returned when a hexadecimal input is empty or cannot be decoded.
 	ErrInvalidHex = errors.New("invalid hexadecimal input")
-	// ErrTooManySignerListIDs is returned when more than one SignerListID is passed to SignerList.
-	ErrTooManySignerListIDs = errors.New("at most one signer list ID may be specified")
+	// ErrSameTrustlineAccounts is returned when both addresses passed to Trustline decode to the same account ID.
+	ErrSameTrustlineAccounts = errors.New("trustline addresses must be distinct")
 	// ErrInvalidCurrencyCode is returned when a trustline currency code is neither a 3-character standard code nor a 40-character hex code.
 	ErrInvalidCurrencyCode = errors.New("currency code must be a 3-character ASCII code or 40-character hex string")
 
@@ -60,4 +60,6 @@ var (
 	ErrTransactionHashMismatch = errors.New("transactionHash in header does not match computed hash of transactions")
 	// ErrStateHashMismatch is returned when the header account_hash does not match the computed StateTree hash.
 	ErrStateHashMismatch = errors.New("stateHash in header does not match computed hash of state")
+
+	errUnexpectedSHAMapNodeType = errors.New("unexpected SHAMap node type")
 )

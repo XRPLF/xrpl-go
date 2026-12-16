@@ -1,6 +1,7 @@
 package binarycodec
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"math"
@@ -1593,45 +1594,70 @@ func TestEncodeForSigningBytesMatchesEncodeForSigning(t *testing.T) {
 	require.Equal(t, expectedHex, encodedHex)
 }
 
-func TestEncodeBytesNestedLowercaseAnnotationsAndUnknownProtocolFields(t *testing.T) {
-	unannotated := map[string]any{
-		"TransactionType": "AccountSet",
-		"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
-		"Fee":             "12",
-		"Sequence":        uint32(1),
-		"Memos": []any{
-			map[string]any{"Memo": map[string]any{"MemoType": "74657374"}},
-		},
-	}
-	wantRaw, err := EncodeBytes(unannotated)
+func TestDecodeBytesMatchesDecode(t *testing.T) {
+	const encodedHex = "120003240000000168400000000000000C811495F14B0E44F78A264E41713C64B5F89242540EE2"
+	raw, err := hex.DecodeString(encodedHex)
 	require.NoError(t, err)
 
-	memo := map[string]any{
-		"MemoType":         "74657374",
-		"parsed_memo_type": "test",
-	}
-	input := map[string]any{
-		"TransactionType": "AccountSet",
-		"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
-		"Fee":             "12",
-		"Sequence":        uint32(1),
-		"Memos": []any{
-			map[string]any{"Memo": memo},
+	fromHex, err := Decode(encodedHex)
+	require.NoError(t, err)
+
+	fromBytes, err := DecodeBytes(raw)
+	require.NoError(t, err)
+	require.Equal(t, fromHex, fromBytes)
+}
+
+func TestEncodeBytesRejectsUnknownFieldsAtEveryDepth(t *testing.T) {
+	tests := []struct {
+		name      string
+		input     map[string]any
+		wantField string
+	}{
+		{
+			name: "top-level unknown uppercase field",
+			input: map[string]any{
+				"TransactionType": "AccountSet",
+				"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+				"UnknownField":    "value",
+			},
+			wantField: "UnknownField",
+		},
+		{
+			name: "top-level unknown lowercase typo",
+			input: map[string]any{
+				"TransactionType": "AccountSet",
+				"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+				"accout":          "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+			},
+			wantField: "accout",
+		},
+		{
+			name: "nested unknown lowercase field",
+			input: map[string]any{
+				"TransactionType": "AccountSet",
+				"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+				"Fee":             "12",
+				"Sequence":        uint32(1),
+				"Memos": []any{
+					map[string]any{
+						"Memo": map[string]any{
+							"MemoType":         "74657374",
+							"parsed_memo_type": "test",
+						},
+					},
+				},
+			},
+			wantField: "parsed_memo_type",
 		},
 	}
 
-	raw, err := EncodeBytes(input)
-	require.NoError(t, err)
-	require.Equal(t, wantRaw, raw)
-	require.Equal(t, "test", memo["parsed_memo_type"])
-
-	_, err = EncodeBytes(map[string]any{
-		"TransactionType": "AccountSet",
-		"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
-		"UnknownField":    "value",
-	})
-	require.Error(t, err)
-	require.ErrorContains(t, err, "UnknownField")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := EncodeBytes(tt.input)
+			require.Error(t, err)
+			require.ErrorContains(t, err, tt.wantField)
+		})
+	}
 }
 
 func TestEncodeForSigningUnknownFieldRule(t *testing.T) {
@@ -1656,6 +1682,36 @@ func TestEncodeForSigningUnknownFieldRule(t *testing.T) {
 		"Fee":             "12",
 		"Sequence":        uint32(1),
 		"UnknownField":    "value",
+	}
+	withUnknownLowercase := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         signerAccount,
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"accout":          signerAccount,
+	}
+	withUnknownInSigners := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         signerAccount,
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"Signers": []any{
+			map[string]any{
+				"Signer": map[string]any{
+					"Account": signerAccount,
+					"accout":  signerAccount,
+				},
+			},
+		},
+	}
+	withUnknownInSponsorSignature := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         signerAccount,
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"SponsorSignature": map[string]any{
+			"accout": signerAccount,
+		},
 	}
 
 	encoders := []struct {
@@ -1682,6 +1738,21 @@ func TestEncodeForSigningUnknownFieldRule(t *testing.T) {
 			got, err = enc.encode(withUnknownField)
 			require.Error(t, err)
 			require.ErrorContains(t, err, "UnknownField")
+			require.Empty(t, got)
+
+			got, err = enc.encode(withUnknownLowercase)
+			require.Error(t, err)
+			require.ErrorContains(t, err, "accout")
+			require.Empty(t, got)
+
+			got, err = enc.encode(withUnknownInSigners)
+			require.Error(t, err)
+			require.ErrorContains(t, err, "accout")
+			require.Empty(t, got)
+
+			got, err = enc.encode(withUnknownInSponsorSignature)
+			require.Error(t, err)
+			require.ErrorContains(t, err, "accout")
 			require.Empty(t, got)
 		})
 	}

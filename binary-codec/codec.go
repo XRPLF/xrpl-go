@@ -18,18 +18,19 @@ import (
 )
 
 const (
-	counterpartySigPrefix      = "43505400"
-	counterpartyMultiSigPrefix = "43504D00"
-	sponsorSigPrefix           = "53504E00"
-	sponsorMultiSigPrefix      = "53504D00"
-	txMultiSigPrefix           = "534D5400"
-	paymentChannelClaimPrefix  = "CLM\x00" // 0x434C4D00
-	batchPrefix                = "42434800"
-	unlModifyTransactionType   = "UNLModify"
-	xrplZeroAccount            = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
-)
+	// TxSigningPrefix is the 4-byte prefix for single-signing an unsigned transaction ('STX\0').
+	TxSigningPrefix uint32 = 0x53545800
 
-var txSigPrefixBytes = [4]byte{0x53, 0x54, 0x58, 0x00}
+	counterpartySigPrefix      uint32 = 0x43505400 // "CPT\0"
+	counterpartyMultiSigPrefix uint32 = 0x43504D00 // "CPM\0"
+	sponsorSigPrefix           uint32 = 0x53504E00 // "SPN\0"
+	sponsorMultiSigPrefix      uint32 = 0x53504D00 // "SPM\0"
+	txMultiSigPrefix           uint32 = 0x534D5400 // "SMT\0"
+	paymentChannelClaimPrefix  uint32 = 0x434C4D00 // "CLM\0"
+	batchPrefix                       = "42434800"
+	unlModifyTransactionType          = "UNLModify"
+	xrplZeroAccount                   = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
+)
 
 // Encode converts a JSON transaction object to a hex string in the canonical binary format.
 // The binary format is defined in XRPL's core codebase.
@@ -86,7 +87,7 @@ func EncodeForMultisigning(json map[string]any, xrpAccountID string) (string, er
 	return encodeForMultisigning(json, xrpAccountID, txMultiSigPrefix)
 }
 
-func encodeForMultisigning(json map[string]any, xrpAccountID, prefix string) (string, error) {
+func encodeForMultisigning(json map[string]any, xrpAccountID string, prefix uint32) (string, error) {
 	st := &types.AccountID{}
 
 	suffix, err := st.FromJSON(xrpAccountID)
@@ -94,36 +95,33 @@ func encodeForMultisigning(json map[string]any, xrpAccountID, prefix string) (st
 		return "", err
 	}
 
-	encoded, err := Encode(signingFieldsOnly(json))
+	signingFields, err := signingFieldsOnly(json)
 	if err != nil {
 		return "", err
 	}
 
-	return strings.ToUpper(prefix + encoded + hex.EncodeToString(suffix)), nil
+	encoded, err := EncodeBytes(signingFields)
+	if err != nil {
+		return "", err
+	}
+
+	out := make([]byte, 4+len(encoded)+len(suffix))
+	binary.BigEndian.PutUint32(out[:4], prefix)
+	copy(out[4:4+len(encoded)], encoded)
+	copy(out[4+len(encoded):], suffix)
+
+	return hexutil.EncodeToUpperHex(out), nil
 }
 
 // EncodeForSigning encodes a transaction into binary format in preparation for signing.
 func EncodeForSigning(json map[string]any) (string, error) {
-	b, err := EncodeForSigningBytes(json)
-	if err != nil {
-		return "", err
-	}
-
-	return hexutil.EncodeToUpperHex(b), nil
+	return encodeForSigning(json, TxSigningPrefix)
 }
 
 // EncodeForSigningBytes encodes a transaction into raw binary bytes in preparation for signing,
 // prefixed with the single-signing prefix ('STX\0').
 func EncodeForSigningBytes(json map[string]any) ([]byte, error) {
-	encoded, err := EncodeBytes(signingFieldsOnly(json))
-	if err != nil {
-		return nil, err
-	}
-
-	out := make([]byte, len(txSigPrefixBytes)+len(encoded))
-	copy(out[:len(txSigPrefixBytes)], txSigPrefixBytes[:])
-	copy(out[len(txSigPrefixBytes):], encoded)
-	return out, nil
+	return encodeForSigningBytes(json, TxSigningPrefix)
 }
 
 // EncodeForSigningCounterparty prepares a counterparty signature payload.
@@ -150,28 +148,88 @@ func EncodeForMultisigningSponsor(json map[string]any, xrpAccountID string) (str
 	return encodeForMultisigning(json, xrpAccountID, sponsorMultiSigPrefix)
 }
 
-func encodeForSigning(json map[string]any, prefix string) (string, error) {
-	encoded, err := Encode(signingFieldsOnly(json))
+func encodeForSigning(json map[string]any, prefix uint32) (string, error) {
+	b, err := encodeForSigningBytes(json, prefix)
 	if err != nil {
 		return "", err
 	}
 
-	return strings.ToUpper(prefix + encoded), nil
+	return hexutil.EncodeToUpperHex(b), nil
+}
+
+func encodeForSigningBytes(json map[string]any, prefix uint32) ([]byte, error) {
+	signingFields, err := signingFieldsOnly(json)
+	if err != nil {
+		return nil, err
+	}
+
+	encoded, err := EncodeBytes(signingFields)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]byte, 4+len(encoded))
+	binary.BigEndian.PutUint32(out[:4], prefix)
+	copy(out[4:], encoded)
+	return out, nil
 }
 
 // signingFieldsOnly returns a new map excluding known non-signing fields.
-// Unknown fields are preserved so STObject enforces the single unknown-field rule across all encoders.
-func signingFieldsOnly(json map[string]any) map[string]any {
+// Unknown fields are preserved so STObject enforces the single unknown-field rule across all
+// transaction encoders, and skipped non-signing STObject/STArray containers have their nested
+// STObject field names checked before exclusion.
+func signingFieldsOnly(json map[string]any) (map[string]any, error) {
 	defs := definitions.Get()
 	signingFields := make(map[string]any, len(json))
 	for k, v := range json {
 		if fi := defs.Fields[k]; fi != nil && !fi.IsSigningField {
+			if err := validateNonSigningContainerFieldNames(defs, fi.Type, v, 0); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		signingFields[k] = v
 	}
 
-	return signingFields
+	return signingFields, nil
+}
+
+func validateNonSigningContainerFieldNames(defs *definitions.Definitions, fieldType string, value any, depth int) error {
+	if depth > 10 {
+		return types.ErrMaxNestingDepth
+	}
+	switch fieldType {
+	case "STObject":
+		obj, ok := value.(map[string]any)
+		if !ok {
+			return nil
+		}
+		for k, v := range obj {
+			fi, err := defs.GetFieldInstanceByFieldName(k)
+			if err != nil {
+				return err
+			}
+			if err := validateNonSigningContainerFieldNames(defs, fi.Type, v, depth+1); err != nil {
+				return err
+			}
+		}
+	case "STArray":
+		switch items := value.(type) {
+		case []any:
+			for _, item := range items {
+				if err := validateNonSigningContainerFieldNames(defs, "STObject", item, depth+1); err != nil {
+					return err
+				}
+			}
+		case []map[string]any:
+			for _, item := range items {
+				if err := validateNonSigningContainerFieldNames(defs, "STObject", item, depth+1); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // EncodeForSigningClaim encodes a payment channel claim into binary format in preparation for signing.
@@ -198,7 +256,7 @@ func EncodeForSigningClaim(json map[string]any) (string, error) {
 	}
 
 	var payload [44]byte
-	copy(payload[0:4], paymentChannelClaimPrefix)
+	binary.BigEndian.PutUint32(payload[0:4], paymentChannelClaimPrefix)
 	copy(payload[4:36], channel)
 	binary.BigEndian.PutUint64(payload[36:44], drops)
 
@@ -299,6 +357,12 @@ func Decode(hexEncoded string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return DecodeBytes(b)
+}
+
+// DecodeBytes decodes raw bytes in the canonical XRPL binary format into a JSON object.
+func DecodeBytes(b []byte) (map[string]any, error) {
 	p := serdes.NewBinaryParser(b, definitions.Get())
 	st := types.NewSTObject(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get())))
 	m, err := st.ToJSON(p, types.DecodeContext{})

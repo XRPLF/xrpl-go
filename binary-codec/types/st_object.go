@@ -163,10 +163,6 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 	return m, nil
 }
 
-func isLowercaseClientAnnotation(fieldName string) bool {
-	return len(fieldName) > 0 && fieldName[0] >= 'a' && fieldName[0] <= 'z'
-}
-
 // nolint
 // createFieldInstanceMapFromJson creates a map of field instances from a JSON object.
 // Each key-value pair in the JSON object is converted into a field instance, where the key
@@ -178,17 +174,14 @@ func isLowercaseClientAnnotation(fieldName string) bool {
 func createFieldInstanceMapFromJson(json map[string]any) (map[definitions.FieldInstance]any, error) {
 	defs := definitions.Get()
 
-	// First pass: copy fields (skipping unknown lowercase client/RPC annotations) and handle X-addresses.
+	// First pass: copy fields and handle X-addresses.
 	processedJSON := make(map[string]any, len(json))
 	for k, v := range json {
-		if defs.Fields[k] == nil && isLowercaseClientAnnotation(k) {
-			continue
-		}
 		processedJSON[k] = v
 	}
 
-	// Process X-addresses
-	for k, v := range processedJSON {
+	// Process X-addresses without mutating the map being ranged over.
+	for k, v := range json {
 		strVal, ok := v.(string)
 		if !ok {
 			continue

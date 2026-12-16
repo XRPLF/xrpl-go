@@ -189,6 +189,14 @@ go get github.com/Peersyst/xrpl-go/xrpl/wallet@v0.1.12
 
 In that program, call `wallet.FromMnemonic(string(original))` with the same exact original string, confirm the address, and sign the same migration transactions.
 
+### Strict binary codec encoding and decoding
+
+`binary-codec` now matches `xrpld` more strictly during encoding and decoding:
+
+- **Unknown `STObject` fields rejected at every depth**: `binarycodec.Encode`, `EncodeBytes`, `EncodeForSigning`, `EncodeForSigningBytes`, `EncodeForSigningCounterparty`, `EncodeForSigningSponsor`, `EncodeForMultisigning`, `EncodeForMultisigningCounterparty`, `EncodeForMultisigningSponsor`, `types.STObject.FromJSON`, and wallet signing (`Wallet.Sign` and `Wallet.Multisign`) now return an error for any unknown field inside `STObject` and `STArray` containers at every nesting depth instead of silently dropping unknown top-level fields. This includes typos (such as `accout`), `DeliverMax` on non-`Payment` transactions, and RPC response envelope fields (such as `date`, `ledger_index`, `inLedger`, `validated`, `meta`, `metaData`, `ctid`, or `owner_funds`). Remove RPC wrapper fields before passing a transaction map to `binary-codec` or `Wallet.Sign` (or use `xrpl/hash` helpers such as `hash.SignTx`, `hash.TxSigning`, and `hash.TxTree`, which strip known RPC response fields on a private copy).
+- **Stricter issued currency codes**: `types.EncodeIssuedCurrencyCode`, `types.Currency.FromJSON`, and `PathSet` now accept only 3-character standard ASCII codes or 40-character hexadecimal codes. Legacy 42-character `0x`-prefixed currency codes and the all-zero 40-character XRP hex code (`0000000000000000000000000000000000000000`) in issued-currency positions now return `*types.InvalidCodeError` (wrapping `types.ErrInvalidCurrency`). Strip any leading `0x` prefix before encoding.
+- **Stricter binary decoding**: `binarycodec.Decode`, `DecodeBytes`, and `types.STObject.ToJSON` now reject duplicate fields within an object (`types.ErrDuplicateField`) and unexpected top-level `ObjectEndMarker` or `ArrayEndMarker` bytes (`types.ErrUnexpectedEndMarker`).
+
 ### Offline re-signing
 
 `Wallet.Sign` and `Wallet.Multisign` now reject transactions that already carry a non-empty `TxnSignature` or a non-nil `Signers` value (including a non-nil empty slice such as `[]any{}`), returning `wallet.ErrTransactionAlreadySigned` to match xrpl.js. Empty or nil `TxnSignature` and nil `Signers` (including typed nil slices) are stripped on the signing copy.

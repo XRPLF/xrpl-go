@@ -1,6 +1,31 @@
 package ledger
 
-import "github.com/XRPLF/xrpl-go/xrpl/flag"
+import (
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
+	"github.com/XRPLF/xrpl-go/xrpl/flag"
+)
+
+// ParseLedgerEntryFlags converts a ledger entry type and numeric Flags bitmask into a map
+// of enabled flag names to true using xrpld's LEDGER_ENTRY_FLAGS definitions.
+func ParseLedgerEntryFlags(entryType EntryType, flags uint32) map[string]bool {
+	result := make(map[string]bool)
+	if flags == 0 {
+		return result
+	}
+
+	key := string(entryType)
+	if entryType == DirectoryNodeEntry {
+		key = "DirNode"
+	}
+
+	for name, value := range definitions.Get().LedgerEntryFlags[key] {
+		if flag.Contains(flags, value) {
+			result[name] = true
+		}
+	}
+
+	return result
+}
 
 // AccountRootFlags represents the parsed boolean flags of an AccountRoot ledger entry.
 type AccountRootFlags struct {

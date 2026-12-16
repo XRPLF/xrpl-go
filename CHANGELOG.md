@@ -17,9 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### binary-codec
 
 - `types.SerializedType.ToJSON` now takes a `types.DecodeContext`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
-- `Encode`, `EncodeBytes`, `EncodeForSigning*`, `EncodeForMultisigning*`, and `STObject.FromJSON` now apply one unknown-field rule at every nesting depth (matching `xrpl.js`): unknown lowercase keys (`a-z`, client/RPC annotations) are ignored, while unknown non-lowercase keys (such as typos or `DeliverMax` on non-`Payment` transactions) return an error instead of being silently dropped at the top level.
+- `Encode`, `EncodeBytes`, `EncodeForSigning`, `EncodeForSigningBytes`, `EncodeForSigningCounterparty`, `EncodeForSigningSponsor`, `EncodeForMultisigning`, `EncodeForMultisigningCounterparty`, `EncodeForMultisigningSponsor`, and `STObject.FromJSON` now reject every unknown field inside `STObject` and `STArray` containers at every nesting depth (matching `xrpld`'s `STParsedJSON`), instead of silently dropping unknown top-level fields. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#strict-binary-codec-encoding-and-decoding).
 - Currency encoding across `types.EncodeIssuedCurrencyCode`, `types.Currency.FromJSON`, and `PathSet` now accepts only 3-character standard ASCII codes or 40-character hex strings (matching `xrpld` and `xrpl.js`), rejecting legacy 42-character `0x`-prefixed currency codes with `*types.InvalidCodeError` (wrapping `types.ErrInvalidCurrency`). Issued currency encoding (`types.EncodeIssuedCurrencyCode` and issued `Amount`) also rejects the all-zero 40-character XRP hex code (`0000000000000000000000000000000000000000`), matching `xrpld`.
-- `Decode` and `STObject.ToJSON` now reject duplicate fields (`types.ErrDuplicateField`) and top-level `ObjectEndMarker` or `ArrayEndMarker` (`types.ErrUnexpectedEndMarker`), matching `xrpld`.
+- `Decode`, `DecodeBytes`, and `STObject.ToJSON` now reject duplicate fields (`types.ErrDuplicateField`) and top-level `ObjectEndMarker` or `ArrayEndMarker` (`types.ErrUnexpectedEndMarker`), matching `xrpld`.
 - `types.Hash128.ToJSON` now returns `""` instead of `"00000000000000000000000000000000"` when decoding 16 zero bytes (such as a cleared `EmailHash`), matching `xrpl.js` and `xrpl-py`.
 - Removed `types.XChainBridge` and all XChain protocol definitions (XChain ledger entry types, transaction types, fields, flags, and format entries) from `definitions.json` while keeping the `tecXCHAIN_*` and `temXCHAIN_*` result codes. Encoding or decoding XChain transactions or ledger entries (by name or numeric code) now returns an error. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#xchainbridge-removal).
 - Refreshed the embedded `definitions.json` snapshot to the post-`XChainBridge`-removal `xrpld` snapshot (`XRPLF/rippled#8255`, based on `xrpld 3.5.0` without XChain), adding the new protocol fields, ledger entry formats and flags, transaction types, and transaction result codes since `v0.3.x`.
@@ -88,6 +88,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `FromSeed` (and the new wallet constructors that accept a `MasterAddress` override) now validate `MasterAddress` with `addresscodec.DecodeAddress`, rejecting invalid addresses with `ErrInvalidMasterAddress` (wrapping `addresscodec.ErrInvalidAddressFormat`), tagged X-addresses with `ErrInvalidMasterAddress` wrapping `ErrAddressHasTag`, and `ACCOUNT_ZERO` with `ErrMasterAddressZero` (wrapping `ErrInvalidMasterAddress` and `transaction.ErrZeroAccountID`).
 - `SignMultiBatch` now matches `xrpld` by rejecting the outer `Batch` `Account` in every inner role (`Account`, `Delegate`, `Counterparty`, and `Sponsor`) with `ErrBatchOuterAccountSigner` (wrapping `ErrBatchAccountNotFound`), instead of producing a signer for `CombineBatchSigners` to discard. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#batch-transactions).
 - `Wallet.Sign` and `Wallet.Multisign` now take `transaction.FlatTransaction` (matching `Wallet.MultisignAs` and `SignAsSponsor`), and reject transactions that already carry a non-empty `TxnSignature` or non-nil `Signers` with `ErrTransactionAlreadySigned`, matching xrpl.js. Empty or nil `TxnSignature` and nil `Signers` (including typed nil slices) are stripped on the signing copy. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#offline-re-signing) for migration steps.
+- `Wallet.Sign` and `Wallet.Multisign` now return an error for unknown fields (including `DeliverMax` on non-`Payment` transactions) instead of silently dropping them before encoding, matching `xrpld`.
 
 #### xrpl/websocket
 
@@ -114,14 +115,14 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Added `types.ErrMaxNestingDepth`, returned when a serialized field exceeds the maximum nesting depth.
 - Added `types.ErrNumberUnderflow`, returned when a `Number` value is too small to represent.
 - Added `types.ErrDuplicateField` and `types.ErrUnexpectedEndMarker` for strict binary `STObject` decoding.
-- Added `EncodeBytes` and `EncodeForSigningBytes` to serialize a JSON object directly to canonical XRPL binary bytes.
-- Added `definitions.Definitions.TransactionFlags` loaded from `TRANSACTION_FLAGS` in `definitions.json`.
+- Added `EncodeBytes`, `EncodeForSigningBytes`, `DecodeBytes`, and `TxSigningPrefix` to serialize and deserialize canonical XRPL binary bytes directly.
+- Added `definitions.Definitions.TransactionFlags` and `definitions.Definitions.LedgerEntryFlags` loaded from `TRANSACTION_FLAGS` and `LEDGER_ENTRY_FLAGS` in `definitions.json`.
 - Added `serdes.EncodeVariableLength` to encode XRPL variable-length prefixes.
 - Added `types.EncodeIssuedCurrencyCode` to encode 3-character ISO and 40-character hex issued currency codes to 20 bytes.
 
 #### keypairs
 
-- Added `DeriveXAddress` to derive an X-Address from a public key, optional destination tag, and network flag.
+- Added `DeriveXAddress` to derive an X-Address from a public key, `(tag uint32, hasTag bool)`, and network flag (matching `addresscodec.EncodeXAddress`).
 - Added `IsValidPublicKey` to report whether a string is a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key.
 
 #### pkg/crypto
@@ -141,14 +142,14 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/hash
 
 - Added `ErrInvalidMPTokenIssuanceID`, returned by `MPTokenIssuance` for an ID that is not 48 hex characters.
-- Added `ErrInvalidHex` (returned by `SignTxBlob` for empty or malformed hex and by `Loan` for non-64-character or malformed hex inputs) and re-exported `ErrNilTransaction` (for `TxSigning`) and `ErrAmountAndDeliverMaxMustBeIdentical` (for `TxSigning`, `SignTx`, and `TxTree`).
+- Added `ErrInvalidHex`, `ErrInvalidCurrencyCode`, and `ErrSameTrustlineAccounts`, and re-exported `ErrNilTransaction` (for `TxSigning`) and `ErrAmountAndDeliverMaxMustBeIdentical` (for `TxSigning`, `SignTx`, and `TxTree`).
 - Added ledger entry index hash helpers `AccountRoot`, `SignerList`, `Offer`, `Trustline`, and `Escrow`.
 - Added SHAMap and ledger hashing helpers `TxTree`, `StateTree`, `LedgerHeader`, and `Ledger` (with `LedgerIndex`, `LedgerHeaderData`, `LedgerData`, and associated sentinel errors).
-- Added single-signing transaction digest helper `TxSigning` and protocol hash prefix constants (`TxSigningPrefix`, `TransactionNodePrefix`, `InnerNodePrefix`, `LeafNodePrefix`, `LedgerPrefix`), normalizing API v2 `Payment` `DeliverMax` on private copies in `TxSigning` and `SignTx`.
+- Added single-signing transaction digest helper `TxSigning` and protocol hash prefix constants (`TxSigningPrefix`, `TransactionNodePrefix`, `InnerNodePrefix`, `LeafNodePrefix`, `LedgerPrefix`), normalizing API v2 `Payment` `DeliverMax` and stripping known RPC response envelope fields on private copies without mutating caller maps.
 
 #### xrpl/ledger-entry-types
 
-- Added `ParseAccountRootFlags`, `ParseMPTokenIssuanceFlags`, and `ParseMPTokenIssuanceImmutableFlags` (XLS-94) along with their typed flag structs.
+- Added `ParseLedgerEntryFlags` (covering all `LEDGER_ENTRY_FLAGS` definitions) as well as typed parsers `ParseAccountRootFlags`, `ParseMPTokenIssuanceFlags`, and `ParseMPTokenIssuanceImmutableFlags` (XLS-94) with their flag structs.
 - Added `BaseFeeDrops`, `ReserveBaseDrops`, and `ReserveIncrementDrops` to `FeeSettings` for the `XRPFees` amendment, and marked `BaseFee` with `omitempty`.
 - Added missing ledger entry fields and flags from xrpld: `AMM.OwnerNode`, `Delegate.DestinationNode`, `DirectoryNode.Index` (`json:"index,omitempty"`), `Escrow.Sequence`, `LoanBroker.DomainID`, `LsfLoanBrokerPrivate` (`SetLsfLoanBrokerPrivate`), `MPToken` (`IssuerKeyMirrorEpoch`, `AuditorKeyMirrorEpoch`, `IssuerMirrorEncryptionKey`, `RecoveryKey`), `MPTokenIssuance` (`IssuerKeyEpoch`, `AuditorKeyEpoch`, `InitialIssuerEncryptionKey`), `Oracle.OracleDocumentID`, `PayChannel.Sequence`, and `SignerList.Owner`.
 
@@ -227,6 +228,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/hash
 
+- `Loan` now requires a 64-character hexadecimal `loanBrokerID`, returning an error wrapping `ErrInvalidHex` otherwise.
 - `MPTokenIssuance` now returns an error wrapping `ErrInvalidMPTokenIssuanceID` for a 48-character ID that is not valid hex, instead of `failed to decode hex payload: ...`.
 
 #### xrpl/queries/common
@@ -263,6 +265,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### address-codec
 
+- Fixed `EncodeXAddress` to write zero tag bytes when `tagFlag` is `false` even if a non-zero `tag` value is passed, ensuring the resulting X-address decodes cleanly with `DecodeXAddress`.
 - Fixed a panic in `DecodeBase58` and address, seed, and key decoders for some non-ASCII input, and limited XRPL-typed base58 inputs to 128 bytes.
 
 #### binary-codec
@@ -294,6 +297,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/hash
 
+- Fixed `SignTx` to normalize API v2 `Payment` `DeliverMax` to `Amount` (returning `ErrAmountAndDeliverMaxMustBeIdentical` when both differ) and strip known RPC response envelope fields on a private copy without mutating the caller's map, matching `TxTree` and `TxSigning`.
 - Fixed `SignTx` to recognize numeric `TransactionType` codes for pseudo-transactions (`EnableAmendment`, `SetFee`, and `UNLModify`), matching `SignTxBlob`.
 
 #### xrpl/ledger-entry-types

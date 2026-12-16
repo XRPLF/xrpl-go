@@ -340,34 +340,6 @@ func TestGetNFTokenID(t *testing.T) {
 			wantErr: ErrNFTokenIDNotFound,
 		},
 		{
-			name: "fail - NFTokenBurn page merge with DeletedNode does not report surviving token",
-			meta: &TxObjMeta{
-				TransactionResult: "tesSUCCESS",
-				AffectedNodes: []AffectedNode{
-					{
-						DeletedNode: &DeletedNode{
-							LedgerEntryType: ledger.NFTokenPageEntry,
-							FinalFields: ledger.FlatLedgerObject{
-								"NFTokens": []any{makeNFTokenEntry(existingID2), makeNFTokenEntry(thirdPageID)},
-							},
-						},
-					},
-					{
-						ModifiedNode: &ModifiedNode{
-							LedgerEntryType: ledger.NFTokenPageEntry,
-							PreviousFields: ledger.FlatLedgerObject{
-								"NFTokens": []any{makeNFTokenEntry(existingID1)},
-							},
-							FinalFields: ledger.FlatLedgerObject{
-								"NFTokens": []any{makeNFTokenEntry(existingID1), makeNFTokenEntry(existingID2)},
-							},
-						},
-					},
-				},
-			},
-			wantErr: ErrNFTokenIDNotFound,
-		},
-		{
 			name: "fail - replacement-only modified NFTokenPage without net mint",
 			meta: &TxObjMeta{
 				TransactionResult: "tesSUCCESS",
@@ -467,7 +439,6 @@ func TestGetNFTokenID(t *testing.T) {
 func TestGetNFTokenIDFromBlob(t *testing.T) {
 	const (
 		existingID1 = "00081388DC1AB4937C899037B2FDFC3CB20F6F64E73120BB1AD9556900000225"
-		existingID2 = "00081388DC1AB4937C899037B2FDFC3CB20F6F64E73120BB1EF9501C0000021A"
 		mintedID    = "00081388DC1AB4937C899037B2FDFC3CB20F6F64E73120BB5F8AA66A00000228"
 	)
 
@@ -523,41 +494,6 @@ func TestGetNFTokenIDFromBlob(t *testing.T) {
 	require.ErrorIs(t, err, ErrInvalidNFTokenMintMeta)
 	require.Empty(t, got)
 
-	burnMergeMetaMap := map[string]any{
-		"AffectedNodes": []any{
-			map[string]any{
-				"DeletedNode": map[string]any{
-					"LedgerEntryType": "NFTokenPage",
-					"LedgerIndex":     "DC1AB4937C899037B2FDFC3CB20F6F64E73120BB000000000000000000000001",
-					"FinalFields": map[string]any{
-						"NFTokens": []any{makeNFTokenEntry(existingID2), makeNFTokenEntry(mintedID)},
-					},
-				},
-			},
-			map[string]any{
-				"ModifiedNode": map[string]any{
-					"LedgerEntryType": "NFTokenPage",
-					"LedgerIndex":     "DC1AB4937C899037B2FDFC3CB20F6F64E73120BBFFFFFFFFFFFFFFFFFFFFFFFF",
-					"PreviousFields": map[string]any{
-						"NFTokens": []any{makeNFTokenEntry(existingID1)},
-					},
-					"FinalFields": map[string]any{
-						"NFTokens": []any{makeNFTokenEntry(existingID1), makeNFTokenEntry(existingID2)},
-					},
-				},
-			},
-		},
-		"TransactionIndex":  uint32(0),
-		"TransactionResult": "tesSUCCESS",
-	}
-
-	burnMergeBlob, err := binarycodec.Encode(burnMergeMetaMap)
-	require.NoError(t, err)
-
-	got, err = GetNFTokenIDFromBlob(burnMergeBlob)
-	require.ErrorIs(t, err, ErrNFTokenIDNotFound)
-	require.Empty(t, got)
-
 	replacementMetaMap := map[string]any{
 		"AffectedNodes": []any{
 			map[string]any{
@@ -586,4 +522,12 @@ func TestGetNFTokenIDFromBlob(t *testing.T) {
 
 	_, err = GetNFTokenIDFromBlob("INVALID_HEX")
 	require.ErrorIs(t, err, ErrInvalidNFTokenMintMeta)
+
+	// Malformed AffectedNodes[1] entry in a binary metadata blob (F8=AffectedNodes,
+	// E3 E1=empty CreatedNode at [0], E5 22 00=ModifiedNode with truncated Flags at [1])
+	// includes array element index while wrapping ErrInvalidNFTokenMintMeta.
+	got, err = GetNFTokenIDFromBlob("F8E3E1E52200")
+	require.ErrorIs(t, err, ErrInvalidNFTokenMintMeta)
+	require.ErrorContains(t, err, "AffectedNodes[1]")
+	require.Empty(t, got)
 }

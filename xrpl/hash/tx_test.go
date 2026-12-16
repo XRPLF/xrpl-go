@@ -108,6 +108,37 @@ func TestTxSigning(t *testing.T) {
 			wantError: true,
 		},
 		{
+			name: "pass - known RPC response envelope fields are stripped",
+			tx: map[string]any{
+				"TransactionType": "Payment",
+				"Account":         testAccount,
+				"Destination":     testSigner,
+				"Amount":          "1000000",
+				"Fee":             "12",
+				"Sequence":        uint32(1),
+				"date":            uint32(700000000),
+				"ledger_index":    uint32(12345),
+				"inLedger":        uint32(12345),
+				"validated":       true,
+				"meta":            map[string]any{"TransactionResult": "tesSUCCESS"},
+				"ctid":            "C000000100000000",
+			},
+			want: pinnedPaymentSigningHash,
+		},
+		{
+			name: "fail - unknown lowercase typo is rejected",
+			tx: map[string]any{
+				"TransactionType": "Payment",
+				"Account":         testAccount,
+				"Destination":     testSigner,
+				"Amount":          "1000000",
+				"Fee":             "12",
+				"Sequence":        uint32(1),
+				"accout":          testAccount,
+			},
+			wantError: true,
+		},
+		{
 			name: "fail - unknown non-lowercase field on non-Payment is rejected",
 			tx: map[string]any{
 				"TransactionType": "OfferCreate",
