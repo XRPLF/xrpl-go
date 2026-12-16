@@ -242,7 +242,7 @@ func prepareBatchRawTransactions(rawValue any) ([]map[string]any, error) {
 		if !IsInnerBatchTransaction(inner) {
 			return nil, fmt.Errorf("RawTransactions[%d]: %w", i, types.ErrBatchMissingInnerFlag)
 		}
-		if _, ok := inner["Account"].(string); !ok {
+		if _, ok := typecheck.ToString(inner["Account"]); !ok {
 			return nil, fmt.Errorf("RawTransactions[%d]: %w", i, ErrAccountFieldIsNotAString)
 		}
 		if fee, exists := inner["Fee"]; exists {
@@ -288,6 +288,7 @@ func AutofillBatchRawTransactions(
 		return err
 	}
 
+	outerAccount, _ := typecheck.ToString(tx["Account"])
 	accountSequences := make(map[string]uint32, len(rawInners))
 	for _, inner := range rawInners {
 		if _, exists := inner["Fee"]; !exists {
@@ -300,7 +301,7 @@ func AutofillBatchRawTransactions(
 			continue
 		}
 
-		account := inner["Account"].(string)
+		account, _ := typecheck.ToString(inner["Account"])
 		sequence, cached := accountSequences[account]
 		if !cached {
 			var err error
@@ -308,7 +309,7 @@ func AutofillBatchRawTransactions(
 			if err != nil {
 				return err
 			}
-			if account == tx["Account"] {
+			if outerAccount != "" && account == outerAccount && tx["TicketSequence"] == nil {
 				sequence++
 			}
 		}

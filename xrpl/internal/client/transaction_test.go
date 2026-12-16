@@ -352,4 +352,48 @@ func TestAutofillBatchRawTransactions_ShapesAndTypedNil(t *testing.T) {
 		})
 		require.ErrorIs(t, err, ErrRawTransactionFieldIsNotAnObject)
 	})
+
+	t.Run("accepts named-string Account types and detects outer account match", func(t *testing.T) {
+		t.Parallel()
+		const addr = types.Address("rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH")
+		inner1 := map[string]any{"TransactionType": "Payment", "Account": addr, "Flags": uint32(types.TfInnerBatchTxn)}
+		inner2 := map[string]any{"TransactionType": "Payment", "Account": addr, "Flags": uint32(types.TfInnerBatchTxn)}
+		tx := map[string]any{
+			"TransactionType": "Batch",
+			"Account":         addr,
+			"RawTransactions": []map[string]any{
+				{"RawTransaction": inner1},
+				{"RawTransaction": inner2},
+			},
+		}
+		err := AutofillBatchRawTransactions(tx, func(string) (uint32, error) {
+			return 42, nil
+		})
+		require.NoError(t, err)
+		require.Equal(t, uint32(43), inner1["Sequence"])
+		require.Equal(t, uint32(44), inner2["Sequence"])
+	})
+
+	t.Run("ticketed outer Batch does not increment first same-account inner sequence", func(t *testing.T) {
+		t.Parallel()
+		const account = "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH"
+		inner1 := map[string]any{"TransactionType": "Payment", "Account": account, "Flags": uint32(types.TfInnerBatchTxn)}
+		inner2 := map[string]any{"TransactionType": "Payment", "Account": account, "Flags": uint32(types.TfInnerBatchTxn)}
+		tx := map[string]any{
+			"TransactionType": "Batch",
+			"Account":         account,
+			"Sequence":        uint32(0),
+			"TicketSequence":  uint32(7),
+			"RawTransactions": []map[string]any{
+				{"RawTransaction": inner1},
+				{"RawTransaction": inner2},
+			},
+		}
+		err := AutofillBatchRawTransactions(tx, func(string) (uint32, error) {
+			return 42, nil
+		})
+		require.NoError(t, err)
+		require.Equal(t, uint32(42), inner1["Sequence"])
+		require.Equal(t, uint32(43), inner2["Sequence"])
+	})
 }

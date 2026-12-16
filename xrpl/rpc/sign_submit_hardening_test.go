@@ -1032,6 +1032,32 @@ func TestClientAutofillAndSubmitBatchStatelessValidation(t *testing.T) {
 		require.Empty(t, signingPubKey)
 	})
 
+	t.Run("accepts named-string types.Address inner Account before normalization", func(t *testing.T) {
+		tx := transaction.FlatTransaction{
+			"TransactionType":    transaction.BatchTx,
+			"Account":            transactiontypes.Address(account),
+			"Fee":                "40",
+			"Sequence":           uint32(1),
+			"LastLedgerSequence": uint32(100),
+			"RawTransactions": []map[string]any{
+				{"RawTransaction": map[string]any{
+					"TransactionType": transaction.PaymentTx,
+					"Account":         transactiontypes.Address(account),
+					"Destination":     destination,
+					"Amount":          "1",
+					"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+					"Sequence":        uint32(2),
+				}},
+				{"RawTransaction": validPayment()},
+			},
+		}
+		cl, seen := setupRPCSubmitCapture(t)
+		require.NoError(t, cl.Autofill(&tx))
+		require.Empty(t, *seen)
+		inner0 := tx["RawTransactions"].([]map[string]any)[0]["RawTransaction"].(map[string]any)
+		require.Equal(t, account, inner0["Account"])
+	})
+
 	t.Run("rejects nested Batch on SubmitTx without autofill and on SubmitTxBlob", func(t *testing.T) {
 		w, err := wallet.FromSeed("sEdSuqBPSQaood2DmNYVkwWTn1oQTj2", "")
 		require.NoError(t, err)
