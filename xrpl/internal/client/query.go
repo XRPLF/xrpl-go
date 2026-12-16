@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 
 	"github.com/XRPLF/xrpl-go/pkg/decodehook"
@@ -17,7 +18,6 @@ type Request interface {
 	Method() string
 	Validate() error
 	APIVersion() int
-	SetAPIVersion(apiVersion int)
 }
 
 // RequestResultFunc issues a request over a client's transport and decodes the
@@ -62,7 +62,7 @@ func MarshalRequestObject(req any) ([]byte, error) {
 	}
 	raw, err := json.Marshal(req)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrInvalidRequestPayload, err)
 	}
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
@@ -79,7 +79,7 @@ func MarshalRequestObject(req any) ([]byte, error) {
 // Global Squash is intentionally left false: mapstructure's global Squash flattens
 // even explicitly tagged anonymous fields (such as `AccountRoot json:"account_data"`),
 // silently dropping nested JSON objects that encoding/json preserves. Types that
-// want flattened embedded structs should use per-field `json:",squash"` instead.
+// want flattened embedded structs should implement a custom UnmarshalJSON instead.
 func DecodeResultInto(data any, result any) error {
 	target := result
 	var dstElem reflect.Value

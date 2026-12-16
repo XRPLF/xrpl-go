@@ -84,7 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### xrpl/queries/server
 
-- Changed `FeatureResponse` from `map[string]types.FeatureStatus` to a struct (`Features`, `Majority *uint32`, `LedgerHash`, `LedgerIndex`, `Validated *bool`) implementing symmetric `json.Unmarshaler` and `json.Marshaler`, rejecting malformed amendment entries with `ErrInvalidFeatureResponse`.
+- Changed `FeatureResponse` from `map[string]types.FeatureStatus` to a struct (`Features`, `Majority *uint32`, `LedgerHash`, `LedgerIndex`, `Validated *bool`) implementing symmetric `json.Unmarshaler` and `json.Marshaler`, rejecting malformed amendment entries and envelope fields with `ErrInvalidFeatureResponse`.
 - Changed `types.State.ValidatorListExpires` from `string` to `*uint32` to match xrpld's machine-readable `server_state` response, and removed `types.State.UnmarshalJSON`.
 
 #### xrpl/queries/subscription
@@ -103,6 +103,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### xrpl/rpc, xrpl/websocket
 
+- Removed `SetAPIVersion(int)` from `rpc.APIVersionRequest` (and therefore `rpc.XRPLRequest`) so it matches `websocket/interfaces.Request`, because `rpc.Client` now injects `api_version` into the serialized payload without mutating caller requests (`common.BaseRequest.SetAPIVersion` remains for concrete request types).
 - Removed `ErrLastLedgerSequenceFieldMustBeAbsent` because inner `Batch` transactions may now include `LastLedgerSequence`, matching `xrpld`. Client `Autofill` and unsigned `SubmitTx` now enforce the same stateless `Batch` rules before issuing network requests (2 to 8 inner transactions, recognized non-`Batch` inner `TransactionType`, `TfInnerBatchTxn`, valid inner `Fee`/`SigningPubKey`/`LastLedgerSequence`, no `TxnSignature`/`Signers`, and inner `Payment` `DeliverMax` normalization), rejecting invalid batches before pricing or signing. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#batch-transactions).
 - `rpc.XRPLResponseWarning` and `websocket.ResponseWarning` are now type aliases for `xrpl/queries/common.ResponseWarning` (shared with `xrpl/queries/subscription/types.ResponseWarning`). Remove duplicate cases from type switches that distinguish them.
 

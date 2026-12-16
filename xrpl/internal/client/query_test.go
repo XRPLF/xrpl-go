@@ -243,3 +243,23 @@ func TestDecodeResultInto_ReusedDestinationClearsStaleFields(t *testing.T) {
 	}, &dst))
 	require.Equal(t, uint32(11), dst.LedgerIndex)
 }
+
+func TestMarshalRequestObject_InvalidPayloads(t *testing.T) {
+	var typedNil *struct{ A int }
+	for _, tt := range []struct {
+		name string
+		req  any
+	}{
+		{name: "untyped nil", req: nil},
+		{name: "typed nil", req: typedNil},
+		{name: "non-object scalar", req: 42},
+		{name: "non-object slice", req: []int{1, 2}},
+		{name: "unmarshalable field", req: struct{ Bad func() }{Bad: func() {}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			raw, err := MarshalRequestObject(tt.req)
+			require.ErrorIs(t, err, ErrInvalidRequestPayload)
+			require.Nil(t, raw)
+		})
+	}
+}

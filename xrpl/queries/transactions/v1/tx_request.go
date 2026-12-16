@@ -55,6 +55,7 @@ func (r *TxRequest) Validate() error {
 // In JSON mode, xrpld returns transaction fields at the response root (decoded into Tx)
 // and object metadata in Meta. In binary mode, xrpld returns hex strings in "tx" and "meta"
 // (decoded into TxBlob and MetaBlob).
+// Keep MarshalJSON and txResponseEnvelopeKeys in sync when adding or renaming fields.
 type TxResponse struct {
 	Date        uint                          `json:"date,omitempty"`
 	CtID        string                        `json:"ctid,omitempty"`
