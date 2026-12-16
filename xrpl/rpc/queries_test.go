@@ -13,8 +13,8 @@ import (
 	ledgerqueries "github.com/XRPLF/xrpl-go/xrpl/queries/ledger"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/nft"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/oracle"
+	oracletypes "github.com/XRPLF/xrpl-go/xrpl/queries/oracle/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/path"
-	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/server"
 	servertypes "github.com/XRPLF/xrpl-go/xrpl/queries/server/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/utility"
@@ -257,13 +257,12 @@ func TestClient_GetBookOffers(t *testing.T) {
 	}
 	client, request := setupQueryTestClient(t, expected)
 	response, err := client.GetBookOffers(&path.BookOffersRequest{
-		TakerGets: pathtypes.BookOfferCurrency{
-			Currency: "USD",
-			Issuer:   "rLpSRZ1MyZkCkCuXhyXmFKXdvuZDZP3XKt",
+		TakerGets: ledger.Asset{
+			Currency: "XRP",
 		},
-		TakerPays: pathtypes.BookOfferCurrency{
+		TakerPays: ledger.Asset{
 			Currency: "USD",
-			Issuer:   "rLpSRZ1MyZkCkCuXhyXmFKXdvuZDZP3XKt",
+			Issuer:   "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
 		},
 	})
 	require.NoError(t, err)
@@ -363,8 +362,10 @@ func TestClient_GetAllFeatures(t *testing.T) {
 
 func TestClient_GetFeature(t *testing.T) {
 	expected := &server.FeatureResponse{
-		"feature": servertypes.FeatureStatus{
-			Enabled: false,
+		Features: map[string]servertypes.FeatureStatus{
+			"4C97EBA926031A7CF7D7B36FDE3ED66DDA5421192D63DE53FFB46E43B9DC8373": {
+				Enabled: false,
+			},
 		},
 	}
 	client, request := setupQueryTestClient(t, expected)
@@ -422,7 +423,11 @@ func TestClient_GetAggregatePrice(t *testing.T) {
 		Median: "123.45",
 	}
 	client, request := setupQueryTestClient(t, expected)
-	response, err := client.GetAggregatePrice(&oracle.GetAggregatePriceRequest{})
+	response, err := client.GetAggregatePrice(&oracle.GetAggregatePriceRequest{
+		BaseAsset:  "XRP",
+		QuoteAsset: "USD",
+		Oracles:    []oracletypes.Oracle{{Account: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh", OracleDocumentID: 1}},
+	})
 	require.NoError(t, err)
 	require.Equal(t, expected, response)
 	require.Equal(t, "get_aggregate_price", request()["command"])

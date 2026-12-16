@@ -18,6 +18,7 @@ type NoRippleCheckRequest struct {
 	Role         string                 `json:"role"`
 	Transactions bool                   `json:"transactions,omitempty"`
 	Limit        int                    `json:"limit,omitempty"`
+	Marker       any                    `json:"marker,omitempty"`
 	LedgerHash   common.LedgerHash      `json:"ledger_hash,omitempty"`
 	LedgerIndex  common.LedgerSpecifier `json:"ledger_index,omitempty"`
 }
@@ -43,7 +44,12 @@ func (*NoRippleCheckRequest) Validate() error {
 
 // NoRippleCheckResponse represents the response for a NoRippleCheckRequest.
 type NoRippleCheckResponse struct {
-	LedgerCurrentIndex common.LedgerIndex            `json:"ledger_current_index"`
+	LedgerCurrentIndex common.LedgerIndex            `json:"ledger_current_index,omitempty"`
+	LedgerHash         common.LedgerHash             `json:"ledger_hash,omitempty"`
+	LedgerIndex        common.LedgerIndex            `json:"ledger_index,omitempty"`
+	Limit              int                           `json:"limit,omitempty"`
+	Marker             any                           `json:"marker,omitempty"`
 	Problems           []string                      `json:"problems"`
-	Transactions       []transaction.FlatTransaction `json:"transactions"`
+	Transactions       []transaction.FlatTransaction `json:"transactions,omitzero"`
+	Validated          bool                          `json:"validated"`
 }

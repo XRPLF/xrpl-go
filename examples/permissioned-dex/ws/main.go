@@ -6,9 +6,9 @@ import (
 
 	"github.com/XRPLF/xrpl-go/pkg/crypto"
 	"github.com/XRPLF/xrpl-go/xrpl/faucet"
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/path"
-	"github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	subscribe "github.com/XRPLF/xrpl-go/xrpl/queries/subscription"
 	txrequests "github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -382,12 +382,12 @@ func inspectDomainOffer(client *websocket.Client, issuerWallet, wallet2 wallet.W
 	// Validate book offers
 	fmt.Println("⏳ Testing book_offers with domain...")
 	bookOffersReq := &path.BookOffersRequest{
-		TakerGets: types.BookOfferCurrency{
+		TakerGets: ledger.Asset{
 			Currency: "XRP",
 		},
-		TakerPays: types.BookOfferCurrency{
+		TakerPays: ledger.Asset{
 			Currency: "USD",
-			Issuer:   string(issuerWallet.ClassicAddress),
+			Issuer:   issuerWallet.ClassicAddress,
 		},
 		Taker:  txntypes.Address(wallet2.ClassicAddress),
 		Domain: &domainID,

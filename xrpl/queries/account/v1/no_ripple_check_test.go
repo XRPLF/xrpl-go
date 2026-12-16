@@ -61,7 +61,8 @@ func TestNoRippleCheckResponse(t *testing.T) {
 			"Sequence": 1,
 			"TransactionType": "Payment"
 		}
-	]
+	],
+	"validated": false
 }`
 	if err := testutil.Serialize(t, s, j); err != nil {
 		t.Error(err)

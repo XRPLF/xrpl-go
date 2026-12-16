@@ -32,15 +32,6 @@ func (*SimulateRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// MarshalJSON routes the WebSocket transport through the standard library
-// encoder: without a json.Marshaler implementation, formatRequest falls back to
-// mapstructure, which nests the embedded BaseRequest under its own key instead
-// of flattening it.
-func (r SimulateRequest) MarshalJSON() ([]byte, error) {
-	type simulateRequestAlias SimulateRequest
-	return json.Marshal(simulateRequestAlias(r))
-}
-
 // Validate only rejects a nil request. The server validates all request fields.
 func (r *SimulateRequest) Validate() error {
 	if r == nil {

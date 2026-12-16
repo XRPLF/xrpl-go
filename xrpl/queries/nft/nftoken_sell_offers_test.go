@@ -84,7 +84,8 @@ func TestNFTokenSellOffers_Pagination(t *testing.T) {
 			"nft_offer_index": "9E28E366573187F8E5B85CE301F229E061A619EE5A589EF740088F8843BF10A1",
 			"owner": "rLpSRZ1E8JHyNDZeHYsQs1R5cwDCB3uuZt"
 		}
-	]
+	],
+	"validated": false
 }`
 	require.NoError(t, testutil.SerializeAndDeserialize(t, lastPage, lastPageJSON))
 }
@@ -110,7 +111,8 @@ func nftSellOffersResponseFixture() (NFTokenSellOffersResponse, string) {
 			"nft_offer_index": "9E28E366573187F8E5B85CE301F229E061A619EE5A589EF740088F8843BF10A1",
 			"owner": "rLpSRZ1E8JHyNDZeHYsQs1R5cwDCB3uuZt"
 		}
-	]
+	],
+	"validated": false
 }`
 	return s, j
 }

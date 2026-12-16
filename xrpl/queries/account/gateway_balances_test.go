@@ -101,7 +101,8 @@ func gatewayBalancesResponseFixture() (account.GatewayBalancesResponse, string) 
 	},
 	"ledger_hash": "ABC123",
 	"ledger_current_index": 54321,
-	"ledger_index": 12345
+	"ledger_index": 12345,
+	"validated": false
 }`
 	return s, j
 }

@@ -168,3 +168,98 @@ func TestDecodeResultInto_AMMLedgerEntry(t *testing.T) {
 	require.Equal(t, uint16(600), got.TradingFee)
 	require.Equal(t, "0", got.OwnerNode)
 }
+
+func TestDecodeResultInto_EmbeddedStructs(t *testing.T) {
+	t.Run("explicitly tagged embedded struct stays nested", func(t *testing.T) {
+		type nestedResult struct {
+			ledgerentry.AccountRoot `json:"account_data"`
+			Validated               bool `json:"validated"`
+		}
+		var got nestedResult
+		err := DecodeResultInto(map[string]any{
+			"account_data": map[string]any{
+				"Account":  "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+				"Balance":  "5000",
+				"Sequence": json.Number("42"),
+			},
+			"validated": true,
+		}, &got)
+		require.NoError(t, err)
+		require.Equal(t, types.Address("rE54zDvgnghAoPopCgvtiqWNq3dU5y836S"), got.Account)
+		require.Equal(t, types.XRPCurrencyAmount(5000), got.Balance)
+		require.Equal(t, uint32(42), got.Sequence)
+		require.True(t, got.Validated)
+	})
+
+	t.Run("per-field squash flattens embedded struct", func(t *testing.T) {
+		type flatResult struct {
+			ledgerentry.AccountRoot `json:",squash"`
+			Validated               bool `json:"validated"`
+		}
+		var got flatResult
+		err := DecodeResultInto(map[string]any{
+			"Account":   "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+			"Balance":   "5000",
+			"Sequence":  json.Number("42"),
+			"validated": true,
+		}, &got)
+		require.NoError(t, err)
+		require.Equal(t, types.Address("rE54zDvgnghAoPopCgvtiqWNq3dU5y836S"), got.Account)
+		require.Equal(t, types.XRPCurrencyAmount(5000), got.Balance)
+		require.Equal(t, uint32(42), got.Sequence)
+		require.True(t, got.Validated)
+	})
+}
+
+func TestDecodeResultInto_ReusedDestinationClearsStaleFields(t *testing.T) {
+	type page struct {
+		LedgerIndex uint32 `json:"ledger_index,omitempty"`
+		Validated   *bool  `json:"validated,omitempty"`
+		Marker      any    `json:"marker,omitempty"`
+	}
+
+	var dst page
+	require.NoError(t, DecodeResultInto(map[string]any{
+		"ledger_index": json.Number("10"),
+		"validated":    true,
+		"marker":       map[string]any{"ledger": json.Number("9"), "seq": json.Number("1"), "delegate": true},
+	}, &dst))
+	require.Equal(t, uint32(10), dst.LedgerIndex)
+	require.NotNil(t, dst.Validated)
+	require.True(t, *dst.Validated)
+	require.NotNil(t, dst.Marker)
+
+	// Next page omits marker and validated: stale fields must be cleared.
+	require.NoError(t, DecodeResultInto(map[string]any{
+		"ledger_index": json.Number("11"),
+	}, &dst))
+	require.Equal(t, uint32(11), dst.LedgerIndex)
+	require.Nil(t, dst.Validated)
+	require.Nil(t, dst.Marker)
+
+	// Failed decode leaves previous destination intact.
+	require.Error(t, DecodeResultInto(map[string]any{
+		"ledger_index": "not-a-number",
+	}, &dst))
+	require.Equal(t, uint32(11), dst.LedgerIndex)
+}
+
+func TestMarshalRequestObject_InvalidPayloads(t *testing.T) {
+	var typedNil *struct{ A int }
+	for _, tt := range []struct {
+		name string
+		req  any
+	}{
+		{name: "untyped nil", req: nil},
+		{name: "typed nil", req: typedNil},
+		{name: "non-object scalar", req: 42},
+		{name: "non-object slice", req: []int{1, 2}},
+		{name: "unmarshalable field", req: struct{ Bad func() }{Bad: func() {}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			raw, err := MarshalRequestObject(tt.req)
+			require.ErrorIs(t, err, ErrInvalidRequestPayload)
+			require.Nil(t, raw)
+		})
+	}
+}

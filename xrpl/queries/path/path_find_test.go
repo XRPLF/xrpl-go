@@ -49,6 +49,7 @@ func TestFindCreateRequestWithDomain(t *testing.T) {
 		SourceAccount:      "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 		DestinationAccount: "rDCNEYQDfUYEgHjfLZ6CVHXNUCg6SdQgFN",
 		DestinationAmount:  types.XRPCurrencyAmount(1000000),
+		Paths:              [][]transaction.PathStep{{{Currency: "USD", Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"}}},
 		Domain:             &domain,
 	}
 
@@ -57,6 +58,14 @@ func TestFindCreateRequestWithDomain(t *testing.T) {
 	"source_account": "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 	"destination_account": "rDCNEYQDfUYEgHjfLZ6CVHXNUCg6SdQgFN",
 	"destination_amount": "1000000",
+	"paths": [
+		[
+			{
+				"currency": "USD",
+				"issuer": "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"
+			}
+		]
+	],
 	"domain": "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
 }`
 
@@ -103,7 +112,7 @@ func pathFindResponseFixtures() []pathFindResponseFixture {
 				},
 				SourceAccount: "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 				FullReply:     true,
-				Status:        true,
+				Status:        "success",
 			},
 			json: `{
   "alternatives": [
@@ -133,7 +142,7 @@ func pathFindResponseFixtures() []pathFindResponseFixture {
   },
   "source_account": "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
   "full_reply": true,
-  "status": true
+  "status": "success"
 }`,
 		},
 		{
@@ -159,7 +168,7 @@ func pathFindResponseFixtures() []pathFindResponseFixture {
 				},
 				SourceAccount: "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 				FullReply:     true,
-				Status:        true,
+				Status:        "success",
 			},
 			json: `{
   "alternatives": [
@@ -184,11 +193,11 @@ func pathFindResponseFixtures() []pathFindResponseFixture {
   "destination_amount": null,
   "source_account": "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
   "full_reply": true,
-  "status": true
+  "status": "success"
 }`,
 		},
 		{
-			name: "issued source amount",
+			name: "closed path_find response",
 			want: FindResponse{
 				Alternatives:       []pathtypes.Alternative{},
 				DestinationAccount: "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
@@ -196,7 +205,7 @@ func pathFindResponseFixtures() []pathFindResponseFixture {
 				SourceAccount:      "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 				FullReply:          true,
 				Closed:             true,
-				Status:             true,
+				Status:             "success",
 			},
 			json: `{
   "alternatives": [],
@@ -205,7 +214,7 @@ func pathFindResponseFixtures() []pathFindResponseFixture {
   "destination_amount": "100",
   "full_reply": true,
   "source_account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-  "status": true
+  "status": "success"
 }`,
 		},
 	}

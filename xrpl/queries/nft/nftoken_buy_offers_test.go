@@ -86,7 +86,8 @@ func TestNFTokenBuyOffers_Pagination(t *testing.T) {
 			"nft_offer_index": "3212D26DB00031889D4EF7D9129BB0FA673B5B40B1759564486C0F0946BA203F",
 			"owner": "rsuHaTvJh1bDmDoxX9QcKP7HEBSBt4XsHx"
 		}
-	]
+	],
+	"validated": false
 }`
 	require.NoError(t, testutil.SerializeAndDeserialize(t, lastPage, lastPageJSON))
 }
@@ -125,7 +126,8 @@ func nftBuyOffersResponseFixture() (NFTokenBuyOffersResponse, string) {
 			"nft_offer_index": "3212D26DB00031889D4EF7D9129BB0FA673B5B40B1759564486C0F0946BA203F",
 			"owner": "rsuHaTvJh1bDmDoxX9QcKP7HEBSBt4XsHx"
 		}
-	]
+	],
+	"validated": false
 }`
 	return s, j
 }
@@ -154,4 +156,30 @@ func TestNFTokenBuyOffersResponseClientDecode(t *testing.T) {
 	var got NFTokenBuyOffersResponse
 	require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 	require.Equal(t, want, got)
+}
+
+func TestNFTokenOffersLedgerMetadata(t *testing.T) {
+	payload := `{
+  "nft_id": "00090000D0B007439B080E9B05BF62403911301A7B1F0CFAA048C0A200000007",
+  "ledger_hash": "842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8",
+  "ledger_index": 54321,
+  "validated": true,
+  "offers": []
+}`
+	var raw map[string]any
+	dec := json.NewDecoder(strings.NewReader(payload))
+	dec.UseNumber()
+	require.NoError(t, dec.Decode(&raw))
+
+	var buy NFTokenBuyOffersResponse
+	require.NoError(t, clientinternal.DecodeResultInto(raw, &buy))
+	require.Equal(t, common.LedgerHash("842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8"), buy.LedgerHash)
+	require.Equal(t, common.LedgerIndex(54321), buy.LedgerIndex)
+	require.True(t, buy.Validated)
+
+	var sell NFTokenSellOffersResponse
+	require.NoError(t, clientinternal.DecodeResultInto(raw, &sell))
+	require.Equal(t, common.LedgerHash("842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8"), sell.LedgerHash)
+	require.Equal(t, common.LedgerIndex(54321), sell.LedgerIndex)
+	require.True(t, sell.Validated)
 }

@@ -2,18 +2,20 @@
 package types
 
 import (
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	transactions "github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
-// OrderBook represents an order book subscription configuration for tracking currency exchanges.
+// OrderBook represents an order book subscription configuration for tracking asset exchanges.
 type OrderBook struct {
-	TakerGets types.IssuedCurrencyAmount `json:"taker_gets"`
-	TakerPays types.IssuedCurrencyAmount `json:"taker_pays"`
-	Taker     types.Address              `json:"taker"`
-	Snapshot  bool                       `json:"snapshot,omitempty"`
-	Both      bool                       `json:"both,omitempty"`
+	TakerGets ledger.Asset  `json:"taker_gets"`
+	TakerPays ledger.Asset  `json:"taker_pays"`
+	Taker     types.Address `json:"taker,omitempty"`
+	Snapshot  bool          `json:"snapshot,omitempty"`
+	Both      bool          `json:"both,omitempty"`
+	Domain    *string       `json:"domain,omitempty"`
 }
 
 // OrderBookStream documented as identical to TransactionStream
@@ -38,7 +40,7 @@ type OrderBookStream struct {
 	LedgerIndex common.LedgerIndex `json:"ledger_index,omitempty"`
 	// (Validated transactions only) The transaction metadata, which shows the exact outcome
 	// of the transaction in detail.
-	Meta transactions.TxObjMeta `json:"meta,omitzero"`
+	Meta transactions.TxMetadataBuilder `json:"meta,omitzero"`
 	// The definition of the transaction in JSON format.
 	Transaction transactions.FlatTransaction `json:"transaction"`
 	// If true, this transaction is included in a validated ledger and its outcome is final.
