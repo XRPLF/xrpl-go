@@ -233,9 +233,6 @@ func IsMPTCurrency(input types.CurrencyAmount) (bool, error) {
 		}
 		mptAmount = *v
 	default:
-		if rv := reflect.ValueOf(input); rv.Kind() == reflect.Pointer && rv.IsNil() {
-			return false, ErrInvalidMPTType
-		}
 		return false, ErrInvalidMPTType
 	}
 

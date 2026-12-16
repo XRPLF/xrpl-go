@@ -210,17 +210,7 @@ func (c *Client) submitTxBlob(
 	tx map[string]any,
 	failHard bool,
 ) (*requests.SubmitResponse, error) {
-	signingType, err := clientinternal.InspectSignedTransaction(tx, false)
-	if err != nil {
-		return nil, err
-	}
-	if err := clientinternal.InspectSignedBatchInners(tx); err != nil {
-		return nil, err
-	}
-	if signingType == clientinternal.UnsignedTransaction {
-		return nil, ErrMissingTxSignatureOrSigningPubKey
-	}
-	if err := clientinternal.InspectLoanSetCounterpartySignature(tx); err != nil {
+	if _, err := clientinternal.ValidateSubmission(tx, clientinternal.SubmitSigned); err != nil {
 		return nil, err
 	}
 
@@ -351,17 +341,7 @@ func (c *Client) SubmitMultisigned(txBlob string, failHard bool) (*requests.Subm
 	if err != nil {
 		return nil, err
 	}
-	signingType, err := clientinternal.InspectSignedTransaction(tx, false)
-	if err != nil {
-		return nil, err
-	}
-	if err := clientinternal.InspectSignedBatchInners(tx); err != nil {
-		return nil, err
-	}
-	if signingType != clientinternal.MultiSignedTransaction {
-		return nil, ErrTransactionNotMultisigned
-	}
-	if err := clientinternal.InspectLoanSetCounterpartySignature(tx); err != nil {
+	if _, err := clientinternal.ValidateSubmission(tx, clientinternal.SubmitMultisigned); err != nil {
 		return nil, err
 	}
 

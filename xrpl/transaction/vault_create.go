@@ -3,7 +3,6 @@ package transaction
 import (
 	"fmt"
 
-	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -97,11 +96,11 @@ func (tx *VaultCreate) Flatten() FlatTransaction {
 		flattened["Data"] = tx.Data.Value()
 	}
 
-	if tx.AssetsMaximum != nil && *tx.AssetsMaximum != "" {
+	if tx.AssetsMaximum != nil {
 		flattened["AssetsMaximum"] = tx.AssetsMaximum.String()
 	}
 
-	if tx.MPTokenMetadata != nil && *tx.MPTokenMetadata != "" {
+	if tx.MPTokenMetadata != nil {
 		flattened["MPTokenMetadata"] = *tx.MPTokenMetadata
 	}
 
@@ -109,7 +108,7 @@ func (tx *VaultCreate) Flatten() FlatTransaction {
 		flattened["WithdrawalPolicy"] = tx.WithdrawalPolicy.Value()
 	}
 
-	if tx.DomainID != nil && *tx.DomainID != "" {
+	if tx.DomainID != nil {
 		flattened["DomainID"] = *tx.DomainID
 	}
 
@@ -131,8 +130,9 @@ func (tx *VaultCreate) Flatten() FlatTransaction {
 }
 
 // Validate checks VaultCreate transaction fields against xrpld preflight rules and returns false with an error if invalid.
-// When Data is non-nil it must be a non-empty even-length hex blob of at most 256 bytes,
-// and AssetsMaximum (when non-empty) must be a non-negative XRPL STNumber.
+// Any non-nil optional pointer field is emitted by Flatten and validated: Data must be a non-empty
+// even-length hex blob of at most 256 bytes, and AssetsMaximum must be a non-negative XRPL STNumber
+// representable by Asset.
 func (tx *VaultCreate) Validate() (bool, error) {
 	if ok, err := tx.BaseTx.Validate(); !ok {
 		return false, err
@@ -152,15 +152,21 @@ func (tx *VaultCreate) Validate() (bool, error) {
 		}
 	}
 
-	if tx.AssetsMaximum != nil && *tx.AssetsMaximum != "" {
-		assetsMax, err := bctypes.ParseNumber(tx.AssetsMaximum.String())
-		if err != nil || assetsMax.Sign() < 0 {
+	if tx.AssetsMaximum != nil {
+		assetsMax, err := parseXRPLNumber(*tx.AssetsMaximum, ErrVaultCreateAssetsMaximumInvalid)
+		if err != nil {
+			return false, err
+		}
+		if assetsMax.Sign() < 0 {
 			return false, ErrVaultCreateAssetsMaximumInvalid
+		}
+		if !isNumberRepresentableForAsset(tx.Asset, assetsMax) {
+			return false, fmt.Errorf("%w: value is not representable for the vault asset", ErrVaultCreateAssetsMaximumInvalid)
 		}
 	}
 
-	if tx.MPTokenMetadata != nil && *tx.MPTokenMetadata != "" {
-		if !ValidateHexMetadata(*tx.MPTokenMetadata, VaultCreateMaxMPTokenMetadataLength) {
+	if tx.MPTokenMetadata != nil {
+		if !isHexBlobUpTo(*tx.MPTokenMetadata, VaultCreateMaxMPTokenMetadataLength/2) {
 			return false, ErrVaultCreateMPTokenMetadataInvalid
 		}
 	}
@@ -179,7 +185,7 @@ func (tx *VaultCreate) Validate() (bool, error) {
 		}
 	}
 
-	if tx.DomainID != nil && *tx.DomainID != "" {
+	if tx.DomainID != nil {
 		// DomainID requires the TfVaultPrivate flag
 		if !flag.Contains(tx.Flags, TfVaultPrivate) {
 			return false, ErrVaultCreateDomainIDRequiresPrivateFlag

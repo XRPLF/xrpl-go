@@ -167,7 +167,7 @@ func TestInspectLoanSetCounterpartySignature(t *testing.T) {
 		{name: "inner Batch LoanSet without CounterpartySignature is allowed", tx: map[string]any{"TransactionType": "LoanSet", "Flags": uint32(types.TfInnerBatchTxn)}},
 		{name: "valid single-signed CounterpartySignature", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"SigningPubKey": publicKey, "TxnSignature": signature}}},
 		{name: "valid multisigned CounterpartySignature without SigningPubKey", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"Signers": []any{validSigner}}}},
-		{name: "valid multisigned CounterpartySignature with empty SigningPubKey", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"SigningPubKey": "", "Signers": []map[string]any{validSigner}}}},
+		{name: "multisigned CounterpartySignature with empty SigningPubKey rejected under fixCleanup3_5_0", tx: map[string]any{"TransactionType": "LoanSet", "CounterpartySignature": map[string]any{"SigningPubKey": "", "Signers": []map[string]any{validSigner}}}, wantErr: ErrLoanSetMissingCounterpartySignature, wantSignedForm: true},
 		{name: "missing CounterpartySignature", tx: map[string]any{"TransactionType": "LoanSet"}, wantErr: ErrLoanSetMissingCounterpartySignature},
 		{name: "missing CounterpartySignature with named TransactionType", tx: map[string]any{"TransactionType": namedTransactionType("LoanSet")}, wantErr: ErrLoanSetMissingCounterpartySignature},
 		{name: "missing CounterpartySignature with numeric LoanSet code", tx: map[string]any{"TransactionType": uint16(80)}, wantErr: ErrLoanSetMissingCounterpartySignature},
@@ -216,6 +216,17 @@ func TestInspectLoanSetCounterpartySignature(t *testing.T) {
 		require.ErrorIs(t, ValidateSigners(ordered), ErrInvalidSignedTransaction)
 		require.ErrorIs(t, ValidateSigners([]any{ordered[1], ordered[0]}), ErrInvalidSignedTransaction)
 		require.ErrorIs(t, ValidateSigners([]any{ordered[0], ordered[0]}), ErrInvalidSignedTransaction)
+	})
+
+	t.Run("ExtractMultisignedCounterpartySigners rejects SigningPubKey alongside Signers", func(t *testing.T) {
+		_, err := ExtractMultisignedCounterpartySigners(map[string]any{
+			"TransactionType": "LoanSet",
+			"CounterpartySignature": map[string]any{
+				"SigningPubKey": "",
+				"Signers":       []any{validSigner},
+			},
+		})
+		require.ErrorIs(t, err, ErrInvalidSignedTransaction)
 	})
 }
 

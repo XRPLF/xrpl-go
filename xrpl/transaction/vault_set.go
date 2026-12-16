@@ -1,7 +1,6 @@
 package transaction
 
 import (
-	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -17,7 +16,8 @@ const (
 //	{
 //	  "TransactionType": "VaultSet",
 //	  "Account": "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
-//	  "VaultID": "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"
+//	  "VaultID": "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+//	  "Data": "DEADBEEF"
 //	}
 //
 // ```
@@ -47,22 +47,23 @@ func (tx *VaultSet) Flatten() FlatTransaction {
 
 	flattened["VaultID"] = tx.VaultID.String()
 
-	if tx.Data != nil && *tx.Data != "" {
+	if tx.Data != nil {
 		flattened["Data"] = tx.Data.Value()
 	}
 
-	if tx.AssetsMaximum != nil && *tx.AssetsMaximum != "" {
+	if tx.AssetsMaximum != nil {
 		flattened["AssetsMaximum"] = tx.AssetsMaximum.String()
 	}
 
-	if tx.DomainID != nil && *tx.DomainID != "" {
+	if tx.DomainID != nil {
 		flattened["DomainID"] = *tx.DomainID
 	}
 
 	return flattened
 }
 
-// Validate checks VaultSet transaction fields and returns false with an error if invalid.
+// Validate checks VaultSet transaction fields against xrpld preflight rules and returns false with an error if invalid.
+// Any non-nil optional pointer field is emitted by Flatten and validated.
 func (tx *VaultSet) Validate() (bool, error) {
 	if ok, err := tx.BaseTx.Validate(); !ok {
 		return false, err
@@ -72,27 +73,28 @@ func (tx *VaultSet) Validate() (bool, error) {
 		return false, ErrVaultSetVaultIDRequired
 	}
 
-	if !IsLedgerEntryID(tx.VaultID.String()) {
+	if !isNonZeroHex256(tx.VaultID.String()) {
 		return false, ErrVaultSetVaultIDInvalid
 	}
 
-	if tx.Data != nil && *tx.Data != "" {
-		if !ValidateHexMetadata(tx.Data.Value(), VaultSetMaxDataLength) {
+	if tx.Data != nil {
+		if !isHexBlobUpTo(tx.Data.Value(), VaultSetMaxDataLength/2) {
 			return false, ErrVaultSetDataInvalid
 		}
 	}
 
-	if tx.AssetsMaximum != nil && *tx.AssetsMaximum != "" {
-		assetsMax, err := bctypes.ParseNumber(tx.AssetsMaximum.String())
-		if err != nil || assetsMax.Sign() < 0 {
-			return false, ErrVaultSetAssetsMaximumInvalid
-		}
+	if err := parseOptionalNonNegativeXRPLNumber(tx.AssetsMaximum, ErrVaultSetAssetsMaximumInvalid, ErrVaultSetAssetsMaximumInvalid); err != nil {
+		return false, err
 	}
 
-	if tx.DomainID != nil && *tx.DomainID != "" {
+	if tx.DomainID != nil {
 		if !IsDomainID(*tx.DomainID) {
 			return false, ErrVaultSetDomainIDInvalid
 		}
+	}
+
+	if tx.DomainID == nil && tx.AssetsMaximum == nil && tx.Data == nil {
+		return false, ErrVaultSetEmptyUpdate
 	}
 
 	return true, nil

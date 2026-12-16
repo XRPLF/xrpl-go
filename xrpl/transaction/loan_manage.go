@@ -2,6 +2,8 @@ package transaction
 
 import (
 	"math/bits"
+
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // LoanManageFlags represents flags for LoanManage transactions.
@@ -81,8 +83,8 @@ func (tx *LoanManage) Validate() (bool, error) {
 		return false, ErrLoanManageLoanIDInvalid
 	}
 
-	// Only one of TfLoanDefault, TfLoanImpair, or TfLoanUnimpair can be set.
-	if bits.OnesCount32(tx.Flags&(TfLoanDefault|TfLoanImpair|TfLoanUnimpair)) > 1 {
+	// At most one non-universal flag bit can be set (mirrors rippled LoanManage.cpp).
+	if bits.OnesCount32(tx.Flags&^types.TfUniversal) > 1 {
 		return false, ErrLoanManageFlagsConflict
 	}
 

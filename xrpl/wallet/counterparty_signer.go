@@ -120,12 +120,8 @@ func CombineLoanSetCounterpartySigners(transactions []transaction.FlatTransactio
 	}
 
 	// Validate and extract CounterpartySignature.Signers from each tx.
-	var first transaction.FlatTransaction
 	allSigners := make([]any, 0, len(transactions))
 	for i, tx := range transactions {
-		if i == 0 {
-			first = tx
-		}
 		if tx == nil {
 			return nil, "", fmt.Errorf("transaction %d: %w", i, ErrNilTransaction)
 		}
@@ -157,8 +153,7 @@ func CombineLoanSetCounterpartySigners(transactions []transaction.FlatTransactio
 	}
 
 	// Create a new transaction with all signers.
-	combined := make(transaction.FlatTransaction, len(first))
-	maps.Copy(combined, first)
+	combined := maps.Clone(transactions[0]) //nolint:gosec // G602: len(transactions) > 0 is checked at entry
 	combined["CounterpartySignature"] = map[string]any{"Signers": allSigners}
 
 	encoded, err := binarycodec.Encode(combined)
@@ -255,6 +250,12 @@ func txWithoutCounterpartySigners(tx transaction.FlatTransaction) transaction.Fl
 	return txCopy
 }
 
+// requireFirstPartySigned enforces the library's first-party-signs-first policy
+// (matching xrpl.js and xrpl-py). Although rippled checks TxnSignature and
+// CounterpartySignature independently, top-level SigningPubKey is a signing
+// field (isSigningField: true), so letting the counterparty sign before the
+// first party sets SigningPubKey would silently invalidate CounterpartySignature
+// once the first party signs.
 func requireFirstPartySigned(tx transaction.FlatTransaction) error {
 	form, err := clientinternal.InspectSignedTransaction(tx, false)
 	if err != nil {

@@ -4,8 +4,8 @@ import (
 	"fmt"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
-	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/keypairs"
+	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -237,9 +237,9 @@ func (tx *LoanSet) Validate() (bool, error) {
 		return false, ErrLoanSetPrincipalRequestedRequired
 	}
 
-	principalRequested, err := bctypes.ParseNumber(tx.PrincipalRequested.String())
+	principalRequested, err := parseXRPLNumber(tx.PrincipalRequested, ErrLoanSetPrincipalRequestedInvalid)
 	if err != nil {
-		return false, ErrLoanSetPrincipalRequestedInvalid
+		return false, err
 	}
 	if principalRequested.Sign() <= 0 {
 		return false, ErrLoanSetPrincipalRequestedNotPositive
@@ -300,6 +300,19 @@ func (tx *LoanSet) Validate() (bool, error) {
 		return false, ErrLoanSetOverpaymentInterestRateInvalid
 	}
 
+	if flag.Contains(tx.Flags, TfLoanOverpayment) {
+		var overpaymentRateSum uint64
+		if tx.OverpaymentInterestRate != nil {
+			overpaymentRateSum += uint64(*tx.OverpaymentInterestRate)
+		}
+		if tx.OverpaymentFee != nil {
+			overpaymentRateSum += uint64(*tx.OverpaymentFee)
+		}
+		if overpaymentRateSum >= LoanSetMaxOverPaymentInterestRate {
+			return false, ErrLoanSetOverpaymentRateSumTooHigh
+		}
+	}
+
 	paymentInterval := uint32(LoanSetDefaultPaymentInterval)
 	if tx.PaymentInterval != nil {
 		paymentInterval = tx.PaymentInterval.Value()
@@ -320,43 +333,25 @@ func (tx *LoanSet) Validate() (bool, error) {
 	}
 
 	if tx.LoanOriginationFee != nil {
-		originationFee, err := bctypes.ParseNumber(tx.LoanOriginationFee.String())
+		originationFee, err := parseXRPLNumber(*tx.LoanOriginationFee, ErrLoanSetLoanOriginationFeeInvalid)
 		if err != nil {
-			return false, ErrLoanSetLoanOriginationFeeInvalid
+			return false, err
 		}
 		if originationFee.Sign() < 0 || originationFee.Cmp(principalRequested) > 0 {
 			return false, ErrLoanSetLoanOriginationFeeOutOfRange
 		}
 	}
 
-	if tx.LoanServiceFee != nil {
-		serviceFee, err := bctypes.ParseNumber(tx.LoanServiceFee.String())
-		if err != nil {
-			return false, ErrLoanSetLoanServiceFeeInvalid
-		}
-		if serviceFee.Sign() < 0 {
-			return false, ErrLoanSetLoanServiceFeeNegative
-		}
+	if err := parseOptionalNonNegativeXRPLNumber(tx.LoanServiceFee, ErrLoanSetLoanServiceFeeInvalid, ErrLoanSetLoanServiceFeeNegative); err != nil {
+		return false, err
 	}
 
-	if tx.LatePaymentFee != nil {
-		lateFee, err := bctypes.ParseNumber(tx.LatePaymentFee.String())
-		if err != nil {
-			return false, ErrLoanSetLatePaymentFeeInvalid
-		}
-		if lateFee.Sign() < 0 {
-			return false, ErrLoanSetLatePaymentFeeNegative
-		}
+	if err := parseOptionalNonNegativeXRPLNumber(tx.LatePaymentFee, ErrLoanSetLatePaymentFeeInvalid, ErrLoanSetLatePaymentFeeNegative); err != nil {
+		return false, err
 	}
 
-	if tx.ClosePaymentFee != nil {
-		closeFee, err := bctypes.ParseNumber(tx.ClosePaymentFee.String())
-		if err != nil {
-			return false, ErrLoanSetClosePaymentFeeInvalid
-		}
-		if closeFee.Sign() < 0 {
-			return false, ErrLoanSetClosePaymentFeeNegative
-		}
+	if err := parseOptionalNonNegativeXRPLNumber(tx.ClosePaymentFee, ErrLoanSetClosePaymentFeeInvalid, ErrLoanSetClosePaymentFeeNegative); err != nil {
+		return false, err
 	}
 
 	return true, nil

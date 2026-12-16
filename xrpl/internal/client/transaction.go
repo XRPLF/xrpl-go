@@ -36,6 +36,135 @@ const (
 	InnerBatchTransaction
 )
 
+// SubmissionMode selects which pre-submission signing checks ValidateSubmission enforces.
+type SubmissionMode uint8
+
+const (
+	// SubmitSigned requires a structurally complete single-signed or multisigned transaction.
+	SubmitSigned SubmissionMode = iota
+	// SubmitMultisigned requires a structurally complete multisigned transaction.
+	SubmitMultisigned
+	// PrepareSubmit allows an unsigned transaction that the client is about to autofill and sign.
+	PrepareSubmit
+)
+
+type sigObjectPolicy uint8
+
+const (
+	// sigPolicyTransaction checks a top-level transaction map (other fields allowed;
+	// multisigned form requires an empty SigningPubKey).
+	sigPolicyTransaction sigObjectPolicy = iota
+	// sigPolicyRoleSignature checks a nested role signature object (only SigningPubKey,
+	// TxnSignature, and Signers are allowed; multisigned form forbids SigningPubKey
+	// per rippled fixCleanup3_5_0).
+	sigPolicyRoleSignature
+)
+
+type sigObjectForm uint8
+
+const (
+	sigFormEmpty sigObjectForm = iota
+	sigFormEmptyPubKey
+	sigFormSingleSigned
+	sigFormMultiSigned
+)
+
+// classifySignatureObject inspects the {SigningPubKey, TxnSignature, Signers}
+// fields of a transaction or role signature object according to policy.
+func classifySignatureObject(
+	obj map[string]any,
+	policy sigObjectPolicy,
+	label string,
+	requireStrictOrder bool,
+) (sigObjectForm, []any, error) {
+	if policy == sigPolicyRoleSignature {
+		for key := range obj {
+			if key != "SigningPubKey" && key != "TxnSignature" && key != "Signers" {
+				return sigFormEmpty, nil, invalidSignedForm(fmt.Sprintf("%s contains unexpected field %q", label, key))
+			}
+		}
+	}
+
+	pubKeyVal, hasPubKey := obj["SigningPubKey"]
+	sigVal, hasSig := obj["TxnSignature"]
+	signersVal, hasSigners := obj["Signers"]
+
+	if hasSigners {
+		if hasSig {
+			return sigFormEmpty, nil, invalidSignedForm(fmt.Sprintf("%s cannot mix TxnSignature and Signers", label))
+		}
+		if policy == sigPolicyTransaction {
+			pubKey, ok := pubKeyVal.(string)
+			if !hasPubKey || !ok || pubKey != "" {
+				return sigFormEmpty, nil, invalidSignedForm("a multisigned transaction's top-level SigningPubKey must be present and empty")
+			}
+		} else if hasPubKey {
+			return sigFormEmpty, nil, invalidSignedForm(fmt.Sprintf("multisigned %s cannot include SigningPubKey", label))
+		}
+		signers, err := validateSignerEntries(signersVal, requireStrictOrder)
+		if err != nil {
+			return sigFormEmpty, nil, err
+		}
+		return sigFormMultiSigned, signers, nil
+	}
+
+	if !hasPubKey && !hasSig {
+		return sigFormEmpty, nil, nil
+	}
+
+	if hasPubKey && !hasSig {
+		if pubKey, ok := pubKeyVal.(string); ok && pubKey == "" {
+			return sigFormEmptyPubKey, nil, nil
+		}
+		return sigFormEmpty, nil, invalidSignedForm(fmt.Sprintf("single-signed %s requires nonempty SigningPubKey and TxnSignature strings", label))
+	}
+
+	pubKey, pubKeyOK := pubKeyVal.(string)
+	sig, sigOK := sigVal.(string)
+	if !hasPubKey || !pubKeyOK || pubKey == "" || !sigOK || sig == "" {
+		return sigFormEmpty, nil, invalidSignedForm(fmt.Sprintf("single-signed %s requires nonempty SigningPubKey and TxnSignature strings", label))
+	}
+
+	return sigFormSingleSigned, nil, nil
+}
+
+// ValidateSubmission runs the shared pre-submit structural signature checks for
+// rpc and websocket clients and returns the transaction's signing form.
+func ValidateSubmission(tx map[string]any, mode SubmissionMode) (SignedTransactionForm, error) {
+	signingType, err := InspectSignedTransaction(tx, false)
+	if err != nil {
+		return UnsignedTransaction, err
+	}
+	switch mode {
+	case PrepareSubmit:
+		if err := InspectLoanSetCounterpartySignature(tx); err != nil {
+			return UnsignedTransaction, err
+		}
+		if err := InspectBatchInnerRoleSignatures(tx); err != nil {
+			return UnsignedTransaction, err
+		}
+		return signingType, nil
+	case SubmitSigned:
+		if err := InspectSignedBatchInners(tx); err != nil {
+			return UnsignedTransaction, err
+		}
+		if signingType == UnsignedTransaction {
+			return UnsignedTransaction, ErrMissingTxSignatureOrSigningPubKey
+		}
+	case SubmitMultisigned:
+		if err := InspectSignedBatchInners(tx); err != nil {
+			return UnsignedTransaction, err
+		}
+		if signingType != MultiSignedTransaction {
+			return UnsignedTransaction, ErrTransactionNotMultisigned
+		}
+	}
+	if err := InspectLoanSetCounterpartySignature(tx); err != nil {
+		return UnsignedTransaction, err
+	}
+	return signingType, nil
+}
+
 // InspectSignedTransaction returns the transaction's structural signing form.
 // It checks field presence, types, and nonempty values only. rippled remains
 // authoritative for whether signatures are cryptographically valid.
@@ -44,46 +173,32 @@ const (
 // only when SigningPubKey is explicitly empty and TxnSignature and Signers are
 // absent. Inner Batch transactions must never be submitted independently.
 func InspectSignedTransaction(tx map[string]any, allowInnerBatch bool) (SignedTransactionForm, error) {
-	pubKeyValue, hasPubKey := tx["SigningPubKey"]
-	signatureValue, hasSignature := tx["TxnSignature"]
-	signersValue, hasSigners := tx["Signers"]
-
 	if IsInnerBatchTransaction(tx) {
 		if !allowInnerBatch {
 			return UnsignedTransaction, invalidSignedForm("inner Batch transactions cannot be submitted independently")
 		}
-		pubKey, ok := pubKeyValue.(string)
-		if !ok || pubKey != "" || hasSignature || hasSigners {
+		form, _, err := classifySignatureObject(tx, sigPolicyTransaction, "inner Batch transaction", true)
+		if err != nil || form != sigFormEmptyPubKey {
 			return UnsignedTransaction, invalidSignedForm("inner Batch transactions require an empty SigningPubKey and no TxnSignature or Signers")
 		}
 		return InnerBatchTransaction, nil
 	}
 
-	if hasSigners {
-		if hasSignature {
-			return UnsignedTransaction, invalidSignedForm("TxnSignature and Signers cannot be mixed")
-		}
-		pubKey, ok := pubKeyValue.(string)
-		if !hasPubKey || !ok || pubKey != "" {
-			return UnsignedTransaction, invalidSignedForm("a multisigned transaction's top-level SigningPubKey must be present and empty")
-		}
-		if err := ValidateSigners(signersValue); err != nil {
-			return UnsignedTransaction, err
-		}
-		return MultiSignedTransaction, nil
+	form, _, err := classifySignatureObject(tx, sigPolicyTransaction, "transaction", true)
+	if err != nil {
+		return UnsignedTransaction, err
 	}
-
-	if !hasPubKey && !hasSignature {
+	switch form {
+	case sigFormEmpty:
 		return UnsignedTransaction, nil
-	}
-
-	pubKey, pubKeyOK := pubKeyValue.(string)
-	signature, signatureOK := signatureValue.(string)
-	if !pubKeyOK || pubKey == "" || !signatureOK || signature == "" {
+	case sigFormSingleSigned:
+		return SingleSignedTransaction, nil
+	case sigFormMultiSigned:
+		return MultiSignedTransaction, nil
+	case sigFormEmptyPubKey:
 		return UnsignedTransaction, invalidSignedForm("single-signing requires nonempty SigningPubKey and TxnSignature strings")
 	}
-
-	return SingleSignedTransaction, nil
+	return UnsignedTransaction, invalidSignedForm("single-signing requires nonempty SigningPubKey and TxnSignature strings")
 }
 
 // InspectSignedBatchInners requires every inner transaction of a signed outer
@@ -178,22 +293,12 @@ func inspectInnerRoleSignature(inner map[string]any, field string) error {
 	if !ok {
 		return invalidSignedForm(fmt.Sprintf("inner Batch %s must be an object", field))
 	}
-	for key := range sigObj {
-		if key != "SigningPubKey" && key != "TxnSignature" && key != "Signers" {
-			return invalidSignedForm(fmt.Sprintf("inner Batch %s contains unexpected field %q", field, key))
-		}
+	form, _, err := classifySignatureObject(sigObj, sigPolicyRoleSignature, "inner Batch "+field, true)
+	if err != nil {
+		return err
 	}
-	if _, hasSig := sigObj["TxnSignature"]; hasSig {
-		return invalidSignedForm(fmt.Sprintf("inner Batch %s cannot include TxnSignature", field))
-	}
-	if _, hasSigners := sigObj["Signers"]; hasSigners {
-		return invalidSignedForm(fmt.Sprintf("inner Batch %s cannot include Signers", field))
-	}
-	if pubKeyVal, hasPubKey := sigObj["SigningPubKey"]; hasPubKey {
-		pubKey, ok := pubKeyVal.(string)
-		if !ok || pubKey != "" {
-			return invalidSignedForm(fmt.Sprintf("inner Batch %s SigningPubKey must be empty when present", field))
-		}
+	if form != sigFormEmpty && form != sigFormEmptyPubKey {
+		return invalidSignedForm(fmt.Sprintf("inner Batch %s cannot include TxnSignature or Signers", field))
 	}
 	return nil
 }
@@ -220,22 +325,11 @@ func InspectLoanSetCounterpartySignature(tx map[string]any) error {
 		return ErrLoanSetMissingCounterpartySignature
 	}
 
-	if _, hasSigners := cs["Signers"]; hasSigners {
-		if _, err := validateMultisignedCounterpartySignature(cs, true); err != nil {
-			return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, err)
-		}
-		return nil
-	}
-
-	if err := checkCounterpartySignatureKeys(cs); err != nil {
+	form, _, err := classifySignatureObject(cs, sigPolicyRoleSignature, "CounterpartySignature", true)
+	if err != nil {
 		return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, err)
 	}
-
-	pubKeyVal, hasPubKey := cs["SigningPubKey"]
-	sigVal, hasSig := cs["TxnSignature"]
-	pubKey, pubKeyOK := pubKeyVal.(string)
-	sig, sigOK := sigVal.(string)
-	if !hasPubKey || !pubKeyOK || pubKey == "" || !hasSig || !sigOK || sig == "" {
+	if form != sigFormSingleSigned && form != sigFormMultiSigned {
 		return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, invalidSignedForm("single-signed CounterpartySignature requires nonempty SigningPubKey and TxnSignature strings"))
 	}
 
@@ -243,10 +337,9 @@ func InspectLoanSetCounterpartySignature(tx map[string]any) error {
 }
 
 // ExtractMultisignedCounterpartySigners validates that tx carries a structurally
-// valid multisigned CounterpartySignature (no conflicting TxnSignature, no
-// non-empty SigningPubKey, no unexpected keys, and 1..32 well-formed signer
-// entries with valid non-zero classic Account addresses) and returns its normalized
-// signer entries.
+// valid multisigned CounterpartySignature (no TxnSignature, no SigningPubKey,
+// no unexpected keys, and 1..32 well-formed signer entries with valid non-zero
+// classic Account addresses) and returns its normalized signer entries.
 func ExtractMultisignedCounterpartySigners(tx map[string]any) ([]any, error) {
 	raw, present := tx["CounterpartySignature"]
 	if !present || raw == nil {
@@ -256,36 +349,14 @@ func ExtractMultisignedCounterpartySigners(tx map[string]any) ([]any, error) {
 	if !ok {
 		return nil, invalidSignedForm("CounterpartySignature must be an object with Signers")
 	}
-	return validateMultisignedCounterpartySignature(cs, false)
-}
-
-func checkCounterpartySignatureKeys(cs map[string]any) error {
-	for key := range cs {
-		if key != "SigningPubKey" && key != "TxnSignature" && key != "Signers" {
-			return invalidSignedForm(fmt.Sprintf("CounterpartySignature contains unexpected field %q", key))
-		}
-	}
-	return nil
-}
-
-func validateMultisignedCounterpartySignature(cs map[string]any, requireStrictOrder bool) ([]any, error) {
-	if err := checkCounterpartySignatureKeys(cs); err != nil {
+	form, signers, err := classifySignatureObject(cs, sigPolicyRoleSignature, "CounterpartySignature", false)
+	if err != nil {
 		return nil, err
 	}
-	if _, hasSig := cs["TxnSignature"]; hasSig {
-		return nil, invalidSignedForm("CounterpartySignature cannot mix TxnSignature and Signers")
-	}
-	if pubKeyVal, hasPubKey := cs["SigningPubKey"]; hasPubKey {
-		pubKey, ok := pubKeyVal.(string)
-		if !ok || pubKey != "" {
-			return nil, invalidSignedForm("multisigned CounterpartySignature SigningPubKey must be empty when present")
-		}
-	}
-	signersVal, hasSigners := cs["Signers"]
-	if !hasSigners {
+	if form != sigFormMultiSigned {
 		return nil, invalidSignedForm("CounterpartySignature must include Signers")
 	}
-	return validateSignerEntries(signersVal, requireStrictOrder)
+	return signers, nil
 }
 
 // rawTransactionObjects extracts the inner transaction maps from a Batch

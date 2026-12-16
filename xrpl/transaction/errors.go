@@ -590,6 +590,8 @@ var (
 	ErrLoanSetCloseInterestRateInvalid = errors.New("loanSet: CloseInterestRate must be between 0 and 100000 inclusive")
 	// ErrLoanSetOverpaymentInterestRateInvalid is returned when OverpaymentInterestRate is outside the valid range (0 to 100000 inclusive).
 	ErrLoanSetOverpaymentInterestRateInvalid = errors.New("loanSet: OverpaymentInterestRate must be between 0 and 100000 inclusive")
+	// ErrLoanSetOverpaymentRateSumTooHigh is returned when TfLoanOverpayment is set and OverpaymentInterestRate plus OverpaymentFee is at least 100000 (100%).
+	ErrLoanSetOverpaymentRateSumTooHigh = errors.New("loanSet: OverpaymentInterestRate plus OverpaymentFee must be below 100000 (100%) when TfLoanOverpayment is set")
 	// ErrLoanSetInnerBatchCounterpartyRequired is returned when an inner Batch LoanSet omits Counterparty.
 	ErrLoanSetInnerBatchCounterpartyRequired = errors.New("loanSet: Counterparty is required for inner Batch transactions")
 	// ErrLoanSetPaymentIntervalInvalid is returned when PaymentInterval is less than 60.
@@ -624,9 +626,9 @@ var (
 	ErrLoanManageLoanIDRequired = errors.New("loanManage: LoanID is required")
 	// ErrLoanManageLoanIDInvalid is returned when LoanID is not a valid non-zero 64-character hexadecimal string.
 	ErrLoanManageLoanIDInvalid = errors.New("loanManage: LoanID must be a non-zero 64-character hexadecimal string")
-	// ErrLoanManageFlagsConflict is returned when more than one mutually exclusive LoanManage flag is set.
+	// ErrLoanManageFlagsConflict is returned when more than one non-universal flag bit is set on a LoanManage transaction.
 	// It wraps ErrInvalidFlags.
-	ErrLoanManageFlagsConflict = fmt.Errorf("loanManage: at most one of TfLoanDefault, TfLoanImpair, TfLoanUnimpair flags can be set: %w", ErrInvalidFlags)
+	ErrLoanManageFlagsConflict = fmt.Errorf("loanManage: at most one non-universal flag bit (TfLoanDefault, TfLoanImpair, or TfLoanUnimpair) can be set: %w", ErrInvalidFlags)
 
 	// ErrLoanPayLoanIDRequired is returned when LoanID is not set on a LoanPay transaction.
 	ErrLoanPayLoanIDRequired = errors.New("loanPay: LoanID is required")
@@ -746,8 +748,10 @@ var (
 
 	// ErrVaultSetVaultIDRequired is returned when VaultID is not set on a VaultSet transaction.
 	ErrVaultSetVaultIDRequired = errors.New("vaultSet: VaultID is required")
-	// ErrVaultSetVaultIDInvalid is returned when VaultID is not a valid 64-character hexadecimal string.
-	ErrVaultSetVaultIDInvalid = errors.New("vaultSet: VaultID must be a valid 64-character hexadecimal string")
+	// ErrVaultSetVaultIDInvalid is returned when VaultID is not a valid non-zero 64-character hexadecimal string.
+	ErrVaultSetVaultIDInvalid = errors.New("vaultSet: VaultID must be a non-zero 64-character hexadecimal string")
+	// ErrVaultSetEmptyUpdate is returned when a VaultSet transaction sets none of DomainID, AssetsMaximum, or Data.
+	ErrVaultSetEmptyUpdate = errors.New("vaultSet: at least one of DomainID, AssetsMaximum, or Data must be set")
 	// ErrVaultSetAssetsMaximumInvalid is returned when AssetsMaximum is not a valid non-negative XRPL number.
 	ErrVaultSetAssetsMaximumInvalid = errors.New("vaultSet: AssetsMaximum must be a valid non-negative XRPL number")
 	// ErrVaultSetDataInvalid is returned when Data is not a valid hex string or exceeds 512 characters (256 bytes).

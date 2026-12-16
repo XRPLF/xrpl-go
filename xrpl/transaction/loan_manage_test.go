@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -142,6 +143,22 @@ func TestLoanManage_Validate(t *testing.T) {
 				LoanID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 			},
 			expected: ErrLoanManageFlagsConflict,
+		},
+		{
+			name: "fail - any two non-universal flag bits set together",
+			tx: &LoanManage{
+				BaseTx: BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanManageTx, Flags: TfLoanDefault | 0x00080000},
+				LoanID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+			},
+			expected: ErrLoanManageFlagsConflict,
+		},
+		{
+			name: "pass - universal flags combined with one LoanManage flag",
+			tx: &LoanManage{
+				BaseTx: BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanManageTx, Flags: types.TfUniversal | TfLoanDefault},
+				LoanID: "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+			},
+			expected: nil,
 		},
 	}
 

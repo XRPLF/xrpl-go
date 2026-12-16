@@ -1,7 +1,6 @@
 package transaction
 
 import (
-	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
@@ -37,23 +36,23 @@ type LoanBrokerSet struct {
 	// The Vault ID that the Lending Protocol will use to access liquidity (non-zero 64-character hex string).
 	VaultID string
 	// The Loan Broker ID that the transaction is modifying (non-zero 64-character hex string).
-	// Nil or a pointer to "" selects broker creation rather than update.
+	// Nil selects broker creation; any non-nil pointer is emitted on the wire and validated as a modification.
 	LoanBrokerID *types.LoanBrokerID `json:",omitempty"`
 	// Arbitrary metadata in even-length hex format up to 256 bytes (512 hex chars).
 	// Nil omits the field; a non-nil pointer to "" is emitted on the wire to clear existing metadata on update.
 	Data *types.Data `json:",omitempty"`
 	// The 1/10th basis point fee charged by the Lending Protocol Owner. Valid values are between 0 and 10000 inclusive (0% - 10%).
-	// Immutable on update (must be nil when LoanBrokerID is non-empty).
+	// Immutable on update (must be nil when LoanBrokerID is set).
 	ManagementFeeRate *types.InterestRate `json:",omitempty"`
 	// The maximum amount the protocol can owe the Vault.
 	// The default value of 0 means there is no limit to the debt. Must be a non-negative STNumber
-	// no greater than 9223372036854775807 (types.MaxMPTAmount). Nil or "" omits the field.
+	// no greater than 9223372036854775807 (types.MaxMPTAmount). Nil omits the field.
 	DebtMaximum *types.XRPLNumber `json:",omitempty"`
 	// The 1/10th basis point DebtTotal that the first loss capital must cover. Valid values are between 0 and 100000 inclusive.
-	// Immutable on update (must be nil when LoanBrokerID is non-empty).
+	// Immutable on update (must be nil when LoanBrokerID is set).
 	CoverRateMinimum *types.InterestRate `json:",omitempty"`
 	// The 1/10th basis point of minimum required first loss capital liquidated to cover a Loan default.
-	// Valid values are between 0 and 100000 inclusive. Immutable on update (must be nil when LoanBrokerID is non-empty).
+	// Valid values are between 0 and 100000 inclusive. Immutable on update (must be nil when LoanBrokerID is set).
 	CoverRateLiquidation *types.InterestRate `json:",omitempty"`
 	// DomainID is the PermissionedDomain object ID that restricts access to this private LoanBroker.
 	// Requires the LendingProtocolV1_2 amendment. When modifying an existing private LoanBroker,
@@ -97,7 +96,7 @@ func (tx *LoanBrokerSet) Flatten() FlatTransaction {
 		flattened["ManagementFeeRate"] = uint32(*tx.ManagementFeeRate)
 	}
 
-	if tx.DebtMaximum != nil && *tx.DebtMaximum != "" {
+	if tx.DebtMaximum != nil {
 		flattened["DebtMaximum"] = tx.DebtMaximum.String()
 	}
 
@@ -153,10 +152,10 @@ func (tx *LoanBrokerSet) Validate() (bool, error) {
 		return false, ErrLoanBrokerSetManagementFeeRateInvalid
 	}
 
-	if tx.DebtMaximum != nil && *tx.DebtMaximum != "" {
-		debtMax, err := bctypes.ParseNumber(tx.DebtMaximum.String())
+	if tx.DebtMaximum != nil {
+		debtMax, err := parseXRPLNumber(*tx.DebtMaximum, ErrLoanBrokerSetDebtMaximumInvalid)
 		if err != nil {
-			return false, ErrLoanBrokerSetDebtMaximumInvalid
+			return false, err
 		}
 		if debtMax.Sign() < 0 {
 			return false, ErrLoanBrokerSetDebtMaximumNegative
@@ -215,5 +214,5 @@ func (tx *LoanBrokerSet) Validate() (bool, error) {
 }
 
 func (tx *LoanBrokerSet) isModify() bool {
-	return tx.LoanBrokerID != nil && *tx.LoanBrokerID != ""
+	return tx.LoanBrokerID != nil
 }

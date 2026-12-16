@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -617,6 +618,57 @@ func TestLoanSet_Validate(t *testing.T) {
 			}),
 			expected: ErrLoanSetClosePaymentFeeInvalid,
 		},
+		{
+			name: "fail - TfLoanOverpayment with OverpaymentInterestRate + OverpaymentFee equal to 100%",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.Flags = TfLoanOverpayment
+				tx.OverpaymentInterestRate = new(types.InterestRate(50000))
+				tx.OverpaymentFee = new(uint32(50000))
+			}),
+			expected: ErrLoanSetOverpaymentRateSumTooHigh,
+		},
+		{
+			name: "fail - TfLoanOverpayment with OverpaymentInterestRate at 100% and omitted OverpaymentFee",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.Flags = TfLoanOverpayment
+				tx.OverpaymentInterestRate = new(types.InterestRate(100000))
+			}),
+			expected: ErrLoanSetOverpaymentRateSumTooHigh,
+		},
+		{
+			name: "fail - TfLoanOverpayment with OverpaymentFee at 100% and omitted OverpaymentInterestRate",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.Flags = TfLoanOverpayment
+				tx.OverpaymentFee = new(uint32(100000))
+			}),
+			expected: ErrLoanSetOverpaymentRateSumTooHigh,
+		},
+		{
+			name: "fail - TfLoanOverpayment with OverpaymentInterestRate + OverpaymentFee above 100%",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.Flags = TfLoanOverpayment
+				tx.OverpaymentInterestRate = new(types.InterestRate(60000))
+				tx.OverpaymentFee = new(uint32(50000))
+			}),
+			expected: ErrLoanSetOverpaymentRateSumTooHigh,
+		},
+		{
+			name: "pass - TfLoanOverpayment with OverpaymentInterestRate + OverpaymentFee just below 100%",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.Flags = TfLoanOverpayment
+				tx.OverpaymentInterestRate = new(types.InterestRate(50000))
+				tx.OverpaymentFee = new(uint32(49999))
+			}),
+			expected: nil,
+		},
+		{
+			name: "pass - OverpaymentInterestRate + OverpaymentFee at 200% without TfLoanOverpayment",
+			tx: validLoanSet(func(tx *LoanSet) {
+				tx.OverpaymentInterestRate = new(types.InterestRate(100000))
+				tx.OverpaymentFee = new(uint32(100000))
+			}),
+			expected: nil,
+		},
 
 		// CounterpartySignature: unsigned and single signature
 
@@ -772,6 +824,16 @@ func TestLoanSet_ValidateCounterpartySignerList(t *testing.T) {
 			require.ErrorIs(t, err, tt.wantErr)
 		})
 	}
+
+	t.Run("STNumber parse errors wrap underlying cause", func(t *testing.T) {
+		tx := validLoanSet(func(tx *LoanSet) {
+			tx.PrincipalRequested = types.XRPLNumber("1e-40000")
+		})
+		ok, err := tx.Validate()
+		require.False(t, ok)
+		require.ErrorIs(t, err, ErrLoanSetPrincipalRequestedInvalid)
+		require.ErrorIs(t, err, bctypes.ErrNumberUnderflow)
+	})
 }
 
 func TestLoanSet_Flags(t *testing.T) {

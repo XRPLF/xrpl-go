@@ -3,10 +3,12 @@ package transaction
 import (
 	"bytes"
 	"encoding/hex"
+	"fmt"
 	"strconv"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
+	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -141,10 +143,54 @@ func validateSignerList(signers []types.Signer, validateEntry func(types.SignerD
 	return nil
 }
 
-var maxMPTAmountNumber = func() bctypes.ParsedNumber {
-	n, err := bctypes.ParseNumber(strconv.FormatUint(uint64(types.MaxMPTAmount), 10))
+var (
+	maxMPTAmountNumber         = mustParseNumber(strconv.FormatUint(uint64(types.MaxMPTAmount), 10))
+	maxRepresentableXRPNumber  = mustParseNumber("100000000000000000.5")
+	iouOverflowThresholdNumber = mustParseNumber("9999999999999999.5e80")
+)
+
+func mustParseNumber(s string) bctypes.ParsedNumber {
+	n, err := bctypes.ParseNumber(s)
 	if err != nil {
 		panic(err)
 	}
 	return n
-}()
+}
+
+func parseXRPLNumber(raw types.XRPLNumber, invalidErr error) (bctypes.ParsedNumber, error) {
+	parsed, err := bctypes.ParseNumber(raw.String())
+	if err != nil {
+		return bctypes.ParsedNumber{}, fmt.Errorf("%w: %w", invalidErr, err)
+	}
+	return parsed, nil
+}
+
+func parseOptionalNonNegativeXRPLNumber(raw *types.XRPLNumber, invalidErr, negativeErr error) error {
+	if raw == nil {
+		return nil
+	}
+	parsed, err := parseXRPLNumber(*raw, invalidErr)
+	if err != nil {
+		return err
+	}
+	if parsed.Sign() < 0 {
+		return negativeErr
+	}
+	return nil
+}
+
+// isNumberRepresentableForAsset mirrors rippled's isRepresentable(Asset, Number)
+// for a non-negative ParsedNumber (STAmount::fromNumber + STAmount::canonicalize
+// under Number::RoundingMode::ToNearest ties-to-even).
+func isNumberRepresentableForAsset(asset ledger.Asset, value bctypes.ParsedNumber) bool {
+	switch asset.Kind() {
+	case ledger.AssetXRP:
+		return value.Cmp(maxRepresentableXRPNumber) <= 0
+	case ledger.AssetMPT:
+		return value.Cmp(maxMPTAmountNumber) <= 0
+	case ledger.AssetIOU:
+		return value.Cmp(iouOverflowThresholdNumber) < 0
+	default:
+		return false
+	}
+}

@@ -318,14 +318,8 @@ func (c *Client) getSignedTx(
 		return "", err
 	}
 
-	signingType, err := clientinternal.InspectSignedTransaction(working, false)
+	signingType, err := clientinternal.ValidateSubmission(working, clientinternal.PrepareSubmit)
 	if err != nil {
-		return "", err
-	}
-	if err := clientinternal.InspectLoanSetCounterpartySignature(working); err != nil {
-		return "", err
-	}
-	if err := clientinternal.InspectBatchInnerRoleSignatures(working); err != nil {
 		return "", err
 	}
 	if signingType != clientinternal.UnsignedTransaction {
