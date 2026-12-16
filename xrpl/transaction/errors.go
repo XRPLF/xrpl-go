@@ -817,8 +817,8 @@ var (
 
 	// NFT utilities
 
-	// ErrInvalidNFTokenMintMeta is returned when metadata passed to GetNFTokenID is nil, invalid, or lacks AffectedNodes.
-	ErrInvalidNFTokenMintMeta = errors.New("nftoken: metadata must contain AffectedNodes from an NFTokenMint transaction")
+	// ErrInvalidNFTokenMintMeta is returned when metadata passed to GetNFTokenID or GetNFTokenIDFromBlob is nil, invalid, or lacks required fields such as AffectedNodes or TransactionResult.
+	ErrInvalidNFTokenMintMeta = errors.New("nftoken: metadata must contain AffectedNodes and TransactionResult from an NFTokenMint transaction")
 	// ErrNFTokenIDNotFound is returned when no newly minted NFTokenID is found in transaction metadata.
 	ErrNFTokenIDNotFound = errors.New("nftoken: minted NFTokenID not found in transaction metadata")
 )

@@ -508,11 +508,12 @@ func TestStateTree(t *testing.T) {
 
 	t.Run("pass - insertion order invariance across deep SHAMap split", func(t *testing.T) {
 		// entry1 and entry2 share 63 hex nibbles, forcing a 63-level inner node split.
+		const wantRoot = "5FAB35B75A2DF8FB902FD7A2D51524104587371DEC0188B0BFD5F3B3A35AF341"
 		hashA, err := StateTree([]map[string]any{entry1, entry2})
 		require.NoError(t, err)
 		hashB, err := StateTree([]map[string]any{entry2, entry1})
 		require.NoError(t, err)
-		require.Len(t, hashA, 64)
+		require.Equal(t, wantRoot, hashA)
 		require.Equal(t, hashA, hashB)
 	})
 
@@ -624,7 +625,7 @@ func TestStateTree(t *testing.T) {
 		}
 		gotRaw, err := StateTree([]map[string]any{rawCurrencyState})
 		require.NoError(t, err)
-		require.Len(t, gotRaw, 64)
+		require.Equal(t, "5D3E58EEBF9F173009EC899EC5175A5C2AF2B91737B4FEFE7D03EBF05E79FAB6", gotRaw)
 	})
 
 	t.Run("fail - missing index field includes array position", func(t *testing.T) {

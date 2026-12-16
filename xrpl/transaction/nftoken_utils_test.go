@@ -108,6 +108,7 @@ func TestGetNFTokenID(t *testing.T) {
 		{
 			name: "pass - newly created NFTokenPage",
 			meta: &TxObjMeta{
+				TransactionResult: "tesSUCCESS",
 				AffectedNodes: []AffectedNode{
 					{
 						CreatedNode: &CreatedNode{
@@ -124,6 +125,7 @@ func TestGetNFTokenID(t *testing.T) {
 		{
 			name: "pass - programmatic []map[string]any NFTokens slice",
 			meta: &TxObjMeta{
+				TransactionResult: "tesSUCCESS",
 				AffectedNodes: []AffectedNode{
 					{
 						ModifiedNode: &ModifiedNode{
@@ -143,6 +145,7 @@ func TestGetNFTokenID(t *testing.T) {
 		{
 			name: "pass - modified NFTokenPage with added token",
 			meta: &TxObjMeta{
+				TransactionResult: "tesSUCCESS",
 				AffectedNodes: []AffectedNode{
 					{
 						ModifiedNode: &ModifiedNode{
@@ -162,6 +165,7 @@ func TestGetNFTokenID(t *testing.T) {
 		{
 			name: "pass - page split skips modified third page with unchanged NFTokens",
 			meta: &TxObjMeta{
+				TransactionResult: "tesSUCCESS",
 				AffectedNodes: []AffectedNode{
 					{
 						// Third page only updated NextPageMin; PreviousFields has no NFTokens.
@@ -201,6 +205,7 @@ func TestGetNFTokenID(t *testing.T) {
 		{
 			name: "pass - case-insensitive comparison ignores pre-existing lowercase ID",
 			meta: &TxObjMeta{
+				TransactionResult: "tesSUCCESS",
 				AffectedNodes: []AffectedNode{
 					{
 						ModifiedNode: &ModifiedNode{
@@ -220,6 +225,7 @@ func TestGetNFTokenID(t *testing.T) {
 		{
 			name: "pass - named NFTokenID string type",
 			meta: &TxObjMeta{
+				TransactionResult: "tesSUCCESS",
 				AffectedNodes: []AffectedNode{
 					{
 						CreatedNode: &CreatedNode{
@@ -242,6 +248,7 @@ func TestGetNFTokenID(t *testing.T) {
 		{
 			name: "pass - ledger.FlatLedgerObject wrapper slice",
 			meta: &TxObjMeta{
+				TransactionResult: "tesSUCCESS",
 				AffectedNodes: []AffectedNode{
 					{
 						CreatedNode: &CreatedNode{
@@ -264,6 +271,7 @@ func TestGetNFTokenID(t *testing.T) {
 		{
 			name: "pass - typed []ledger.NFToken slice",
 			meta: &TxObjMeta{
+				TransactionResult: "tesSUCCESS",
 				AffectedNodes: []AffectedNode{
 					{
 						CreatedNode: &CreatedNode{
@@ -282,6 +290,7 @@ func TestGetNFTokenID(t *testing.T) {
 		{
 			name: "pass - typed []ledger.NFTokenWrapper slice",
 			meta: &TxObjMeta{
+				TransactionResult: "tesSUCCESS",
 				AffectedNodes: []AffectedNode{
 					{
 						CreatedNode: &CreatedNode{
@@ -296,6 +305,22 @@ func TestGetNFTokenID(t *testing.T) {
 				},
 			},
 			want: mintedID1,
+		},
+		{
+			name: "fail - empty TransactionResult rejected",
+			meta: &TxObjMeta{
+				AffectedNodes: []AffectedNode{
+					{
+						CreatedNode: &CreatedNode{
+							LedgerEntryType: ledger.NFTokenPageEntry,
+							NewFields: ledger.FlatLedgerObject{
+								"NFTokens": []any{makeNFTokenEntry(mintedID1)},
+							},
+						},
+					},
+				},
+			},
+			wantErr: ErrInvalidNFTokenMintMeta,
 		},
 		{
 			name: "fail - non-tesSUCCESS TransactionResult rejected",
@@ -317,6 +342,7 @@ func TestGetNFTokenID(t *testing.T) {
 		{
 			name: "fail - NFTokenBurn page merge with DeletedNode does not report surviving token",
 			meta: &TxObjMeta{
+				TransactionResult: "tesSUCCESS",
 				AffectedNodes: []AffectedNode{
 					{
 						DeletedNode: &DeletedNode{
@@ -384,6 +410,7 @@ func TestGetNFTokenID(t *testing.T) {
 		{
 			name: "fail - malformed short NFTokenID in CreatedNode is ignored",
 			meta: &TxObjMeta{
+				TransactionResult: "tesSUCCESS",
 				AffectedNodes: []AffectedNode{
 					{
 						CreatedNode: &CreatedNode{
@@ -410,6 +437,7 @@ func TestGetNFTokenID(t *testing.T) {
 		{
 			name: "fail - no NFTokenPage nodes",
 			meta: &TxObjMeta{
+				TransactionResult: "tesSUCCESS",
 				AffectedNodes: []AffectedNode{
 					{
 						ModifiedNode: &ModifiedNode{
