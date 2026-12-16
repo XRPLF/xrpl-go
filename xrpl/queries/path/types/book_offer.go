@@ -2,7 +2,11 @@
 package types
 
 import (
+	"encoding/json"
+	"fmt"
+
 	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -23,7 +27,7 @@ type BookOffer struct {
 	// A hint indicating which page of the offer directory links to this entry, in case the
 	// directory consists of multiple pages.
 	BookNode string
-	// 	Indicates the time after which this Offer is considered unfunded. See Specifying Time for details.
+	// Indicates the time after which this Offer is considered unfunded. See Specifying Time for details.
 	Expiration uint32 `json:",omitempty"`
 	// A hint indicating which page of the owner directory links to this entry, in case the directory consists of multiple pages.
 	OwnerNode string
@@ -31,23 +35,62 @@ type BookOffer struct {
 	PreviousTxnID types.Hash256
 	// The index of the ledger that contains the transaction that most recently modified this object.
 	PreviousTxnLgrSeq uint32
-	// 	The Sequence value of the OfferCreate transaction that created this offer.
+	// The Sequence value of the OfferCreate transaction that created this offer.
 	// Used in combination with the Account to identify this offer.
 	Sequence uint32
 	// The remaining amount and type of currency requested by the Offer creator.
-	TakerPays any
+	TakerPays types.CurrencyAmount
 	// The remaining amount and type of currency being provided by the Offer creator.
-	TakerGets  any
-	OwnerFunds string `json:"owner_funds,omitempty"`
-	// TakerGetsFunded types.CurrencyAmount `json:"taker_gets_funded,omitempty"`
-	TakerGetsFunded any `json:"taker_gets_funded,omitempty"`
-	// TakerPaysFunded types.CurrencyAmount `json:"taker_pays_funded,omitempty"`
-	TakerPaysFunded any    `json:"taker_pays_funded,omitempty"`
-	Quality         string `json:"quality,omitempty"`
+	TakerGets       types.CurrencyAmount
+	OwnerFunds      string               `json:"owner_funds,omitempty"`
+	TakerGetsFunded types.CurrencyAmount `json:"taker_gets_funded,omitempty"`
+	TakerPaysFunded types.CurrencyAmount `json:"taker_pays_funded,omitempty"`
+	Quality         string               `json:"quality,omitempty"`
+	// The domain that the offer must be a part of.
+	DomainID *string `json:",omitempty"`
+	// An additional list of order book directories that this offer belongs to.
+	AdditionalBooks []ledger.Book `json:",omitempty"`
 }
 
-// BookOfferCurrency represents a currency and optional issuer in a book offer.
-type BookOfferCurrency struct {
-	Currency string `json:"currency"`
-	Issuer   string `json:"issuer,omitempty"`
+// UnmarshalJSON decodes TakerPays, TakerGets, TakerPaysFunded, and TakerGetsFunded
+// into concrete CurrencyAmount values and normalizes an empty DomainID string to nil.
+func (o *BookOffer) UnmarshalJSON(data []byte) error {
+	type bookOfferFields BookOffer
+	var decoded struct {
+		bookOfferFields
+		TakerPays       json.RawMessage
+		TakerGets       json.RawMessage
+		TakerGetsFunded json.RawMessage `json:"taker_gets_funded,omitempty"`
+		TakerPaysFunded json.RawMessage `json:"taker_pays_funded,omitempty"`
+		DomainID        string
+	}
+	return queryjson.UnmarshalStruct(data, o, &decoded, func() error {
+		if decoded.DomainID != "" {
+			decoded.bookOfferFields.DomainID = &decoded.DomainID
+		}
+
+		pays, err := types.UnmarshalCurrencyAmount(decoded.TakerPays)
+		if err != nil {
+			return fmt.Errorf("BookOffer.TakerPays: %w", err)
+		}
+		gets, err := types.UnmarshalCurrencyAmount(decoded.TakerGets)
+		if err != nil {
+			return fmt.Errorf("BookOffer.TakerGets: %w", err)
+		}
+		getsFunded, err := types.UnmarshalCurrencyAmount(decoded.TakerGetsFunded)
+		if err != nil {
+			return fmt.Errorf("BookOffer.TakerGetsFunded: %w", err)
+		}
+		paysFunded, err := types.UnmarshalCurrencyAmount(decoded.TakerPaysFunded)
+		if err != nil {
+			return fmt.Errorf("BookOffer.TakerPaysFunded: %w", err)
+		}
+
+		decoded.bookOfferFields.TakerPays = pays
+		decoded.bookOfferFields.TakerGets = gets
+		decoded.bookOfferFields.TakerGetsFunded = getsFunded
+		decoded.bookOfferFields.TakerPaysFunded = paysFunded
+		*o = BookOffer(decoded.bookOfferFields)
+		return nil
+	})
 }

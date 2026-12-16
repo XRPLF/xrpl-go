@@ -7,8 +7,9 @@ import (
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
-
+	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
 
@@ -17,17 +18,45 @@ func TestDepositAuthorizedRequest(t *testing.T) {
 		SourceAccount:      "rEhxGqkqPPSxQ3P25J66ft5TwpzV14k2de",
 		DestinationAccount: "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 		LedgerIndex:        common.Validated,
+		Credentials:        []string{"7DB0788C020F02780A673DC74757F23823FA3014C1866E72CC4CD8B226CD6EF4"},
 	}
 
 	j := `{
 	"source_account": "rEhxGqkqPPSxQ3P25J66ft5TwpzV14k2de",
 	"destination_account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-	"ledger_index": "validated"
+	"ledger_index": "validated",
+	"credentials": [
+		"7DB0788C020F02780A673DC74757F23823FA3014C1866E72CC4CD8B226CD6EF4"
+	]
 }`
 
+	require.NoError(t, s.Validate())
 	if err := testutil.Serialize(t, s, j); err != nil {
 		t.Error(err)
 	}
+
+	// Nil credentials omit the field cleanly.
+	noCreds, err := json.Marshal(&DepositAuthorizedRequest{
+		SourceAccount:      "rEhxGqkqPPSxQ3P25J66ft5TwpzV14k2de",
+		DestinationAccount: "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+	})
+	require.NoError(t, err)
+	require.NotContains(t, string(noCreds), "credentials")
+
+	// Clio accepts both ledger_hash and ledger_index (prioritizing ledger_hash).
+	require.NoError(t, (&DepositAuthorizedRequest{LedgerHash: "AA", LedgerIndex: common.Validated}).Validate())
+
+	// Validate rejects empty/malformed/duplicate/zero/>8 credentials.
+	require.ErrorIs(t, (&DepositAuthorizedRequest{Credentials: types.CredentialIDs{}}).Validate(), pathtypes.ErrInvalidCredentials)
+	require.ErrorIs(t, (&DepositAuthorizedRequest{Credentials: types.CredentialIDs{"bad"}}).Validate(), pathtypes.ErrInvalidCredentials)
+	require.ErrorIs(t, (&DepositAuthorizedRequest{Credentials: types.CredentialIDs{"0000000000000000000000000000000000000000000000000000000000000000"}}).Validate(), pathtypes.ErrInvalidCredentials)
+	dup := "7DB0788C020F02780A673DC74757F23823FA3014C1866E72CC4CD8B226CD6EF4"
+	require.ErrorIs(t, (&DepositAuthorizedRequest{Credentials: types.CredentialIDs{dup, strings.ToLower(dup)}}).Validate(), pathtypes.ErrInvalidCredentials)
+	tooMany := make(types.CredentialIDs, 9)
+	for i := range tooMany {
+		tooMany[i] = strings.Repeat("0", 62) + string([]byte{'0', byte('1' + i)})
+	}
+	require.ErrorIs(t, (&DepositAuthorizedRequest{Credentials: tooMany}).Validate(), pathtypes.ErrInvalidCredentials)
 }
 
 func depositAuthorizedResponseFixture() (DepositAuthorizedResponse, string) {
@@ -38,6 +67,7 @@ func depositAuthorizedResponseFixture() (DepositAuthorizedResponse, string) {
 		LedgerIndex:        8,
 		LedgerCurrentIndex: 9,
 		SourceAccount:      "rEhxGqkqPPSxQ3P25J66ft5TwpzV14k2de",
+		Credentials:        []string{"7DB0788C020F02780A673DC74757F23823FA3014C1866E72CC4CD8B226CD6EF4"},
 		Validated:          true,
 	}
 	j := `{
@@ -47,6 +77,9 @@ func depositAuthorizedResponseFixture() (DepositAuthorizedResponse, string) {
 	"ledger_index": 8,
 	"ledger_current_index": 9,
 	"source_account": "rEhxGqkqPPSxQ3P25J66ft5TwpzV14k2de",
+	"credentials": [
+		"7DB0788C020F02780A673DC74757F23823FA3014C1866E72CC4CD8B226CD6EF4"
+	],
 	"validated": true
 }`
 	return s, j

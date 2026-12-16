@@ -28,6 +28,8 @@ var (
 	ErrLoanSetMissingCounterpartySignature = clientinternal.ErrLoanSetMissingCounterpartySignature
 	// ErrNilTransaction is returned when a nil transaction is submitted or autofilled.
 	ErrNilTransaction = clientinternal.ErrNilTransaction
+	// ErrInvalidRequestPayload is returned when a request is nil or does not encode as a JSON object.
+	ErrInvalidRequestPayload = clientinternal.ErrInvalidRequestPayload
 	// ErrTransactionNotMultisigned is returned when SubmitMultisigned receives a transaction in another signing form.
 	ErrTransactionNotMultisigned = clientinternal.ErrTransactionNotMultisigned
 	// ErrSignerDataIsEmpty is a compatibility alias for ErrTransactionNotMultisigned.

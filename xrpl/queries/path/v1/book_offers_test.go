@@ -1,21 +1,24 @@
 package v1
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+	"github.com/stretchr/testify/require"
 )
 
 func TestBookOffersRequest(t *testing.T) {
 	s := BookOffersRequest{
 		Taker: "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
-		TakerGets: pathtypes.BookOfferCurrency{
+		TakerGets: ledger.Asset{
 			Currency: "XRP",
 		},
-		TakerPays: pathtypes.BookOfferCurrency{
+		TakerPays: ledger.Asset{
 			Currency: "USD",
 			Issuer:   "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
 		},
@@ -141,4 +144,21 @@ func TestBookOffersResponse(t *testing.T) {
 	if err := testutil.Serialize(t, s, j); err != nil {
 		t.Error(err)
 	}
+
+	// Explicit validated:false survives round trips while nil omits it (Clio).
+	var falseResp BookOffersResponse
+	require.NoError(t, json.Unmarshal([]byte(`{"offers":[],"validated":false}`), &falseResp))
+	require.NotNil(t, falseResp.Validated)
+	require.False(t, *falseResp.Validated)
+	reEncoded, err := json.Marshal(falseResp)
+	require.NoError(t, err)
+	require.Contains(t, string(reEncoded), `"validated":false`)
+}
+
+func TestBookOffersRequestV1Validate(t *testing.T) {
+	badReq := BookOffersRequest{
+		TakerGets: ledger.Asset{Currency: "XRP"},
+		TakerPays: ledger.Asset{Issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB"},
+	}
+	require.ErrorIs(t, badReq.Validate(), common.ErrConflictingBookAsset)
 }

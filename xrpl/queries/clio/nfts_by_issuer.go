@@ -15,10 +15,12 @@ import (
 // The order of the NFTs is not associated with their mint date.
 type NFTsByIssuerRequest struct {
 	common.BaseRequest
-	Issuer   types.Address `json:"issuer"`
-	Marker   any           `json:"marker,omitempty"`
-	Limit    int           `json:"limit,omitempty"`
-	NftTaxon uint32        `json:"nft_taxon,omitempty"`
+	Issuer      types.Address          `json:"issuer"`
+	LedgerHash  common.LedgerHash      `json:"ledger_hash,omitempty"`
+	LedgerIndex common.LedgerSpecifier `json:"ledger_index,omitempty"`
+	Marker      any                    `json:"marker,omitempty"`
+	Limit       int                    `json:"limit,omitempty"`
+	NftTaxon    *uint32                `json:"nft_taxon,omitempty"`
 }
 
 // Method returns the JSON-RPC method name for NFTsByIssuerRequest.
@@ -31,10 +33,9 @@ func (*NFTsByIssuerRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate checks the NFTsByIssuerRequest for valid parameters.
-// TODO implement V2
-func (*NFTsByIssuerRequest) Validate() error {
-	return nil
+// Validate checks that NFTsByIssuerRequest uses a Clio-compatible ledger_index specifier.
+func (r *NFTsByIssuerRequest) Validate() error {
+	return common.ValidateClioLedgerSpecifier(r.LedgerIndex)
 }
 
 // ############################################################################
@@ -44,8 +45,10 @@ func (*NFTsByIssuerRequest) Validate() error {
 // NFTsByIssuerResponse is the response returned by the nfts_by_issuer method, containing issued NFToken data.
 type NFTsByIssuerResponse struct {
 	Issuer       types.Address       `json:"issuer"`
+	LedgerIndex  common.LedgerIndex  `json:"ledger_index,omitempty"`
 	NFTs         []cliotypes.NFToken `json:"nfts"`
 	Marker       any                 `json:"marker,omitempty"`
 	Limit        int                 `json:"limit,omitempty"`
-	NFTokenTaxon uint32              `json:"nft_taxon,omitempty"`
+	NFTokenTaxon *uint32             `json:"nft_taxon,omitempty"`
+	Validated    bool                `json:"validated"`
 }

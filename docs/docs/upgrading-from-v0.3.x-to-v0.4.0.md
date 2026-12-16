@@ -79,6 +79,73 @@ loan := ledger.Loan{OverpaymentFee: &fee}
 equal := reflect.DeepEqual(preauthA, preauthB)
 ```
 
+### RPC queries
+
+Several request and response models under `xrpl/queries` changed to match `xrpld` and Clio wire formats and preserve absent vs. zero values:
+
+- **Optional scalar pointers**: `oracle.GetAggregatePriceRequest.TimeThreshold` (renamed from `TrimThreshold`), `clio.NFTsByIssuerRequest.NftTaxon`, `clio.NFTsByIssuerResponse.NFTokenTaxon`, `server.FeatureResponse.Majority`, and `server/types.State.ValidatorListExpires` are now `*uint32`. `account.InfoResponse.QueueData` (v1 & v2) is now `*accounttypes.QueueData`, with `*bool` `AuthChangeQueued` and `*types.XRPCurrencyAmount` `MaxSpendDropsTotal`. `ledger.Response.Validated` (v1 & v2) and `path.BookOffersResponse.Validated` (v1 & v2) are now `*bool`.
+- **Ledger response shape**: `ledger.Response.Ledger` (v1 & v2) is now `*ledgertypes.BaseLedger`. When a query omits a ledger selector, `xrpld` returns `Closed` and `Open` (`*ledgertypes.LedgerSnapshot`) instead of `Ledger`.
+- **Expanded transaction metadata**: `account.Transaction.Meta` (v1 & v2), `clio.NFTHistoryTransactions.Meta` (v1 & v2), `transactions/v1.EntryResponse.Metadata`, and stream `Meta` fields (`subscription/types.TransactionStream`, `v1/types.TransactionStream`, `v1/types.OrderBookStream`) now use `transaction.TxMetadataBuilder` (and v2 `transactions.EntryResponse.Metadata` was replaced by `Meta`). Call `.AsTxObjMeta()` where a `transaction.TxObjMeta` or `transaction.TxMeta` is required.
+- **Unexpanded ledger and queue fields**: `ledger/types.BaseLedger.AccountState` (v1 & v2) changed from `[]ledgerentry.FlatLedgerObject` to `[]any` so string entry IDs decode when `expand` is false; v1 `ledger/v1/types.QueueData.Tx` changed to `any` and v2 `ledger/types.QueueData.Tx` was removed in favor of item-level `Hash`, `TxJSON`, and `TxBlob`.
+- **Book selectors, offers, and credentials**: `path/types.BookOfferCurrency` was removed; `path.BookOffersRequest`, `subscription/types.OrderBook`, and `subscription.UnsubscribeOrderBook` (v1 & v2) now use `ledgerentry.Asset` (`xrpl/ledger-entry-types`) for `TakerGets`/`TakerPays`, and `subscription.Response.Offers` (v1 & v2) changed from `[]ledgerentry.Offer` to `[]pathtypes.BookOffer` with typed `types.CurrencyAmount` fields. `path.DepositAuthorizedRequest.Credentials` and `DepositAuthorizedResponse.Credentials` (v1 & v2) use `types.CredentialIDs`.
+- **Server feature and path-find responses**: `server.FeatureResponse` is now a struct (`Features`, `Majority *uint32`, `LedgerHash`, `LedgerIndex`, `Validated *bool`) instead of `map[string]types.FeatureStatus`. `path.FindResponse.Status` (v1 & v2) changed from `bool` to `string` (`"success"`).
+- **Removed redundant `MarshalJSON` methods**: `amm.InfoRequest`, `ledger.EntryRequest`, `server.DefinitionsRequest`, and `transactions.SimulateRequest` no longer implement `json.Marshaler`; use `json.Marshal(req)` directly.
+- **`rpc.APIVersionRequest` / `rpc.XRPLRequest` no longer require `SetAPIVersion(int)`**: `rpc.Client` injects `api_version` during serialization without mutating the request, matching `websocket/interfaces.Request`. Concrete requests embedding `common.BaseRequest` keep `SetAPIVersion`, while code calling `SetAPIVersion` through `rpc.APIVersionRequest` or `rpc.XRPLRequest` interface values should remove those calls.
+- **Stateless `Validate()` rules**: `account.TransactionsRequest`, `clio.NFTHistoryRequest`, `clio.NFTsByIssuerRequest`, `oracle.GetAggregatePriceRequest`, `path.BookOffersRequest`, `path.DepositAuthorizedRequest`, `subscription.Request`, `subscription.UnsubscribeRequest`, and `transactions.TxRequest` now reject malformed selectors, invalid range bounds, invalid book pairs, invalid CTIDs/hashes, and out-of-range parameters before sending requests.
+
+Update callers as follows (importing `ledgerentry "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"` and `ledger "github.com/XRPLF/xrpl-go/xrpl/queries/ledger"`):
+
+```go
+// Before
+aggReq := &oracle.GetAggregatePriceRequest{
+	BaseAsset:     "XRP",
+	QuoteAsset:    "USD",
+	Oracles:       []oracletypes.Oracle{{Account: oracleAddr, OracleDocumentID: uint32(1)}},
+	TrimThreshold: 60,
+}
+
+ledgerResp, _ := client.GetLedger(&ledger.Request{LedgerIndex: common.Validated})
+if ledgerResp.Validated {
+	fmt.Println(ledgerResp.Ledger.LedgerHash)
+}
+
+var meta transaction.TxMeta = accountTxEntry.Meta
+
+featureResp := server.FeatureResponse{}
+status := featureResp[amendmentID]
+
+bookReq := &path.BookOffersRequest{
+	TakerGets: pathtypes.BookOfferCurrency{Currency: "XRP"},
+	TakerPays: pathtypes.BookOfferCurrency{Currency: "USD", Issuer: issuer},
+}
+
+// After
+aggReq := &oracle.GetAggregatePriceRequest{
+	BaseAsset:     "XRP",
+	QuoteAsset:    "USD",
+	Oracles:       []oracletypes.Oracle{{Account: oracleAddr, OracleDocumentID: uint32(1)}},
+	TimeThreshold: new(uint32(60)), // nil omits; new(uint32(0)) sends explicit 0 (Go 1.26 new(expr) syntax; on older Go, take the address of a uint32 variable)
+}
+
+ledgerResp, _ := client.GetLedger(&ledger.Request{LedgerIndex: common.Validated})
+if ledgerResp.Validated != nil && *ledgerResp.Validated && ledgerResp.Ledger != nil {
+	fmt.Println(ledgerResp.Ledger.LedgerHash)
+}
+
+var meta transaction.TxMeta = accountTxEntry.Meta.AsTxObjMeta()
+if accountTxEntry.Meta.NFTokenID != nil {
+	fmt.Println(*accountTxEntry.Meta.NFTokenID)
+}
+
+featureResp := server.FeatureResponse{}
+status := featureResp.Features[amendmentID]
+
+bookReq := &path.BookOffersRequest{
+	TakerGets: ledgerentry.Asset{Currency: "XRP"},
+	TakerPays: ledgerentry.Asset{Currency: "USD", Issuer: issuer},
+}
+```
+
 ## Review runtime behavior
 
 ### Balance changes JSON output

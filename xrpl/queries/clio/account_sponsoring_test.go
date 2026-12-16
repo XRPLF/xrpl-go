@@ -52,7 +52,7 @@ func accountSponsoringResponseFixtures() []accountSponsoringResponseFixture {
 				Account:          "rAccount",
 				SponsoredObjects: []ledger.FlatLedgerObject{},
 			},
-			json: `{"account":"rAccount","sponsored_objects":[]}`,
+			json: `{"account":"rAccount","sponsored_objects":[],"validated":false}`,
 		},
 		{
 			name: "complete response with an object marker",
@@ -90,7 +90,7 @@ func accountSponsoringResponseFixtures() []accountSponsoringResponseFixture {
 				SponsoredObjects: []ledger.FlatLedgerObject{},
 				Marker:           "next",
 			},
-			json: `{"account":"rAccount","sponsored_objects":[],"marker":"next"}`,
+			json: `{"account":"rAccount","sponsored_objects":[],"marker":"next","validated":false}`,
 		},
 	}
 }

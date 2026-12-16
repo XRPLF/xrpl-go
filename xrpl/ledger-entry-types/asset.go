@@ -23,6 +23,12 @@ type Asset struct {
 	MPTIssuanceID string        `json:"mpt_issuance_id,omitempty"`
 }
 
+// HasConflictingFields reports whether the asset combines mpt_issuance_id
+// with currency or issuer, which xrpld rejects in both transactions and book queries.
+func (a Asset) HasConflictingFields() bool {
+	return a.MPTIssuanceID != "" && (a.Currency != "" || a.Issuer != "")
+}
+
 // Kind returns the kind of asset: AssetXRP, AssetIOU, or AssetMPT.
 func (a Asset) Kind() AssetKind {
 	if a.MPTIssuanceID != "" {

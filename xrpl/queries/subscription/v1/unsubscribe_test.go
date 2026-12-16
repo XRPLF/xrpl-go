@@ -3,25 +3,28 @@ package v1
 import (
 	"testing"
 
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 func TestUnsubscribeRequest(t *testing.T) {
+	domain := "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
 	s := UnsubscribeRequest{
 		Streams:          []string{"ledger", "server", "transactions", "transactions_proposed"},
 		Accounts:         []types.Address{"rrpNnNLKrartuEqfJGpqyDwPj1AFPg9vn1"},
 		AccountsProposed: []types.Address{"rrpNnNLKrartuEqfJGpqyDwPj1AFPg9vn1"},
 		Books: []UnsubscribeOrderBook{
 			{
-				TakerGets: types.IssuedCurrencyAmount{
+				TakerGets: ledger.Asset{
 					Issuer:   "rUQTpMqAF5jhykj4FExVeXakrZpiKF6cQV",
 					Currency: "USD",
 				},
-				TakerPays: types.IssuedCurrencyAmount{
-					Currency: "XRP",
+				TakerPays: ledger.Asset{
+					MPTIssuanceID: "00000123456789ABCDEF0123456789ABCDEF0123456789AB",
 				},
-				Both: true,
+				Both:   true,
+				Domain: &domain,
 			},
 		},
 	}
@@ -42,13 +45,14 @@ func TestUnsubscribeRequest(t *testing.T) {
 	"books": [
 		{
 			"taker_gets": {
-				"issuer": "rUQTpMqAF5jhykj4FExVeXakrZpiKF6cQV",
-				"currency": "USD"
+				"currency": "USD",
+				"issuer": "rUQTpMqAF5jhykj4FExVeXakrZpiKF6cQV"
 			},
 			"taker_pays": {
-				"currency": "XRP"
+				"mpt_issuance_id": "00000123456789ABCDEF0123456789ABCDEF0123456789AB"
 			},
-			"both": true
+			"both": true,
+			"domain": "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
 		}
 	]
 }`

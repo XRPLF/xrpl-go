@@ -55,10 +55,15 @@ func (*Request) Validate() error {
 // ############################################################################
 
 // Response represents the expected response from the ledger method.
+// When a ledger selector is provided, Ledger (and Validated) are populated.
+// When no selector is provided on xrpld, Closed and Open are populated instead.
 type Response struct {
-	Ledger      ledgertypes.BaseLedger  `json:"ledger"`
-	LedgerHash  string                  `json:"ledger_hash"`
-	LedgerIndex common.LedgerIndex      `json:"ledger_index"`
-	Validated   bool                    `json:"validated,omitempty"`
-	QueueData   []ledgertypes.QueueData `json:"queue_data,omitempty"`
+	Ledger             *ledgertypes.BaseLedger     `json:"ledger,omitempty"`
+	Closed             *ledgertypes.LedgerSnapshot `json:"closed,omitempty"`
+	Open               *ledgertypes.LedgerSnapshot `json:"open,omitempty"`
+	LedgerHash         string                      `json:"ledger_hash,omitempty"`
+	LedgerIndex        common.LedgerIndex          `json:"ledger_index,omitempty"`
+	LedgerCurrentIndex common.LedgerIndex          `json:"ledger_current_index,omitempty"`
+	Validated          *bool                       `json:"validated,omitempty"`
+	QueueData          []ledgertypes.QueueData     `json:"queue_data,omitempty"`
 }

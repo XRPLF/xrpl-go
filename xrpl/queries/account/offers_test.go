@@ -73,7 +73,8 @@ func accountOffersResponseFixtures() []accountOffersResponseFixture {
     }
   ],
   "ledger_hash": "27F530E5C93ED5C13994812787C1ED073C822BAEC7597964608F2C049C2ACD2D",
-  "ledger_index": 71766343
+  "ledger_index": 71766343,
+  "validated": false
 }`,
 		},
 		{
@@ -109,7 +110,8 @@ func accountOffersResponseFixtures() []accountOffersResponseFixture {
         "value": "100"
       }
     }
-  ]
+  ],
+  "validated": false
 }`,
 		},
 	}

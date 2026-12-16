@@ -1,19 +1,56 @@
 package v1
 
 import (
+	"encoding/json"
+
+	accounttypes "github.com/XRPLF/xrpl-go/xrpl/queries/account/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // Transaction represents a transaction with metadata and blob returned by account_tx.
+// In v1 binary mode, xrpld returns a hex string in "meta", which is decoded into MetaBlob.
 type Transaction struct {
-	LedgerIndex uint64                      `json:"ledger_index"`
-	Meta        transaction.TxObjMeta       `json:"meta"`
-	Tx          transaction.FlatTransaction `json:"tx"`
-	TxBlob      string                      `json:"tx_blob"`
-	Validated   bool                        `json:"validated"`
+	Actor       types.Address                 `json:"actor,omitempty"`
+	Authorizer  types.Address                 `json:"authorizer,omitempty"`
+	LedgerIndex uint64                        `json:"ledger_index,omitempty"`
+	Meta        transaction.TxMetadataBuilder `json:"meta,omitzero"`
+	MetaBlob    string                        `json:"-"`
+	Tx          transaction.FlatTransaction   `json:"tx,omitempty"`
+	TxBlob      string                        `json:"tx_blob,omitempty"`
+	Validated   bool                          `json:"validated"`
+}
+
+// UnmarshalJSON decodes both JSON-mode (object "meta") and binary-mode (string "meta") v1 transactions.
+func (t *Transaction) UnmarshalJSON(data []byte) error {
+	type fields Transaction
+	var aux struct {
+		fields
+		Meta queryjson.MetaField[transaction.TxMetadataBuilder] `json:"meta"`
+	}
+	return queryjson.UnmarshalStruct(data, t, &aux, func() error {
+		decoded := Transaction(aux.fields)
+		decoded.Meta = aux.Meta.Object
+		decoded.MetaBlob = aux.Meta.Blob
+		*t = decoded
+		return nil
+	})
+}
+
+// MarshalJSON encodes Transaction with either a binary string "meta" (when MetaBlob is set)
+// or object "meta".
+func (t Transaction) MarshalJSON() ([]byte, error) {
+	type fields Transaction
+	return json.Marshal(struct {
+		fields
+		Meta queryjson.MetaField[transaction.TxMetadataBuilder] `json:"meta,omitzero"`
+	}{
+		fields: fields(t),
+		Meta:   queryjson.MetaField[transaction.TxMetadataBuilder]{Object: t.Meta, Blob: t.MetaBlob},
+	})
 }
 
 // ############################################################################
@@ -23,15 +60,16 @@ type Transaction struct {
 // TransactionsRequest retrieves a list of transactions involving the specified account.
 type TransactionsRequest struct {
 	common.BaseRequest
-	Account        types.Address          `json:"account"`
-	LedgerIndexMin int                    `json:"ledger_index_min,omitempty"`
-	LedgerIndexMax int                    `json:"ledger_index_max,omitempty"`
-	LedgerHash     common.LedgerHash      `json:"ledger_hash,omitempty"`
-	LedgerIndex    common.LedgerSpecifier `json:"ledger_index,omitempty"`
-	Binary         bool                   `json:"binary,omitempty"`
-	Forward        bool                   `json:"forward,omitempty"`
-	Limit          int                    `json:"limit,omitempty"`
-	Marker         any                    `json:"marker,omitempty"`
+	Account        types.Address                `json:"account"`
+	Delegate       *accounttypes.DelegateFilter `json:"delegate,omitempty"`
+	LedgerIndexMin int                          `json:"ledger_index_min,omitempty"`
+	LedgerIndexMax int                          `json:"ledger_index_max,omitempty"`
+	LedgerHash     common.LedgerHash            `json:"ledger_hash,omitempty"`
+	LedgerIndex    common.LedgerSpecifier       `json:"ledger_index,omitempty"`
+	Binary         bool                         `json:"binary,omitempty"`
+	Forward        bool                         `json:"forward,omitempty"`
+	Limit          int                          `json:"limit,omitempty"`
+	Marker         any                          `json:"marker,omitempty"`
 }
 
 // Method returns the JSON-RPC method name for TransactionsRequest.
@@ -44,10 +82,11 @@ func (*TransactionsRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate checks the TransactionsRequest for valid parameters.
-// TODO implement v2
-func (*TransactionsRequest) Validate() error {
-	return nil
+// Validate checks the TransactionsRequest for valid parameters, preserving v1 range precedence.
+func (r *TransactionsRequest) Validate() error {
+	return accounttypes.ValidateTransactionsRequest(
+		r.Account, r.Delegate, r.LedgerHash, r.LedgerIndex, r.LedgerIndexMin, r.LedgerIndexMax, true,
+	)
 }
 
 // ############################################################################
@@ -59,7 +98,7 @@ type TransactionsResponse struct {
 	Account        types.Address      `json:"account"`
 	LedgerIndexMin common.LedgerIndex `json:"ledger_index_min"`
 	LedgerIndexMax common.LedgerIndex `json:"ledger_index_max"`
-	Limit          int                `json:"limit"`
+	Limit          int                `json:"limit,omitempty"`
 	Marker         any                `json:"marker,omitempty"`
 	Transactions   []Transaction      `json:"transactions"`
 	Validated      bool               `json:"validated"`

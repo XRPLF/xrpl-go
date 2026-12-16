@@ -23,6 +23,7 @@ type RipplePathFindRequest struct {
 	SourceCurrencies   []pathtypes.RipplePathFindCurrency `json:"source_currencies,omitempty"`
 	LedgerHash         common.LedgerHash                  `json:"ledger_hash,omitempty"`
 	LedgerIndex        common.LedgerSpecifier             `json:"ledger_index,omitempty"`
+	Domain             *string                            `json:"domain,omitempty"`
 }
 
 // Method returns the JSON-RPC method name for the RipplePathFindRequest.
@@ -55,6 +56,8 @@ type RipplePathFindResponse struct {
 	FullReply             bool                          `json:"full_reply,omitempty"`
 	ID                    any                           `json:"id,omitempty"`
 	LedgerCurrentIndex    int                           `json:"ledger_current_index,omitempty"`
+	LedgerHash            common.LedgerHash             `json:"ledger_hash,omitempty"`
+	LedgerIndex           common.LedgerIndex            `json:"ledger_index,omitempty"`
 	SourceAccount         types.Address                 `json:"source_account"`
 	Validated             bool                          `json:"validated"`
 }

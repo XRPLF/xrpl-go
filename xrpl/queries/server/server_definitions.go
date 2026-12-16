@@ -29,15 +29,6 @@ func (*DefinitionsRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// MarshalJSON routes the WebSocket transport through the standard library
-// encoder: without a json.Marshaler implementation, formatRequest falls back to
-// mapstructure, which nests the embedded BaseRequest under its own key instead
-// of flattening it.
-func (r DefinitionsRequest) MarshalJSON() ([]byte, error) {
-	type definitionsRequestAlias DefinitionsRequest
-	return json.Marshal(definitionsRequestAlias(r))
-}
-
 // Validate verifies that an optional definitions hash is a 256-bit hexadecimal string.
 func (r *DefinitionsRequest) Validate() error {
 	if r.Hash == "" {

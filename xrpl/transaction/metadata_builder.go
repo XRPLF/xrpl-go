@@ -9,7 +9,7 @@ type TxMetadataBuilder struct {
 
 	// PartialDeliveredAmount types.CurrencyAmount `json:"DeliveredAmount,omitempty"`
 	PartialDeliveredAmount any    `json:"DeliveredAmount,omitempty"`
-	TransactionIndex       uint64 `json:"TransactionIndex,omitempty"`
+	TransactionIndex       uint64 `json:"TransactionIndex"`
 	TransactionResult      string `json:"TransactionResult"`
 	// DeliveredAmount        types.CurrencyAmount `json:"delivered_amount,omitempty"`
 	DeliveredAmount any `json:"delivered_amount,omitempty"`
