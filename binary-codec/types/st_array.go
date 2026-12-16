@@ -3,6 +3,7 @@ package types
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/binary-codec/serdes"
@@ -97,7 +98,16 @@ func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, err
 			return nil, ErrMaxNestingDepth
 		}
 
-		res, err := (&STObject{definitions: defs}).ToJSON(p, DecodeContext{FieldName: fi.FieldName, depth: ctx.depth + 1})
+		field := DecodeContext{FieldName: fi.FieldName, depth: ctx.depth + 1}
+		if fi.IsVLEncoded {
+			length, err := p.ReadVariableLength()
+			if err != nil {
+				return nil, fmt.Errorf("ReadVariableLength error for field %q: %w", fi.FieldName, err)
+			}
+			field.Length = &length
+		}
+
+		res, err := (&STObject{definitions: defs}).ToJSON(p, field)
 		if err != nil {
 			return nil, err
 		}

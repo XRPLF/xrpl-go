@@ -77,7 +77,7 @@ func (c *Codec) Encode(json map[string]any) (string, error) {
 		}
 	}
 
-	overrides, err := transactionRawFieldValueOverrides(filteredJSON)
+	overrides, err := transactionRawFieldValueOverrides(defs, filteredJSON)
 	if err != nil {
 		return "", err
 	}
@@ -90,8 +90,8 @@ func (c *Codec) Encode(json map[string]any) (string, error) {
 	return hexutil.EncodeToUpperHex(b), nil
 }
 
-func transactionRawFieldValueOverrides(json map[string]any) (types.RawFieldValueOverrides, error) {
-	txType, ok := definitions.Get().TransactionTypeName(json["TransactionType"])
+func transactionRawFieldValueOverrides(defs *definitions.Definitions, json map[string]any) (types.RawFieldValueOverrides, error) {
+	txType, ok := defs.TransactionTypeName(json["TransactionType"])
 	if !ok || txType != unlModifyTransactionType {
 		return nil, nil
 	}

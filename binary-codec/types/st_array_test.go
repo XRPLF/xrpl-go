@@ -1,6 +1,7 @@
 package types
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -217,4 +218,41 @@ func TestSTArray_NilReceiver(t *testing.T) {
 	decodedObj, err := obj.ToJSON(objParser, DecodeContext{})
 	require.NoError(t, err)
 	require.Equal(t, map[string]any{"TransactionType": "Payment"}, decodedObj)
+}
+
+func TestSTArray_VLEncodedElementRoundTrip(t *testing.T) {
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal(definitions.DefaultDefinitionsJSON(), &raw))
+
+	for _, entry := range raw["FIELDS"].([]any) {
+		tuple := entry.([]any)
+		if tuple[0] == "Memo" {
+			tuple[1].(map[string]any)["isVLEncoded"] = true
+			break
+		}
+	}
+
+	encodedDefs, err := json.Marshal(raw)
+	require.NoError(t, err)
+	customDefs, err := definitions.LoadDefinitions(encodedDefs)
+	require.NoError(t, err)
+
+	input := map[string]any{
+		"Memos": []any{
+			map[string]any{
+				"Memo": map[string]any{
+					"MemoData": "CAFE",
+				},
+			},
+		},
+	}
+
+	st := NewSTObjectWithDefinitions(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(customDefs)), customDefs)
+	encoded, err := st.FromJSON(input)
+	require.NoError(t, err)
+
+	parser := serdes.NewBinaryParser(encoded, customDefs)
+	decoded, err := NewSTObjectWithDefinitions(nil, customDefs).ToJSON(parser, DecodeContext{})
+	require.NoError(t, err)
+	require.Equal(t, input, decoded)
 }

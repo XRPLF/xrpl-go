@@ -172,6 +172,56 @@ func TestCustomDefinitionsUInt16FieldScopedEnums(t *testing.T) {
 	require.Equal(t, "SharedCustomType", decodedLE["LedgerEntryType"])
 }
 
+func TestCustomDefinitionsUNLModifyOverride(t *testing.T) {
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal(definitions.DefaultDefinitionsJSON(), &raw))
+
+	txTypes := raw["TRANSACTION_TYPES"].(map[string]any)
+	txTypes["UNLModify"] = 250
+	txTypes["CustomCode102Tx"] = 102
+
+	encodedDefs, err := json.Marshal(raw)
+	require.NoError(t, err)
+	customDefs, err := definitions.LoadDefinitions(encodedDefs)
+	require.NoError(t, err)
+
+	codec := NewCodec(customDefs)
+
+	// Remapped numeric UNLModify (250) must apply the zero-length Account override.
+	unlBlob, err := codec.Encode(map[string]any{
+		"TransactionType": uint16(250),
+		"Account":         "",
+	})
+	require.NoError(t, err)
+	decodedUNL, err := codec.Decode(unlBlob)
+	require.NoError(t, err)
+	require.Equal(t, map[string]any{
+		"TransactionType": "UNLModify",
+		"Account":         "",
+	}, decodedUNL)
+
+	// Custom transaction assigned code 102 must NOT inherit global UNLModify Account rules.
+	const account = "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"
+	customBlob, err := codec.Encode(map[string]any{
+		"TransactionType": uint16(102),
+		"Account":         account,
+	})
+	require.NoError(t, err)
+	decodedCustom, err := codec.Decode(customBlob)
+	require.NoError(t, err)
+	require.Equal(t, map[string]any{
+		"TransactionType": "CustomCode102Tx",
+		"Account":         account,
+	}, decodedCustom)
+
+	// Custom transaction assigned code 102 must reject an empty Account like ordinary transactions.
+	_, err = codec.Encode(map[string]any{
+		"TransactionType": uint16(102),
+		"Account":         "",
+	})
+	require.ErrorIs(t, err, addresscodec.ErrInvalidAddressFormat)
+}
+
 func TestCustomDefinitionsUInt8FieldScopedEnums(t *testing.T) {
 	type namedResult string
 

@@ -294,6 +294,7 @@ func TestLoadDefinitionsErrors(t *testing.T) {
 		{name: "LedgerEntryType wrong wire type UInt8", input: `{"TYPES":{"UInt8":16},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["LedgerEntryType",{"nth":1,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"UInt8"}]]}`},
 		{name: "TransactionResult wrong wire type UInt16", input: `{"TYPES":{"UInt16":1},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["TransactionResult",{"nth":3,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"UInt16"}]]}`},
 		{name: "PermissionValue wrong wire type UInt16", input: `{"TYPES":{"UInt16":1},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0},"FIELDS":[["PermissionValue",{"nth":1,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"UInt16"}]]}`},
+		{name: "transaction type conflicts with granular permission", input: `{"TYPES":{"UInt32":2},"LEDGER_ENTRY_TYPES":{"AccountRoot":97},"TRANSACTION_RESULTS":{"tesSUCCESS":0},"TRANSACTION_TYPES":{"Payment":0,"TrustlineAuthorize":250},"FIELDS":[["Sequence",{"nth":4,"isVLEncoded":false,"isSerialized":true,"isSigningField":true,"type":"UInt32"}]]}`},
 	}
 
 	for _, tc := range tests {

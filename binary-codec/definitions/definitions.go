@@ -263,7 +263,9 @@ func LoadDefinitions(jsonBytes []byte) (*Definitions, error) {
 	if err := d.validateSpecialFields(); err != nil {
 		return nil, err
 	}
-	d.initializePermissions()
+	if err := d.initializePermissions(); err != nil {
+		return nil, err
+	}
 
 	return d, nil
 }
@@ -638,7 +640,7 @@ func (d *Definitions) validateContainerEndMarker(markerName, containerType strin
 }
 
 // Initializes granular permissions and delegatable permissions mappings for account permission delegation.
-func (d *Definitions) initializePermissions() {
+func (d *Definitions) initializePermissions() error {
 	d.GranularPermissions = map[string]int32{
 		"TrustlineAuthorize":     65537,
 		"TrustlineFreeze":        65538,
@@ -662,6 +664,10 @@ func (d *Definitions) initializePermissions() {
 		if !isValidUint16Code(value) {
 			continue
 		}
+		if _, exists := d.GranularPermissions[txType]; exists {
+			return fmt.Errorf("%w: TRANSACTION_TYPES[%q] conflicts with granular permission", ErrInvalidDefinitions, txType)
+		}
 		d.DelegatablePermissions[txType] = value + 1
 	}
+	return nil
 }
