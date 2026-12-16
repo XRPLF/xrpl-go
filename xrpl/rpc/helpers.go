@@ -344,6 +344,9 @@ func (c *Client) getSignedTx(
 	if working == nil {
 		return "", ErrNilTransaction
 	}
+	if err := clientinternal.RejectPseudoTransaction(working); err != nil {
+		return "", err
+	}
 	if err := clientinternal.NormalizePaymentDeliverMax(working); err != nil {
 		return "", err
 	}

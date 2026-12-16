@@ -8,7 +8,6 @@ import (
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
-	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -35,6 +34,28 @@ const (
 	// InnerBatchTransaction is intentionally unsigned and has an empty SigningPubKey.
 	InnerBatchTransaction
 )
+
+// RejectPseudoTransaction returns ErrPseudoTransactionNotSubmittable when tx is
+// a consensus-generated pseudo-transaction (by name or numeric transaction type code)
+// or a Batch carrying a pseudo-transaction inner transaction. For Batch transactions,
+// malformed RawTransactions wrappers are also rejected locally in index order so a
+// bad wrapper never suppresses earlier pseudo-transaction checks or triggers network I/O.
+func RejectPseudoTransaction(tx map[string]any) error {
+	txType := transaction.FlatTransaction(tx).TxType()
+	if transaction.IsPseudoTransactionType(txType) {
+		return fmt.Errorf("%w: %s", ErrPseudoTransactionNotSubmittable, txType)
+	}
+	if txType != transaction.BatchTx || tx["RawTransactions"] == nil {
+		return nil
+	}
+	return walkRawTransactionObjects(tx["RawTransactions"], func(i int, inner map[string]any) error {
+		innerType := transaction.FlatTransaction(inner).TxType()
+		if transaction.IsPseudoTransactionType(innerType) {
+			return fmt.Errorf("RawTransactions[%d]: %w: %s", i, ErrPseudoTransactionNotSubmittable, innerType)
+		}
+		return nil
+	})
+}
 
 // SubmissionMode selects which pre-submission signing checks ValidateSubmission enforces.
 type SubmissionMode uint8
@@ -128,9 +149,15 @@ func classifySignatureObject(
 	return sigFormSingleSigned, nil, nil
 }
 
-// ValidateSubmission runs the shared pre-submit structural signature checks for
-// rpc and websocket clients and returns the transaction's signing form.
+// ValidateSubmission runs the shared pre-submit local preflight for rpc and
+// websocket clients and returns the transaction's signing form. It rejects
+// consensus-generated pseudo-transactions (including inside Batch inner
+// transactions), inspects structural signing fields, and enforces mode-specific
+// Batch and LoanSet signature rules.
 func ValidateSubmission(tx map[string]any, mode SubmissionMode) (SignedTransactionForm, error) {
+	if err := RejectPseudoTransaction(tx); err != nil {
+		return UnsignedTransaction, err
+	}
 	signingType, err := InspectSignedTransaction(tx, false)
 	if err != nil {
 		return UnsignedTransaction, err
@@ -164,7 +191,6 @@ func ValidateSubmission(tx map[string]any, mode SubmissionMode) (SignedTransacti
 	}
 	return signingType, nil
 }
-
 // InspectSignedTransaction returns the transaction's structural signing form.
 // It checks field presence, types, and nonempty values only. rippled remains
 // authoritative for whether signatures are cryptographically valid.
@@ -208,8 +234,7 @@ func InspectSignedTransaction(tx map[string]any, allowInnerBatch bool) (SignedTr
 // tfInnerBatchTxn/SigningPubKey) reach the network. Callers apply this to a
 // decoded signed blob, after the inner transactions carry their final wire fields.
 func InspectSignedBatchInners(tx map[string]any) error {
-	txType, _ := definitions.Get().TransactionTypeName(tx["TransactionType"])
-	if txType != "Batch" {
+	if transaction.FlatTransaction(tx).TxType() != transaction.BatchTx {
 		return nil
 	}
 	if tx["RawTransactions"] == nil {
@@ -251,8 +276,7 @@ func checkBatchInnerNotNested(index int, inner map[string]any) error {
 // SponsorSignature fields on inner Batch transactions before autofill, signing,
 // or encoding runs on a flat transaction map.
 func InspectBatchInnerRoleSignatures(tx map[string]any) error {
-	txType, _ := definitions.Get().TransactionTypeName(tx["TransactionType"])
-	if txType != "Batch" {
+	if transaction.FlatTransaction(tx).TxType() != transaction.BatchTx {
 		return nil
 	}
 	rawVal, present := tx["RawTransactions"]
@@ -307,8 +331,7 @@ func inspectInnerRoleSignature(inner map[string]any, field string) error {
 // that does not carry a structurally complete CounterpartySignature. Inner Batch
 // LoanSet transactions authorize via BatchSigners and are not subject to this check.
 func InspectLoanSetCounterpartySignature(tx map[string]any) error {
-	txType, _ := definitions.Get().TransactionTypeName(tx["TransactionType"])
-	if txType != "LoanSet" || IsInnerBatchTransaction(tx) {
+	if transaction.FlatTransaction(tx).TxType() != transaction.LoanSetTx || IsInnerBatchTransaction(tx) {
 		return nil
 	}
 
@@ -359,10 +382,10 @@ func ExtractMultisignedCounterpartySigners(tx map[string]any) ([]any, error) {
 	return signers, nil
 }
 
-// rawTransactionObjects extracts the inner transaction maps from a Batch
-// RawTransactions array, accepting both the flattened ([]map[string]any) and
-// binary-decoded ([]any) representations and rejecting nil wrappers or inner maps.
-func rawTransactionObjects(value any) ([]map[string]any, error) {
+// walkRawTransactionObjects validates each wrapper in a Batch RawTransactions array
+// (accepting both []map[string]any and []any and rejecting nil wrappers or inner maps)
+// and invokes fn in index order.
+func walkRawTransactionObjects(value any, fn func(index int, inner map[string]any) error) error {
 	var wrappers []any
 	switch typed := value.(type) {
 	case []map[string]any:
@@ -373,20 +396,43 @@ func rawTransactionObjects(value any) ([]map[string]any, error) {
 	case []any:
 		wrappers = typed
 	default:
-		return nil, ErrRawTransactionsFieldIsNotAnArray
+		return ErrRawTransactionsFieldIsNotAnArray
 	}
 
-	inners := make([]map[string]any, 0, len(wrappers))
-	for _, wrapper := range wrappers {
+	for i, wrapper := range wrappers {
 		wrapperMap, ok := wrapper.(map[string]any)
 		if !ok || wrapperMap == nil {
-			return nil, ErrRawTransactionFieldIsNotAnObject
+			return fmt.Errorf("RawTransactions[%d]: %w", i, ErrRawTransactionFieldIsNotAnObject)
 		}
 		inner, ok := wrapperMap["RawTransaction"].(map[string]any)
 		if !ok || inner == nil {
-			return nil, ErrRawTransactionFieldIsNotAnObject
+			return fmt.Errorf("RawTransactions[%d]: %w", i, ErrRawTransactionFieldIsNotAnObject)
 		}
+		if err := fn(i, inner); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// rawTransactionObjects extracts the inner transaction maps from a Batch
+// RawTransactions array, accepting both the flattened ([]map[string]any) and
+// binary-decoded ([]any) representations.
+func rawTransactionObjects(value any) ([]map[string]any, error) {
+	var capacity int
+	switch typed := value.(type) {
+	case []map[string]any:
+		capacity = len(typed)
+	case []any:
+		capacity = len(typed)
+	}
+	inners := make([]map[string]any, 0, capacity)
+	err := walkRawTransactionObjects(value, func(_ int, inner map[string]any) error {
 		inners = append(inners, inner)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return inners, nil
 }
@@ -488,8 +534,7 @@ func invalidSignedForm(detail string) error {
 // RawTransactions array and normalizes inner Payment DeliverMax aliases in
 // place on the caller's working copy. It is a no-op for non-Batch transactions.
 func PrepareBatchRawTransactions(tx map[string]any) error {
-	txType, _ := definitions.Get().TransactionTypeName(tx["TransactionType"])
-	if txType != "Batch" {
+	if transaction.FlatTransaction(tx).TxType() != transaction.BatchTx {
 		return nil
 	}
 	_, err := prepareBatchRawTransactions(tx["RawTransactions"])
@@ -698,13 +743,11 @@ func NormalizePaymentDeliverMax(tx map[string]any) error {
 // either string form ("Payment", including named string types) or any numeric
 // zero form accepted for TransactionType by binary-codec's UInt16 encoder.
 func isPaymentTransaction(tx map[string]any) bool {
-	txType, ok := definitions.Get().TransactionTypeName(tx["TransactionType"])
-	return ok && txType == "Payment"
+	return transaction.FlatTransaction(tx).TxType() == transaction.PaymentTx
 }
 
 // SubmissionFailHard forces fail_hard for AccountDelete, as recommended by
 // XRPL guidance to reduce the risk of paying its high transaction cost on failure.
 func SubmissionFailHard(tx map[string]any, requested bool) bool {
-	txType, _ := definitions.Get().TransactionTypeName(tx["TransactionType"])
-	return requested || txType == "AccountDelete"
+	return requested || transaction.FlatTransaction(tx).TxType() == transaction.AccountDeleteTx
 }

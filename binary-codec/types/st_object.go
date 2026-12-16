@@ -7,6 +7,7 @@ import (
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
+	"github.com/XRPLF/xrpl-go/binary-codec/serdes"
 	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
 )
 
@@ -17,6 +18,14 @@ const maxNestingDepth = 10
 // and complex structures of the Ripple protocol.
 type STObject struct {
 	binarySerializer interfaces.BinarySerializer
+	definitions      *definitions.Definitions
+}
+
+func (t *STObject) defs() *definitions.Definitions {
+	if t == nil {
+		return definitions.Get()
+	}
+	return resolveDefinitions(t.definitions)
 }
 
 // RawFieldValueOverrides maps field names to their serialized value bytes.
@@ -26,6 +35,12 @@ type RawFieldValueOverrides map[string][]byte
 // NewSTObject returns a new STObject with the given binary serializer.
 func NewSTObject(bs interfaces.BinarySerializer) *STObject {
 	return &STObject{binarySerializer: bs}
+}
+
+// NewSTObjectWithDefinitions returns a new STObject with the given binary serializer and definitions.
+// When defs is nil, it uses the default singleton definitions.
+func NewSTObjectWithDefinitions(bs interfaces.BinarySerializer, defs *definitions.Definitions) *STObject {
+	return &STObject{binarySerializer: bs, definitions: defs}
 }
 
 // FromJSON converts a JSON object into a serialized byte slice.
@@ -50,7 +65,8 @@ func (t *STObject) fromJSON(json any, overrides RawFieldValueOverrides, depth in
 	if !ok {
 		return nil, errNotValidJSON
 	}
-	fimap, err := createFieldInstanceMapFromJson(object)
+	defs := t.defs()
+	fimap, err := createFieldInstanceMapFromJson(object, defs)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +83,7 @@ func (t *STObject) fromJSON(json any, overrides RawFieldValueOverrides, depth in
 
 		b, overridden := overrides[v.FieldName]
 		if !overridden {
-			b, err = encodeFieldValue(v, fimap[v], depth+1)
+			b, err = encodeFieldValue(v, fimap[v], depth+1, defs)
 			if err != nil {
 				return nil, err
 			}
@@ -87,8 +103,8 @@ type fieldAwareEncoder interface {
 
 // encodeFieldValue applies field-specific JSON rules and returns value bytes.
 // It does not apply raw overrides or write field headers or length prefixes.
-func encodeFieldValue(fi definitions.FieldInstance, value any, depth int) ([]byte, error) {
-	st := GetSerializedType(fi.Type)
+func encodeFieldValue(fi definitions.FieldInstance, value any, depth int, defs *definitions.Definitions) ([]byte, error) {
+	st := GetSerializedTypeWithDefinitions(fi.Type, defs)
 	if st == nil {
 		return nil, fmt.Errorf("%w: type %q, field %q", errUnknownFieldType, fi.Type, fi.FieldName)
 	}
@@ -96,7 +112,7 @@ func encodeFieldValue(fi definitions.FieldInstance, value any, depth int) ([]byt
 	case *STObject:
 		return nested.fromJSON(value, nil, depth)
 	case *STArray:
-		return arrayFromJSON(value, depth)
+		return arrayFromJSON(value, depth, defs)
 	}
 
 	if encoder, ok := st.(fieldAwareEncoder); ok {
@@ -106,29 +122,71 @@ func encodeFieldValue(fi definitions.FieldInstance, value any, depth int) ([]byt
 }
 
 // ToJSON reads fields until an end marker or the end of the input.
+// When ctx.Length is set (for variable-length STObject fields in custom definitions),
+// it enforces the declared byte boundary for the inner fields and requires
+// ObjectEndMarker immediately following that payload.
 func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, error) {
+	defs := t.defs()
+	if ctx.Length != nil {
+		if *ctx.Length < 0 {
+			return nil, fmt.Errorf("%w: negative length %d", errInvalidVLEncodedSTObject, *ctx.Length)
+		}
+		content, err := p.ReadBytes(*ctx.Length)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", errInvalidVLEncodedSTObject, err)
+		}
+		sub := serdes.NewBinaryParser(content, defs)
+		m, err := t.decodeFields(sub, defs, ctx.depth, true)
+		if err != nil {
+			return nil, err
+		}
+		endField, err := p.ReadField()
+		if err != nil {
+			return nil, fmt.Errorf("%w: missing ObjectEndMarker: %w", errInvalidVLEncodedSTObject, err)
+		}
+		if endField.FieldName != "ObjectEndMarker" {
+			return nil, fmt.Errorf("%w: expected ObjectEndMarker, got %q", errInvalidVLEncodedSTObject, endField.FieldName)
+		}
+		return m, nil
+	}
+	return t.decodeFields(p, defs, ctx.depth, false)
+}
+
+func (t *STObject) decodeFields(
+	p interfaces.BinaryParser,
+	defs *definitions.Definitions,
+	depth int,
+	forbidEndMarker bool,
+) (map[string]any, error) {
 	m := make(map[string]any)
 
 	for p.HasMore() {
-
 		fi, err := p.ReadField()
 		if err != nil {
 			return nil, fmt.Errorf("ReadField error: %w", err)
 		}
 
 		if fi.FieldName == "ObjectEndMarker" || fi.FieldName == "ArrayEndMarker" {
+			if forbidEndMarker {
+				return nil, fmt.Errorf("%w: unexpected %s inside payload", errInvalidVLEncodedSTObject, fi.FieldName)
+			}
 			break
 		}
-		if ctx.depth >= maxNestingDepth {
+		if depth >= maxNestingDepth {
 			return nil, ErrMaxNestingDepth
 		}
 
-		st := GetSerializedType(fi.Type)
+		var st SerializedType
+		if fi.Type == "STObject" {
+			st = &STObject{definitions: defs}
+		} else {
+			st = GetSerializedTypeWithDefinitions(fi.Type, defs)
+		}
 		if st == nil {
 			return nil, fmt.Errorf("%w: type %q, field %q", errUnknownFieldType, fi.Type, fi.FieldName)
 		}
 
-		field := DecodeContext{FieldName: fi.FieldName, depth: ctx.depth + 1}
+		field := DecodeContext{FieldName: fi.FieldName, depth: depth + 1}
 		if fi.IsVLEncoded {
 			length, err := p.ReadVariableLength()
 			if err != nil {
@@ -144,7 +202,7 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 			return nil, fmt.Errorf("ToJSON error for field %q (type=%s): %w", fi.FieldName, fi.Type, err)
 		}
 
-		res, err = enumToStr(fi.FieldName, res)
+		res, err = enumToStr(fi, res, defs)
 		if err != nil {
 			return nil, err
 		}
@@ -162,7 +220,7 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 // Also handles X-addresses by extracting embedded tags.
 //
 //lint:ignore U1000 // ignore this for now
-func createFieldInstanceMapFromJson(json map[string]any) (map[definitions.FieldInstance]any, error) {
+func createFieldInstanceMapFromJson(json map[string]any, defs *definitions.Definitions) (map[definitions.FieldInstance]any, error) {
 	// First pass: handle X-addresses and extract tags
 	processedJSON := make(map[string]any, len(json))
 	for k, v := range json {
@@ -212,12 +270,12 @@ func createFieldInstanceMapFromJson(json map[string]any) (map[definitions.FieldI
 	m := make(map[definitions.FieldInstance]any, len(processedJSON))
 
 	for k, v := range processedJSON {
-		fi, err := definitions.Get().GetFieldInstanceByFieldName(k)
+		fi, err := defs.GetFieldInstanceByFieldName(k)
 		if err != nil {
 			return nil, err
 		}
 
-		v, err = parseSpecialFields(k, v)
+		v, err = parseSpecialFields(k, v, defs)
 		if err != nil {
 			return nil, err
 		}
@@ -228,10 +286,10 @@ func createFieldInstanceMapFromJson(json map[string]any) (map[definitions.FieldI
 }
 
 // parseSpecialFields is a helper function that handles special fields that need type parsing.
-func parseSpecialFields(k string, v any) (any, error) {
+func parseSpecialFields(k string, v any, defs *definitions.Definitions) (any, error) {
 	if k == "PermissionValue" {
 		if strValue, ok := v.(string); ok {
-			permissionValue, err := definitions.Get().GetDelegatablePermissionValueByName(strValue)
+			permissionValue, err := defs.GetDelegatablePermissionValueByName(strValue)
 			if err != nil {
 				return nil, err
 			}
@@ -263,28 +321,41 @@ func getSortedKeys(m map[definitions.FieldInstance]any) []definitions.FieldInsta
 	return keys
 }
 
-// enumToStr is a helper function that takes a field name and its associated value,
+// enumToStr is a helper function that takes a field instance and its associated value,
 // and returns a string representation of the value if the field is an enumerated type
 // (i.e., TransactionType, TransactionResult, LedgerEntryType, PermissionValue).
 // If the field is not an enumerated type, the original value is returned.
-func enumToStr(fieldName string, value any) (any, error) {
-	switch fieldName {
+func enumToStr(fi *definitions.FieldInstance, value any, defs *definitions.Definitions) (any, error) {
+	switch fi.FieldName {
 	case "TransactionType":
-		// TODO: Check if this is still needed
+		v, ok := value.(int)
+		if fi.Type != "UInt16" || !ok {
+			return nil, fmt.Errorf("%w for %s: expected UInt16, got %s (%T)", ErrUnexpectedEnumValueType, fi.FieldName, fi.Type, value)
+		}
 		//nolint:gosec // G115: integer overflow conversion int -> int32, value is bounded by protocol
-		return definitions.Get().GetTransactionTypeNameByTransactionTypeCode(int32(value.(int)))
+		return defs.GetTransactionTypeNameByTransactionTypeCode(int32(v))
 	case "TransactionResult":
-		// TODO: Check if this is still needed
+		v, ok := value.(int)
+		if fi.Type != "UInt8" || !ok {
+			return nil, fmt.Errorf("%w for %s: expected UInt8, got %s (%T)", ErrUnexpectedEnumValueType, fi.FieldName, fi.Type, value)
+		}
 		//nolint:gosec // G115: integer overflow conversion int -> int32, value is bounded by protocol
-		return definitions.Get().GetTransactionResultNameByTransactionResultTypeCode(int32(value.(int)))
+		return defs.GetTransactionResultNameByTransactionResultTypeCode(int32(v))
 	case "LedgerEntryType":
-		// TODO: Check if this is still needed
+		v, ok := value.(int)
+		if fi.Type != "UInt16" || !ok {
+			return nil, fmt.Errorf("%w for %s: expected UInt16, got %s (%T)", ErrUnexpectedEnumValueType, fi.FieldName, fi.Type, value)
+		}
 		//nolint:gosec // G115: integer overflow conversion int -> int32, value is bounded by protocol
-		return definitions.Get().GetLedgerEntryTypeNameByLedgerEntryTypeCode(int32(value.(int)))
+		return defs.GetLedgerEntryTypeNameByLedgerEntryTypeCode(int32(v))
 	case "PermissionValue":
+		v, ok := value.(uint32)
+		if fi.Type != "UInt32" || !ok {
+			return nil, fmt.Errorf("%w for %s: expected UInt32, got %s (%T)", ErrUnexpectedEnumValueType, fi.FieldName, fi.Type, value)
+		}
 		// Convert permission value to permission name if available, otherwise return numeric value
 		//nolint:gosec // G115: integer overflow conversion int -> int32, value is bounded by protocol
-		if name, err := definitions.Get().GetDelegatablePermissionNameByValue(int32(value.(uint32))); err == nil {
+		if name, err := defs.GetDelegatablePermissionNameByValue(int32(v)); err == nil {
 			return name, nil
 		}
 		return value, nil

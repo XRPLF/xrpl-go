@@ -5,6 +5,7 @@ import (
 	"maps"
 	"testing"
 
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/stretchr/testify/require"
 )
@@ -20,7 +21,7 @@ func TestTransactionRawFieldValueOverrides(t *testing.T) {
 		int32(102),
 		json.Number("102"),
 	} {
-		overrides, err := transactionRawFieldValueOverrides(map[string]any{"TransactionType": txType})
+		overrides, err := transactionRawFieldValueOverrides(definitions.Get(), map[string]any{"TransactionType": txType})
 		require.NoError(t, err)
 		require.Equal(t, types.RawFieldValueOverrides{"Account": []byte{}}, overrides)
 	}
@@ -46,7 +47,7 @@ func TestTransactionRawFieldValueOverrides(t *testing.T) {
 				err       error
 			)
 			require.NotPanics(t, func() {
-				overrides, err = transactionRawFieldValueOverrides(map[string]any{
+				overrides, err = transactionRawFieldValueOverrides(definitions.Get(), map[string]any{
 					"TransactionType": test.transactionType,
 				})
 			})

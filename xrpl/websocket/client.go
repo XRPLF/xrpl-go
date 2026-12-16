@@ -406,6 +406,9 @@ func (c *Client) AutofillMultisigned(tx *transaction.FlatTransaction, nSigners u
 	if tx == nil || *tx == nil {
 		return ErrNilTransaction
 	}
+	if err := clientinternal.RejectPseudoTransaction(*tx); err != nil {
+		return err
+	}
 	working := transaction.FlatTransaction(clientinternal.CloneTransaction(*tx))
 	if err := c.autofill(context.Background(), &working, nSigners); err != nil {
 		return err
@@ -582,9 +585,10 @@ func (c *Client) requestResult(ctx context.Context, req interfaces.Request, resu
 }
 
 // SubmitTxBlob sends a pre-signed transaction blob to the server.
-// Its preflight validates only the structure of signing fields. rippled remains
-// authoritative for cryptographic signature validity. AccountDelete always uses
-// fail_hard as required by reliable-submission safety guidance.
+// Its preflight rejects consensus-generated pseudo-transactions (including inside
+// Batch inner transactions) and validates the structure of signing fields. rippled
+// remains authoritative for cryptographic signature validity. AccountDelete always
+// uses fail_hard as required by reliable-submission safety guidance.
 func (c *Client) SubmitTxBlob(txBlob string, failHard bool) (*requests.SubmitResponse, error) {
 	tx, err := clientinternal.DecodeTransactionBlob(txBlob)
 	if err != nil {
@@ -674,6 +678,9 @@ func (c *Client) submitTxBlobAndWait(
 	if err != nil {
 		return nil, err
 	}
+	if _, err := clientinternal.ValidateSubmission(tx, clientinternal.SubmitSigned); err != nil {
+		return nil, err
+	}
 
 	lastLedgerSequence, ok := tx["LastLedgerSequence"].(uint32)
 	if !ok {
@@ -682,7 +689,10 @@ func (c *Client) submitTxBlobAndWait(
 	if err := clientinternal.ValidateLastLedgerSequence(lastLedgerSequence); err != nil {
 		return nil, err
 	}
-	submitResponse, err := c.submitTxBlob(ctx, txBlob, tx, failHard)
+	submitResponse, err := c.submitRequest(ctx, &requests.SubmitRequest{
+		TxBlob:   txBlob,
+		FailHard: clientinternal.SubmissionFailHard(tx, failHard),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -1197,6 +1207,9 @@ func (c *Client) getSignedTx(
 	working := transaction.FlatTransaction(clientinternal.CloneTransaction(tx))
 	if working == nil {
 		return "", ErrNilTransaction
+	}
+	if err := clientinternal.RejectPseudoTransaction(working); err != nil {
+		return "", err
 	}
 	if err := clientinternal.NormalizePaymentDeliverMax(working); err != nil {
 		return "", err

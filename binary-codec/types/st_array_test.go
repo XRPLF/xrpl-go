@@ -1,6 +1,8 @@
 package types
 
 import (
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -184,4 +186,94 @@ func TestSTArrayToJson(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSTArray_NilReceiver(t *testing.T) {
+	var arr *STArray
+	empty, err := arr.FromJSON([]any{})
+	require.NoError(t, err)
+	require.Equal(t, []byte{ArrayEndMarker}, empty)
+
+	nested, err := arr.FromJSON([]any{
+		map[string]any{
+			"Memo": map[string]any{
+				"MemoData": "68656C6C6F",
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	parser := serdes.NewBinaryParser(nested, definitions.Get())
+	decoded, err := arr.ToJSON(parser, DecodeContext{})
+	require.NoError(t, err)
+	require.Equal(t, []any{
+		map[string]any{
+			"Memo": map[string]any{
+				"MemoData": "68656C6C6F",
+			},
+		},
+	}, decoded)
+
+	var obj *STObject
+	objParser := serdes.NewBinaryParser([]byte{0x12, 0x00, 0x00}, definitions.Get())
+	decodedObj, err := obj.ToJSON(objParser, DecodeContext{})
+	require.NoError(t, err)
+	require.Equal(t, map[string]any{"TransactionType": "Payment"}, decodedObj)
+}
+
+func TestSTArray_VLEncodedElementRoundTrip(t *testing.T) {
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal(definitions.DefaultDefinitionsJSON(), &raw))
+
+	for _, entry := range raw["FIELDS"].([]any) {
+		tuple := entry.([]any)
+		if tuple[0] == "Memo" {
+			tuple[1].(map[string]any)["isVLEncoded"] = true
+			break
+		}
+	}
+
+	encodedDefs, err := json.Marshal(raw)
+	require.NoError(t, err)
+	customDefs, err := definitions.LoadDefinitions(encodedDefs)
+	require.NoError(t, err)
+
+	input := map[string]any{
+		"Memos": []any{
+			map[string]any{
+				"Memo": map[string]any{
+					"MemoData": "CAFE",
+				},
+			},
+		},
+	}
+
+	st := NewSTObjectWithDefinitions(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(customDefs)), customDefs)
+	encoded, err := st.FromJSON(input)
+	require.NoError(t, err)
+
+	parser := serdes.NewBinaryParser(encoded, customDefs)
+	decoded, err := NewSTObjectWithDefinitions(nil, customDefs).ToJSON(parser, DecodeContext{})
+	require.NoError(t, err)
+	require.Equal(t, input, decoded)
+
+	t.Run("rejects mismatched declared length", func(t *testing.T) {
+		badCases := []struct {
+			name string
+			hex  string
+		}{
+			// Valid encoding is F9 EA 04 7D 02 CA FE E1 F1.
+			{name: "declared length shorter than content", hex: "F9EA007D02CAFEE1F1"},
+			{name: "declared length swallows ObjectEndMarker", hex: "F9EA057D02CAFEE1F1"},
+		}
+		for _, tc := range badCases {
+			t.Run(tc.name, func(t *testing.T) {
+				rawBytes, err := hex.DecodeString(tc.hex)
+				require.NoError(t, err)
+				p := serdes.NewBinaryParser(rawBytes, customDefs)
+				_, err = NewSTObjectWithDefinitions(nil, customDefs).ToJSON(p, DecodeContext{})
+				require.Error(t, err)
+			})
+		}
+	})
 }

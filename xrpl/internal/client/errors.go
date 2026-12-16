@@ -110,6 +110,9 @@ var (
 	ErrLoanSetMissingCounterpartySignature = errors.New("LoanSet requires a structurally complete CounterpartySignature; remove any empty or partial CounterpartySignature placeholder and use wallet.SignLoanSetByCounterparty before submitting")
 	// ErrTransactionNotMultisigned indicates that SubmitMultisigned received a transaction in another signing form.
 	ErrTransactionNotMultisigned = errors.New("transaction is not multisigned")
+	// ErrPseudoTransactionNotSubmittable is returned when attempting to submit a
+	// consensus-generated pseudo-transaction (EnableAmendment, SetFee, or UNLModify).
+	ErrPseudoTransactionNotSubmittable = errors.New("pseudo-transactions cannot be submitted")
 	// ErrAmountAndDeliverMaxMustBeIdentical indicates that a Payment has conflicting Amount and DeliverMax values.
 	ErrAmountAndDeliverMaxMustBeIdentical = errors.New("payment transaction: Amount and DeliverMax fields must be identical when both are provided")
 

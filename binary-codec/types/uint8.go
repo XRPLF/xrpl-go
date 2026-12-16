@@ -4,14 +4,27 @@ package types
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"math"
 
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 )
 
 // UInt8 represents an 8-bit unsigned integer.
-type UInt8 struct{}
+type UInt8 struct {
+	definitions *definitions.Definitions
+}
+
+func (u *UInt8) defs() *definitions.Definitions {
+	if u == nil {
+		return definitions.Get()
+	}
+	return resolveDefinitions(u.definitions)
+}
+
+var _ fieldAwareEncoder = (*UInt8)(nil)
 
 // checkRange validates that a value fits within the uint8 range (0-255).
 func (u *UInt8) checkRange(value int64) error {
@@ -22,11 +35,11 @@ func (u *UInt8) checkRange(value int64) error {
 }
 
 // FromJSON converts a JSON value into a serialized byte slice representing an 8-bit unsigned integer.
-// If the input value is a string, it's assumed to be a transaction result name, and the method will
-// attempt to convert it into a transaction result type code. If the conversion fails, an error is returned.
+// If the input value has a string underlying type, it is assumed to be a transaction result name,
+// and the method will attempt to convert it into a transaction result type code. If the conversion fails, an error is returned.
 func (u *UInt8) FromJSON(value any) ([]byte, error) {
-	if s, ok := value.(string); ok {
-		tc, err := definitions.Get().GetTransactionResultTypeCodeByTransactionResultName(s)
+	if s, ok := typecheck.ToString(value); ok {
+		tc, err := u.defs().GetTransactionResultTypeCodeByTransactionResultName(s)
 		if err != nil {
 			return nil, err
 		}
@@ -67,6 +80,13 @@ func (u *UInt8) FromJSON(value any) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+func (u *UInt8) fromJSONForField(value any, fieldName string) ([]byte, error) {
+	if _, ok := typecheck.ToString(value); ok && fieldName != "TransactionResult" {
+		return nil, fmt.Errorf("%w: field %s does not accept string values", ErrInvalidUInt8Type, fieldName)
+	}
+	return u.FromJSON(value)
 }
 
 // ToJSON reads from a BinaryParser and converts the serialized byte data

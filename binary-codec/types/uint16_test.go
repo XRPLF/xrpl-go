@@ -353,3 +353,14 @@ func TestUint16_ToJson(t *testing.T) {
 		})
 	}
 }
+
+func TestUint16_NilReceiverFromJSON(t *testing.T) {
+	var u *UInt16
+	actual, err := u.fromJSONForField("Payment", "TransactionType")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !bytes.Equal(actual, []byte{0x00, 0x00}) {
+		t.Fatalf("expected [0x00 0x00], got %x", actual)
+	}
+}

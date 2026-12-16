@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"reflect"
 
-	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -129,10 +128,13 @@ func (r *RawTransaction) Validate() (bool, error) {
 	}
 
 	txType := r.RawTransaction.TxType()
-	if txType == "" {
-		return false, ErrInvalidTransactionType
+	flatTxType := flat.TxType()
+	// Reject consensus-generated pseudo-transactions inside Batch (by typed TxType,
+	// string name, or numeric transaction type code).
+	if IsPseudoTransactionType(txType) || IsPseudoTransactionType(flatTxType) {
+		return false, types.ErrBatchPseudoTransaction
 	}
-	if flat.TxType() != txType {
+	if txType == "" || flatTxType != txType {
 		return false, ErrInvalidTransactionType
 	}
 
@@ -140,16 +142,10 @@ func (r *RawTransaction) Validate() (bool, error) {
 		return false, err
 	}
 
-	isPseudo := IsPseudoTransactionType(txType)
 	account, _ := flat["Account"].(string)
-	// Defer rejecting ACCOUNT_ZERO on pseudo-transactions until after
-	// validateSponsorFields so sponsored pseudo-transactions still report
-	// ErrPseudoTransactionSponsorship.
-	accountID, _, err := validateAccountAddress(types.Address(account), isPseudo)
-	if err != nil {
+	if _, _, err := validateAccountAddress(types.Address(account), false); err != nil {
 		return false, fmt.Errorf("%w: %w", types.ErrBatchInnerTransactionInvalid, err)
 	}
-	accountZero := addresscodec.IsZeroAccountID(accountID)
 
 	sponsor, err := sponsorFieldsFromRaw(flat, true)
 	if err != nil {
@@ -157,14 +153,6 @@ func (r *RawTransaction) Validate() (bool, error) {
 	}
 	if err := validateSponsorFields(sponsor); err != nil {
 		return false, err
-	}
-
-	// Pseudo-transactions are consensus-generated and never valid inside a Batch.
-	if isPseudo {
-		if accountZero {
-			return false, fmt.Errorf("%w: %w", types.ErrBatchInnerTransactionInvalid, ErrAccountZero)
-		}
-		return false, fmt.Errorf("%w: %w", types.ErrBatchInnerTransactionInvalid, ErrInvalidTransactionType)
 	}
 
 	if base, ok := r.RawTransaction.(interface{ baseTxType() TxType }); ok {

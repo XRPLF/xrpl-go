@@ -272,7 +272,7 @@ func TestBatchValidatesInnerSponsorship(t *testing.T) {
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 				"SponsorFlags":    types.SpfSponsorFee,
 			},
-			expectedErr: ErrPseudoTransactionSponsorship,
+			expectedErr: types.ErrBatchPseudoTransaction,
 		},
 		{
 			name: "EnableAmendment reserve sponsorship",
@@ -282,7 +282,7 @@ func TestBatchValidatesInnerSponsorship(t *testing.T) {
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 				"SponsorFlags":    types.SpfSponsorReserve,
 			},
-			expectedErr: ErrPseudoTransactionSponsorship,
+			expectedErr: types.ErrBatchPseudoTransaction,
 		},
 		{
 			name: "EnableAmendment fee and reserve sponsorship",
@@ -292,7 +292,7 @@ func TestBatchValidatesInnerSponsorship(t *testing.T) {
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 				"SponsorFlags":    types.SpfSponsorFee | types.SpfSponsorReserve,
 			},
-			expectedErr: ErrPseudoTransactionSponsorship,
+			expectedErr: types.ErrBatchPseudoTransaction,
 		},
 		{
 			name: "SetFee fee sponsorship",
@@ -302,7 +302,7 @@ func TestBatchValidatesInnerSponsorship(t *testing.T) {
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 				"SponsorFlags":    types.SpfSponsorFee,
 			},
-			expectedErr: ErrPseudoTransactionSponsorship,
+			expectedErr: types.ErrBatchPseudoTransaction,
 		},
 		{
 			name: "SetFee reserve sponsorship",
@@ -312,7 +312,7 @@ func TestBatchValidatesInnerSponsorship(t *testing.T) {
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 				"SponsorFlags":    types.SpfSponsorReserve,
 			},
-			expectedErr: ErrPseudoTransactionSponsorship,
+			expectedErr: types.ErrBatchPseudoTransaction,
 		},
 		{
 			name: "SetFee fee and reserve sponsorship",
@@ -322,7 +322,7 @@ func TestBatchValidatesInnerSponsorship(t *testing.T) {
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 				"SponsorFlags":    types.SpfSponsorFee | types.SpfSponsorReserve,
 			},
-			expectedErr: ErrPseudoTransactionSponsorship,
+			expectedErr: types.ErrBatchPseudoTransaction,
 		},
 		{
 			name: "UNLModify fee sponsorship",
@@ -332,7 +332,7 @@ func TestBatchValidatesInnerSponsorship(t *testing.T) {
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 				"SponsorFlags":    types.SpfSponsorFee,
 			},
-			expectedErr: ErrPseudoTransactionSponsorship,
+			expectedErr: types.ErrBatchPseudoTransaction,
 		},
 		{
 			name: "UNLModify reserve sponsorship",
@@ -342,7 +342,7 @@ func TestBatchValidatesInnerSponsorship(t *testing.T) {
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 				"SponsorFlags":    types.SpfSponsorReserve,
 			},
-			expectedErr: ErrPseudoTransactionSponsorship,
+			expectedErr: types.ErrBatchPseudoTransaction,
 		},
 		{
 			name: "UNLModify fee and reserve sponsorship",
@@ -352,7 +352,7 @@ func TestBatchValidatesInnerSponsorship(t *testing.T) {
 				"Sponsor":         "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 				"SponsorFlags":    types.SpfSponsorFee | types.SpfSponsorReserve,
 			},
-			expectedErr: ErrPseudoTransactionSponsorship,
+			expectedErr: types.ErrBatchPseudoTransaction,
 		},
 		{
 			name: "flags omitted",

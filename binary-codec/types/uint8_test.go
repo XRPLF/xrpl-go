@@ -12,6 +12,8 @@ import (
 )
 
 func TestUint8_FromJson(t *testing.T) {
+	type namedString string
+
 	tt := []struct {
 		name        string
 		input       any
@@ -39,6 +41,12 @@ func TestUint8_FromJson(t *testing.T) {
 		{
 			name:        "Valid uint8 from string",
 			input:       "tesSUCCESS",
+			expected:    []byte{0},
+			expectedErr: nil,
+		},
+		{
+			name:        "Valid uint8 from named string",
+			input:       namedString("tesSUCCESS"),
 			expected:    []byte{0},
 			expectedErr: nil,
 		},
@@ -138,5 +146,16 @@ func TestUint8_ToJson(t *testing.T) {
 				t.Errorf("Expected %v, got %v", tc.expected, actual)
 			}
 		})
+	}
+}
+
+func TestUint8_NilReceiverFromJSON(t *testing.T) {
+	var u *UInt8
+	actual, err := u.FromJSON("tesSUCCESS")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !bytes.Equal(actual, []byte{0x00}) {
+		t.Fatalf("expected [0x00], got %x", actual)
 	}
 }
