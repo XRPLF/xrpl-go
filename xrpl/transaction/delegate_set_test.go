@@ -3,6 +3,8 @@ package transaction
 import (
 	"testing"
 
+	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
@@ -160,6 +162,9 @@ func TestDelegateSet_ValidateRejectsNonDelegatablePermissions(t *testing.T) {
 		LoanPayTx,
 		ConfidentialMPTConvertTx,
 		SponsorshipTransferTx,
+		ConfidentialMPTHolderKeyUpdateTx,
+		TransactionProposalCancelTx,
+		TransactionProposalCreateTx,
 	}
 
 	for _, txType := range nonDelegable {
@@ -181,6 +186,88 @@ func TestDelegateSet_ValidateRejectsNonDelegatablePermissions(t *testing.T) {
 			require.ErrorIs(t, err, ErrDelegateSetNonDelegatableTransaction)
 		})
 	}
+}
+
+func TestDelegateSet_ValidateRejectsInvalidPermissions(t *testing.T) {
+	t.Parallel()
+
+	invalidPermissions := []string{
+		"XChainCommit",
+		"UnknownPermission",
+		"Invalid",
+	}
+
+	for _, permission := range invalidPermissions {
+		t.Run(permission, func(t *testing.T) {
+			t.Parallel()
+			tx := &DelegateSet{
+				BaseTx: BaseTx{
+					Account:         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+					TransactionType: DelegateSetTx,
+				},
+				Authorize: "rGWrZyQqhTp9Xu7G5Pkayo7bXjH4k4QYpf",
+				Permissions: []types.Permission{{
+					Permission: types.PermissionValue{PermissionValue: permission},
+				}},
+			}
+
+			valid, err := tx.Validate()
+
+			require.False(t, valid)
+			require.ErrorIs(t, err, ErrDelegateSetInvalidPermissionValue)
+			require.ErrorContains(t, err, "Permissions[0]")
+			var notFoundErr *definitions.NotFoundError
+			require.ErrorAs(t, err, &notFoundErr)
+			require.Equal(t, definitions.NotFoundError{Instance: "DelegatablePermissionName", Input: permission}, *notFoundErr)
+		})
+	}
+}
+
+func TestDelegateSet_ValidateDetectsDuplicateBeforeLaterInvalidPermission(t *testing.T) {
+	t.Parallel()
+
+	tx := &DelegateSet{
+		BaseTx: BaseTx{
+			Account:         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+			TransactionType: DelegateSetTx,
+		},
+		Authorize: "rGWrZyQqhTp9Xu7G5Pkayo7bXjH4k4QYpf",
+		Permissions: []types.Permission{
+			{Permission: types.PermissionValue{PermissionValue: "Payment"}},
+			{Permission: types.PermissionValue{PermissionValue: "Payment"}},
+			{Permission: types.PermissionValue{PermissionValue: "XChainCommit"}},
+		},
+	}
+
+	valid, err := tx.Validate()
+
+	require.False(t, valid)
+	require.ErrorIs(t, err, ErrDelegateSetDuplicatePermissions)
+	require.ErrorContains(t, err, "Permissions[1]")
+}
+
+func TestDelegateSet_ValidateAndEncodeDelegatablePermissions(t *testing.T) {
+	tx := &DelegateSet{
+		BaseTx: BaseTx{
+			Account:         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+			TransactionType: DelegateSetTx,
+			Fee:             types.XRPCurrencyAmount(12),
+			Sequence:        1,
+		},
+		Authorize: "rGWrZyQqhTp9Xu7G5Pkayo7bXjH4k4QYpf",
+		Permissions: []types.Permission{
+			{Permission: types.PermissionValue{PermissionValue: "ConfidentialMPTMirrorUpdate"}},
+			{Permission: types.PermissionValue{PermissionValue: "TrustlineAuthorize"}},
+		},
+	}
+
+	valid, err := tx.Validate()
+	require.True(t, valid)
+	require.NoError(t, err)
+
+	encoded, err := binarycodec.Encode(tx.Flatten())
+	require.NoError(t, err)
+	require.NotEmpty(t, encoded)
 }
 
 func TestDelegateSet_Validate(t *testing.T) {

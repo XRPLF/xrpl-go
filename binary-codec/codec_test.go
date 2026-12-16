@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/stretchr/testify/require"
 )
@@ -92,6 +93,20 @@ func TestDefinitionFieldsRoundTrip(t *testing.T) {
 				"TakerGetsMPT":    "00000003430427B80BD2D09D36B70B969E12801065F22308",
 			},
 			expected: "110064031500000002430427B80BD2D09D36B70B969E12801065F22308041500000003430427B80BD2D09D36B70B969E12801065F22308",
+		},
+		{
+			name: "DepositPreauth transaction uses transaction code 19",
+			input: map[string]any{
+				"TransactionType": "DepositPreauth",
+			},
+			expected: "120013",
+		},
+		{
+			name: "DepositPreauth ledger entry uses ledger entry code 112",
+			input: map[string]any{
+				"LedgerEntryType": "DepositPreauth",
+			},
+			expected: "110070",
 		},
 	}
 
@@ -450,6 +465,60 @@ func TestEncode(t *testing.T) {
 			output:      "",
 			expectedErr: types.ErrBlobNotString,
 		},
+		{
+			description: "reject removed XChainCommit string TransactionType",
+			input:       map[string]any{"TransactionType": "XChainCommit"},
+			output:      "",
+			expectedErr: &definitions.NotFoundError{Instance: "TransactionTypeName", Input: "XChainCommit"},
+		},
+		{
+			description: "reject removed XChainCommit numeric TransactionType",
+			input: map[string]any{
+				"TransactionType": 42,
+				"Account":         "rMBzp8CgpE441cp5PVyA9rpVV7oT8hP3ys",
+			},
+			output:      "",
+			expectedErr: &definitions.NotFoundErrorInt{Instance: "TransactionTypeCode", Input: 42},
+		},
+		{
+			description: "reject removed Bridge string LedgerEntryType",
+			input:       map[string]any{"LedgerEntryType": "Bridge"},
+			output:      "",
+			expectedErr: &definitions.NotFoundError{Instance: "LedgerEntryTypeName", Input: "Bridge"},
+		},
+		{
+			description: "reject removed Bridge numeric LedgerEntryType",
+			input: map[string]any{
+				"LedgerEntryType": 105,
+				"Account":         "rMBzp8CgpE441cp5PVyA9rpVV7oT8hP3ys",
+			},
+			output:      "",
+			expectedErr: &definitions.NotFoundErrorInt{Instance: "LedgerEntryTypeCode", Input: 105},
+		},
+		{
+			description: "encode valid numeric TransactionType",
+			input:       map[string]any{"TransactionType": 0},
+			output:      "120000",
+			expectedErr: nil,
+		},
+		{
+			description: "encode valid numeric LedgerEntryType",
+			input:       map[string]any{"LedgerEntryType": 114},
+			output:      "110072",
+			expectedErr: nil,
+		},
+		{
+			description: "encode ordinary UInt16 field TransferFee",
+			input:       map[string]any{"TransferFee": 42},
+			output:      "14002A",
+			expectedErr: nil,
+		},
+		{
+			description: "reject Invalid PermissionValue",
+			input:       map[string]any{"PermissionValue": "Invalid"},
+			output:      "",
+			expectedErr: &definitions.NotFoundError{Instance: "DelegatablePermissionName", Input: "Invalid"},
+		},
 	}
 
 	for _, tc := range tt {
@@ -457,10 +526,7 @@ func TestEncode(t *testing.T) {
 			got, err := Encode(tc.input)
 
 			if tc.expectedErr != nil {
-				require.Error(t, err)
-				if !errors.Is(err, tc.expectedErr) {
-					require.EqualError(t, err, tc.expectedErr.Error())
-				}
+				assertCodecError(t, err, tc.expectedErr)
 				require.Empty(t, got)
 			} else {
 				require.NoError(t, err)
@@ -720,19 +786,64 @@ func TestDecode(t *testing.T) {
 			output:      map[string]any{"Digest": "73734B611DDA23D3F5F62E20A173B78AB8406AC5015094DA53F53D39B9EDB06C"},
 			expectedErr: nil,
 		},
+		{
+			description: "reject removed XChainCommit binary payload",
+			input:       "12002A",
+			output:      nil,
+			expectedErr: &definitions.NotFoundErrorInt{Instance: "TransactionTypeCode", Input: 42},
+		},
+		{
+			description: "reject removed Bridge binary payload",
+			input:       "110069",
+			output:      nil,
+			expectedErr: &definitions.NotFoundErrorInt{Instance: "LedgerEntryTypeCode", Input: 105},
+		},
+		{
+			description: "decode zero PermissionValue as numeric value",
+			input:       "203400000000",
+			output:      map[string]any{"PermissionValue": uint32(0)},
+			expectedErr: nil,
+		},
 	}
 
 	for _, tc := range tt {
 		t.Run(tc.description, func(t *testing.T) {
 			act, err := Decode(tc.input)
 			if tc.expectedErr != nil {
-				require.Error(t, err, tc.expectedErr.Error())
+				assertCodecError(t, err, tc.expectedErr)
 				require.Nil(t, act)
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, tc.output, act)
 			}
 		})
+	}
+}
+
+func assertCodecError(t *testing.T, err, expected error) {
+	t.Helper()
+	switch want := expected.(type) {
+	case *definitions.NotFoundError:
+		var got *definitions.NotFoundError
+		require.ErrorAs(t, err, &got)
+		require.Equal(t, *want, *got)
+	case *definitions.NotFoundErrorInt:
+		var got *definitions.NotFoundErrorInt
+		require.ErrorAs(t, err, &got)
+		require.Equal(t, *want, *got)
+	case *types.ErrInvalidHashLength:
+		var got *types.ErrInvalidHashLength
+		require.ErrorAs(t, err, &got)
+		require.Equal(t, *want, *got)
+	case *types.ErrInvalidVector256Type:
+		var got *types.ErrInvalidVector256Type
+		require.ErrorAs(t, err, &got)
+		require.Equal(t, *want, *got)
+	default:
+		if errors.Is(err, expected) {
+			return
+		}
+		require.EqualError(t, err, expected.Error())
 	}
 }
 
