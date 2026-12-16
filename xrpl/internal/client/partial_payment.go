@@ -10,9 +10,13 @@ import (
 
 const (
 	// PartialPaymentWarningID is the XRPL client warning code attached to raw
-	// response envelopes (Response.Warnings / ClientResponse.Warnings) when a tx,
+	// response envelopes (Response.Warnings / ClientResponse.Warnings) when a JSON tx,
 	// account_tx, or transaction_entry response contains a partial payment whose
 	// delivered_amount differs from the transaction's Amount/DeliverMax.
+	//
+	// Clio servers also emit their own warning with ID 2001 on every response, so ID 2001
+	// alone is ambiguous. Callers should use HasPartialPayment or match both ID and
+	// PartialPaymentWarningMessage.
 	PartialPaymentWarningID = 2001
 	// PartialPaymentWarningMessage is the warning message paired with PartialPaymentWarningID.
 	PartialPaymentWarningMessage = "This response contains a Partial Payment"
@@ -67,8 +71,9 @@ func DetectPartialPaymentWarning(tx transaction.FlatTransaction, meta any) *comm
 	}
 }
 
-// AppendPartialPaymentWarning appends warning ID 2001 to warnings when result for
-// command contains a partial payment and warning 2001 is not already present.
+// AppendPartialPaymentWarning appends the partial payment warning to warnings when
+// result for command contains a partial payment and the same warning (matching both
+// ID and Message) is not already present.
 func AppendPartialPaymentWarning(
 	command string,
 	result map[string]any,
@@ -78,7 +83,7 @@ func AppendPartialPaymentWarning(
 		return warnings
 	}
 	for _, w := range warnings {
-		if w.ID == PartialPaymentWarningID {
+		if w.ID == PartialPaymentWarningID && w.Message == PartialPaymentWarningMessage {
 			return warnings
 		}
 	}
@@ -88,8 +93,9 @@ func AppendPartialPaymentWarning(
 	})
 }
 
-// HasPartialPaymentInResponse checks whether a raw response result map for the
+// HasPartialPaymentInResponse checks whether a raw JSON response result map for the
 // tx, transaction_entry, or account_tx command contains a partial payment.
+// Binary responses (tx_blob / meta_blob) are skipped to avoid decoding blobs on every page.
 func HasPartialPaymentInResponse(command string, result map[string]any) bool {
 	if len(result) == 0 {
 		return false
@@ -111,17 +117,15 @@ func txResultHasPartialPayment(result map[string]any) bool {
 		return true
 	}
 	// API v1 places JSON transaction fields directly at the root of result.
-	if extractTxFromEntry(result, "tx_json", "tx", "tx_blob") == nil && isPaymentTransaction(result) {
-		meta := firstPresent(result, "meta", "meta_blob")
-		return HasPartialPayment(transaction.FlatTransaction(result), meta)
+	if extractTxFromEntry(result, "tx_json", "tx") == nil && isPaymentTransaction(result) {
+		return HasPartialPayment(transaction.FlatTransaction(result), result["meta"])
 	}
 	return false
 }
 
 func txEntryHasPartialPayment(entry map[string]any) bool {
-	tx := extractTxFromEntry(entry, "tx_json", "tx", "tx_blob")
-	meta := firstPresent(entry, "meta", "meta_blob")
-	return HasPartialPayment(tx, meta)
+	tx := extractTxFromEntry(entry, "tx_json", "tx")
+	return HasPartialPayment(tx, entry["meta"])
 }
 
 func txEntryResultHasPartialPayment(result map[string]any) bool {
@@ -181,14 +185,6 @@ func extractTxFromEntry(entry map[string]any, keys ...string) transaction.FlatTr
 			return typed
 		case map[string]any:
 			return transaction.FlatTransaction(typed)
-		case string:
-			if typed == "" {
-				continue
-			}
-			decoded, err := DecodeTransactionBlob(typed)
-			if err == nil && decoded != nil {
-				return transaction.FlatTransaction(decoded)
-			}
 		}
 	}
 	return nil

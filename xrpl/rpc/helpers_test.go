@@ -96,17 +96,20 @@ func TestCreateRequest(t *testing.T) {
 		assert.JSONEq(t, `{"method":"server_info","params":[{"api_version":2}]}`, string(byteRequest))
 	})
 
-	t.Run("Rejects nil and typed nil requests", func(t *testing.T) {
+	t.Run("Rejects nil, typed nil, and non-object JSON requests", func(t *testing.T) {
 		var nilPing *utility.PingRequest
 		_, err := createRequest(nilPing)
 		require.ErrorIs(t, err, ErrInvalidRequestPayload)
 
 		_, err = createRequest(nil)
 		require.ErrorIs(t, err, ErrInvalidRequestPayload)
+
+		_, err = createRequest(&arrayPayloadRequest{})
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
 	})
 
 	t.Run("Unwraps underlying marshal error", func(t *testing.T) {
-		_, err := createRequestWithMarker(&account.LinesRequest{Account: "rAcc"}, map[string]any{"bad": func() {}})
+		_, err := createRequestWithOverlay(&account.LinesRequest{Account: "rAcc"}, map[string]any{"bad": func() {}}, 0)
 		var marshalErr ErrFailedToMarshalJSONRPCRequest
 		require.ErrorAs(t, err, &marshalErr)
 		var unsupportedErr *json.UnsupportedTypeError
@@ -141,6 +144,15 @@ func (*whitespaceEmptyRequest) Method() string               { return "server_in
 func (*whitespaceEmptyRequest) Validate() error              { return nil }
 func (*whitespaceEmptyRequest) APIVersion() int              { return 2 }
 func (*whitespaceEmptyRequest) MarshalJSON() ([]byte, error) { return []byte("{ }"), nil }
+
+type arrayPayloadRequest struct {
+	common.BaseRequest
+}
+
+func (*arrayPayloadRequest) Method() string               { return "server_info" }
+func (*arrayPayloadRequest) Validate() error              { return nil }
+func (*arrayPayloadRequest) APIVersion() int              { return 2 }
+func (*arrayPayloadRequest) MarshalJSON() ([]byte, error) { return []byte("[1]"), nil }
 
 func TestCheckForError(t *testing.T) {
 	jsonRPCError := `{"result":{"error":"ledgerIndexMalformed","status":"error"}}`

@@ -97,12 +97,7 @@ func (c *Client) GetAccountOffers(req *account.OffersRequest) (*account.OffersRe
 
 // GetAccountTransactions retrieves a list of transactions that involved a specific account.
 // It takes an AccountTransactionsRequest as input and returns an AccountTransactionsResponse,
-// along with any error encountered. Because this typed wrapper decodes only the response
-// result payload (not Response.Warnings), use HasPartialPayment or DetectPartialPaymentWarning
-// on returned JSON entries (or inspect Response.Warnings via Request/RequestContext) when
-// checking for partial payment warning 2001. For Binary: true requests, inspect
-// Response.Warnings on the raw call or decode each entry's TxBlob before calling
-// HasPartialPayment.
+// along with any error encountered.
 func (c *Client) GetAccountTransactions(req *account.TransactionsRequest) (*account.TransactionsResponse, error) {
 	return clientinternal.DecodeResult[account.TransactionsResponse](c.Request(req))
 }
@@ -132,20 +127,11 @@ func (c *Client) GetChannelVerify(req *channel.VerifyRequest) (*channel.VerifyRe
 // Transaction queries
 
 // GetTransaction retrieves information about a single transaction by hash or CTID.
-// Because this typed wrapper decodes only the response result payload (not Response.Warnings),
-// use HasPartialPayment or DetectPartialPaymentWarning on the returned TxJSON/Meta (or
-// inspect Response.Warnings via Request/RequestContext) when checking for partial payment
-// warning 2001. For Binary: true requests, TxJSON is nil, so inspect Response.Warnings on the
-// raw call or decode TxBlob before calling HasPartialPayment.
 func (c *Client) GetTransaction(req *transactions.TxRequest) (*transactions.TxResponse, error) {
 	return clientinternal.DecodeResult[transactions.TxResponse](c.Request(req))
 }
 
 // GetTransactionEntry retrieves a single transaction from a specific ledger version.
-// Because this typed wrapper decodes only the response result payload (not Response.Warnings),
-// use HasPartialPayment or DetectPartialPaymentWarning on the returned transaction/metadata
-// (or inspect Response.Warnings via Request/RequestContext) when checking for partial payment
-// warning 2001.
 func (c *Client) GetTransactionEntry(req *transactions.EntryRequest) (*transactions.EntryResponse, error) {
 	return clientinternal.DecodeResult[transactions.EntryResponse](c.Request(req))
 }

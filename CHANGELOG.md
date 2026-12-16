@@ -189,7 +189,9 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/faucet
 
-- Added `Fund`, `ValidateOptions`, `HostForNetwork`, `DefaultFaucetPath`, `DefaultFaucetProtocol`, `DefaultFaucetTimeout`, `ErrMissingFaucetHost`, `ErrInvalidFaucetHost`, `ErrInvalidFaucetProtocol`, `ErrUnexpectedContentType`, `Unwrap()` on `ErrMarshalPayload`/`ErrCreateRequest`/`ErrSendRequest`, and `FundWalletWithOptions` on `TestnetFaucetProvider` and `DevnetFaucetProvider` (implementing `common.FaucetProviderWithOptions`), supporting context cancellation, validated bare host/host:port overrides, custom path/protocol, `xrpAmount`, `usageContext`, `2xx` status and JSON `Content-Type` header validation (when present), and a bounded-timeout default HTTP client while keeping legacy `FundWallet` compatible with `http.DefaultClient` and `200`-only responses.
+- Added `Fund` and `FundWalletWithOptions` on `TestnetFaucetProvider` and `DevnetFaucetProvider` (implementing `common.FaucetProviderWithOptions`), supporting context cancellation, custom host/path/protocol, `xrpAmount`, `usageContext`, `2xx` status and JSON `Content-Type` validation (when present), and a bounded-timeout default HTTP client (`DefaultFaucetTimeout`) while keeping legacy `FundWallet` compatible with `http.DefaultClient` and `200`-only responses.
+- Added `ValidateOptions`, `HostForNetwork`, `DefaultFaucetPath`, `DefaultFaucetProtocol`, and validation sentinels `ErrMissingFaucetHost`, `ErrInvalidFaucetHost`, `ErrInvalidFaucetPath`, `ErrInvalidFaucetProtocol`, and `ErrUnexpectedContentType`.
+- Added `Unwrap()` on `ErrMarshalPayload`, `ErrCreateRequest`, and `ErrSendRequest`.
 
 #### xrpl/hash
 
@@ -258,11 +260,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc, xrpl/websocket
 
 - Added `RequestContext`, a `Request` variant with caller cancellation and deadlines.
-- Added shared `ErrInvalidRequestPayload`, returned when a request is `nil`, does not encode as a JSON object, or is a typed `nil` pointer whose `Validate()` does not return a request-specific error.
-- Added pagination helpers `HasNextPage`, `RequestNextPage`, `RequestAll`, `RequestAllOptions`, and shared pagination errors (`ErrNoNextPage`, `ErrPaginationLoop`, `ErrInvalidMaxPages`, `ErrMaxPagesExceeded`), plus `Unwrap()` on `rpc.ErrFailedToMarshalJSONRPCRequest`. `RequestAll` treats `req.Limit` as per-page wire semantics and returns collected pages alongside `ErrMaxPagesExceeded` when `MaxPages` is exceeded.
+- Added shared `ErrInvalidRequestPayload`, returned when a request is `nil`, a typed `nil` pointer, or does not encode as a JSON object.
+- Added pagination helpers `HasNextPage`, `RequestNextPage`, `RequestAll`, `RequestAllOptions`, and shared pagination errors (`ErrNoNextPage`, `ErrPaginationLoop`, `ErrInvalidMarker`, `ErrInvalidMaxPages`, `ErrMaxPagesExceeded`), plus `Unwrap()` on `rpc.ErrFailedToMarshalJSONRPCRequest`. `RequestAll` forwards `req.Limit` per page, pins the first page's `ledger_index` on subsequent pages when the request did not already pin one, and returns any pages collected so far alongside any error.
 - Added typed query wrappers `GetTransaction`, `GetTransactionEntry`, `GetNFTInfo`, `GetNFTHistory`, `GetNFTsByIssuer`, and `GetNoRippleCheck`.
 - Added `GetBalances` (`Balance`, `GetBalancesOptions`) and `GetOrderbook` (`Orderbook`, `GetOrderbookOptions`, `DefaultOrderbookLimit`, `ErrInvalidLimit`).
-- Added automatic partial payment warning detection (code `2001`, `PartialPaymentWarningID`, `PartialPaymentWarningMessage`) attached to `Response.Warnings` / `ClientResponse.Warnings` on raw `Request`/`RequestContext`/`RequestNextPage`/`RequestAll` calls for `tx`, `account_tx`, and `transaction_entry` responses, plus pure helpers `HasPartialPayment` and `DetectPartialPaymentWarning` for typed wrapper responses and streams.
+- Added automatic partial payment warning detection (code `2001`, `PartialPaymentWarningID`, `PartialPaymentWarningMessage`) attached to `Response.Warnings` / `ClientResponse.Warnings` on raw JSON `Request`/`RequestContext`/`RequestNextPage`/`RequestAll` calls for `tx`, `account_tx`, and `transaction_entry` responses (skipping `binary: true` responses and preserving Clio ID `2001` warnings), plus pure helpers `HasPartialPayment` and `DetectPartialPaymentWarning` for typed wrapper responses and streams.
 - Added `FundWalletWithOptions` (`FundWalletOptions`, `FundWalletResult`, `ErrFaucetProviderRequired`, `ErrUnsupportedFaucetOptions`) supporting automatic wallet generation, lazy network identity discovery on RPC clients, disconnected-client guard on WebSocket clients, custom faucet host/path/protocol, amount, usage context, context cancellation, and returning the updated XRP balance.
 
 #### xrpl/transaction
@@ -439,6 +441,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Allowed `LastLedgerSequence` on inner `Batch` transactions during autofill, preserving supplied values and not autofilling absent inner values, while rejecting values outside the whole `uint32` numeric range with an error wrapping `types.ErrBatchInnerTransactionInvalid`.
 - Fixed `Batch` autofill fee calculation to skip counterparty signer lookups on inner `LoanSet` transactions and to count `BatchSigners` entries already present when no explicit signer count is passed (single-signed entries with a non-empty `TxnSignature` and the full length of nested `Signers` arrays, such as `Autofill` after `SignMultiBatch` or multisigned simulation placeholders), without double-counting in `AutofillMultisigned`.
 - Fixed `Batch` client helpers (`Autofill`, `SubmitTx`, address normalization, `NetworkID` policy, and fee calculation) to accept JSON-shaped `[]any` `RawTransactions` slices alongside `[]map[string]any` and to reject typed-nil wrapper or inner `RawTransaction` maps instead of panicking on map writes.
+- Fixed legacy `FundWallet` to return `ErrCannotFundWalletWithoutClassicAddress` for a `nil` wallet and `ErrFaucetProviderRequired` when no faucet provider is configured instead of panicking.
 
 #### xrpl/transaction
 

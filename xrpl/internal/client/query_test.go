@@ -264,9 +264,9 @@ func TestValidateRequest(t *testing.T) {
 		{name: "untyped nil", req: nil, wantErr: ErrInvalidRequestPayload},
 		{name: "typed nil with no-op validator", req: nilLines, wantErr: ErrInvalidRequestPayload},
 		{name: "typed nil with dereferencing validator", req: nilChannels, wantErr: ErrInvalidRequestPayload},
-		{name: "typed nil SimulateRequest preserves sentinel", req: nilSimulate, wantErr: transactions.ErrInvalidSimulateRequest},
-		{name: "typed nil TxRequest preserves sentinel", req: nilTx, wantErr: transactions.ErrInvalidTxRequest},
-		{name: "typed nil EntryRequest preserves sentinel", req: nilEntry, wantErr: transactions.ErrNoTxHash},
+		{name: "typed nil SimulateRequest returns ErrInvalidRequestPayload", req: nilSimulate, wantErr: ErrInvalidRequestPayload},
+		{name: "typed nil TxRequest returns ErrInvalidRequestPayload", req: nilTx, wantErr: ErrInvalidRequestPayload},
+		{name: "typed nil EntryRequest returns ErrInvalidRequestPayload", req: nilEntry, wantErr: ErrInvalidRequestPayload},
 		{name: "typed nil TransactionsRequest returns ErrInvalidRequestPayload", req: nilAccTx, wantErr: ErrInvalidRequestPayload},
 		{name: "valid request succeeds", req: &account.LinesRequest{Account: "rAcc"}},
 	}
@@ -281,4 +281,21 @@ func TestValidateRequest(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+type arrayJSONRequest struct{}
+
+func (arrayJSONRequest) MarshalJSON() ([]byte, error) { return []byte("[1]"), nil }
+
+func TestMarshalRequestObject(t *testing.T) {
+	_, err := MarshalRequestObject(arrayJSONRequest{})
+	require.ErrorIs(t, err, ErrInvalidRequestPayload)
+
+	_, err = MarshalRequestObject(nil)
+	require.ErrorIs(t, err, ErrInvalidRequestPayload)
+
+	params, err := MarshalRequestObject(&account.LinesRequest{Account: "rAcc", Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, "rAcc", params["account"])
+	require.Equal(t, json.Number("10"), params["limit"])
 }

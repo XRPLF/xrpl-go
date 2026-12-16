@@ -138,7 +138,7 @@ func TestClient_Pagination(t *testing.T) {
 		require.Zero(t, sharedReq.BaseRequest.APIVersion())
 	})
 
-	t.Run("typed-nil requests preserve specific sentinels and fall back to ErrInvalidRequestPayload without network calls", func(t *testing.T) {
+	t.Run("typed-nil requests return ErrInvalidRequestPayload without network calls", func(t *testing.T) {
 		called := false
 		mc := &testutil.JSONRPCMockClient{}
 		mc.DoFunc = func(*http.Request) (*http.Response, error) {
@@ -166,9 +166,9 @@ func TestClient_Pagination(t *testing.T) {
 		_, err = client.RequestNextPage(context.Background(), nilLines, &Response{Result: map[string]any{"marker": "m1"}})
 		require.ErrorIs(t, err, ErrInvalidRequestPayload)
 		_, err = client.GetTransaction(nil)
-		require.ErrorIs(t, err, transactions.ErrInvalidTxRequest)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
 		_, err = client.GetTransactionEntry(nil)
-		require.ErrorIs(t, err, transactions.ErrNoTxHash)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
 		_, err = client.GetAccountTransactions(nil)
 		require.ErrorIs(t, err, ErrInvalidRequestPayload)
 		require.False(t, called)
@@ -210,17 +210,30 @@ func TestClient_Pagination(t *testing.T) {
 		require.ErrorAs(t, err, &unsupportedErr)
 	})
 
-	t.Run("RequestAll guards repeated markers and context cancellation", func(t *testing.T) {
-		client, _ := setupSequencedRPCClient(t, []string{
+	t.Run("RequestAll pins ledger_index from first page and returns collected pages on loop", func(t *testing.T) {
+		client, captured := setupSequencedRPCClient(t, []string{
+			`{"result":{"account":"rAcc","ledger_index":4200,"lines":[],"marker":"m1"}}`,
+			`{"result":{"account":"rAcc","ledger_index":4200,"lines":[]}}`,
+		})
+		req := &account.LinesRequest{Account: "rAcc", LedgerIndex: common.Validated}
+		pages, err := client.RequestAll(context.Background(), req, nil)
+		require.NoError(t, err)
+		require.Len(t, pages, 2)
+		require.Equal(t, common.Validated, req.LedgerIndex, "RequestAll must not mutate caller LedgerIndex")
+		require.Equal(t, "validated", (*captured)[0]["ledger_index"])
+		require.EqualValues(t, 4200, (*captured)[1]["ledger_index"])
+
+		loopClient, _ := setupSequencedRPCClient(t, []string{
 			`{"result":{"account":"rAcc","lines":[],"marker":"dup"}}`,
 			`{"result":{"account":"rAcc","lines":[],"marker":"dup"}}`,
 		})
-		_, err := client.RequestAll(context.Background(), &account.LinesRequest{Account: "rAcc"}, nil)
+		partialPages, err := loopClient.RequestAll(context.Background(), &account.LinesRequest{Account: "rAcc"}, nil)
 		require.ErrorIs(t, err, ErrPaginationLoop)
+		require.Len(t, partialPages, 2)
 
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		_, err = client.RequestAll(ctx, &account.LinesRequest{Account: "rAcc"}, nil)
+		_, err = loopClient.RequestAll(ctx, &account.LinesRequest{Account: "rAcc"}, nil)
 		require.ErrorIs(t, err, context.Canceled)
 	})
 }
@@ -266,8 +279,8 @@ func TestClient_GetBalances(t *testing.T) {
 
 func TestClient_GetOrderbook(t *testing.T) {
 	client, captured := setupSequencedRPCClient(t, []string{
-		`{"result":{"offers":[{"Sequence":2,"Flags":0,"quality":"2.5"},{"Sequence":1,"Flags":131072,"quality":"1.25"}]}}`,
-		`{"result":{"offers":[{"Sequence":3,"Flags":0,"quality":"1.5"},{"Sequence":4,"Flags":131072,"quality":"0.75"}]}}`,
+		`{"result":{"offers":[{"Sequence":1,"Flags":0,"quality":"2"},{"Sequence":2,"Flags":131072,"quality":"3"}]}}`,
+		`{"result":{"offers":[{"Sequence":3,"Flags":0,"quality":"0.25"},{"Sequence":4,"Flags":0,"quality":"0.4"}]}}`,
 	})
 
 	xrp := ledger.Asset{Currency: "XRP"}
@@ -282,12 +295,13 @@ func TestClient_GetOrderbook(t *testing.T) {
 	require.Len(t, *captured, 2)
 	require.Equal(t, domain, (*captured)[0]["domain"])
 	require.Equal(t, domain, (*captured)[1]["domain"])
+	require.EqualValues(t, 1, (*captured)[0]["limit"])
+	require.EqualValues(t, 1, (*captured)[1]["limit"])
 
 	require.Len(t, book.Buy, 1)
-	require.Equal(t, uint32(3), book.Buy[0].Sequence)
+	require.Equal(t, uint32(1), book.Buy[0].Sequence)
 	require.Len(t, book.Sell, 1)
-	require.Equal(t, uint32(4), book.Sell[0].Sequence)
-	require.Equal(t, ledger.LsfSell, book.Sell[0].Flags)
+	require.Equal(t, uint32(3), book.Sell[0].Sequence)
 }
 
 func TestClient_PartialPaymentWarnings(t *testing.T) {
@@ -347,6 +361,13 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 			wantWarn:  true,
 			wantCount: 1,
 		},
+		{
+			name:      "Clio warning 2001 does not suppress partial payment warning",
+			req:       &transactions.TxRequest{Transaction: "0000000000000000000000000000000000000000000000000000000000000006"},
+			body:      `{"warnings":[{"id":2001,"message":"This is a clio server. clio only serves validated data."}],"result":{"validated":true,"tx_json":{"TransactionType":"Payment","Flags":131072,"Amount":"1000"},"meta":{"TransactionResult":"tesSUCCESS","delivered_amount":"250"}}}`,
+			wantWarn:  true,
+			wantCount: 2,
+		},
 	}
 
 	for _, tt := range tests {
@@ -358,8 +379,9 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 			require.True(t, ok)
 			require.Len(t, resp.Warnings, tt.wantCount)
 			if tt.wantWarn {
-				require.Equal(t, PartialPaymentWarningID, resp.Warnings[0].ID)
-				require.Equal(t, PartialPaymentWarningMessage, resp.Warnings[0].Message)
+				last := resp.Warnings[len(resp.Warnings)-1]
+				require.Equal(t, PartialPaymentWarningID, last.ID)
+				require.Equal(t, PartialPaymentWarningMessage, last.Message)
 			}
 		})
 	}
@@ -485,6 +507,41 @@ func TestClient_FundWalletWithOptions(t *testing.T) {
 		})
 		res, err := client.FundWalletWithOptions(context.Background(), nil, nil)
 		require.ErrorIs(t, err, ErrFaucetProviderRequired)
+		require.Nil(t, res)
+	})
+
+	t.Run("fresh client with failed server_info discovery wraps ErrFaucetProviderRequired", func(t *testing.T) {
+		client, _ := setupSequencedRPCClient(t, []string{
+			`{"result":{"info":{"network_id":21337}}}`,
+		})
+		res, err := client.FundWalletWithOptions(context.Background(), nil, nil)
+		require.ErrorIs(t, err, ErrFaucetProviderRequired)
+		require.ErrorIs(t, err, ErrBuildVersionUnavailable)
+		require.Nil(t, res)
+	})
+
+	t.Run("untrusted WithNetworkIdentity still discovers and rejects mismatched server", func(t *testing.T) {
+		mc := &testutil.JSONRPCMockClient{}
+		mc.DoFunc = func(req *http.Request) (*http.Response, error) {
+			return testutil.MockResponse(`{"result":{"info":{"network_id":0,"build_version":"2.3.0"}}}`, http.StatusOK, mc)(req)
+		}
+		faucetCalled := false
+		faucetHTTP := &http.Client{
+			Transport: rpcRoundTripFunc(func(*http.Request) (*http.Response, error) {
+				faucetCalled = true
+				return nil, fmt.Errorf("unexpected faucet HTTP call")
+			}),
+		}
+		cfg, err := NewClientConfig("http://testnode/", WithHTTPClient(mc), WithNetworkIdentity(1, ""))
+		require.NoError(t, err)
+		client := NewClient(cfg)
+
+		res, err := client.FundWalletWithOptions(context.Background(), nil, &FundWalletOptions{
+			HTTPClient: faucetHTTP,
+		})
+		require.ErrorIs(t, err, ErrFaucetProviderRequired)
+		require.ErrorIs(t, err, ErrNetworkIDOverrideMismatch)
+		require.False(t, faucetCalled)
 		require.Nil(t, res)
 	})
 

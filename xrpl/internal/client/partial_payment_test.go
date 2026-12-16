@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
@@ -250,6 +251,22 @@ func TestHasPartialPayment(t *testing.T) {
 			require.Equal(t, tt.want, HasPartialPayment(tt.tx, tt.meta))
 		})
 	}
+
+	t.Run("positive with explicit hex-encoded binary meta", func(t *testing.T) {
+		metaBlob, err := binarycodec.Encode(map[string]any{
+			"TransactionIndex":  uint32(0),
+			"TransactionResult": "tesSUCCESS",
+			"DeliveredAmount":   "500000",
+			"AffectedNodes":     []any{},
+		})
+		require.NoError(t, err)
+		tx := transaction.FlatTransaction{
+			"TransactionType": "Payment",
+			"Flags":           transaction.TfPartialPayment,
+			"Amount":          "1000000",
+		}
+		require.True(t, HasPartialPayment(tx, metaBlob))
+	})
 }
 
 func TestHasPartialPaymentInResponse(t *testing.T) {
@@ -313,14 +330,28 @@ func TestHasPartialPaymentInResponse(t *testing.T) {
 			want: true,
 		},
 		{
-			name:    "tx v2 binary tx_blob and meta_blob",
+			name:    "tx v2 binary tx_blob and meta_blob is skipped by automatic scan",
 			command: "tx",
 			result: map[string]any{
 				"validated": true,
 				"tx_blob":   txBlob,
 				"meta_blob": metaBlob,
 			},
-			want: true,
+			want: false,
+		},
+		{
+			name:    "account_tx binary entries are skipped by automatic scan",
+			command: "account_tx",
+			result: map[string]any{
+				"transactions": []any{
+					map[string]any{
+						"validated": true,
+						"tx_blob":   txBlob,
+						"meta_blob": metaBlob,
+					},
+				},
+			},
+			want: false,
 		},
 		{
 			name:    "tx v1 root transaction fields",
@@ -426,4 +457,39 @@ func TestHasPartialPaymentInResponse(t *testing.T) {
 			require.Equal(t, tt.want, HasPartialPaymentInResponse(tt.command, tt.result))
 		})
 	}
+}
+
+func TestAppendPartialPaymentWarning(t *testing.T) {
+	partialResult := map[string]any{
+		"validated": true,
+		"tx_json": map[string]any{
+			"TransactionType": "Payment",
+			"Flags":           transaction.TfPartialPayment,
+			"DeliverMax":      "1000",
+		},
+		"meta": map[string]any{
+			"TransactionResult": "tesSUCCESS",
+			"delivered_amount":  "500",
+		},
+	}
+
+	t.Run("appends partial payment warning alongside Clio ID 2001 warning", func(t *testing.T) {
+		clioWarning := common.ResponseWarning{
+			ID:      PartialPaymentWarningID,
+			Message: "This is a clio server. clio only serves validated data.",
+		}
+		got := AppendPartialPaymentWarning("tx", partialResult, []common.ResponseWarning{clioWarning})
+		require.Equal(t, []common.ResponseWarning{
+			clioWarning,
+			{ID: PartialPaymentWarningID, Message: PartialPaymentWarningMessage},
+		}, got)
+	})
+
+	t.Run("does not duplicate identical partial payment warning", func(t *testing.T) {
+		existing := []common.ResponseWarning{
+			{ID: PartialPaymentWarningID, Message: PartialPaymentWarningMessage},
+		}
+		got := AppendPartialPaymentWarning("tx", partialResult, existing)
+		require.Equal(t, existing, got)
+	})
 }

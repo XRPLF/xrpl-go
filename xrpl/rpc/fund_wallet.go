@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/XRPLF/xrpl-go/pkg/crypto"
-	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 )
@@ -75,30 +74,18 @@ func (c *Client) FundWalletWithOptions(
 		return nil, ErrCannotFundWalletWithoutClassicAddress
 	}
 
-	var networkID *uint32
-	if c.cfg.faucetProvider == nil {
-		if err := faucet.ValidateOptions(opts); err != nil {
-			return nil, err
-		}
-		if opts == nil || opts.FaucetHost == "" {
+	balance, err := clientinternal.FundWallet(ctx, clientinternal.FundWalletParams{
+		Address:     targetWallet.ClassicAddress,
+		IsNewWallet: isNewWallet,
+		Options:     opts,
+		Provider:    c.cfg.faucetProvider,
+		ResolveNetworkID: func(ctx context.Context) (*uint32, error) {
 			identity, err := c.ensureNetworkIdentity(ctx)
 			if err != nil {
 				return nil, err
 			}
-			networkID = identity.NetworkID
-		} else {
-			networkID, _ = c.NetworkIdentity()
-		}
-	} else {
-		networkID, _ = c.NetworkIdentity()
-	}
-
-	balance, err := clientinternal.FundWallet(ctx, clientinternal.FundWalletParams{
-		Address:       targetWallet.ClassicAddress,
-		IsNewWallet:   isNewWallet,
-		Options:       opts,
-		Provider:      c.cfg.faucetProvider,
-		NetworkID:     networkID,
+			return identity.NetworkID, nil
+		},
 		RequestResult: c.requestResultFunc(),
 		IsNotFound:    isFundWalletActNotFound,
 		MaxAttempts:   fundWalletMaxAttempts,

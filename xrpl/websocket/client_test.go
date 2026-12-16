@@ -466,7 +466,7 @@ func TestClient_formatRequest(t *testing.T) {
 
 	for _, tc := range tt {
 		t.Run(tc.description, func(t *testing.T) {
-			a, err := ws.formatRequest(tc.req, tc.id, tc.marker)
+			a, err := ws.formatRequest(tc.req, tc.id, tc.marker, 0)
 			require.NoError(t, err)
 			require.JSONEq(t, tc.expected, string(a))
 		})
@@ -474,7 +474,7 @@ func TestClient_formatRequest(t *testing.T) {
 
 	t.Run("typed nil request returns ErrInvalidRequestPayload", func(t *testing.T) {
 		var nilReq *account.ChannelsRequest
-		_, err := ws.formatRequest(nilReq, 1, nil)
+		_, err := ws.formatRequest(nilReq, 1, nil, 0)
 		require.ErrorIs(t, err, ErrInvalidRequestPayload)
 	})
 }
@@ -487,6 +487,14 @@ func (scalarWSRequest) Method() string               { return "bad" }
 func (scalarWSRequest) Validate() error              { return nil }
 func (scalarWSRequest) MarshalJSON() ([]byte, error) { return []byte("42"), nil }
 
+type arrayWSRequest struct {
+	common.BaseRequest
+}
+
+func (arrayWSRequest) Method() string               { return "bad" }
+func (arrayWSRequest) Validate() error              { return nil }
+func (arrayWSRequest) MarshalJSON() ([]byte, error) { return []byte("[1]"), nil }
+
 func TestClient_RequestRejectsInvalidPayloads(t *testing.T) {
 	ws := NewClient(*NewClientConfig())
 	var typedNil *account.ChannelsRequest
@@ -497,7 +505,8 @@ func TestClient_RequestRejectsInvalidPayloads(t *testing.T) {
 	}{
 		{name: "nil interface", req: nil},
 		{name: "typed nil request", req: typedNil},
-		{name: "non-object JSON payload", req: &scalarWSRequest{}},
+		{name: "scalar JSON payload", req: &scalarWSRequest{}},
+		{name: "array JSON payload", req: &arrayWSRequest{}},
 	}
 
 	for _, tc := range tests {

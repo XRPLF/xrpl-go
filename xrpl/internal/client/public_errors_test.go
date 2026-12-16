@@ -40,6 +40,7 @@ func TestPublicClientErrorIdentity(t *testing.T) {
 	require.ErrorIs(t, rpc.ErrInvalidRequestPayload, websocket.ErrInvalidRequestPayload)
 	require.ErrorIs(t, rpc.ErrNoNextPage, websocket.ErrNoNextPage)
 	require.ErrorIs(t, rpc.ErrPaginationLoop, websocket.ErrPaginationLoop)
+	require.ErrorIs(t, rpc.ErrInvalidMarker, websocket.ErrInvalidMarker)
 	require.ErrorIs(t, rpc.ErrInvalidMaxPages, websocket.ErrInvalidMaxPages)
 	require.ErrorIs(t, rpc.ErrMaxPagesExceeded, websocket.ErrMaxPagesExceeded)
 	require.ErrorIs(t, rpc.ErrInvalidLimit, websocket.ErrInvalidLimit)

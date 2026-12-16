@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"mime"
 	"net/http"
 	"net/url"
@@ -24,6 +25,8 @@ const (
 	DefaultFaucetProtocol = "https"
 	// DefaultFaucetTimeout bounds faucet HTTP requests when no custom HTTPClient is provided.
 	DefaultFaucetTimeout = 30 * time.Second
+
+	maxFaucetResponseDrainBytes = 4096
 )
 
 var defaultHTTPClient = &http.Client{Timeout: DefaultFaucetTimeout}
@@ -45,8 +48,8 @@ func Fund(ctx context.Context, address types.Address, opts *common.FaucetRequest
 	return requestFunding(ctx, address, "", DefaultFaucetPath, opts, defaultHTTPClient, validateFaucetResponse)
 }
 
-// ValidateOptions validates explicit built-in faucet protocol and host overrides.
-// Empty FaucetHost and FaucetProtocol fields are allowed so callers can fall back
+// ValidateOptions validates explicit built-in faucet protocol, host, and path overrides.
+// Empty FaucetHost, FaucetPath, and FaucetProtocol fields are allowed so callers can fall back
 // to defaults before discovery or ledger reads.
 func ValidateOptions(opts *common.FaucetRequestOptions) error {
 	if opts == nil {
@@ -60,7 +63,14 @@ func ValidateOptions(opts *common.FaucetRequestOptions) error {
 		return fmt.Errorf("%w: %q", ErrInvalidFaucetProtocol, protocol)
 	}
 	if opts.FaucetHost != "" {
-		return validateFaucetHost(protocol, opts.FaucetHost)
+		if err := validateFaucetHost(protocol, opts.FaucetHost); err != nil {
+			return err
+		}
+	}
+	if opts.FaucetPath != "" {
+		if err := validateFaucetPath(opts.FaucetPath); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -104,17 +114,6 @@ func requestFunding(
 		return ErrMissingFaucetHost
 	}
 
-	protocol := reqOpts.FaucetProtocol
-	if protocol == "" {
-		protocol = DefaultFaucetProtocol
-	}
-	if err := ValidateOptions(&common.FaucetRequestOptions{
-		FaucetHost:     host,
-		FaucetProtocol: protocol,
-	}); err != nil {
-		return err
-	}
-
 	path := reqOpts.FaucetPath
 	if path == "" {
 		path = defaultPath
@@ -122,6 +121,19 @@ func requestFunding(
 	if path == "" {
 		path = DefaultFaucetPath
 	}
+
+	protocol := reqOpts.FaucetProtocol
+	if protocol == "" {
+		protocol = DefaultFaucetProtocol
+	}
+	if err := ValidateOptions(&common.FaucetRequestOptions{
+		FaucetHost:     host,
+		FaucetPath:     path,
+		FaucetProtocol: protocol,
+	}); err != nil {
+		return err
+	}
+
 	if !strings.HasPrefix(path, "/") {
 		path = "/" + path
 	}
@@ -162,6 +174,7 @@ func requestFunding(
 		return ErrSendRequest{Err: err}
 	}
 	defer func() {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxFaucetResponseDrainBytes))
 		_ = resp.Body.Close()
 	}()
 	return validateResponse(resp)
@@ -211,6 +224,18 @@ func validateFaucetHost(protocol, host string) error {
 		n, err := strconv.Atoi(port)
 		if err != nil || n < 1 || n > 65535 {
 			return fmt.Errorf("%w: %q", ErrInvalidFaucetHost, host)
+		}
+	}
+	return nil
+}
+
+func validateFaucetPath(path string) error {
+	if strings.Contains(path, "://") || strings.ContainsAny(path, "?#\\") {
+		return fmt.Errorf("%w: %q", ErrInvalidFaucetPath, path)
+	}
+	for _, r := range path {
+		if r <= 0x20 || r >= 0x7f || unicode.IsSpace(r) {
+			return fmt.Errorf("%w: %q", ErrInvalidFaucetPath, path)
 		}
 	}
 	return nil

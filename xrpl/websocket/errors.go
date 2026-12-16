@@ -174,6 +174,8 @@ var (
 	ErrNoNextPage = clientinternal.ErrNoNextPage
 	// ErrPaginationLoop is returned by RequestAll when the server returns a repeated pagination marker.
 	ErrPaginationLoop = clientinternal.ErrPaginationLoop
+	// ErrInvalidMarker is returned by RequestAll when a pagination marker cannot be canonicalized as JSON.
+	ErrInvalidMarker = clientinternal.ErrInvalidMarker
 	// ErrInvalidMaxPages is returned when RequestAllOptions.MaxPages is negative.
 	ErrInvalidMaxPages = clientinternal.ErrInvalidMaxPages
 	// ErrMaxPagesExceeded is returned when RequestAll reaches MaxPages while more pages remain.

@@ -6,13 +6,12 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/stretchr/testify/require"
 )
 
 func TestHasMarker(t *testing.T) {
-	emptyStr := ""
-	nonEmptyStr := "abc"
-	var nilStrPtr *string
 	var nilMap map[string]any
 	var nilSlice []any
 
@@ -23,13 +22,8 @@ func TestHasMarker(t *testing.T) {
 	}{
 		{name: "nil", marker: nil, want: false},
 		{name: "empty string", marker: "", want: false},
-		{name: "typed nil pointer", marker: nilStrPtr, want: false},
-		{name: "pointer to empty string", marker: &emptyStr, want: false},
-		{name: "pointer to non-empty string", marker: &nonEmptyStr, want: true},
 		{name: "typed nil map", marker: nilMap, want: false},
 		{name: "typed nil slice", marker: nilSlice, want: false},
-		{name: "non-nil func", marker: func() {}, want: false},
-		{name: "non-nil chan", marker: make(chan int), want: false},
 		{name: "json null raw message", marker: json.RawMessage("null"), want: false},
 		{name: "padded json null raw message", marker: json.RawMessage("  null "), want: false},
 		{name: "json empty string raw message", marker: json.RawMessage(`""`), want: false},
@@ -44,6 +38,21 @@ func TestHasMarker(t *testing.T) {
 			require.Equal(t, tt.want, HasMarker(tt.marker))
 		})
 	}
+}
+
+func TestExtractRequestMarker(t *testing.T) {
+	var nilStr *string
+	require.Nil(t, ExtractRequestMarker(nil))
+	require.Nil(t, ExtractRequestMarker(&account.LinesRequest{Account: "rAcc"}))
+	require.Nil(t, ExtractRequestMarker(&account.LinesRequest{Account: "rAcc", Marker: nilStr}))
+	require.Nil(t, ExtractRequestMarker(&account.LinesRequest{Account: "rAcc", Marker: ""}))
+	require.Nil(t, ExtractRequestMarker(&account.LinesRequest{Account: "rAcc", Marker: json.RawMessage("null")}))
+	require.Equal(t, "m1", ExtractRequestMarker(&account.LinesRequest{Account: "rAcc", Marker: "m1"}))
+	require.Equal(
+		t,
+		map[string]any{"ledger": json.Number("1"), "seq": json.Number("2")},
+		ExtractRequestMarker(&account.LinesRequest{Account: "rAcc", Marker: json.RawMessage(`{"seq":2,"ledger":1}`)}),
+	)
 }
 
 func TestRequestNextPage(t *testing.T) {
@@ -123,32 +132,49 @@ func TestRequestNextPage(t *testing.T) {
 
 func TestRequestAll(t *testing.T) {
 	type page struct {
-		id     int
-		marker any
+		id          int
+		marker      any
+		ledgerIndex common.LedgerIndex
+		fetchErr    error
 	}
 
+	fetchErr := errors.New("boom")
+
 	tests := []struct {
-		name          string
-		opts          *RequestAllOptions
-		initialMarker any
-		pages         []page
-		wantCount     int
-		wantFetches   int
-		wantErr       error
+		name             string
+		opts             *RequestAllOptions
+		initialMarker    any
+		pages            []page
+		wantCount        int
+		wantFetches      int
+		wantPinnedLedger []common.LedgerIndex
+		wantErr          error
 	}{
 		{
-			name:      "single page without marker",
-			pages:     []page{{id: 1}},
-			wantCount: 1,
+			name:             "single page without marker",
+			pages:            []page{{id: 1, ledgerIndex: 100}},
+			wantCount:        1,
+			wantPinnedLedger: []common.LedgerIndex{0},
 		},
 		{
-			name: "multi page with string and object markers",
+			name: "multi page pins ledger_index from first page",
 			pages: []page{
-				{id: 1, marker: "m1"},
-				{id: 2, marker: map[string]any{"ledger": 100, "seq": 2}},
-				{id: 3},
+				{id: 1, marker: "m1", ledgerIndex: 555},
+				{id: 2, marker: map[string]any{"ledger": 100, "seq": 2}, ledgerIndex: 556},
+				{id: 3, ledgerIndex: 557},
 			},
-			wantCount: 3,
+			wantCount:        3,
+			wantPinnedLedger: []common.LedgerIndex{0, 555, 555},
+		},
+		{
+			name: "multi page does not pin from page 2 when page 1 omits ledger_index",
+			pages: []page{
+				{id: 1, marker: "m1", ledgerIndex: 0},
+				{id: 2, marker: "m2", ledgerIndex: 556},
+				{id: 3, ledgerIndex: 557},
+			},
+			wantCount:        3,
+			wantPinnedLedger: []common.LedgerIndex{0, 0, 0},
 		},
 		{
 			name: "exact MaxPages without remaining marker succeeds",
@@ -187,29 +213,32 @@ func TestRequestAll(t *testing.T) {
 			wantErr: ErrInvalidMaxPages,
 		},
 		{
-			name: "identical consecutive marker returns ErrPaginationLoop",
+			name: "identical consecutive marker returns collected pages alongside ErrPaginationLoop",
 			pages: []page{
 				{id: 1, marker: "same"},
 				{id: 2, marker: "same"},
 			},
-			wantErr: ErrPaginationLoop,
+			wantCount: 2,
+			wantErr:   ErrPaginationLoop,
 		},
 		{
-			name: "cyclic marker A->B->A returns ErrPaginationLoop",
+			name: "cyclic marker A->B->A returns collected pages alongside ErrPaginationLoop",
 			pages: []page{
 				{id: 1, marker: map[string]any{"a": 1, "b": 2}},
 				{id: 2, marker: map[string]any{"a": 2, "b": 3}},
 				{id: 3, marker: map[string]any{"b": 2, "a": 1}},
 			},
-			wantErr: ErrPaginationLoop,
+			wantCount: 3,
+			wantErr:   ErrPaginationLoop,
 		},
 		{
-			name:          "repeated initial marker on page 1 returns ErrPaginationLoop without duplicate fetch",
+			name:          "repeated initial marker on page 1 returns page 1 alongside ErrPaginationLoop without duplicate fetch",
 			initialMarker: "resume-m1",
 			pages: []page{
 				{id: 1, marker: "resume-m1"},
 				{id: 2, marker: "resume-m1"},
 			},
+			wantCount:   1,
 			wantFetches: 1,
 			wantErr:     ErrPaginationLoop,
 		},
@@ -220,8 +249,26 @@ func TestRequestAll(t *testing.T) {
 				{id: 1, marker: map[string]any{"ledger": json.Number("1"), "seq": json.Number("2")}},
 				{id: 2, marker: map[string]any{"ledger": json.Number("1"), "seq": json.Number("2")}},
 			},
+			wantCount:   1,
 			wantFetches: 1,
 			wantErr:     ErrPaginationLoop,
+		},
+		{
+			name: "fetch error on page 2 returns page 1 alongside error",
+			pages: []page{
+				{id: 1, marker: "m1"},
+				{fetchErr: fetchErr},
+			},
+			wantCount: 1,
+			wantErr:   fetchErr,
+		},
+		{
+			name: "unmarshalable marker returns ErrInvalidMarker instead of ErrPaginationLoop",
+			pages: []page{
+				{id: 1, marker: map[string]any{"bad": func() {}}},
+			},
+			wantCount: 1,
+			wantErr:   ErrInvalidMarker,
 		},
 	}
 
@@ -229,23 +276,35 @@ func TestRequestAll(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			idx := 0
 			var seenMarkers []any
+			var seenPinned []common.LedgerIndex
 			got, err := RequestAll(
 				context.Background(),
 				tt.opts,
 				tt.initialMarker,
-				func(_ context.Context, marker any) (page, error) {
+				func(_ context.Context, marker any, pinned common.LedgerIndex) (page, error) {
 					seenMarkers = append(seenMarkers, marker)
+					seenPinned = append(seenPinned, pinned)
 					p := tt.pages[idx]
 					idx++
+					if p.fetchErr != nil {
+						return page{}, p.fetchErr
+					}
 					return p, nil
 				},
 				func(p page) any { return p.marker },
+				func(p page) common.LedgerIndex { return p.ledgerIndex },
 			)
 			if tt.wantFetches > 0 {
 				require.Equal(t, tt.wantFetches, idx)
 			}
+			if tt.wantPinnedLedger != nil {
+				require.Equal(t, tt.wantPinnedLedger, seenPinned)
+			}
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
+				if errors.Is(tt.wantErr, ErrInvalidMarker) {
+					require.NotErrorIs(t, err, ErrPaginationLoop)
+				}
 				if tt.wantCount > 0 {
 					require.Len(t, got, tt.wantCount)
 				} else {
@@ -268,7 +327,7 @@ func TestRequestAll_ContextCanceledBetweenPages(t *testing.T) {
 		ctx,
 		nil,
 		nil,
-		func(_ context.Context, _ any) (map[string]any, error) {
+		func(_ context.Context, _ any, _ common.LedgerIndex) (map[string]any, error) {
 			calls++
 			if calls == 1 {
 				cancel()
@@ -277,16 +336,16 @@ func TestRequestAll_ContextCanceledBetweenPages(t *testing.T) {
 			return map[string]any{}, nil
 		},
 		func(resp map[string]any) any { return resp["marker"] },
+		nil,
 	)
 	require.ErrorIs(t, err, context.Canceled)
-	require.Nil(t, got)
+	require.Len(t, got, 1)
 	require.Equal(t, 1, calls)
 }
 
 func TestApplyMarkerOverlay(t *testing.T) {
 	t.Run("removes absent serialized markers when override is absent", func(t *testing.T) {
-		var nilStr *string
-		for _, override := range []any{nil, "", nilStr} {
+		for _, override := range []any{nil, ""} {
 			for _, absent := range []any{nil, ""} {
 				params := map[string]any{"account": "rAcc", "marker": absent}
 				ApplyMarkerOverlay(params, override)
@@ -305,5 +364,39 @@ func TestApplyMarkerOverlay(t *testing.T) {
 		params := map[string]any{"account": "rAcc"}
 		ApplyMarkerOverlay(params, "m2")
 		require.Equal(t, "m2", params["marker"])
+	})
+}
+
+func TestApplyLedgerIndexOverlay(t *testing.T) {
+	t.Run("pins when ledger_index is absent or named", func(t *testing.T) {
+		for _, initial := range []map[string]any{
+			{"account": "rAcc"},
+			{"account": "rAcc", "ledger_index": "validated"},
+			{"account": "rAcc", "ledger_index": "closed"},
+			{"account": "rAcc", "ledger_index": "current"},
+		} {
+			ApplyLedgerIndexOverlay(initial, common.LedgerIndex(12345))
+			require.Equal(t, common.LedgerIndex(12345), initial["ledger_index"])
+		}
+	})
+
+	t.Run("preserves explicit ledger_hash, numeric ledger_index, and decimal LedgerTitle", func(t *testing.T) {
+		withHash := map[string]any{"account": "rAcc", "ledger_hash": "ABC"}
+		ApplyLedgerIndexOverlay(withHash, common.LedgerIndex(12345))
+		require.NotContains(t, withHash, "ledger_index")
+
+		withNum := map[string]any{"account": "rAcc", "ledger_index": json.Number("999")}
+		ApplyLedgerIndexOverlay(withNum, common.LedgerIndex(12345))
+		require.Equal(t, json.Number("999"), withNum["ledger_index"])
+
+		withDecimalString := map[string]any{"account": "rAcc", "ledger_index": "29"}
+		ApplyLedgerIndexOverlay(withDecimalString, common.LedgerIndex(12345))
+		require.Equal(t, "29", withDecimalString["ledger_index"])
+	})
+
+	t.Run("does nothing when pinnedLedger is zero", func(t *testing.T) {
+		params := map[string]any{"account": "rAcc", "ledger_index": "validated"}
+		ApplyLedgerIndexOverlay(params, 0)
+		require.Equal(t, "validated", params["ledger_index"])
 	})
 }

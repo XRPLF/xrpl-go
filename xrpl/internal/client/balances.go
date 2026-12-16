@@ -79,56 +79,46 @@ func GetBalances(
 		}
 	}
 
-	var (
-		marker  any
-		tracker markerTracker
-	)
-	for {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		if cfg.Limit > 0 && len(balances) >= cfg.Limit {
-			break
-		}
-
-		req := &account.LinesRequest{
-			Account:     address,
-			LedgerHash:  cfg.LedgerHash,
-			LedgerIndex: ledgerIndex,
-			Peer:        cfg.Peer,
-			Marker:      marker,
-		}
-		if cfg.Limit > 0 {
-			remaining := cfg.Limit - len(balances)
-			req.Limit = clampInt(remaining, minAccountLinesLimit, maxAccountLinesLimit)
-		}
-
-		var linesResp account.LinesResponse
-		if err := requestResult(ctx, req, &linesResp); err != nil {
-			return nil, err
-		}
-		ledgerIndex = pinLedgerSpecifier(cfg.LedgerHash, ledgerIndex, linesResp.LedgerIndex)
-
-		for _, line := range linesResp.Lines {
-			balances = append(balances, Balance{
-				Value:    line.Balance,
-				Currency: line.Currency,
-				Issuer:   line.Account.String(),
-			})
-		}
-
-		if cfg.Limit > 0 && len(balances) >= cfg.Limit {
-			break
-		}
-
-		more, err := tracker.next(linesResp.Marker)
+	if cfg.Limit == 0 || len(balances) < cfg.Limit {
+		err := paginate(
+			ctx,
+			nil,
+			func(ctx context.Context, marker any) (account.LinesResponse, error) {
+				req := &account.LinesRequest{
+					Account:     address,
+					LedgerHash:  cfg.LedgerHash,
+					LedgerIndex: ledgerIndex,
+					Peer:        cfg.Peer,
+					Marker:      marker,
+				}
+				if cfg.Limit > 0 {
+					remaining := cfg.Limit - len(balances)
+					req.Limit = clampInt(remaining, minAccountLinesLimit, maxAccountLinesLimit)
+				}
+				var linesResp account.LinesResponse
+				if err := requestResult(ctx, req, &linesResp); err != nil {
+					return account.LinesResponse{}, err
+				}
+				return linesResp, nil
+			},
+			func(resp account.LinesResponse) any {
+				return resp.Marker
+			},
+			func(linesResp account.LinesResponse, _ bool) (bool, error) {
+				ledgerIndex = pinLedgerSpecifier(cfg.LedgerHash, ledgerIndex, linesResp.LedgerIndex)
+				for _, line := range linesResp.Lines {
+					balances = append(balances, Balance{
+						Value:    line.Balance,
+						Currency: line.Currency,
+						Issuer:   line.Account.String(),
+					})
+				}
+				return cfg.Limit == 0 || len(balances) < cfg.Limit, nil
+			},
+		)
 		if err != nil {
 			return nil, err
 		}
-		if !more {
-			break
-		}
-		marker = linesResp.Marker
 	}
 
 	if cfg.Limit > 0 && len(balances) > cfg.Limit {

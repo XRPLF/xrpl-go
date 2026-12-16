@@ -2,10 +2,7 @@ package client
 
 import (
 	"context"
-	"math/big"
-	"slices"
 
-	"github.com/XRPLF/xrpl-go/xrpl/internal/decimal"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/path"
@@ -16,13 +13,12 @@ import (
 const (
 	// DefaultOrderbookLimit is the default per-side book_offers limit when GetOrderbookOptions.Limit is 0.
 	DefaultOrderbookLimit = 20
-
-	minOrderbookLimit = 10
-	maxOrderbookLimit = 400
 )
 
 // GetOrderbookOptions configures orderbook retrieval in GetOrderbook.
 // A nil *GetOrderbookOptions queries the validated ledger with DefaultOrderbookLimit.
+// Positive Limit values are passed directly to rippled's book_offers request;
+// non-admin rippled servers clamp book_offers limits to 1-100.
 type GetOrderbookOptions struct {
 	LedgerHash  common.LedgerHash
 	LedgerIndex common.LedgerSpecifier
@@ -31,20 +27,26 @@ type GetOrderbookOptions struct {
 	Domain      *string
 }
 
-// Orderbook holds buy and sell offers sorted by ascending quality (closest to mid-market first).
+// Orderbook holds the buy and sell sides for a (base, counter) currency pair.
+// Buy contains offers from book_offers(taker_pays: base, taker_gets: counter) (makers buying base with counter).
+// Sell contains offers from book_offers(taker_pays: counter, taker_gets: base) (makers selling base for counter).
+// Each side preserves rippled's ascending quality order (closest to mid-market first).
 type Orderbook struct {
 	Buy  []pathtypes.BookOffer `json:"buy"`
 	Sell []pathtypes.BookOffer `json:"sell"`
 }
 
-// GetOrderbook fetches both forward and reverse book_offers for the given currency pair,
-// splits offers into buy and sell sides using LsfSell, sorts each side by exact rational
-// quality, and applies opts.Limit when specified.
+// GetOrderbook fetches both sides of the orderbook for the (base, counter) pair:
+// Buy is the forward book_offers(taker_pays: base, taker_gets: counter) response, and
+// Sell is the reverse book_offers(taker_pays: counter, taker_gets: base) response.
+// Positive opts.Limit values are forwarded directly to book_offers without client-side
+// clamping (non-admin rippled servers clamp book_offers limits to 1-100); when opts.Limit
+// is 0, DefaultOrderbookLimit is requested per side.
 func GetOrderbook(
 	ctx context.Context,
 	requestResult RequestResultFunc,
-	takerPays ledger.Asset,
-	takerGets ledger.Asset,
+	base ledger.Asset,
+	counter ledger.Asset,
 	opts *GetOrderbookOptions,
 ) (*Orderbook, error) {
 	if err := ctx.Err(); err != nil {
@@ -58,12 +60,8 @@ func GetOrderbook(
 	if cfg.Limit < 0 {
 		return nil, ErrInvalidLimit
 	}
-
-	userLimit := cfg.Limit
-	if userLimit == 0 {
+	if cfg.Limit == 0 {
 		cfg.Limit = DefaultOrderbookLimit
-	} else {
-		cfg.Limit = clampInt(userLimit, minOrderbookLimit, maxOrderbookLimit)
 	}
 	if cfg.LedgerIndex == nil && cfg.LedgerHash == "" {
 		cfg.LedgerIndex = common.Validated
@@ -85,71 +83,33 @@ func GetOrderbook(
 		return resp, nil
 	}
 
-	forwardResp, err := fetch(ctx, takerPays, takerGets)
+	buyResp, err := fetch(ctx, base, counter)
 	if err != nil {
 		return nil, err
 	}
-	cfg.LedgerIndex = pinLedgerSpecifier(cfg.LedgerHash, cfg.LedgerIndex, forwardResp.LedgerIndex)
+	cfg.LedgerIndex = pinLedgerSpecifier(cfg.LedgerHash, cfg.LedgerIndex, buyResp.LedgerIndex)
 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 
-	reverseResp, err := fetch(ctx, takerGets, takerPays)
+	sellResp, err := fetch(ctx, counter, base)
 	if err != nil {
 		return nil, err
 	}
 
-	buy := make([]pathtypes.BookOffer, 0)
-	sell := make([]pathtypes.BookOffer, 0)
-
-	appendSeparated := func(offers []pathtypes.BookOffer) {
-		for _, offer := range offers {
-			if offer.Flags&ledger.LsfSell == 0 {
-				buy = append(buy, offer)
-			} else {
-				sell = append(sell, offer)
-			}
-		}
-	}
-	appendSeparated(forwardResp.Offers)
-	appendSeparated(reverseResp.Offers)
-
-	buy = sortAndLimitBookOffers(buy, userLimit)
-	sell = sortAndLimitBookOffers(sell, userLimit)
-
 	return &Orderbook{
-		Buy:  buy,
-		Sell: sell,
+		Buy:  truncateBookOffers(buyResp.Offers, cfg.Limit),
+		Sell: truncateBookOffers(sellResp.Offers, cfg.Limit),
 	}, nil
 }
 
-func sortAndLimitBookOffers(offers []pathtypes.BookOffer, limit int) []pathtypes.BookOffer {
-	slices.SortStableFunc(offers, compareBookOfferQuality)
+func truncateBookOffers(offers []pathtypes.BookOffer, limit int) []pathtypes.BookOffer {
+	if len(offers) == 0 {
+		return make([]pathtypes.BookOffer, 0)
+	}
 	if limit > 0 && len(offers) > limit {
 		return offers[:limit]
 	}
 	return offers
-}
-
-func compareBookOfferQuality(a, b pathtypes.BookOffer) int {
-	qa, okA := parseOfferQuality(a.Quality)
-	qb, okB := parseOfferQuality(b.Quality)
-	switch {
-	case okA && okB:
-		return qa.Cmp(qb)
-	case !okA && !okB:
-		return 0
-	case !okA:
-		return 1
-	default:
-		return -1
-	}
-}
-
-func parseOfferQuality(quality string) (*big.Rat, bool) {
-	if quality == "" {
-		return new(big.Rat), true
-	}
-	return decimal.ParseAmount(quality)
 }

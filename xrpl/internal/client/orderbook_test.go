@@ -16,13 +16,13 @@ func TestGetOrderbook(t *testing.T) {
 	usd := ledger.Asset{Currency: "USD", Issuer: "rIssuer"}
 	domain := "0000000000000000000000000000000000000000000000000000000000000001"
 
-	t.Run("splits buy and sell, sorts by exact rational quality, and applies limit", func(t *testing.T) {
+	t.Run("maps forward book to Buy and reverse book to Sell regardless of LsfSell", func(t *testing.T) {
 		calls := 0
 		reqFn := func(_ context.Context, req Request, result any) error {
 			r, ok := req.(*path.BookOffersRequest)
 			require.True(t, ok)
 			require.Equal(t, common.Validated, r.LedgerIndex)
-			require.Equal(t, minOrderbookLimit, r.Limit) // clamped from user limit 2 to 10
+			require.Equal(t, 2, r.Limit) // forwarded directly without client-side clamping
 			require.Equal(t, &domain, r.Domain)
 			calls++
 			if calls == 1 {
@@ -30,11 +30,10 @@ func TestGetOrderbook(t *testing.T) {
 				require.Equal(t, usd, r.TakerGets)
 				*result.(*path.BookOffersResponse) = path.BookOffersResponse{
 					Offers: []pathtypes.BookOffer{
-						// Precision beyond float64 (53 bits ~ 15-17 digits):
-						// float64 cannot distinguish 1.00000000000000002 from 1.00000000000000001.
-						{Sequence: 2, Flags: 0, Quality: "1.00000000000000002"},
-						{Sequence: 1, Flags: 0, Quality: "1.00000000000000001"},
-						{Sequence: 3, Flags: ledger.LsfSell, Quality: "2e-9"},
+						// Non-tfSell offers on the forward book stay in Buy in server order.
+						{Sequence: 1, Flags: 0, Quality: "2"},
+						{Sequence: 2, Flags: ledger.LsfSell, Quality: "3"},
+						{Sequence: 3, Flags: 0, Quality: "4"},
 					},
 				}
 				return nil
@@ -43,9 +42,10 @@ func TestGetOrderbook(t *testing.T) {
 			require.Equal(t, xrp, r.TakerGets)
 			*result.(*path.BookOffersResponse) = path.BookOffersResponse{
 				Offers: []pathtypes.BookOffer{
-					{Sequence: 4, Flags: 0, Quality: "0.5"},
-					{Sequence: 5, Flags: ledger.LsfSell, Quality: "1e-9"},
-					{Sequence: 6, Flags: ledger.LsfSell, Quality: "3e-9"},
+					// Non-tfSell offers on the reverse book stay in Sell even with smaller quality values.
+					{Sequence: 4, Flags: 0, Quality: "0.25"},
+					{Sequence: 5, Flags: 0, Quality: "0.4"},
+					{Sequence: 6, Flags: ledger.LsfSell, Quality: "0.5"},
 				},
 			}
 			return nil
@@ -58,15 +58,13 @@ func TestGetOrderbook(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, 2, calls)
 		require.Len(t, book.Buy, 2)
-		require.Equal(t, uint32(4), book.Buy[0].Sequence) // 0.5
-		require.Equal(t, uint32(1), book.Buy[1].Sequence) // 1.00000000000000001 (beats 1.00000000000000002)
+		require.Equal(t, []uint32{1, 2}, []uint32{book.Buy[0].Sequence, book.Buy[1].Sequence})
 
 		require.Len(t, book.Sell, 2)
-		require.Equal(t, uint32(5), book.Sell[0].Sequence) // 1e-9
-		require.Equal(t, uint32(3), book.Sell[1].Sequence) // 2e-9
+		require.Equal(t, []uint32{4, 5}, []uint32{book.Sell[0].Sequence, book.Sell[1].Sequence})
 	})
 
-	t.Run("default limit is 20 and empty quality sorts as zero", func(t *testing.T) {
+	t.Run("default limit is 20 and empty reverse side returns non-nil empty slice", func(t *testing.T) {
 		calls := 0
 		reqFn := func(_ context.Context, req Request, result any) error {
 			r := req.(*path.BookOffersRequest)
@@ -75,8 +73,8 @@ func TestGetOrderbook(t *testing.T) {
 			if calls == 1 {
 				*result.(*path.BookOffersResponse) = path.BookOffersResponse{
 					Offers: []pathtypes.BookOffer{
-						{Sequence: 10, Flags: 0, Quality: "5"},
-						{Sequence: 11, Flags: 0, Quality: ""},
+						{Sequence: 10, Flags: 0, Quality: "1"},
+						{Sequence: 11, Flags: 0, Quality: "5"},
 					},
 				}
 			}
@@ -87,46 +85,23 @@ func TestGetOrderbook(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, 2, calls)
 		require.Len(t, book.Buy, 2)
-		require.Equal(t, uint32(11), book.Buy[0].Sequence)
-		require.Equal(t, uint32(10), book.Buy[1].Sequence)
+		require.Equal(t, uint32(10), book.Buy[0].Sequence)
+		require.Equal(t, uint32(11), book.Buy[1].Sequence)
+		require.NotNil(t, book.Sell)
 		require.Empty(t, book.Sell)
 	})
 
-	t.Run("large limit clamps server request to 400 and unparseable qualities sort deterministically last", func(t *testing.T) {
-		calls := 0
-		reqFn := func(_ context.Context, req Request, result any) error {
-			r := req.(*path.BookOffersRequest)
-			require.Equal(t, maxOrderbookLimit, r.Limit)
-			calls++
-			if calls == 1 {
-				*result.(*path.BookOffersResponse) = path.BookOffersResponse{
-					Offers: []pathtypes.BookOffer{
-						{Sequence: 1, Flags: 0, Quality: "not-a-number"},
-						{Sequence: 2, Flags: 0, Quality: "3"},
-						{Sequence: 3, Flags: 0, Quality: "NaN"},
-						{Sequence: 4, Flags: 0, Quality: "1"},
-					},
-				}
+	t.Run("forwards small and large positive limits directly without clamping", func(t *testing.T) {
+		for _, limit := range []int{5, 500} {
+			var sentLimits []int
+			reqFn := func(_ context.Context, req Request, _ any) error {
+				sentLimits = append(sentLimits, req.(*path.BookOffersRequest).Limit)
 				return nil
 			}
-			*result.(*path.BookOffersResponse) = path.BookOffersResponse{
-				Offers: []pathtypes.BookOffer{
-					{Sequence: 5, Flags: 0, Quality: "2"},
-				},
-			}
-			return nil
+			_, err := GetOrderbook(context.Background(), reqFn, xrp, usd, &GetOrderbookOptions{Limit: limit})
+			require.NoError(t, err)
+			require.Equal(t, []int{limit, limit}, sentLimits)
 		}
-
-		book, err := GetOrderbook(context.Background(), reqFn, xrp, usd, &GetOrderbookOptions{Limit: 500})
-		require.NoError(t, err)
-		require.Len(t, book.Buy, 5)
-		require.Equal(t, []uint32{4, 5, 2, 1, 3}, []uint32{
-			book.Buy[0].Sequence,
-			book.Buy[1].Sequence,
-			book.Buy[2].Sequence,
-			book.Buy[3].Sequence,
-			book.Buy[4].Sequence,
-		})
 	})
 
 	t.Run("pins validated ledger_index from forward response on reverse call", func(t *testing.T) {
@@ -145,7 +120,7 @@ func TestGetOrderbook(t *testing.T) {
 			}
 			*result.(*path.BookOffersResponse) = path.BookOffersResponse{
 				LedgerIndex: common.LedgerIndex(98765),
-				Offers:      []pathtypes.BookOffer{{Sequence: 2, Flags: ledger.LsfSell, Quality: "2"}},
+				Offers:      []pathtypes.BookOffer{{Sequence: 2, Flags: 0, Quality: "2"}},
 			}
 			return nil
 		}

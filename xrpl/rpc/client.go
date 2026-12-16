@@ -5,6 +5,17 @@
 // A failed discovery is returned and a later operation retries it. A trusted
 // identity configured with WithNetworkIdentity bypasses discovery only when its
 // build version is non-empty.
+//
+// Raw Request, RequestContext, RequestNextPage, and RequestAll calls attach
+// PartialPaymentWarningID (2001) to Response.Warnings when a JSON tx, account_tx,
+// or transaction_entry response contains a partial payment. Binary responses
+// (Binary: true) are skipped by automatic scanning so callers avoid decoding blobs
+// unnecessarily. Because Clio servers also emit warning ID 2001 on every response,
+// match both ID and PartialPaymentWarningMessage or use HasPartialPayment. Typed
+// query wrappers (GetTransaction, GetTransactionEntry, GetAccountTransactions)
+// decode only the result payload; call HasPartialPayment or
+// DetectPartialPaymentWarning on the returned entries (after decoding TxBlob for
+// binary responses).
 package rpc
 
 import (
@@ -18,6 +29,7 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/hash"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	querycommon "github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	requests "github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
 	rpctypes "github.com/XRPLF/xrpl-go/xrpl/rpc/types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -69,10 +81,15 @@ func (c *Client) RequestContext(ctx context.Context, reqParams XRPLRequest) (XRP
 }
 
 func (c *Client) request(ctx context.Context, reqParams XRPLRequest) (XRPLResponse, error) {
-	return c.requestWithMarker(ctx, reqParams, nil)
+	return c.requestWithOverlay(ctx, reqParams, nil, 0)
 }
 
-func (c *Client) requestWithMarker(ctx context.Context, reqParams XRPLRequest, marker any) (XRPLResponse, error) {
+func (c *Client) requestWithOverlay(
+	ctx context.Context,
+	reqParams XRPLRequest,
+	marker any,
+	pinnedLedger querycommon.LedgerIndex,
+) (XRPLResponse, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -87,7 +104,7 @@ func (c *Client) requestWithMarker(ctx context.Context, reqParams XRPLRequest, m
 		return nil, err
 	}
 
-	body, err := createRequestWithMarker(reqParams, marker)
+	body, err := createRequestWithOverlay(reqParams, marker, pinnedLedger)
 	if err != nil {
 		return nil, err
 	}

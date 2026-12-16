@@ -3,10 +3,20 @@
 // A Client discovers network identity on every connection unless a trusted
 // identity was configured. Explicit and automatic reconnects reject a change
 // from the previous discovered network ID.
+//
+// Raw Request, RequestContext, RequestNextPage, and RequestAll calls attach
+// PartialPaymentWarningID (2001) to ClientResponse.Warnings when a JSON tx,
+// account_tx, or transaction_entry response contains a partial payment. Binary
+// responses (Binary: true) are skipped by automatic scanning so callers avoid
+// decoding blobs unnecessarily. Because Clio servers also emit warning ID 2001
+// on every response, match both ID and PartialPaymentWarningMessage or use
+// HasPartialPayment. Typed query wrappers (GetTransaction, GetTransactionEntry,
+// GetAccountTransactions) decode only the result payload; call HasPartialPayment
+// or DetectPartialPaymentWarning on the returned entries (after decoding TxBlob
+// for binary responses).
 package websocket
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -428,10 +438,15 @@ func (c *Client) RequestContext(ctx context.Context, req interfaces.Request) (*C
 }
 
 func (c *Client) request(ctx context.Context, req interfaces.Request) (*ClientResponse, error) {
-	return c.requestWithMarker(ctx, req, nil)
+	return c.requestWithOverlay(ctx, req, nil, 0)
 }
 
-func (c *Client) requestWithMarker(ctx context.Context, req interfaces.Request, marker any) (*ClientResponse, error) {
+func (c *Client) requestWithOverlay(
+	ctx context.Context,
+	req interfaces.Request,
+	marker any,
+	pinnedLedger common.LedgerIndex,
+) (*ClientResponse, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -444,7 +459,7 @@ func (c *Client) requestWithMarker(ctx context.Context, req interfaces.Request, 
 	defer cancel()
 
 	id := c.idCounter.Add(1)
-	msg, err := c.formatRequest(req, id, marker)
+	msg, err := c.formatRequest(req, id, marker, pinnedLedger)
 	if err != nil {
 		return nil, err
 	}
@@ -766,27 +781,22 @@ func (c *Client) submitRequest(
 	return &subRes, nil
 }
 
-func (c *Client) formatRequest(req interfaces.Request, id uint64, marker any) ([]byte, error) {
-	requestJSON, err := clientinternal.MarshalRequestObject(req)
+func (c *Client) formatRequest(
+	req interfaces.Request,
+	id uint64,
+	marker any,
+	pinnedLedger common.LedgerIndex,
+) ([]byte, error) {
+	m, err := clientinternal.MarshalRequestObject(req)
 	if err != nil {
 		return nil, err
-	}
-	var m map[string]any
-	// UseNumber preserves numeric fidelity through the map round trip
-	// (plain Unmarshal would coerce every number to float64).
-	dec := json.NewDecoder(bytes.NewReader(requestJSON))
-	dec.UseNumber()
-	if err := dec.Decode(&m); err != nil {
-		return nil, err
-	}
-	if m == nil {
-		return nil, ErrInvalidRequestPayload
 	}
 
 	m["id"] = id
 	m["command"] = req.Method()
 	m["api_version"] = req.APIVersion()
 	clientinternal.ApplyMarkerOverlay(m, marker)
+	clientinternal.ApplyLedgerIndexOverlay(m, pinnedLedger)
 
 	return json.Marshal(m)
 }

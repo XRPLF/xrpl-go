@@ -54,6 +54,8 @@ var (
 	ErrNoNextPage = errors.New("response does not have a next page")
 	// ErrPaginationLoop is returned by RequestAll when the server returns a repeated pagination marker.
 	ErrPaginationLoop = errors.New("pagination stopped: server returned a repeated marker")
+	// ErrInvalidMarker is returned by RequestAll when a pagination marker cannot be canonicalized as JSON.
+	ErrInvalidMarker = errors.New("pagination stopped: invalid marker")
 	// ErrInvalidMaxPages is returned when RequestAllOptions.MaxPages is negative.
 	ErrInvalidMaxPages = errors.New("max pages must not be negative")
 	// ErrMaxPagesExceeded is returned when RequestAll reaches MaxPages while more pages remain.

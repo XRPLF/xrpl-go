@@ -18,19 +18,16 @@ type FundWalletOptions = common.FaucetRequestOptions
 
 // FundWalletParams bundles transport callbacks and configuration for FundWallet.
 type FundWalletParams struct {
-	Address       types.Address
-	IsNewWallet   bool
-	Options       *FundWalletOptions
-	Provider      common.FaucetProvider
-	NetworkID     *uint32
-	RequestResult RequestResultFunc
-	IsNotFound    func(error) bool
-	MaxAttempts   int
-	PollInterval  time.Duration
-
-	// Optional overrides for testing; default to faucet.Fund and faucet.HostForNetwork.
-	FundWithHost   func(ctx context.Context, addr types.Address, opts *FundWalletOptions) error
-	HostForNetwork func(networkID uint32) string
+	Address          types.Address
+	IsNewWallet      bool
+	Options          *FundWalletOptions
+	Provider         common.FaucetProvider
+	NetworkID        *uint32
+	ResolveNetworkID func(ctx context.Context) (*uint32, error)
+	RequestResult    RequestResultFunc
+	IsNotFound       func(error) bool
+	MaxAttempts      int
+	PollInterval     time.Duration
 }
 
 // FundWallet requests funding from a faucet and polls the validated ledger until
@@ -43,7 +40,7 @@ func FundWallet(ctx context.Context, params FundWalletParams) (string, error) {
 		return "", ErrCannotFundWalletWithoutClassicAddress
 	}
 
-	invokeFaucet, err := resolveFaucetInvoker(params)
+	invokeFaucet, err := resolveFaucetInvoker(ctx, params)
 	if err != nil {
 		return "", err
 	}
@@ -121,23 +118,14 @@ func getValidatedBalanceDrops(
 	return info.AccountData.Balance, nil
 }
 
-func resolveFaucetInvoker(params FundWalletParams) (func(ctx context.Context, addr types.Address) error, error) {
-	fundWithHost := params.FundWithHost
-	if fundWithHost == nil {
-		fundWithHost = faucet.Fund
-	}
-	hostForNetwork := params.HostForNetwork
-	if hostForNetwork == nil {
-		hostForNetwork = faucet.HostForNetwork
-	}
-
+func resolveFaucetInvoker(
+	ctx context.Context,
+	params FundWalletParams,
+) (func(ctx context.Context, addr types.Address) error, error) {
 	if params.Provider != nil {
 		if withOpts, ok := params.Provider.(common.FaucetProviderWithOptions); ok {
-			switch params.Provider.(type) {
-			case *faucet.TestnetFaucetProvider, *faucet.DevnetFaucetProvider:
-				if err := faucet.ValidateOptions(params.Options); err != nil {
-					return nil, err
-				}
+			if err := faucet.ValidateOptions(params.Options); err != nil {
+				return nil, err
 			}
 			var optsCopy *FundWalletOptions
 			if params.Options != nil {
@@ -166,22 +154,34 @@ func resolveFaucetInvoker(params FundWalletParams) (func(ctx context.Context, ad
 	if params.Options != nil && params.Options.FaucetHost != "" {
 		optsCopy := *params.Options
 		return func(ctx context.Context, addr types.Address) error {
-			return fundWithHost(ctx, addr, &optsCopy)
+			return faucet.Fund(ctx, addr, &optsCopy)
 		}, nil
 	}
 
-	if params.NetworkID != nil {
-		if host := hostForNetwork(*params.NetworkID); host != "" {
+	networkID := params.NetworkID
+	if networkID == nil && params.ResolveNetworkID != nil {
+		resolved, err := params.ResolveNetworkID(ctx)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, fmt.Errorf("%w: %w", ErrFaucetProviderRequired, err)
+		}
+		networkID = resolved
+	}
+
+	if networkID != nil {
+		if host := faucet.HostForNetwork(*networkID); host != "" {
 			var optsCopy FundWalletOptions
 			if params.Options != nil {
 				optsCopy = *params.Options
 			}
 			optsCopy.FaucetHost = host
 			return func(ctx context.Context, addr types.Address) error {
-				return fundWithHost(ctx, addr, &optsCopy)
+				return faucet.Fund(ctx, addr, &optsCopy)
 			}, nil
 		}
-		return nil, fmt.Errorf("%w: no default faucet for network ID %d", ErrFaucetProviderRequired, *params.NetworkID)
+		return nil, fmt.Errorf("%w: no default faucet for network ID %d", ErrFaucetProviderRequired, *networkID)
 	}
 
 	return nil, ErrFaucetProviderRequired

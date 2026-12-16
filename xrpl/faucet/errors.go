@@ -10,6 +10,8 @@ var (
 	ErrMissingFaucetHost = errors.New("faucet host must not be empty")
 	// ErrInvalidFaucetHost is returned when a faucet host is not a valid bare host or host:port authority.
 	ErrInvalidFaucetHost = errors.New("invalid faucet host")
+	// ErrInvalidFaucetPath is returned when a faucet path contains query, fragment, backslash, whitespace, or control characters.
+	ErrInvalidFaucetPath = errors.New("invalid faucet path")
 	// ErrInvalidFaucetProtocol is returned when a faucet protocol is neither "http" nor "https".
 	ErrInvalidFaucetProtocol = errors.New("faucet protocol must be http or https")
 )

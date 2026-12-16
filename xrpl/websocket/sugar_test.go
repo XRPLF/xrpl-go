@@ -124,17 +124,31 @@ func TestClient_Pagination(t *testing.T) {
 		require.Equal(t, "m2", reqs[2]["marker"])
 	})
 
-	t.Run("RequestAll guards repeated markers and context cancellation", func(t *testing.T) {
-		cl, _ := setupSequencedWSClient(t, []map[string]any{
+	t.Run("RequestAll pins ledger_index from first page and returns collected pages on loop", func(t *testing.T) {
+		cl, captured := setupSequencedWSClient(t, []map[string]any{
+			{"status": "success", "type": "response", "result": map[string]any{"account": "rAcc", "ledger_index": 4200, "lines": []any{}, "marker": "m1"}},
+			{"status": "success", "type": "response", "result": map[string]any{"account": "rAcc", "ledger_index": 4200, "lines": []any{}}},
+		})
+		req := &account.LinesRequest{Account: "rAcc", LedgerIndex: common.Validated}
+		pages, err := cl.RequestAll(context.Background(), req, nil)
+		require.NoError(t, err)
+		require.Len(t, pages, 2)
+		require.Equal(t, common.Validated, req.LedgerIndex)
+		reqs := captured()
+		require.Equal(t, "validated", reqs[0]["ledger_index"])
+		require.EqualValues(t, 4200, reqs[1]["ledger_index"])
+
+		loopCl, _ := setupSequencedWSClient(t, []map[string]any{
 			{"status": "success", "type": "response", "result": map[string]any{"account": "rAcc", "lines": []any{}, "marker": "dup"}},
 			{"status": "success", "type": "response", "result": map[string]any{"account": "rAcc", "lines": []any{}, "marker": "dup"}},
 		})
-		_, err := cl.RequestAll(context.Background(), &account.LinesRequest{Account: "rAcc"}, nil)
+		partialPages, err := loopCl.RequestAll(context.Background(), &account.LinesRequest{Account: "rAcc"}, nil)
 		require.ErrorIs(t, err, ErrPaginationLoop)
+		require.Len(t, partialPages, 2)
 
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		_, err = cl.RequestAll(ctx, &account.LinesRequest{Account: "rAcc"}, nil)
+		_, err = loopCl.RequestAll(ctx, &account.LinesRequest{Account: "rAcc"}, nil)
 		require.ErrorIs(t, err, context.Canceled)
 	})
 
@@ -205,12 +219,12 @@ func TestClient_GetBalances(t *testing.T) {
 func TestClient_GetOrderbook(t *testing.T) {
 	cl, captured := setupSequencedWSClient(t, []map[string]any{
 		{"status": "success", "type": "response", "result": map[string]any{"offers": []any{
-			map[string]any{"Sequence": 2, "Flags": 0, "quality": "2.5"},
-			map[string]any{"Sequence": 1, "Flags": ledger.LsfSell, "quality": "1.25"},
+			map[string]any{"Sequence": 1, "Flags": 0, "quality": "2"},
+			map[string]any{"Sequence": 2, "Flags": ledger.LsfSell, "quality": "3"},
 		}}},
 		{"status": "success", "type": "response", "result": map[string]any{"offers": []any{
-			map[string]any{"Sequence": 3, "Flags": 0, "quality": "1.5"},
-			map[string]any{"Sequence": 4, "Flags": ledger.LsfSell, "quality": "0.75"},
+			map[string]any{"Sequence": 3, "Flags": 0, "quality": "0.25"},
+			map[string]any{"Sequence": 4, "Flags": 0, "quality": "0.4"},
 		}}},
 	})
 
@@ -227,11 +241,13 @@ func TestClient_GetOrderbook(t *testing.T) {
 	require.Len(t, reqs, 2)
 	require.Equal(t, domain, reqs[0]["domain"])
 	require.Equal(t, domain, reqs[1]["domain"])
+	require.EqualValues(t, 1, reqs[0]["limit"])
+	require.EqualValues(t, 1, reqs[1]["limit"])
 
 	require.Len(t, book.Buy, 1)
-	require.Equal(t, uint32(3), book.Buy[0].Sequence)
+	require.Equal(t, uint32(1), book.Buy[0].Sequence)
 	require.Len(t, book.Sell, 1)
-	require.Equal(t, uint32(4), book.Sell[0].Sequence)
+	require.Equal(t, uint32(3), book.Sell[0].Sequence)
 }
 
 func TestClient_PartialPaymentWarnings(t *testing.T) {
@@ -315,6 +331,21 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 			wantWarn:  true,
 			wantCount: 1,
 		},
+		{
+			name: "Clio warning 2001 does not suppress partial payment warning",
+			req:  &transactions.TxRequest{Transaction: "0000000000000000000000000000000000000000000000000000000000000004"},
+			response: map[string]any{
+				"status": "success", "type": "response",
+				"warnings": []any{map[string]any{"id": 2001, "message": "This is a clio server. clio only serves validated data."}},
+				"result": map[string]any{
+					"validated": true,
+					"tx_json":   map[string]any{"TransactionType": "Payment", "Flags": transaction.TfPartialPayment, "Amount": "1000"},
+					"meta":      map[string]any{"TransactionResult": "tesSUCCESS", "delivered_amount": "250"},
+				},
+			},
+			wantWarn:  true,
+			wantCount: 2,
+		},
 	}
 
 	for _, tt := range tests {
@@ -324,8 +355,9 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, resp.Warnings, tt.wantCount)
 			if tt.wantWarn {
-				require.Equal(t, PartialPaymentWarningID, resp.Warnings[0].ID)
-				require.Equal(t, PartialPaymentWarningMessage, resp.Warnings[0].Message)
+				last := resp.Warnings[len(resp.Warnings)-1]
+				require.Equal(t, PartialPaymentWarningID, last.ID)
+				require.Equal(t, PartialPaymentWarningMessage, last.Message)
 			}
 		})
 	}
@@ -362,9 +394,9 @@ func TestClient_TypedNilRequests(t *testing.T) {
 	_, err = cl.RequestNextPage(context.Background(), nilLines, &ClientResponse{Result: map[string]any{"marker": "m1"}})
 	require.ErrorIs(t, err, ErrInvalidRequestPayload)
 	_, err = cl.GetTransaction(nil)
-	require.ErrorIs(t, err, transactions.ErrInvalidTxRequest)
+	require.ErrorIs(t, err, ErrInvalidRequestPayload)
 	_, err = cl.GetTransactionEntry(nil)
-	require.ErrorIs(t, err, transactions.ErrNoTxHash)
+	require.ErrorIs(t, err, ErrInvalidRequestPayload)
 	_, err = cl.GetAccountTransactions(nil)
 	require.ErrorIs(t, err, ErrInvalidRequestPayload)
 }

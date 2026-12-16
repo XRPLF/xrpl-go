@@ -156,6 +156,60 @@ func TestFund_Errors(t *testing.T) {
 			wantErr: ErrInvalidFaucetHost,
 		},
 		{
+			name: "path with query",
+			ctx:  context.Background(),
+			opts: &common.FaucetRequestOptions{
+				FaucetHost: "localhost:8000",
+				FaucetPath: "/accounts?foo=1",
+			},
+			wantErr: ErrInvalidFaucetPath,
+		},
+		{
+			name: "path with fragment",
+			ctx:  context.Background(),
+			opts: &common.FaucetRequestOptions{
+				FaucetHost: "localhost:8000",
+				FaucetPath: "/accounts#frag",
+			},
+			wantErr: ErrInvalidFaucetPath,
+		},
+		{
+			name: "path with backslash",
+			ctx:  context.Background(),
+			opts: &common.FaucetRequestOptions{
+				FaucetHost: "localhost:8000",
+				FaucetPath: `/accounts\other`,
+			},
+			wantErr: ErrInvalidFaucetPath,
+		},
+		{
+			name: "path with scheme",
+			ctx:  context.Background(),
+			opts: &common.FaucetRequestOptions{
+				FaucetHost: "localhost:8000",
+				FaucetPath: "https://evil.example/accounts",
+			},
+			wantErr: ErrInvalidFaucetPath,
+		},
+		{
+			name: "path with whitespace",
+			ctx:  context.Background(),
+			opts: &common.FaucetRequestOptions{
+				FaucetHost: "localhost:8000",
+				FaucetPath: "/accounts bad",
+			},
+			wantErr: ErrInvalidFaucetPath,
+		},
+		{
+			name: "path with unicode whitespace",
+			ctx:  context.Background(),
+			opts: &common.FaucetRequestOptions{
+				FaucetHost: "localhost:8000",
+				FaucetPath: "/accounts\u00a0bad",
+			},
+			wantErr: ErrInvalidFaucetPath,
+		},
+		{
 			name: "canceled context",
 			ctx:  canceledCtx,
 			opts: &common.FaucetRequestOptions{
@@ -323,6 +377,74 @@ func TestValidateOptions(t *testing.T) {
 	require.ErrorIs(t, ValidateOptions(&common.FaucetRequestOptions{
 		FaucetHost: "https://invalid.example",
 	}), ErrInvalidFaucetHost)
+	require.ErrorIs(t, ValidateOptions(&common.FaucetRequestOptions{
+		FaucetPath: "/accounts?x=1",
+	}), ErrInvalidFaucetPath)
+	require.ErrorIs(t, ValidateOptions(&common.FaucetRequestOptions{
+		FaucetPath: "/accounts#frag",
+	}), ErrInvalidFaucetPath)
+}
+
+type trackingReadCloser struct {
+	r           io.Reader
+	read        int
+	readAtClose int
+	closed      bool
+}
+
+func (t *trackingReadCloser) Read(p []byte) (int, error) {
+	n, err := t.r.Read(p)
+	t.read += n
+	return n, err
+}
+
+func (t *trackingReadCloser) Close() error {
+	t.readAtClose = t.read
+	t.closed = true
+	return nil
+}
+
+func TestFund_DrainsResponseBodyBeforeClose(t *testing.T) {
+	t.Run("drains small JSON body before closing", func(t *testing.T) {
+		payload := `{"account":{"address":"rAccount"}}`
+		body := &trackingReadCloser{r: strings.NewReader(payload)}
+		err := Fund(context.Background(), types.Address("rAccount"), &common.FaucetRequestOptions{
+			FaucetHost:     "localhost:8000",
+			FaucetProtocol: "http",
+			HTTPClient: &http.Client{
+				Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+					return &http.Response{
+						StatusCode: http.StatusOK,
+						Header:     http.Header{"Content-Type": []string{"application/json"}},
+						Body:       body,
+					}, nil
+				}),
+			},
+		})
+		require.NoError(t, err)
+		require.True(t, body.closed)
+		require.Equal(t, len(payload), body.readAtClose)
+	})
+
+	t.Run("caps drain at maxFaucetResponseDrainBytes before closing", func(t *testing.T) {
+		body := &trackingReadCloser{r: strings.NewReader(strings.Repeat("a", maxFaucetResponseDrainBytes*2))}
+		err := Fund(context.Background(), types.Address("rAccount"), &common.FaucetRequestOptions{
+			FaucetHost:     "localhost:8000",
+			FaucetProtocol: "http",
+			HTTPClient: &http.Client{
+				Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+					return &http.Response{
+						StatusCode: http.StatusOK,
+						Header:     http.Header{"Content-Type": []string{"application/json"}},
+						Body:       body,
+					}, nil
+				}),
+			},
+		})
+		require.NoError(t, err)
+		require.True(t, body.closed)
+		require.Equal(t, maxFaucetResponseDrainBytes, body.readAtClose)
+	})
 }
 
 func TestFaucetErrors_Unwrap(t *testing.T) {

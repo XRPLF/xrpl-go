@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 
 	"github.com/XRPLF/xrpl-go/pkg/decodehook"
@@ -15,30 +16,13 @@ func IsNilRequest(req any) bool {
 	return isNilPointer(req)
 }
 
-// ValidateRequest validates req and rejects untyped or typed-nil requests before
-// transport access. For a typed-nil request whose Validate returns a
-// request-specific sentinel (such as SimulateRequest or TxRequest), that
-// sentinel is preserved; otherwise ErrInvalidRequestPayload is returned.
+// ValidateRequest validates req and rejects untyped or typed-nil requests with
+// ErrInvalidRequestPayload before transport access.
 func ValidateRequest(req interface{ Validate() error }) error {
-	if req == nil {
+	if IsNilRequest(req) {
 		return ErrInvalidRequestPayload
 	}
-	if IsNilRequest(req) {
-		return validateTypedNilRequest(req)
-	}
 	return req.Validate()
-}
-
-func validateTypedNilRequest(req interface{ Validate() error }) (err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = ErrInvalidRequestPayload
-		}
-	}()
-	if err = req.Validate(); err != nil {
-		return err
-	}
-	return ErrInvalidRequestPayload
 }
 
 func isNilPointer(v any) bool {
@@ -84,9 +68,10 @@ func DecodeResult[T any](response ResponseDecoder, requestErr error) (*T, error)
 	return &result, nil
 }
 
-// MarshalRequestObject marshals req to JSON and verifies that it is non-nil and
-// encodes as a JSON object.
-func MarshalRequestObject(req any) ([]byte, error) {
+// MarshalRequestObject marshals req to JSON, verifies that it is non-nil and
+// encodes as a JSON object, and decodes it into a parameter map while preserving
+// numeric fidelity with json.Number.
+func MarshalRequestObject(req any) (map[string]any, error) {
 	if IsNilRequest(req) {
 		return nil, ErrInvalidRequestPayload
 	}
@@ -98,7 +83,16 @@ func MarshalRequestObject(req any) ([]byte, error) {
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return nil, ErrInvalidRequestPayload
 	}
-	return trimmed, nil
+	var params map[string]any
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	dec.UseNumber()
+	if err := dec.Decode(&params); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalidRequestPayload, err)
+	}
+	if params == nil {
+		return nil, ErrInvalidRequestPayload
+	}
+	return params, nil
 }
 
 // DecodeResultInto decodes an unpacked query result using JSON field names and

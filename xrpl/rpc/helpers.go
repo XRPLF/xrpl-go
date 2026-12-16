@@ -33,13 +33,18 @@ const (
 // createRequest formats the parameters and method name ready for sending a request
 // without mutating reqParams.
 func createRequest(reqParams XRPLRequest) ([]byte, error) {
-	return createRequestWithMarker(reqParams, nil)
+	return createRequestWithOverlay(reqParams, nil, 0)
 }
 
-// createRequestWithMarker formats a JSON-RPC request while overlaying api_version
-// and (when non-nil) marker on the serialized params without mutating reqParams.
-func createRequestWithMarker(reqParams XRPLRequest, marker any) ([]byte, error) {
-	rawParams, err := clientinternal.MarshalRequestObject(reqParams)
+// createRequestWithOverlay formats a JSON-RPC request while overlaying api_version,
+// marker (when active), and pinnedLedger (when non-zero and not already pinned) on
+// the serialized params without mutating reqParams.
+func createRequestWithOverlay(
+	reqParams XRPLRequest,
+	marker any,
+	pinnedLedger common.LedgerIndex,
+) ([]byte, error) {
+	paramsMap, err := clientinternal.MarshalRequestObject(reqParams)
 	if err != nil {
 		if errors.Is(err, ErrInvalidRequestPayload) {
 			return nil, err
@@ -51,24 +56,11 @@ func createRequestWithMarker(reqParams XRPLRequest, marker any) ([]byte, error) 
 		}
 	}
 
-	var paramsMap map[string]any
-	dec := json.NewDecoder(bytes.NewReader(rawParams))
-	dec.UseNumber()
-	if err := dec.Decode(&paramsMap); err != nil {
-		return nil, ErrFailedToMarshalJSONRPCRequest{
-			Method: reqParams.Method(),
-			Params: reqParams,
-			Err:    err,
-		}
-	}
-	if paramsMap == nil {
-		return nil, ErrInvalidRequestPayload
-	}
-
 	if apiVersion := reqParams.APIVersion(); apiVersion != 0 {
 		paramsMap["api_version"] = apiVersion
 	}
 	clientinternal.ApplyMarkerOverlay(paramsMap, marker)
+	clientinternal.ApplyLedgerIndexOverlay(paramsMap, pinnedLedger)
 
 	body := Request{Method: reqParams.Method()}
 	if len(paramsMap) > 0 {

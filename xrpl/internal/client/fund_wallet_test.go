@@ -2,7 +2,11 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +18,12 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
 
 type stubFaucetProvider struct {
 	calledWith types.Address
@@ -72,9 +82,21 @@ func TestFundWallet(t *testing.T) {
 
 	t.Run("custom faucet host sends options and polls new wallet", func(t *testing.T) {
 		var (
-			gotAddr types.Address
-			gotOpts *FundWalletOptions
+			gotURL  string
+			gotBody map[string]string
 		)
+		faucetHTTP := &http.Client{
+			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				gotURL = req.URL.String()
+				require.NoError(t, json.NewDecoder(req.Body).Decode(&gotBody))
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+					Body:       io.NopCloser(strings.NewReader(`{}`)),
+				}, nil
+			}),
+		}
+
 		polls := 0
 		balance, err := FundWallet(context.Background(), FundWalletParams{
 			Address:     "rNewWallet",
@@ -85,11 +107,7 @@ func TestFundWallet(t *testing.T) {
 				FaucetPath:     "/faucet",
 				FaucetProtocol: "http",
 				UsageContext:   "integration",
-			},
-			FundWithHost: func(_ context.Context, addr types.Address, opts *FundWalletOptions) error {
-				gotAddr = addr
-				gotOpts = opts
-				return nil
+				HTTPClient:     faucetHTTP,
 			},
 			RequestResult: mockBalanceRequestResult(t, func(addr types.Address) (types.XRPCurrencyAmount, error) {
 				require.Equal(t, types.Address("rNewWallet"), addr)
@@ -106,11 +124,10 @@ func TestFundWallet(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "50", balance)
 		require.Equal(t, 2, polls)
-		require.Equal(t, types.Address("rNewWallet"), gotAddr)
-		require.NotNil(t, gotOpts)
-		require.Equal(t, "50", gotOpts.Amount)
-		require.Equal(t, "localhost:8000", gotOpts.FaucetHost)
-		require.Equal(t, "integration", gotOpts.UsageContext)
+		require.Equal(t, "http://localhost:8000/faucet", gotURL)
+		require.Equal(t, "rNewWallet", gotBody["destination"])
+		require.Equal(t, "50", gotBody["xrpAmount"])
+		require.Equal(t, "integration", gotBody["usageContext"])
 	})
 
 	t.Run("uses FaucetProviderWithOptions when configured", func(t *testing.T) {
@@ -140,15 +157,21 @@ func TestFundWallet(t *testing.T) {
 
 	t.Run("FaucetHost option still delegates to configured FaucetProviderWithOptions", func(t *testing.T) {
 		provider := &stubFaucetProviderWithOpts{}
-		fundWithHostCalled := false
+		faucetHTTPCalled := false
+		faucetHTTP := &http.Client{
+			Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+				faucetHTTPCalled = true
+				return nil, errors.New("unexpected faucet HTTP call")
+			}),
+		}
 		balance, err := FundWallet(context.Background(), FundWalletParams{
 			Address:     "rCustomHost",
 			IsNewWallet: true,
 			Provider:    provider,
-			Options:     &FundWalletOptions{FaucetHost: "override.example.com", Amount: "25"},
-			FundWithHost: func(_ context.Context, _ types.Address, _ *FundWalletOptions) error {
-				fundWithHostCalled = true
-				return nil
+			Options: &FundWalletOptions{
+				FaucetHost: "override.example.com",
+				Amount:     "25",
+				HTTPClient: faucetHTTP,
 			},
 			RequestResult: mockBalanceRequestResult(t, func(_ types.Address) (types.XRPCurrencyAmount, error) {
 				return 25_000_000, nil
@@ -159,7 +182,7 @@ func TestFundWallet(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.Equal(t, "25", balance)
-		require.False(t, fundWithHostCalled)
+		require.False(t, faucetHTTPCalled)
 		require.Equal(t, types.Address("rCustomHost"), provider.calledWith)
 		require.NotNil(t, provider.gotOpts)
 		require.Equal(t, "override.example.com", provider.gotOpts.FaucetHost)
@@ -185,7 +208,6 @@ func TestFundWallet(t *testing.T) {
 
 	t.Run("legacy FaucetProvider rejects custom options with ErrUnsupportedFaucetOptions", func(t *testing.T) {
 		provider := &stubFaucetProvider{}
-		fundWithHostCalled := false
 		ledgerCalled := false
 		for _, opts := range []*FundWalletOptions{
 			{Amount: "50"},
@@ -196,10 +218,6 @@ func TestFundWallet(t *testing.T) {
 				Address:  "rLegacy",
 				Provider: provider,
 				Options:  opts,
-				FundWithHost: func(_ context.Context, _ types.Address, _ *FundWalletOptions) error {
-					fundWithHostCalled = true
-					return nil
-				},
 				RequestResult: func(_ context.Context, _ Request, _ any) error {
 					ledgerCalled = true
 					return nil
@@ -210,45 +228,41 @@ func TestFundWallet(t *testing.T) {
 			require.ErrorIs(t, err, ErrUnsupportedFaucetOptions)
 		}
 		require.Empty(t, provider.calledWith)
-		require.False(t, fundWithHostCalled)
 		require.False(t, ledgerCalled)
 	})
 
-	t.Run("invalid built-in faucet options fail before ledger reads or funding", func(t *testing.T) {
+	t.Run("invalid faucet options fail before ledger reads when no provider is configured", func(t *testing.T) {
 		tests := []struct {
-			name     string
-			provider common.FaucetProvider
-			opts     *FundWalletOptions
-			wantErr  error
+			name    string
+			opts    *FundWalletOptions
+			wantErr error
 		}{
 			{
-				name:    "invalid host without provider",
+				name:    "invalid host",
 				opts:    &FundWalletOptions{FaucetHost: "https://invalid.example"},
 				wantErr: faucet.ErrInvalidFaucetHost,
 			},
 			{
-				name:    "invalid protocol without provider",
-				opts:    &FundWalletOptions{FaucetHost: "localhost:8000", FaucetProtocol: "ftp"},
-				wantErr: faucet.ErrInvalidFaucetProtocol,
+				name:    "invalid path",
+				opts:    &FundWalletOptions{FaucetHost: "localhost:8000", FaucetPath: "/accounts?x=1"},
+				wantErr: faucet.ErrInvalidFaucetPath,
 			},
 			{
-				name:     "invalid host with built-in testnet provider",
-				provider: faucet.NewTestnetFaucetProvider(),
-				opts:     &FundWalletOptions{FaucetHost: "https://invalid.example"},
-				wantErr:  faucet.ErrInvalidFaucetHost,
+				name:    "invalid protocol",
+				opts:    &FundWalletOptions{FaucetHost: "localhost:8000", FaucetProtocol: "ftp"},
+				wantErr: faucet.ErrInvalidFaucetProtocol,
 			},
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				ledgerCalled := false
-				fundCalled := false
+				resolveCalled := false
 				_, err := FundWallet(context.Background(), FundWalletParams{
-					Address:  "rExisting",
-					Provider: tt.provider,
-					Options:  tt.opts,
-					FundWithHost: func(_ context.Context, _ types.Address, _ *FundWalletOptions) error {
-						fundCalled = true
-						return nil
+					Address: "rExisting",
+					Options: tt.opts,
+					ResolveNetworkID: func(context.Context) (*uint32, error) {
+						resolveCalled = true
+						return nil, nil
 					},
 					RequestResult: func(_ context.Context, _ Request, _ any) error {
 						ledgerCalled = true
@@ -259,21 +273,66 @@ func TestFundWallet(t *testing.T) {
 				})
 				require.ErrorIs(t, err, tt.wantErr)
 				require.False(t, ledgerCalled)
-				require.False(t, fundCalled)
+				require.False(t, resolveCalled)
 			})
 		}
+	})
+
+	t.Run("configured FaucetProviderWithOptions validates invalid options before ledger reads", func(t *testing.T) {
+		ledgerCalled := false
+		_, err := FundWallet(context.Background(), FundWalletParams{
+			Address:  "rExisting",
+			Provider: faucet.NewTestnetFaucetProvider(),
+			Options:  &FundWalletOptions{FaucetHost: "https://invalid.example"},
+			RequestResult: func(_ context.Context, _ Request, _ any) error {
+				ledgerCalled = true
+				return nil
+			},
+			IsNotFound:  isNotFound,
+			MaxAttempts: 1,
+		})
+		require.ErrorIs(t, err, faucet.ErrInvalidFaucetHost)
+		require.False(t, ledgerCalled)
+	})
+
+	t.Run("ResolveNetworkID discovery failure wraps ErrFaucetProviderRequired", func(t *testing.T) {
+		_, err := FundWallet(context.Background(), FundWalletParams{
+			Address:     "rDiscoveryFail",
+			IsNewWallet: true,
+			ResolveNetworkID: func(context.Context) (*uint32, error) {
+				return nil, ErrNetworkIDUnavailable
+			},
+			IsNotFound:  isNotFound,
+			MaxAttempts: 1,
+		})
+		require.ErrorIs(t, err, ErrFaucetProviderRequired)
+		require.ErrorIs(t, err, ErrNetworkIDUnavailable)
+	})
+
+	t.Run("ResolveNetworkID context cancellation returns ctx.Err", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		_, err := FundWallet(ctx, FundWalletParams{
+			Address:     "rDiscoveryCancel",
+			IsNewWallet: true,
+			ResolveNetworkID: func(context.Context) (*uint32, error) {
+				cancel()
+				return nil, context.Canceled
+			},
+			IsNotFound:  isNotFound,
+			MaxAttempts: 1,
+		})
+		require.ErrorIs(t, err, context.Canceled)
+		require.NotErrorIs(t, err, ErrFaucetProviderRequired)
 	})
 
 	t.Run("mainnet network ID returns ErrFaucetProviderRequired with context", func(t *testing.T) {
 		mainnet := uint32(0)
 		_, err := FundWallet(context.Background(), FundWalletParams{
-			Address:        "rMainnet",
-			IsNewWallet:    true,
-			NetworkID:      &mainnet,
-			FundWithHost:   func(context.Context, types.Address, *FundWalletOptions) error { return nil },
-			HostForNetwork: func(uint32) string { return "" },
-			IsNotFound:     isNotFound,
-			MaxAttempts:    1,
+			Address:     "rMainnet",
+			IsNewWallet: true,
+			NetworkID:   &mainnet,
+			IsNotFound:  isNotFound,
+			MaxAttempts: 1,
 		})
 		require.ErrorIs(t, err, ErrFaucetProviderRequired)
 		require.ErrorContains(t, err, "network ID 0")

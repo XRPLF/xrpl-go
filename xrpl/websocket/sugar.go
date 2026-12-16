@@ -5,6 +5,7 @@ import (
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/XRPLF/xrpl-go/xrpl/websocket/interfaces"
@@ -12,7 +13,9 @@ import (
 
 const (
 	// PartialPaymentWarningID is the XRPL warning code attached to ClientResponse.Warnings
-	// when a tx, account_tx, or transaction_entry response contains a partial payment.
+	// when a JSON tx, account_tx, or transaction_entry response contains a partial payment.
+	// Because Clio servers also emit warning ID 2001 on every response, callers should use
+	// HasPartialPayment or match both ID and PartialPaymentWarningMessage.
 	PartialPaymentWarningID = clientinternal.PartialPaymentWarningID
 	// PartialPaymentWarningMessage is the message paired with PartialPaymentWarningID.
 	PartialPaymentWarningMessage = clientinternal.PartialPaymentWarningMessage
@@ -47,40 +50,37 @@ func (c *Client) RequestNextPage(
 	req interfaces.Request,
 	resp *ClientResponse,
 ) (*ClientResponse, error) {
-	if clientinternal.IsNilRequest(req) {
-		return nil, clientinternal.ValidateRequest(req)
-	}
 	return clientinternal.RequestNextPage(
 		ctx,
 		extractResponseMarker(resp),
 		func(ctx context.Context, marker any) (*ClientResponse, error) {
-			return c.requestWithMarker(ctx, req, marker)
+			return c.requestWithOverlay(ctx, req, marker, 0)
 		},
 	)
 }
 
 // RequestAll fetches every page of req until the server stops returning a marker,
-// without mutating req. Any Limit field on req applies per page (XRPL wire semantics),
-// while opts.MaxPages bounds the total number of pages fetched (contrasting with
-// xrpl.js's total-item limit). It checks ctx cancellation before every page, guards
-// against repeated markers with ErrPaginationLoop, and returns the partial pages
-// collected so far alongside ErrMaxPagesExceeded when opts.MaxPages is exceeded.
+// without mutating req. Any Limit field on req is sent on each page as rippled's
+// per-page limit, while opts.MaxPages bounds the total number of pages fetched.
+// After the first page, if the response includes a numeric ledger_index, later pages
+// pin that ledger_index unless req already specifies ledger_hash or a numeric
+// ledger_index. RequestAll checks ctx cancellation before every page, guards against
+// repeated markers with ErrPaginationLoop, and returns any pages collected so far
+// alongside any error.
 func (c *Client) RequestAll(
 	ctx context.Context,
 	req interfaces.Request,
 	opts *RequestAllOptions,
 ) ([]*ClientResponse, error) {
-	if clientinternal.IsNilRequest(req) {
-		return nil, clientinternal.ValidateRequest(req)
-	}
 	return clientinternal.RequestAll(
 		ctx,
 		opts,
 		clientinternal.ExtractRequestMarker(req),
-		func(ctx context.Context, marker any) (*ClientResponse, error) {
-			return c.requestWithMarker(ctx, req, marker)
+		func(ctx context.Context, marker any, pinnedLedger common.LedgerIndex) (*ClientResponse, error) {
+			return c.requestWithOverlay(ctx, req, marker, pinnedLedger)
 		},
 		extractResponseMarker,
+		extractResponseLedgerIndex,
 	)
 }
 
@@ -94,16 +94,19 @@ func (c *Client) GetBalances(
 	return clientinternal.GetBalances(ctx, c.requestResultFunc(), address, opts)
 }
 
-// GetOrderbook fetches both forward and reverse book_offers for takerPays and takerGets,
-// splits offers into buy and sell sides using LsfSell, sorts each side by exact rational
-// quality, and applies opts.Limit when specified.
+// GetOrderbook fetches both sides of the orderbook for the (base, counter) pair:
+// Buy is the forward book_offers(taker_pays: base, taker_gets: counter) response and
+// Sell is the reverse book_offers(taker_pays: counter, taker_gets: base) response,
+// preserving rippled's ascending quality order. Positive opts.Limit values are forwarded
+// directly to book_offers without client-side clamping (non-admin rippled servers clamp
+// book_offers limits to 1-100); when opts.Limit is 0, DefaultOrderbookLimit is requested.
 func (c *Client) GetOrderbook(
 	ctx context.Context,
-	takerPays ledger.Asset,
-	takerGets ledger.Asset,
+	base ledger.Asset,
+	counter ledger.Asset,
 	opts *GetOrderbookOptions,
 ) (*Orderbook, error) {
-	return clientinternal.GetOrderbook(ctx, c.requestResultFunc(), takerPays, takerGets, opts)
+	return clientinternal.GetOrderbook(ctx, c.requestResultFunc(), base, counter, opts)
 }
 
 // HasPartialPayment reports whether tx and meta represent a succeeded partial payment
@@ -123,4 +126,11 @@ func extractResponseMarker(resp *ClientResponse) any {
 		return nil
 	}
 	return resp.Result["marker"]
+}
+
+func extractResponseLedgerIndex(resp *ClientResponse) common.LedgerIndex {
+	if resp == nil || resp.Result == nil {
+		return 0
+	}
+	return clientinternal.ExtractResponseLedgerIndex(resp.Result)
 }
