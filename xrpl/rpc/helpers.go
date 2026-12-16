@@ -322,7 +322,7 @@ func (c *Client) getSignedTx(
 		return "", err
 	}
 
-	signingType, err := clientinternal.InspectSignedTransaction(working, false)
+	signingType, err := clientinternal.ValidateSubmission(working, clientinternal.PrepareSubmit)
 	if err != nil {
 		return "", err
 	}

@@ -4,9 +4,9 @@ package types
 import (
 	"bytes"
 	"encoding/json"
-	"math/big"
 	"strconv"
 
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/xrpl/currency"
 )
 
@@ -112,14 +112,11 @@ func (i IssuedCurrencyAmount) IsEmpty() bool {
 }
 
 // IsZeroAmount reports whether the issued amount's value is numerically zero.
-// The check operates on the textual XLS-33 decimal via math/big.Float so
-// IEEE-754 underflow does not produce a false positive.
+// It delegates to binary-codec/types.VerifyIOUValue so zero detection matches
+// the exact IOU wire grammar and mantissa check.
 func (i IssuedCurrencyAmount) IsZeroAmount() bool {
-	f, _, err := big.ParseFloat(i.Value, 10, 0, big.ToNearestEven)
-	if err != nil {
-		return false
-	}
-	return f.Sign() == 0
+	isZero, err := bctypes.VerifyIOUValue(i.Value)
+	return err == nil && isZero
 }
 
 // XRPCurrencyAmount represents the native XRP amount in drops.

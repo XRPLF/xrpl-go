@@ -24,6 +24,8 @@ var (
 	ErrMissingTxSignatureOrSigningPubKey = clientinternal.ErrMissingTxSignatureOrSigningPubKey
 	// ErrInvalidSignedTransaction is returned when signing fields are malformed, incomplete, empty, or mixed.
 	ErrInvalidSignedTransaction = clientinternal.ErrInvalidSignedTransaction
+	// ErrLoanSetMissingCounterpartySignature is returned when a standalone LoanSet is submitted with a missing or structurally incomplete CounterpartySignature.
+	ErrLoanSetMissingCounterpartySignature = clientinternal.ErrLoanSetMissingCounterpartySignature
 	// ErrNilTransaction is returned when a nil transaction is submitted or autofilled.
 	ErrNilTransaction = clientinternal.ErrNilTransaction
 	// ErrInvalidRequestPayload is returned when a request is nil or does not encode as a JSON object.

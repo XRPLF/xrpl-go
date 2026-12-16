@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
@@ -29,12 +30,19 @@ func TestVaultCreate_Flatten(t *testing.T) {
 			},
 		},
 		{
-			name: "pass - empty Data omitted",
+			name: "pass - explicit empty string pointers preserved",
 			tx: &VaultCreate{
-				Data: func() *types.Data { v := types.Data(""); return &v }(),
+				Data:            new(types.Data("")),
+				AssetsMaximum:   new(types.XRPLNumber("")),
+				MPTokenMetadata: new(""),
+				DomainID:        new(""),
 			},
 			expected: FlatTransaction{
 				"TransactionType": VaultCreateTx.String(),
+				"Data":            "",
+				"AssetsMaximum":   "",
+				"MPTokenMetadata": "",
+				"DomainID":        "",
 			},
 		},
 		{
@@ -191,9 +199,189 @@ func TestVaultCreate_Validate(t *testing.T) {
 					TransactionType: VaultCreateTx,
 				},
 				Asset:         ledger.Asset{Currency: "XRP"},
-				AssetsMaximum: func() *types.XRPLNumber { v := types.XRPLNumber("notanumber"); return &v }(),
+				AssetsMaximum: new(types.XRPLNumber("notanumber")),
 			},
 			expected: ErrVaultCreateAssetsMaximumInvalid,
+		},
+		{
+			name: "fail - AssetsMaximum non-canonical STNumber whitespace",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "XRP"},
+				AssetsMaximum: new(types.XRPLNumber(" 2 ")),
+			},
+			expected: ErrVaultCreateAssetsMaximumInvalid,
+		},
+		{
+			name: "fail - AssetsMaximum STNumber underflow",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "XRP"},
+				AssetsMaximum: new(types.XRPLNumber("1e-40000")),
+			},
+			expected: ErrVaultCreateAssetsMaximumInvalid,
+		},
+		{
+			name: "fail - AssetsMaximum negative",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "XRP"},
+				AssetsMaximum: new(types.XRPLNumber("-1")),
+			},
+			expected: ErrVaultCreateAssetsMaximumInvalid,
+		},
+		{
+			name: "pass - AssetsMaximum zero",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "XRP"},
+				AssetsMaximum: new(types.XRPLNumber("0")),
+			},
+			expected: nil,
+		},
+		{
+			name: "fail - empty AssetsMaximum pointer",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "XRP"},
+				AssetsMaximum: new(types.XRPLNumber("")),
+			},
+			expected: ErrVaultCreateAssetsMaximumInvalid,
+		},
+		{
+			name: "pass - XRP AssetsMaximum at kMaxNativeN",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "XRP"},
+				AssetsMaximum: new(types.XRPLNumber("100000000000000000")),
+			},
+			expected: nil,
+		},
+		{
+			name: "pass - XRP AssetsMaximum ties-to-even at kMaxNativeN.5",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "XRP"},
+				AssetsMaximum: new(types.XRPLNumber("100000000000000000.5")),
+			},
+			expected: nil,
+		},
+		{
+			name: "fail - XRP AssetsMaximum rounds above kMaxNativeN",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "XRP"},
+				AssetsMaximum: new(types.XRPLNumber("100000000000000000.6")),
+			},
+			expected: ErrVaultCreateAssetsMaximumInvalid,
+		},
+		{
+			name: "fail - XRP AssetsMaximum far out of range (1e30)",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "XRP"},
+				AssetsMaximum: new(types.XRPLNumber("1e30")),
+			},
+			expected: ErrVaultCreateAssetsMaximumInvalid,
+		},
+		{
+			name: "pass - MPT AssetsMaximum at MaxMPTAmount",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{MPTIssuanceID: "000000010000000000000000000000000000000000000001"},
+				AssetsMaximum: new(types.XRPLNumber("9223372036854775807")),
+			},
+			expected: nil,
+		},
+		{
+			name: "fail - MPT AssetsMaximum above MaxMPTAmount",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{MPTIssuanceID: "000000010000000000000000000000000000000000000001"},
+				AssetsMaximum: new(types.XRPLNumber("9223372036854775810")),
+			},
+			expected: ErrVaultCreateAssetsMaximumInvalid,
+		},
+		{
+			name: "pass - IOU AssetsMaximum at max IOU bound",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "USD", Issuer: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"},
+				AssetsMaximum: new(types.XRPLNumber("9999999999999999e80")),
+			},
+			expected: nil,
+		},
+		{
+			name: "pass - IOU AssetsMaximum rounds down below overflow threshold",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "USD", Issuer: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"},
+				AssetsMaximum: new(types.XRPLNumber("9999999999999999.49e80")),
+			},
+			expected: nil,
+		},
+		{
+			name: "fail - IOU AssetsMaximum ties-to-even rounds above max exponent",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "USD", Issuer: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"},
+				AssetsMaximum: new(types.XRPLNumber("9999999999999999.5e80")),
+			},
+			expected: ErrVaultCreateAssetsMaximumInvalid,
+		},
+		{
+			name: "pass - IOU AssetsMaximum sub-min exponent underflows cleanly to zero",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "USD", Issuer: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"},
+				AssetsMaximum: new(types.XRPLNumber("1e-200")),
+			},
+			expected: nil,
 		},
 		{
 			name: "fail - Data not hex",
@@ -220,16 +408,16 @@ func TestVaultCreate_Validate(t *testing.T) {
 			expected: ErrVaultCreateDataInvalid,
 		},
 		{
-			name: "pass - empty Data",
+			name: "fail - empty Data",
 			tx: &VaultCreate{
 				BaseTx: BaseTx{
 					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
 					TransactionType: VaultCreateTx,
 				},
 				Asset: ledger.Asset{Currency: "XRP"},
-				Data:  func() *types.Data { v := types.Data(""); return &v }(),
+				Data:  new(types.Data("")),
 			},
-			expected: nil,
+			expected: ErrVaultCreateDataInvalid,
 		},
 		{
 			name: "pass - Data at 256-byte limit",
@@ -278,6 +466,43 @@ func TestVaultCreate_Validate(t *testing.T) {
 				Data:  func() *types.Data { v := types.Data("DEADBEEF"); return &v }(),
 			},
 			expected: nil,
+		},
+		{
+			name: "fail - empty MPTokenMetadata pointer",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:           ledger.Asset{Currency: "XRP"},
+				MPTokenMetadata: new(""),
+			},
+			expected: ErrVaultCreateMPTokenMetadataInvalid,
+		},
+		{
+			name: "fail - odd-length MPTokenMetadata",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:           ledger.Asset{Currency: "XRP"},
+				MPTokenMetadata: new("ABC"),
+			},
+			expected: ErrVaultCreateMPTokenMetadataInvalid,
+		},
+		{
+			name: "fail - empty DomainID pointer",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+					Flags:           TfVaultPrivate,
+				},
+				Asset:    ledger.Asset{Currency: "XRP"},
+				DomainID: new(""),
+			},
+			expected: ErrVaultCreateDomainIDInvalid,
 		},
 		{
 			name: "fail - MPTokenMetadata not hex",
@@ -644,4 +869,19 @@ func TestVaultCreate_ValidateErrorIncludesValue(t *testing.T) {
 			assert.ErrorContains(t, err, testcase.contains)
 		})
 	}
+
+	t.Run("AssetsMaximum parse error wraps underlying cause", func(t *testing.T) {
+		tx := &VaultCreate{
+			BaseTx: BaseTx{
+				Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+				TransactionType: VaultCreateTx,
+			},
+			Asset:         ledger.Asset{Currency: "XRP"},
+			AssetsMaximum: new(types.XRPLNumber("1e-40000")),
+		}
+		ok, err := tx.Validate()
+		require.False(t, ok)
+		require.ErrorIs(t, err, ErrVaultCreateAssetsMaximumInvalid)
+		require.ErrorIs(t, err, bctypes.ErrNumberUnderflow)
+	})
 }

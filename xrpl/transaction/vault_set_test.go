@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -46,6 +47,22 @@ func TestVaultSet_Flatten(t *testing.T) {
 				"Sequence":           uint32(1),
 				"LastLedgerSequence": uint32(3000000),
 				"VaultID":            "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+			},
+		},
+		{
+			name: "pass - preserves explicit empty string pointers",
+			tx: &VaultSet{
+				VaultID:       types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
+				Data:          new(types.Data("")),
+				AssetsMaximum: new(types.XRPLNumber("")),
+				DomainID:      new(""),
+			},
+			expected: FlatTransaction{
+				"TransactionType": VaultSetTx.String(),
+				"VaultID":         "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				"Data":            "",
+				"AssetsMaximum":   "",
+				"DomainID":        "",
 			},
 		},
 	}
@@ -109,6 +126,42 @@ func TestVaultSet_Validate(t *testing.T) {
 			expected: ErrVaultSetVaultIDInvalid,
 		},
 		{
+			name: "fail - VaultID all zeros",
+			tx: &VaultSet{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultSetTx,
+				},
+				VaultID:       types.Hash256(strings.Repeat("0", 64)),
+				AssetsMaximum: new(types.XRPLNumber("0")),
+			},
+			expected: ErrVaultSetVaultIDInvalid,
+		},
+		{
+			name: "fail - empty Data pointer",
+			tx: &VaultSet{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultSetTx,
+				},
+				VaultID: types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
+				Data:    new(types.Data("")),
+			},
+			expected: ErrVaultSetDataInvalid,
+		},
+		{
+			name: "fail - odd-length Data",
+			tx: &VaultSet{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultSetTx,
+				},
+				VaultID: types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
+				Data:    new(types.Data("ABC")),
+			},
+			expected: ErrVaultSetDataInvalid,
+		},
+		{
 			name: "fail - Data not hex",
 			tx: &VaultSet{
 				BaseTx: BaseTx{
@@ -140,12 +193,60 @@ func TestVaultSet_Validate(t *testing.T) {
 					TransactionType: VaultSetTx,
 				},
 				VaultID:       types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
-				AssetsMaximum: func() *types.XRPLNumber { v := types.XRPLNumber("notanumber"); return &v }(),
+				AssetsMaximum: new(types.XRPLNumber("notanumber")),
 			},
 			expected: ErrVaultSetAssetsMaximumInvalid,
 		},
 		{
-			name: "pass - complete",
+			name: "fail - AssetsMaximum non-canonical STNumber",
+			tx: &VaultSet{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultSetTx,
+				},
+				VaultID:       types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
+				AssetsMaximum: new(types.XRPLNumber(".5")),
+			},
+			expected: ErrVaultSetAssetsMaximumInvalid,
+		},
+		{
+			name: "fail - AssetsMaximum negative",
+			tx: &VaultSet{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultSetTx,
+				},
+				VaultID:       types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
+				AssetsMaximum: new(types.XRPLNumber("-1")),
+			},
+			expected: ErrVaultSetAssetsMaximumInvalid,
+		},
+		{
+			name: "pass - AssetsMaximum zero",
+			tx: &VaultSet{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultSetTx,
+				},
+				VaultID:       types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
+				AssetsMaximum: new(types.XRPLNumber("0")),
+			},
+			expected: nil,
+		},
+		{
+			name: "fail - empty AssetsMaximum pointer",
+			tx: &VaultSet{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultSetTx,
+				},
+				VaultID:       types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
+				AssetsMaximum: new(types.XRPLNumber("")),
+			},
+			expected: ErrVaultSetAssetsMaximumInvalid,
+		},
+		{
+			name: "fail - no fields to update",
 			tx: &VaultSet{
 				BaseTx: BaseTx{
 					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
@@ -153,7 +254,31 @@ func TestVaultSet_Validate(t *testing.T) {
 				},
 				VaultID: types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
 			},
+			expected: ErrVaultSetEmptyUpdate,
+		},
+		{
+			name: "pass - complete with Data",
+			tx: &VaultSet{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultSetTx,
+				},
+				VaultID: types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
+				Data:    new(types.Data("DEADBEEF")),
+			},
 			expected: nil,
+		},
+		{
+			name: "fail - empty DomainID pointer",
+			tx: &VaultSet{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultSetTx,
+				},
+				VaultID:  types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
+				DomainID: new(""),
+			},
+			expected: ErrVaultSetDomainIDInvalid,
 		},
 		{
 			name: "fail - DomainID invalid (too short)",
@@ -186,10 +311,25 @@ func TestVaultSet_Validate(t *testing.T) {
 			ok, err := testcase.tx.Validate()
 			assert.Equal(t, ok, testcase.expected == nil)
 			if testcase.expected != nil {
-				assert.Contains(t, err.Error(), testcase.expected.Error())
+				assert.ErrorIs(t, err, testcase.expected)
 			} else {
 				require.NoError(t, err)
 			}
 		})
 	}
+
+	t.Run("fail - AssetsMaximum parse error wraps underlying cause", func(t *testing.T) {
+		tx := &VaultSet{
+			BaseTx: BaseTx{
+				Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+				TransactionType: VaultSetTx,
+			},
+			VaultID:       types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
+			AssetsMaximum: new(types.XRPLNumber("1e-40000")),
+		}
+		ok, err := tx.Validate()
+		require.False(t, ok)
+		require.ErrorIs(t, err, ErrVaultSetAssetsMaximumInvalid)
+		require.ErrorIs(t, err, bctypes.ErrNumberUnderflow)
+	})
 }

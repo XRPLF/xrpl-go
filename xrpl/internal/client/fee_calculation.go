@@ -243,7 +243,7 @@ func batchFees(
 // while multisigned BatchSigner.Signers arrays count their full length to match
 // xrpld's Batch::calculateBaseFeeImpl, including unsigned simulation placeholders.
 func batchSignersCount(value any) uint64 {
-	entries, ok := signerEntries(value)
+	entries, ok := SignerEntries(value)
 	if !ok {
 		return 0
 	}
@@ -262,7 +262,7 @@ func batchSignersCount(value any) uint64 {
 			count++
 			continue
 		}
-		if nestedSigners, ok := signerEntries(signer["Signers"]); ok {
+		if nestedSigners, ok := SignerEntries(signer["Signers"]); ok {
 			count += uint64(len(nestedSigners))
 		}
 	}

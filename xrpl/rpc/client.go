@@ -224,7 +224,7 @@ func (c *Client) submitTxBlob(
 	tx map[string]any,
 	failHard bool,
 ) (*requests.SubmitResponse, error) {
-	if err := clientinternal.ValidateSignedSubmittableTransaction(tx); err != nil {
+	if _, err := clientinternal.ValidateSubmission(tx, clientinternal.SubmitSigned); err != nil {
 		return nil, err
 	}
 
@@ -267,7 +267,7 @@ func (c *Client) submitTxBlobAndWait(
 	if err != nil {
 		return nil, err
 	}
-	if err := clientinternal.ValidateSignedSubmittableTransaction(tx); err != nil {
+	if _, err := clientinternal.ValidateSubmission(tx, clientinternal.SubmitSigned); err != nil {
 		return nil, err
 	}
 
@@ -361,12 +361,8 @@ func (c *Client) SubmitMultisigned(txBlob string, failHard bool) (*requests.Subm
 	if err != nil {
 		return nil, err
 	}
-	signingType, err := clientinternal.InspectSubmittableTransaction(tx)
-	if err != nil {
+	if _, err := clientinternal.ValidateSubmission(tx, clientinternal.SubmitMultisigned); err != nil {
 		return nil, err
-	}
-	if signingType != clientinternal.MultiSignedTransaction {
-		return nil, ErrTransactionNotMultisigned
 	}
 
 	return c.submitMultisignedRequest(&requests.SubmitMultisignedRequest{

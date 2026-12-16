@@ -3,7 +3,6 @@ package transaction
 import (
 	"fmt"
 
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -40,9 +39,10 @@ type VaultCreate struct {
 	BaseTx
 	// The asset (XRP, IOU or MPT) of the Vault.
 	Asset ledger.Asset
-	// Arbitrary metadata in hex format. The field is limited to 256 bytes (512 hex chars).
+	// Arbitrary metadata in even-length hex format up to 256 bytes (512 hex chars).
+	// Nil omits the field; a non-nil pointer to "" is emitted by Flatten and rejected by Validate.
 	Data *types.Data `json:",omitempty"`
-	// The maximum asset amount that can be held in a vault.
+	// The maximum asset amount that can be held in a vault (XRPL STNumber).
 	AssetsMaximum *types.XRPLNumber `json:",omitempty"`
 	// Should follow the XLS-89 standard (https://github.com/XRPLF/XRPL-Standards/tree/master/XLS-0089-multi-purpose-token-metadata-schema).
 	// Use EncodeMPTokenMetadata/DecodeMPTokenMetadata utility functions to convert to/from a blob.
@@ -92,15 +92,15 @@ func (tx *VaultCreate) Flatten() FlatTransaction {
 		flattened["Asset"] = tx.Asset.Flatten()
 	}
 
-	if tx.Data != nil && *tx.Data != "" {
+	if tx.Data != nil {
 		flattened["Data"] = tx.Data.Value()
 	}
 
-	if tx.AssetsMaximum != nil && *tx.AssetsMaximum != "" {
+	if tx.AssetsMaximum != nil {
 		flattened["AssetsMaximum"] = tx.AssetsMaximum.String()
 	}
 
-	if tx.MPTokenMetadata != nil && *tx.MPTokenMetadata != "" {
+	if tx.MPTokenMetadata != nil {
 		flattened["MPTokenMetadata"] = *tx.MPTokenMetadata
 	}
 
@@ -108,7 +108,7 @@ func (tx *VaultCreate) Flatten() FlatTransaction {
 		flattened["WithdrawalPolicy"] = tx.WithdrawalPolicy.Value()
 	}
 
-	if tx.DomainID != nil && *tx.DomainID != "" {
+	if tx.DomainID != nil {
 		flattened["DomainID"] = *tx.DomainID
 	}
 
@@ -129,7 +129,10 @@ func (tx *VaultCreate) Flatten() FlatTransaction {
 	return flattened
 }
 
-// Validate checks VaultCreate transaction fields and returns false with an error if invalid.
+// Validate checks VaultCreate transaction fields against xrpld preflight rules and returns false with an error if invalid.
+// Any non-nil optional pointer field is emitted by Flatten and validated: Data must be a non-empty
+// even-length hex blob of at most 256 bytes, and AssetsMaximum must be a non-negative XRPL STNumber
+// representable by Asset.
 func (tx *VaultCreate) Validate() (bool, error) {
 	if ok, err := tx.BaseTx.Validate(); !ok {
 		return false, err
@@ -143,18 +146,27 @@ func (tx *VaultCreate) Validate() (bool, error) {
 		return false, err
 	}
 
-	if tx.Data != nil && *tx.Data != "" {
-		if !typecheck.IsHexBlob(tx.Data.Value()) || !ValidateHexMetadata(tx.Data.Value(), VaultCreateMaxDataLength) {
+	if tx.Data != nil {
+		if !isHexBlobUpTo(tx.Data.Value(), VaultCreateMaxDataLength/2) {
 			return false, ErrVaultCreateDataInvalid
 		}
 	}
 
-	if tx.AssetsMaximum != nil && *tx.AssetsMaximum != "" && !typecheck.IsXRPLNumber(tx.AssetsMaximum.String()) {
-		return false, ErrVaultCreateAssetsMaximumInvalid
+	if tx.AssetsMaximum != nil {
+		assetsMax, err := parseXRPLNumber(*tx.AssetsMaximum, ErrVaultCreateAssetsMaximumInvalid)
+		if err != nil {
+			return false, err
+		}
+		if assetsMax.Sign() < 0 {
+			return false, ErrVaultCreateAssetsMaximumInvalid
+		}
+		if !isNumberRepresentableForAsset(tx.Asset, assetsMax) {
+			return false, fmt.Errorf("%w: value is not representable for the vault asset", ErrVaultCreateAssetsMaximumInvalid)
+		}
 	}
 
-	if tx.MPTokenMetadata != nil && *tx.MPTokenMetadata != "" {
-		if !ValidateHexMetadata(*tx.MPTokenMetadata, VaultCreateMaxMPTokenMetadataLength) {
+	if tx.MPTokenMetadata != nil {
+		if !isHexBlobUpTo(*tx.MPTokenMetadata, VaultCreateMaxMPTokenMetadataLength/2) {
 			return false, ErrVaultCreateMPTokenMetadataInvalid
 		}
 	}
@@ -173,7 +185,7 @@ func (tx *VaultCreate) Validate() (bool, error) {
 		}
 	}
 
-	if tx.DomainID != nil && *tx.DomainID != "" {
+	if tx.DomainID != nil {
 		// DomainID requires the TfVaultPrivate flag
 		if !flag.Contains(tx.Flags, TfVaultPrivate) {
 			return false, ErrVaultCreateDomainIDRequiresPrivateFlag

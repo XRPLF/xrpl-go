@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -74,6 +75,28 @@ func TestLoanBrokerSet_Flatten(t *testing.T) {
 			},
 		},
 		{
+			name: "pass - preserves explicit zero rates and empty Data",
+			tx: &LoanBrokerSet{
+				BaseTx: BaseTx{
+					Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+				},
+				VaultID:              "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				Data:                 new(types.Data("")),
+				ManagementFeeRate:    new(types.InterestRate(0)),
+				CoverRateMinimum:     new(types.InterestRate(0)),
+				CoverRateLiquidation: new(types.InterestRate(0)),
+			},
+			expected: FlatTransaction{
+				"TransactionType":      LoanBrokerSetTx.String(),
+				"Account":              "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
+				"VaultID":              "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				"Data":                 "",
+				"ManagementFeeRate":    uint32(0),
+				"CoverRateMinimum":     uint32(0),
+				"CoverRateLiquidation": uint32(0),
+			},
+		},
+		{
 			name: "pass - with TfLoanBrokerPrivate and DomainID",
 			tx: &LoanBrokerSet{
 				BaseTx: BaseTx{
@@ -110,18 +133,22 @@ func TestLoanBrokerSet_Flatten(t *testing.T) {
 			},
 		},
 		{
-			name: "pass - explicit empty DomainID (rejected by Validate)",
+			name: "pass - explicit empty string pointers preserved (rejected by Validate)",
 			tx: &LoanBrokerSet{
 				BaseTx: BaseTx{
 					Account: "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
 				},
-				VaultID:  "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
-				DomainID: types.DomainID(""),
+				VaultID:      "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				LoanBrokerID: new(types.LoanBrokerID("")),
+				DebtMaximum:  new(types.XRPLNumber("")),
+				DomainID:     types.DomainID(""),
 			},
 			expected: FlatTransaction{
 				"TransactionType": LoanBrokerSetTx.String(),
 				"Account":         "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
 				"VaultID":         "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
+				"LoanBrokerID":    "",
+				"DebtMaximum":     "",
 				"DomainID":        "",
 			},
 		},
@@ -226,6 +253,110 @@ func TestLoanBrokerSet_Validate(t *testing.T) {
 				tx.CoverRateLiquidation = new(types.InterestRate(1))
 			}),
 			expected: nil,
+		},
+		{
+			name: "fail - zero VaultID",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.VaultID = strings.Repeat("0", 64)
+			}),
+			expected: ErrLoanBrokerSetVaultIDInvalid,
+		},
+		{
+			name: "fail - zero LoanBrokerID",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID(strings.Repeat("0", 64)))
+			}),
+			expected: ErrLoanBrokerSetLoanBrokerIDInvalid,
+		},
+		{
+			name: "fail - empty LoanBrokerID pointer",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID(""))
+			}),
+			expected: ErrLoanBrokerSetLoanBrokerIDInvalid,
+		},
+		{
+			name: "fail - LoanBrokerID with ManagementFeeRate",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"))
+				tx.ManagementFeeRate = new(types.InterestRate(1000))
+			}),
+			expected: ErrLoanBrokerSetImmutableFieldsOnUpdate,
+		},
+		{
+			name: "fail - LoanBrokerID with CoverRateMinimum",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"))
+				tx.CoverRateMinimum = new(types.InterestRate(5000))
+			}),
+			expected: ErrLoanBrokerSetImmutableFieldsOnUpdate,
+		},
+		{
+			name: "fail - LoanBrokerID with CoverRateLiquidation",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"))
+				tx.CoverRateLiquidation = new(types.InterestRate(1))
+			}),
+			expected: ErrLoanBrokerSetImmutableFieldsOnUpdate,
+		},
+		{
+			name: "fail - LoanBrokerID with explicit zero ManagementFeeRate",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"))
+				tx.ManagementFeeRate = new(types.InterestRate(0))
+			}),
+			expected: ErrLoanBrokerSetImmutableFieldsOnUpdate,
+		},
+		{
+			name: "pass - LoanBrokerID update with mutable fields and empty Data to clear metadata",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.LoanBrokerID = new(types.LoanBrokerID("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"))
+				tx.Data = new(types.Data(""))
+				tx.DebtMaximum = new(types.XRPLNumber("9223372036854775807"))
+			}),
+			expected: nil,
+		},
+		{
+			name: "fail - DebtMaximum exceeds max MPT amount",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.DebtMaximum = new(types.XRPLNumber("9223372036854775810"))
+			}),
+			expected: ErrLoanBrokerSetDebtMaximumTooHigh,
+		},
+		{
+			name: "fail - DebtMaximum unrepresentable without rounding",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.DebtMaximum = new(types.XRPLNumber("9223372036854775808"))
+			}),
+			expected: ErrLoanBrokerSetDebtMaximumInvalid,
+		},
+		{
+			name: "fail - DebtMaximum non-canonical whitespace",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.DebtMaximum = new(types.XRPLNumber(" 2 "))
+			}),
+			expected: ErrLoanBrokerSetDebtMaximumInvalid,
+		},
+		{
+			name: "fail - DebtMaximum underflow exponent",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.DebtMaximum = new(types.XRPLNumber("1e-40000"))
+			}),
+			expected: ErrLoanBrokerSetDebtMaximumInvalid,
+		},
+		{
+			name: "fail - empty DebtMaximum pointer",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.DebtMaximum = new(types.XRPLNumber(""))
+			}),
+			expected: ErrLoanBrokerSetDebtMaximumInvalid,
+		},
+		{
+			name: "fail - Data odd-length hex",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.Data = new(types.Data("ABC"))
+			}),
+			expected: ErrLoanBrokerSetDataInvalid,
 		},
 		{
 			name: "pass - create private broker without DomainID",
@@ -361,6 +492,14 @@ func TestLoanBrokerSet_SharedErrorWrapping(t *testing.T) {
 			}),
 			expectedErr:  ErrLoanBrokerSetPrivateFlagImmutable,
 			expectedWrap: ErrInvalidFlags,
+		},
+		{
+			name: "fail - DebtMaximum parse error wraps underlying cause",
+			tx: validLoanBrokerSet(func(tx *LoanBrokerSet) {
+				tx.DebtMaximum = new(types.XRPLNumber("1e-40000"))
+			}),
+			expectedErr:  ErrLoanBrokerSetDebtMaximumInvalid,
+			expectedWrap: bctypes.ErrNumberUnderflow,
 		},
 	}
 

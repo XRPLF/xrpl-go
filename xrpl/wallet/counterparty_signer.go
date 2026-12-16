@@ -1,11 +1,13 @@
 package wallet
 
 import (
+	"fmt"
 	"maps"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/xrpl"
 	"github.com/XRPLF/xrpl-go/xrpl/hash"
+	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
 
@@ -18,7 +20,11 @@ type SignLoanSetByCounterpartyOptions struct {
 }
 
 // SignLoanSetByCounterparty signs a LoanSet transaction as the counterparty/borrower.
-// The LoanBroker must have already signed the transaction (TxnSignature and SigningPubKey must be set).
+// The transaction must already carry a structurally complete first-party signature
+// (single-signed or multisigned); cryptographic validity and ledger authorization
+// remain enforced by rippled.
+// CounterpartySignature must be absent or nil before signing; delete any empty or
+// partial simulation placeholder (delete(tx, "CounterpartySignature")) first.
 // The result is stored in CounterpartySignature on the transaction map.
 // Requires fixCleanup3_4_0 on the target network. For networks without this amendment,
 // use a previous library release that signs with the legacy transaction prefix.
@@ -27,6 +33,10 @@ func SignLoanSetByCounterparty(
 	tx *transaction.FlatTransaction,
 	opts *SignLoanSetByCounterpartyOptions,
 ) (txBlob string, txHash string, err error) {
+	if tx == nil || *tx == nil {
+		return "", "", ErrNilTransaction
+	}
+
 	if tx.TxType() != transaction.LoanSetTx {
 		return "", "", ErrTxMustBeLoanSet
 	}
@@ -35,10 +45,8 @@ func SignLoanSetByCounterparty(
 		return "", "", ErrCounterpartyAlreadySigned
 	}
 
-	txnSig, _ := (*tx)["TxnSignature"].(string)
-	signingPubKey, _ := (*tx)["SigningPubKey"].(string)
-	if txnSig == "" || signingPubKey == "" {
-		return "", "", ErrBrokerMustSignFirst
+	if err := requireFirstPartySigned(*tx); err != nil {
+		return "", "", err
 	}
 
 	multisign, counterpartyAddr := resolveMultisignOpts(w.ClassicAddress.String(), opts)
@@ -103,7 +111,9 @@ func SignLoanSetByCounterpartyBlob(
 }
 
 // CombineLoanSetCounterpartySigners merges counterparty multisig transactions into a single transaction blob.
-// All transactions must represent the same transaction (excluding CounterpartySignature.Signers).
+// All transactions must represent the same transaction (excluding CounterpartySignature.Signers)
+// and carry a structurally complete first-party signature and multisigned CounterpartySignature.
+// Cryptographic signature validity and ledger authorization remain enforced by rippled.
 func CombineLoanSetCounterpartySigners(transactions []transaction.FlatTransaction) (transaction.FlatTransaction, string, error) {
 	if len(transactions) == 0 {
 		return nil, "", ErrNoTransactionsToSign
@@ -111,17 +121,19 @@ func CombineLoanSetCounterpartySigners(transactions []transaction.FlatTransactio
 
 	// Validate and extract CounterpartySignature.Signers from each tx.
 	allSigners := make([]any, 0, len(transactions))
-	for _, tx := range transactions {
+	for i, tx := range transactions {
+		if tx == nil {
+			return nil, "", fmt.Errorf("transaction %d: %w", i, ErrNilTransaction)
+		}
 		if tx.TxType() != transaction.LoanSetTx {
-			return nil, "", ErrTxMustBeLoanSet
+			return nil, "", fmt.Errorf("transaction %d: %w", i, ErrTxMustBeLoanSet)
 		}
-		cs, ok := tx["CounterpartySignature"].(map[string]any)
-		if !ok {
-			return nil, "", ErrTxMustIncludeCounterpartySigners
+		signers, err := clientinternal.ExtractMultisignedCounterpartySigners(tx)
+		if err != nil {
+			return nil, "", fmt.Errorf("transaction %d: %w: %w", i, ErrTxMustIncludeCounterpartySigners, err)
 		}
-		signers, ok := cs["Signers"].([]any)
-		if !ok || len(signers) == 0 {
-			return nil, "", ErrTxMustIncludeCounterpartySigners
+		if err := requireFirstPartySigned(tx); err != nil {
+			return nil, "", fmt.Errorf("transaction %d: %w", i, err)
 		}
 		allSigners = append(allSigners, signers...)
 	}
@@ -135,9 +147,13 @@ func CombineLoanSetCounterpartySigners(transactions []transaction.FlatTransactio
 		return nil, "", err
 	}
 
+	// Enforce canonical signer list bounds, uniqueness, and strict ascending order.
+	if err := clientinternal.ValidateSigners(allSigners); err != nil {
+		return nil, "", fmt.Errorf("%w: %w", ErrTxMustIncludeCounterpartySigners, err)
+	}
+
 	// Create a new transaction with all signers.
-	combined := make(transaction.FlatTransaction, len(transactions[0]))
-	maps.Copy(combined, transactions[0])
+	combined := maps.Clone(transactions[0]) //nolint:gosec // G602: len(transactions) > 0 is checked at entry
 	combined["CounterpartySignature"] = map[string]any{"Signers": allSigners}
 
 	encoded, err := binarycodec.Encode(combined)
@@ -232,4 +248,21 @@ func txWithoutCounterpartySigners(tx transaction.FlatTransaction) transaction.Fl
 	txCopy["CounterpartySignature"] = csCopy
 
 	return txCopy
+}
+
+// requireFirstPartySigned enforces the library's first-party-signs-first policy
+// (matching xrpl.js and xrpl-py). Although rippled checks TxnSignature and
+// CounterpartySignature independently, top-level SigningPubKey is a signing
+// field (isSigningField: true), so letting the counterparty sign before the
+// first party sets SigningPubKey would silently invalidate CounterpartySignature
+// once the first party signs.
+func requireFirstPartySigned(tx transaction.FlatTransaction) error {
+	form, err := clientinternal.InspectSignedTransaction(tx, false)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrBrokerMustSignFirst, err)
+	}
+	if form != clientinternal.SingleSignedTransaction && form != clientinternal.MultiSignedTransaction {
+		return ErrBrokerMustSignFirst
+	}
+	return nil
 }

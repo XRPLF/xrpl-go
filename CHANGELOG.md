@@ -107,6 +107,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed `SetAPIVersion(int)` from `rpc.APIVersionRequest` (and therefore `rpc.XRPLRequest`) so it matches `websocket/interfaces.Request`, because `rpc.Client` now injects `api_version` into the serialized payload without mutating caller requests (`common.BaseRequest.SetAPIVersion` remains for concrete request types).
 - Removed `ErrLastLedgerSequenceFieldMustBeAbsent` because inner `Batch` transactions may now include `LastLedgerSequence`, matching `xrpld`. Client `Autofill` and unsigned `SubmitTx` now enforce the same stateless `Batch` rules before issuing network requests (2 to 8 inner transactions, recognized non-`Batch` inner `TransactionType`, `TfInnerBatchTxn`, valid inner `Fee`/`SigningPubKey`/`LastLedgerSequence`, no `TxnSignature`/`Signers`, and inner `Payment` `DeliverMax` normalization), rejecting invalid batches before pricing or signing. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#batch-transactions).
 - `rpc.XRPLResponseWarning` and `websocket.ResponseWarning` are now type aliases for `xrpl/queries/common.ResponseWarning` (shared with `xrpl/queries/subscription/types.ResponseWarning`). Remove duplicate cases from type switches that distinguish them.
+- `SubmitTx`, `SubmitTxBlob`, `SubmitTxAndWait`, `SubmitTxBlobAndWait`, and `SubmitMultisigned` now reject a standalone `LoanSet` with a missing or structurally incomplete `CounterpartySignature` (`ErrLoanSetMissingCounterpartySignature`, including rejecting `SigningPubKey` alongside `Signers` under `fixCleanup3_5_0`) before network access, autofill, signing, or encoding, enforce canonical multisigner list rules (1..32 unique non-zero classic accounts in strict ascending `AccountID` order), and reject forbidden nested `CounterpartySignature`/`SponsorSignature` fields on inner `Batch` transactions.
 
 #### xrpl/transaction
 
@@ -125,6 +126,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `AMMDeposit.Validate()` and `AMMWithdraw.Validate()` now reject non-issued, missing-field, zero, or negative `LPTokenOut`/`LPTokenIn` (with `LPTokenIn` required when `TfLPToken` or `TfOneAssetLPToken` is set); `AMMDeposit.Validate()` also rejects `TradingFee` above `1000` or nonzero without `TfTwoAssetIfEmpty`.
 - `DepositPreauth.Validate()`, `PermissionedDomainSet.Validate()`, and `CredentialType.IsValid()` (used by `CredentialCreate`, `CredentialAccept`, and `CredentialDelete`) now reject odd-length `CredentialType` values; `DepositPreauth.Validate()` and `PermissionedDomainSet.Validate()` also reject credential lists exceeding their limits (`> 8` / `> 10`), invalid, zero, or tagged X-address issuers, and canonical `(AccountID, CredentialType)` duplicates.
 - `FlatTransaction.TxType()` now resolves `TransactionType` against `definitions.json` (accepting valid numeric codes and returning `""` for unrecognized or retired names such as `"Invalid"` or removed XChain types). As a result, `FlatTransaction.RequireTransactionType()` and client `Autofill` reject unrecognized transaction type strings with `ErrTransactionTypeMissing`.
+- `IsMPTCurrency` now requires a 24-byte (48-hex-character) `MPTIssuanceID` (and accepts `*types.MPTCurrencyAmount` while rejecting typed nil pointers).
+- `LoanSet`, `LoanBrokerSet`, `VaultCreate`, and `VaultSet` now treat every non-nil string, number, or data pointer as present (`nil` omits the field; non-nil pointers including `""` are emitted by `Flatten()` and validated by `Validate()`, matching `json.Marshal` and `xrpld`; `LoanSet.Data` still permits explicit `""` and `LoanBrokerSet.Data` still permits `""` to clear metadata on update). `VaultSet.Validate()` now rejects all-zero `VaultID`, empty or odd-length `Data`, and empty updates (`ErrVaultSetEmptyUpdate`), and `VaultCreate.Validate()` rejects odd-length `MPTokenMetadata`. Under `fixCleanup3_5_0`, `VaultCreate.Validate()` rejects `AssetsMaximum` values outside the representable range of `Asset`, and `LoanSet.Validate()` rejects `OverpaymentInterestRate + OverpaymentFee >= 100000` when `TfLoanOverpayment` is set (`ErrLoanSetOverpaymentRateSumTooHigh`).
 
 #### xrpl/transaction/types
 
@@ -142,6 +145,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `FromSeed` (and the new wallet constructors that accept a `MasterAddress` override) now validate `MasterAddress` with `addresscodec.DecodeAddress`, rejecting invalid addresses with `ErrInvalidMasterAddress` (wrapping `addresscodec.ErrInvalidAddressFormat`), tagged X-addresses with `ErrInvalidMasterAddress` wrapping `ErrAddressHasTag`, and `ACCOUNT_ZERO` with `ErrMasterAddressZero` (wrapping `ErrInvalidMasterAddress` and `transaction.ErrZeroAccountID`).
 - `SignMultiBatch` now matches `xrpld` by rejecting the outer `Batch` `Account` in every inner role (`Account`, `Delegate`, `Counterparty`, and `Sponsor`) with `ErrBatchOuterAccountSigner` (wrapping `ErrBatchAccountNotFound`), instead of producing a signer for `CombineBatchSigners` to discard. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#batch-transactions).
 - `Wallet.Sign` and `Wallet.Multisign` now take `transaction.FlatTransaction` (matching `Wallet.MultisignAs` and `SignAsSponsor`), and reject transactions that already carry a non-empty `TxnSignature` or non-nil `Signers` with `ErrTransactionAlreadySigned`, matching xrpl.js. Empty or nil `TxnSignature` and nil `Signers` (including typed nil slices) are stripped on the signing copy. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#offline-re-signing) for migration steps.
+- `CombineLoanSetCounterpartySigners` and `CombineLoanSetCounterpartySignersBlob` now require a structurally complete first-party signature (`ErrBrokerMustSignFirst`, a deliberate library policy matching `xrpl.js` and `xrpl-py` because top-level `SigningPubKey` is a signing field that would invalidate `CounterpartySignature` if filled later) and enforce canonical counterparty multisigner rules (1..32 unique non-zero classic accounts, no `TxnSignature`, no `SigningPubKey` alongside `Signers`, and no unexpected keys).
 
 #### xrpl/websocket
 
@@ -169,6 +173,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Added the `types.ErrInvalidVector256Length` error type, returned when a `Vector256` byte length is not a multiple of 32. Match it with `errors.As`; its `Got` field holds the byte length.
 - Added `types.ErrMaxNestingDepth`, returned when a serialized field exceeds the maximum nesting depth.
 - Added `types.ErrNumberUnderflow`, returned when a `Number` value is too small to represent.
+- Added `types.ParsedNumber` and `types.ParseNumber` to parse, validate, and compare XRPL `STNumber` values using `STNumber` grammar, exponent bounds, and lossless wire normalization rules.
 
 #### keypairs
 
@@ -266,6 +271,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Added `RequestContext`, a `Request` variant with caller cancellation and deadlines.
 - Added `ErrPseudoTransactionNotSubmittable`, returned when attempting to submit a consensus-generated pseudo-transaction (`EnableAmendment`, `SetFee`, or `UNLModify`).
 - Added shared `ErrInvalidRequestPayload`, returned when a request is `nil`, a typed `nil` pointer, or does not encode as a JSON object.
+- Added `ErrLoanSetMissingCounterpartySignature`, returned when a standalone `LoanSet` transaction is submitted with a missing or structurally incomplete `CounterpartySignature`.
 - Added pagination helpers `HasNextPage`, `RequestNextPage`, `RequestAll`, `RequestAllOptions`, and shared pagination errors (`ErrNoNextPage`, `ErrPaginationLoop`, `ErrInvalidMarker`, `ErrInvalidMaxPages`, `ErrMaxPagesExceeded`), plus `Unwrap()` on `rpc.ErrFailedToMarshalJSONRPCRequest`. `RequestAll` forwards `req.Limit` per page, pins the first page's `ledger_index` on subsequent pages when the request did not already pin one, and returns any pages collected so far alongside any error.
 - Added typed query wrappers `GetTransaction`, `GetTransactionEntry`, `GetNFTInfo`, `GetNFTHistory`, `GetNFTsByIssuer`, and `GetNoRippleCheck`.
 - Added `GetBalances` (`Balance`, `GetBalancesOptions`) and `GetOrderbook` (`Orderbook`, `GetOrderbookOptions`, `DefaultOrderbookLimit`, `ErrInvalidLimit`).
@@ -285,11 +291,13 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Added `ErrPaymentChannelClaimConflictingFlags` (wrapping `ErrInvalidFlags`), `ErrPaymentChannelClaimInvalidBalance`, `ErrPaymentChannelClaimInvalidAmount`, `ErrPaymentChannelClaimBalanceExceedsAmount`, `ErrPaymentChannelClaimSignatureRequiresBalance`, `ErrPaymentChannelClaimSignatureRequiresPublicKey`, `ErrPaymentChannelCreateInvalidAmount`, and `ErrPaymentChannelFundInvalidAmount` for payment channel validation errors.
 - Added `PathStep.MPTIssuanceID` (`mpt_issuance_id`) and updated `PathStep.Flatten()` and `IsPath` to support MPT path hops.
 - Added validation sentinels `ErrAMMDepositTradingFeeRequiresTwoAssetIfEmpty`, `ErrDIDSetInvalidData`, `ErrDIDSetInvalidDIDDocument`, `ErrDIDSetInvalidURI`, `ErrAccountSetInvalidDomain`, `ErrAccountSetInvalidEmailHash`, and `ErrAccountSetInvalidMessageKey`, plus length constants `Hex128Length`, `DIDSetMaxDataBytes`, `DIDSetMaxDIDDocumentBytes`, `DIDSetMaxURIBytes`, and `MaxDomainLength`.
+- Added validation sentinels for lending and vault preflight rules (`ErrDestinationZero`, `ErrLoanSetPrincipalRequestedNotPositive`, `ErrLoanSetOverpaymentRateSumTooHigh`, `ErrLoanSetLoanOriginationFeeOutOfRange`, `ErrLoanSetLoanServiceFeeNegative`, `ErrLoanSetLatePaymentFeeNegative`, `ErrLoanSetClosePaymentFeeNegative`, `ErrLoanPayAmountZero`, `ErrLoanBrokerSetImmutableFieldsOnUpdate`, `ErrLoanBrokerSetDebtMaximumTooHigh`, `ErrLoanBrokerCoverDepositAmountZero`, `ErrLoanBrokerCoverWithdrawAmountZero`, `ErrLoanBrokerCoverClawbackMPTRequiresLoanBrokerID`, `ErrLoanBrokerCoverClawbackSameAccount`, `ErrLoanBrokerCoverClawbackIssuerZero`, and `ErrVaultSetEmptyUpdate`).
 
 #### xrpl/transaction/types
 
 - Added `XRPCurrencyAmount.IsValid`, which reports whether an XRP drops value does not exceed `currency.MaxNativeDrops`.
 - Added `ErrZeroAccountID`, `ErrZeroCredentialIssuer`, `ErrCredentialIssuerTagNotAllowed`, `ErrNilCredentialExtractor`, `MaxCredentialsArraySize`, and `ValidateCredentialList`.
+- Added `MaxTransactionSigners` (32) for the protocol maximum number of multisigners on a transaction or role signature.
 
 #### xrpl/wallet
 
@@ -356,6 +364,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - `ErrInvalidChannel` now returns `invalid Channel, must be a non-zero 64-character hexadecimal string` instead of `invalid Channel, must be a valid 64-character hexadecimal string`.
 - `ErrInvalidHexPublicKey` now returns `invalid PublicKey, must be a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key` instead of `invalid PublicKey, must be a valid hexadecimal string`.
 - `DepositPreauth.Validate()` credential validation errors now wrap both the field sentinel (`ErrDepositPreauthInvalidAuthorizeCredentials` or `ErrDepositPreauthInvalidUnauthorizeCredentials`) and the underlying `types` credential error sentinel, so callers can match either with `errors.Is`.
+- `ErrVaultCreateAssetsMaximumInvalid` and `ErrVaultSetAssetsMaximumInvalid` now state `must be a valid non-negative XRPL number` instead of `must be a valid XRPL number`, and `ErrVaultSetVaultIDInvalid` now states `must be a non-zero 64-character hexadecimal string`.
 
 #### xrpl/transaction/types
 
@@ -381,6 +390,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `EncodeForSigningClaim` to serialize claim amounts as raw 8-byte big-endian `uint64` drops (accepting `[0, 2^64-1]` as base-10 ASCII strings) instead of masking a native `Amount`, fixing corruption for amounts at or above 2^56 drops and rejecting non-string, non-integer, negative, overflowing, and non-XRP amount inputs.
 - Fixed `PathSet` decoding to reject missing `0x00` terminators, unknown path hop type bits, empty hop type bytes, empty paths after a separator, and hops that set both currency and MPT bits.
 - Fixed `types.Hash128.FromJSON` to accept `""` as 16 zero bytes (matching `xrpl.js` and `xrpl-py`), so clearing `EmailHash` via `AccountSet.Flatten()` or `json.Marshal` encodes cleanly.
+- Fixed `types.Number.FromJSON` wire normalization to check exponent bounds before narrowing to `int32`, reject non-canonical grammar (such as leading zeros), and reject values that cannot be represented without rounding.
 - Fixed `definitions.DelegatablePermissions` to skip negative sentinel transaction codes such as `"Invalid"` (`-1`), so `binary-codec` rejects `PermissionValue: "Invalid"` and does not decode `0` as `"Invalid"`.
 - Fixed `Encode` to recognize numeric `TransactionType` codes for `UNLModify`, applying the canonical empty-`Account` override and `ErrInvalidUNLModifyAccount` validation consistently with string names.
 
@@ -475,6 +485,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `AMMWithdraw.Validate()` to skip `LPTokenIn` validation when omitted (unblocking withdrawals such as `TfWithdrawAll` and `TfSingleAsset`), and fixed `IsIssuedCurrency` to accept `*types.IssuedCurrencyAmount` pointers while rejecting typed nil pointers.
 - Fixed `PaymentChannelFund.Validate()` to remove the non-deterministic local `time.Now()` check on `Expiration` (deprecating `ErrInvalidExpiration`).
 - Fixed `TxMetadataBuilder.TransactionIndex` to omit `omitempty` so `TransactionIndex: 0` is preserved during JSON serialization (matching `TxObjMeta` and `xrpld`).
+- Fixed `BaseTx.Flatten()` to preserve an explicit empty `SigningPubKey` when `Signers` is populated, so multisigned transactions round-trip through typed structs cleanly via `Flatten()`.
+- Fixed lending and vault `STNumber` validation (`LoanSet`, `LoanBrokerSet`, `VaultCreate`, `VaultSet`) to parse with `binary-codec/types.ParseNumber` (wrapping the underlying parse cause), preserve explicit zero rates on `LoanBrokerSet.Flatten()`, and align preflight rules across `LoanSet`, `LoanBrokerSet`, `LoanBrokerCoverClawback`, `LoanBrokerCoverWithdraw`, `LoanBrokerCoverDeposit`, `LoanBrokerDelete`, `LoanDelete`, `LoanManage`, `LoanPay`, `VaultCreate`, and `VaultSet` (rejecting zero ledger IDs, immutable update fields with `LoanBrokerID`, `DebtMaximum` above `9223372036854775807`, negative `AssetsMaximum` or fee values, invalid IOU/MPT or brokerless clawbacks including explicit empty `LoanBrokerID`, zero deposit/withdrawal/payment amounts, zero `Destination`, odd-length `Data`, and any two non-universal `LoanManage` flag bits, wrapping `ErrInvalidFlags` in `ErrLoanManageFlagsConflict` and `ErrLoanPayMutuallyExclusiveFlags`, and both `ErrInvalidIssuer` and `ErrZeroAccountID` in `ErrLoanBrokerCoverClawbackIssuerZero`).
 
 #### xrpl/transaction/types
 
@@ -482,6 +494,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Allowed `LastLedgerSequence` on inner `Batch` transactions in `RawTransaction.Validate()`, matching `xrpld`, while rejecting values outside the whole `uint32` numeric range with `ErrBatchInnerTransactionInvalid`.
 - Updated `UnmarshalCurrencyAmount` to trim RFC 8259 JSON whitespace and return `(nil, nil)` for JSON `null`, so decoders treat explicit `null` amount fields as absent.
 - Fixed nil-receiver panics in `AuthorizeCredentialList.Validate()` (returns `ErrEmptyCredentials`) and `AuthorizeCredentials.IsValid()` (returns `false`).
+- Fixed `IssuedCurrencyAmount.IsZeroAmount()` to delegate to `binary-codec/types.VerifyIOUValue`, so zero values with large exponents (such as `"0e999999999999999999999"`) match the wire encoder.
 
 #### xrpl/wallet
 
@@ -489,6 +502,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `CombineBatchSigners` to normalize `BatchSigner` accounts to canonical classic addresses, filter the outer submitter and duplicate signers by decoded `AccountID`, merge nested `Signers` across multisigned fragments for the same `BatchSigner.Account`, verify every non-submitter signature against the Batch signing payload (`ErrInvalidBatchSignature`), reject self-multisigned nested `Signers` (`ErrBatchMultisignSelf`), and reject mixed single-signed and multisigned fragments for the same `BatchSigner.Account` with `ErrIncompatibleBatchSigners`.
 - Fixed `AuthorizeChannel` to sign payment channel claims in `[2^56, currency.MaxNativeDrops]` drops accurately (removing the prior `0x40` prefix-mask corruption) while enforcing the `[0, currency.MaxNativeDrops]` (`0` to `100000000000000000` drops) cap with `ErrInvalidPaymentChannelClaimAmount`.
 - Fixed `Wallet.Sign` and `Wallet.Multisign` so `Payment` transactions carrying `DeliverMax` normalize `DeliverMax` to `Amount` on the signing copy before encoding (including numeric `TransactionType` `0`, returning `ErrAmountAndDeliverMaxMustBeIdentical` when both differ), instead of signing a blob without an `Amount` field. Payment `DeliverMax` normalization is now shared across `Sign`, `Multisign`, `SignAsSponsor`, `xrpl/rpc`, and `xrpl/websocket`.
+- Fixed `SignLoanSetByCounterparty`, `SignLoanSetByCounterpartyBlob`, `CombineLoanSetCounterpartySigners`, and `CombineLoanSetCounterpartySignersBlob` to accept a `LoanSet` whose first-party `Account` is multisigned and numeric `TransactionType` `80`.
 
 #### xrpl/websocket
 
