@@ -235,6 +235,31 @@ func TestSetValidAddresses(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "Batch inner addresses and tags in JSON []any shape with numeric code",
+			tx: map[string]any{
+				"Account":         mainnetNoTag,
+				"TransactionType": 71,
+				"RawTransactions": []any{
+					map[string]any{"RawTransaction": map[string]any{
+						"Account":     mainnetTagZero,
+						"Destination": testnetTag14,
+					}},
+				},
+			},
+			expected: map[string]any{
+				"Account":         classic,
+				"TransactionType": 71,
+				"RawTransactions": []any{
+					map[string]any{"RawTransaction": map[string]any{
+						"Account":        pepperClassic,
+						"SourceTag":      uint32(0),
+						"Destination":    classic,
+						"DestinationTag": uint32(14),
+					}},
+				},
+			},
+		},
 	}
 
 	for _, tt := range tests {

@@ -1,7 +1,10 @@
 package transaction
 
 import (
+	"fmt"
+
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -35,8 +38,14 @@ var NonDelegatableTransactionsMap = map[string]uint8{
 	LoanManageTx.String():              0,
 	LoanPayTx.String():                 0,
 	// rippled marks ConfidentialMPTConvert Delegation::NotDelegable in transactions.macro.
-	// The other four confidential MPT types are Delegable. XLS-96 does not specify delegability.
+	// The other four original XLS-96 confidential MPT types are Delegable.
 	ConfidentialMPTConvertTx.String(): 0,
+	// rippled defaults ConfidentialMPTHolderKeyUpdate, TransactionProposalCancel, and
+	// TransactionProposalCreate to Delegation::NotDelegable in transactions.macro.
+	// ConfidentialMPTMirrorUpdate is Delegable.
+	ConfidentialMPTHolderKeyUpdateTx.String(): 0,
+	TransactionProposalCancelTx.String():      0,
+	TransactionProposalCreateTx.String():      0,
 	// Pseudo transactions below:
 	EnableAmendmentTx.String(): 0,
 	SetFeeTx.String():          0,
@@ -130,10 +139,10 @@ func (d *DelegateSet) Validate() (bool, error) {
 		return false, ErrDelegateSetPermissionsMaxLength
 	}
 
-	// Track permission values to check for duplicates
-	permissionValueSet := make(map[string]uint8)
+	// Track permission values to check for duplicates during iteration, matching xrpld.
+	permissionValueSet := make(map[string]struct{}, len(d.Permissions))
 
-	for _, permission := range d.Permissions {
+	for i, permission := range d.Permissions {
 		// Validate permission structure using the Permission's own validation
 		if !permission.Permission.IsValid() {
 			return false, ErrDelegateSetEmptyPermissionValue
@@ -146,13 +155,15 @@ func (d *DelegateSet) Validate() (bool, error) {
 			return false, ErrDelegateSetNonDelegatableTransaction
 		}
 
-		// Add to set for duplicate detection
-		permissionValueSet[permissionValue] = 0
-	}
+		// Check if it's a recognized delegatable permission
+		if _, err = definitions.Get().GetDelegatablePermissionValueByName(permissionValue); err != nil {
+			return false, fmt.Errorf("%w at Permissions[%d]: %w", ErrDelegateSetInvalidPermissionValue, i, err)
+		}
 
-	// Check for duplicates by comparing lengths.
-	if len(d.Permissions) != len(permissionValueSet) {
-		return false, ErrDelegateSetDuplicatePermissions
+		if _, exists := permissionValueSet[permissionValue]; exists {
+			return false, fmt.Errorf("%w at Permissions[%d]", ErrDelegateSetDuplicatePermissions, i)
+		}
+		permissionValueSet[permissionValue] = struct{}{}
 	}
 
 	return true, nil

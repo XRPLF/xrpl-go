@@ -389,6 +389,9 @@ func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, 
 	if err := clientinternal.NormalizePaymentDeliverMax(*tx); err != nil {
 		return err
 	}
+	if err := clientinternal.PrepareBatchRawTransactions(*tx); err != nil {
+		return err
+	}
 
 	identity, err := c.ensureNetworkIdentity(ctx)
 	if err != nil {

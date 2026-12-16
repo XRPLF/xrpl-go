@@ -371,6 +371,9 @@ func (c *Client) getSignedTx(
 			return "", err
 		}
 	} else {
+		if err := clientinternal.PrepareBatchRawTransactions(working); err != nil {
+			return "", err
+		}
 		identity, err := c.ensureNetworkIdentity(ctx)
 		if err != nil {
 			return "", err

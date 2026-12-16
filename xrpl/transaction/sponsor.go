@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -201,7 +202,7 @@ func sponsorFieldsFromRaw(raw map[string]any, inner bool) (sponsorFields, error)
 
 	fields.account = types.Address(account)
 
-	txType, ok := typecheck.ToString(raw["TransactionType"])
+	txType, ok := definitions.Get().TransactionTypeName(raw["TransactionType"])
 	if !ok {
 		return sponsorFields{}, ErrInvalidTransactionType
 	}
