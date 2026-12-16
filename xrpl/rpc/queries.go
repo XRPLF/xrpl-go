@@ -109,6 +109,12 @@ func (c *Client) GetGatewayBalances(req *account.GatewayBalancesRequest) (*accou
 	return clientinternal.DecodeResult[account.GatewayBalancesResponse](c.Request(req))
 }
 
+// GetNoRippleCheck checks the DefaultRipple setting and NoRipple trust line flags
+// for an account against recommended settings.
+func (c *Client) GetNoRippleCheck(req *account.NoRippleCheckRequest) (*account.NoRippleCheckResponse, error) {
+	return clientinternal.DecodeResult[account.NoRippleCheckResponse](c.Request(req))
+}
+
 // Channel queries
 
 // GetChannelVerify verifies the signature of a payment channel claim.
@@ -119,6 +125,16 @@ func (c *Client) GetChannelVerify(req *channel.VerifyRequest) (*channel.VerifyRe
 }
 
 // Transaction queries
+
+// GetTransaction retrieves information about a single transaction by hash or CTID.
+func (c *Client) GetTransaction(req *transactions.TxRequest) (*transactions.TxResponse, error) {
+	return clientinternal.DecodeResult[transactions.TxResponse](c.Request(req))
+}
+
+// GetTransactionEntry retrieves a single transaction from a specific ledger version.
+func (c *Client) GetTransactionEntry(req *transactions.EntryRequest) (*transactions.EntryResponse, error) {
+	return clientinternal.DecodeResult[transactions.EntryResponse](c.Request(req))
+}
 
 // Simulate executes an unsigned transaction as a dry run without submitting it
 // to the network. Results reflect current ledger state and do not guarantee the
@@ -186,6 +202,21 @@ func (c *Client) GetNFTBuyOffers(req *nft.NFTokenBuyOffersRequest) (*nft.NFToken
 // along with any error encountered.
 func (c *Client) GetNFTSellOffers(req *nft.NFTokenSellOffersRequest) (*nft.NFTokenSellOffersResponse, error) {
 	return clientinternal.DecodeResult[nft.NFTokenSellOffersResponse](c.Request(req))
+}
+
+// GetNFTInfo retrieves information about a specific NFToken (Clio-only command).
+func (c *Client) GetNFTInfo(req *clio.NFTInfoRequest) (*clio.NFTInfoResponse, error) {
+	return clientinternal.DecodeResult[clio.NFTInfoResponse](c.Request(req))
+}
+
+// GetNFTHistory retrieves transactions that modified a specific NFToken (Clio-only command).
+func (c *Client) GetNFTHistory(req *clio.NFTHistoryRequest) (*clio.NFTHistoryResponse, error) {
+	return clientinternal.DecodeResult[clio.NFTHistoryResponse](c.Request(req))
+}
+
+// GetNFTsByIssuer retrieves NFToken objects issued by an account (Clio-only command).
+func (c *Client) GetNFTsByIssuer(req *clio.NFTsByIssuerRequest) (*clio.NFTsByIssuerResponse, error) {
+	return clientinternal.DecodeResult[clio.NFTsByIssuerResponse](c.Request(req))
 }
 
 // Path queries

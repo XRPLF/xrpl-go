@@ -3,10 +3,20 @@
 // A Client discovers network identity on every connection unless a trusted
 // identity was configured. Explicit and automatic reconnects reject a change
 // from the previous discovered network ID.
+//
+// Raw Request, RequestContext, RequestNextPage, and RequestAll calls attach
+// PartialPaymentWarningID (2001) to ClientResponse.Warnings when a JSON tx,
+// account_tx, or transaction_entry response contains a partial payment. Binary
+// responses (Binary: true) are skipped by automatic scanning so callers avoid
+// decoding blobs unnecessarily. Because Clio servers also emit warning ID 2001
+// on every response, match both ID and PartialPaymentWarningMessage or use
+// HasPartialPayment. Typed query wrappers (GetTransaction, GetTransactionEntry,
+// GetAccountTransactions) decode only the result payload; call HasPartialPayment
+// or DetectPartialPaymentWarning on the returned entries (after decoding TxBlob
+// for binary responses).
 package websocket
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -45,11 +55,6 @@ const (
 	RestrictedNetworks = clientinternal.RestrictedNetworks
 	// RequiredNetworkIDVersion is the first rippled version that enforces NetworkID.
 	RequiredNetworkIDVersion = clientinternal.RequiredNetworkIDVersion
-)
-
-var (
-	fundWalletMaxAttempts  = 20
-	fundWalletPollInterval = 1 * time.Second
 )
 
 type pendingResponseResult struct {
@@ -417,50 +422,6 @@ func (c *Client) AutofillMultisigned(tx *transaction.FlatTransaction, nSigners u
 	return nil
 }
 
-// FundWallet funds a wallet with XRP from the faucet and polls the validated
-// ledger until the account's balance increases. It returns
-// ErrFundWalletBalanceNotUpdated if the balance fails to update within the
-// poll window. If the wallet does not have a classic address, it returns an
-// error.
-func (c *Client) FundWallet(wallet *wallet.Wallet) error {
-	if wallet.ClassicAddress == "" {
-		return ErrCannotFundWalletWithoutClassicAddress
-	}
-
-	// Starting balance. An error here (typically actNotFound for a
-	// brand-new account) is treated as a zero balance so polling can still
-	// detect the faucet deposit.
-	startBalance, err := c.GetXrpDropsBalanceValidated(wallet.ClassicAddress)
-	if err != nil && !isFundWalletActNotFound(err) {
-		return err
-	}
-
-	if err := c.cfg.faucetProvider.FundWallet(wallet.ClassicAddress); err != nil {
-		return err
-	}
-
-	for range fundWalletMaxAttempts {
-		time.Sleep(fundWalletPollInterval)
-		balance, err := c.GetXrpDropsBalanceValidated(wallet.ClassicAddress)
-		if err != nil {
-			if isFundWalletActNotFound(err) {
-				continue
-			}
-			return err
-		}
-		if balance > startBalance {
-			return nil
-		}
-	}
-
-	return ErrFundWalletBalanceNotUpdated
-}
-
-func isFundWalletActNotFound(err error) bool {
-	var wsErr *ErrorWebsocketClientXrplResponse
-	return errors.As(err, &wsErr) && wsErr.Type == actNotFound
-}
-
 // Request sends a request to the server and returns the response.
 // This function is used to send requests to the server.
 // It returns the response from the server.
@@ -480,13 +441,19 @@ func (c *Client) RequestContext(ctx context.Context, req interfaces.Request) (*C
 }
 
 func (c *Client) request(ctx context.Context, req interfaces.Request) (*ClientResponse, error) {
+	return c.requestWithOverlay(ctx, req, nil, 0)
+}
+
+func (c *Client) requestWithOverlay(
+	ctx context.Context,
+	req interfaces.Request,
+	marker any,
+	pinnedLedger common.LedgerIndex,
+) (*ClientResponse, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if clientinternal.IsNilRequest(req) {
-		return nil, ErrInvalidRequestPayload
-	}
-	if err := req.Validate(); err != nil {
+	if err := clientinternal.ValidateRequest(req); err != nil {
 		return nil, err
 	}
 
@@ -495,7 +462,7 @@ func (c *Client) request(ctx context.Context, req interfaces.Request) (*ClientRe
 	defer cancel()
 
 	id := c.idCounter.Add(1)
-	msg, err := c.formatRequest(req, id, nil)
+	msg, err := c.formatRequest(req, id, marker, pinnedLedger)
 	if err != nil {
 		return nil, err
 	}
@@ -543,6 +510,8 @@ func (c *Client) request(ctx context.Context, req interfaces.Request) (*ClientRe
 	if err := res.CheckError(); err != nil {
 		return nil, err
 	}
+
+	res.Warnings = clientinternal.AppendPartialPaymentWarning(req.Method(), res.Result, res.Warnings)
 
 	return res, nil
 }
@@ -808,29 +777,22 @@ func (c *Client) submitRequest(
 	return &subRes, nil
 }
 
-func (c *Client) formatRequest(req interfaces.Request, id uint64, marker any) ([]byte, error) {
-	requestJSON, err := clientinternal.MarshalRequestObject(req)
+func (c *Client) formatRequest(
+	req interfaces.Request,
+	id uint64,
+	marker any,
+	pinnedLedger common.LedgerIndex,
+) ([]byte, error) {
+	m, err := clientinternal.MarshalRequestObject(req)
 	if err != nil {
 		return nil, err
-	}
-	var m map[string]any
-	// UseNumber preserves numeric fidelity through the map round trip
-	// (plain Unmarshal would coerce every number to float64).
-	dec := json.NewDecoder(bytes.NewReader(requestJSON))
-	dec.UseNumber()
-	if err := dec.Decode(&m); err != nil {
-		return nil, err
-	}
-	if m == nil {
-		return nil, ErrInvalidRequestPayload
 	}
 
 	m["id"] = id
 	m["command"] = req.Method()
 	m["api_version"] = req.APIVersion()
-	if marker != nil {
-		m["marker"] = marker
-	}
+	clientinternal.ApplyMarkerOverlay(m, marker)
+	clientinternal.ApplyLedgerIndexOverlay(m, pinnedLedger)
 
 	return json.Marshal(m)
 }

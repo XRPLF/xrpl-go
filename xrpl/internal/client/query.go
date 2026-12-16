@@ -11,6 +11,28 @@ import (
 	"github.com/go-viper/mapstructure/v2"
 )
 
+// IsNilRequest reports whether req is nil or holds a typed-nil pointer.
+func IsNilRequest(req any) bool {
+	return isNilPointer(req)
+}
+
+// ValidateRequest validates req and rejects untyped or typed-nil requests with
+// ErrInvalidRequestPayload before transport access.
+func ValidateRequest(req interface{ Validate() error }) error {
+	if IsNilRequest(req) {
+		return ErrInvalidRequestPayload
+	}
+	return req.Validate()
+}
+
+func isNilPointer(v any) bool {
+	if v == nil {
+		return true
+	}
+	rv := reflect.ValueOf(v)
+	return rv.Kind() == reflect.Pointer && rv.IsNil()
+}
+
 // Request is the request contract shared client helpers need. Its method set
 // is the union of the RPC and WebSocket client request interfaces, so a value of
 // this type is assignable to either client's request parameter.
@@ -45,18 +67,10 @@ func DecodeResult[T any](response ResponseDecoder, requestErr error) (*T, error)
 	return &result, nil
 }
 
-// IsNilRequest reports whether req is nil or a typed nil pointer.
-func IsNilRequest(req any) bool {
-	if req == nil {
-		return true
-	}
-	rv := reflect.ValueOf(req)
-	return rv.Kind() == reflect.Pointer && rv.IsNil()
-}
-
-// MarshalRequestObject marshals req to JSON and verifies that it is non-nil and
-// encodes as a JSON object.
-func MarshalRequestObject(req any) ([]byte, error) {
+// MarshalRequestObject marshals req to JSON, verifies that it is non-nil and
+// encodes as a JSON object, and decodes it into a parameter map while preserving
+// numeric fidelity with json.Number.
+func MarshalRequestObject(req any) (map[string]any, error) {
 	if IsNilRequest(req) {
 		return nil, ErrInvalidRequestPayload
 	}
@@ -68,7 +82,16 @@ func MarshalRequestObject(req any) ([]byte, error) {
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return nil, ErrInvalidRequestPayload
 	}
-	return trimmed, nil
+	var params map[string]any
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	dec.UseNumber()
+	if err := dec.Decode(&params); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalidRequestPayload, err)
+	}
+	if params == nil {
+		return nil, ErrInvalidRequestPayload
+	}
+	return params, nil
 }
 
 // DecodeResultInto decodes an unpacked query result using JSON field names and

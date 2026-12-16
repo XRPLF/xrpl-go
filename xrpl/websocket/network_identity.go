@@ -75,7 +75,7 @@ func (c *Client) discoverNetworkIdentity(
 	conn websocketConnection,
 ) (clientinternal.NetworkIdentity, [][]byte, error) {
 	id := c.idCounter.Add(1)
-	message, err := c.formatRequest(&server.InfoRequest{}, id, nil)
+	message, err := c.formatRequest(&server.InfoRequest{}, id, nil, 0)
 	if err != nil {
 		return clientinternal.NetworkIdentity{}, nil, err
 	}
