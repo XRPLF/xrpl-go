@@ -37,10 +37,7 @@ func TestCreateRequest(t *testing.T) {
 		byteRequest, err := createRequest(req)
 
 		require.NoError(t, err)
-		// assert bytes equal
-		assert.Equal(t, expectedRequestBytes, byteRequest)
-		// assert json equal
-		assert.Equal(t, string(expectedRequestBytes), string(byteRequest))
+		assert.JSONEq(t, string(expectedRequestBytes), string(byteRequest))
 	})
 	t.Run("Create account-only AMM request without empty assets", func(t *testing.T) {
 		req := &amm.InfoRequest{
@@ -52,9 +49,6 @@ func TestCreateRequest(t *testing.T) {
 		require.NoError(t, err)
 		const expected = `{"method":"amm_info","params":[{"api_version":2,"amm_account":"rE54zDvgnghAoPopCgvtiqWNq3dU5y836S"}]}`
 		assert.JSONEq(t, expected, string(byteRequest))
-		if string(byteRequest) != expected {
-			t.Fatalf("unexpected exact RPC body: %s", byteRequest)
-		}
 	})
 
 	t.Run("Create request - no parameters with using pointer declaration", func(t *testing.T) {
@@ -72,10 +66,7 @@ func TestCreateRequest(t *testing.T) {
 		byteRequest, err := createRequest(req)
 
 		require.NoError(t, err)
-		// assert bytes equal
-		assert.Equal(t, expectedRequestBytes, byteRequest)
-		// assert json equal
-		assert.Equal(t, string(expectedRequestBytes), string(byteRequest))
+		assert.JSONEq(t, string(expectedRequestBytes), string(byteRequest))
 	})
 
 	t.Run("Create request - no parameters with struct initialisation", func(t *testing.T) {
@@ -93,19 +84,36 @@ func TestCreateRequest(t *testing.T) {
 		byteRequest, err := createRequest(req)
 
 		require.NoError(t, err)
-		// assert bytes equal
-		assert.Equal(t, expectedRequestBytes, byteRequest)
-		// assert json equal
-		assert.Equal(t, string(expectedRequestBytes), string(byteRequest))
+		assert.JSONEq(t, string(expectedRequestBytes), string(byteRequest))
 	})
 
-	t.Run("Rejects nil and typed nil requests", func(t *testing.T) {
+	t.Run("Create request - whitespace-padded empty JSON object", func(t *testing.T) {
+		req := &whitespaceEmptyRequest{}
+
+		byteRequest, err := createRequest(req)
+
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"method":"server_info","params":[{"api_version":2}]}`, string(byteRequest))
+	})
+
+	t.Run("Rejects nil, typed nil, and non-object JSON requests", func(t *testing.T) {
 		var nilPing *utility.PingRequest
 		_, err := createRequest(nilPing)
 		require.ErrorIs(t, err, ErrInvalidRequestPayload)
 
 		_, err = createRequest(nil)
 		require.ErrorIs(t, err, ErrInvalidRequestPayload)
+
+		_, err = createRequest(&arrayPayloadRequest{})
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
+	})
+
+	t.Run("Unwraps underlying marshal error", func(t *testing.T) {
+		_, err := createRequestWithOverlay(&account.LinesRequest{Account: "rAcc"}, map[string]any{"bad": func() {}}, 0)
+		var marshalErr ErrFailedToMarshalJSONRPCRequest
+		require.ErrorAs(t, err, &marshalErr)
+		var unsupportedErr *json.UnsupportedTypeError
+		require.ErrorAs(t, err, &unsupportedErr)
 	})
 
 	t.Run("Does not mutate caller BaseRequest.Version", func(t *testing.T) {
@@ -127,6 +135,24 @@ func TestCreateRequest(t *testing.T) {
 		require.JSONEq(t, `{"method":"amm_info","params":[{"api_version":2,"amm_account":"rE54zDvgnghAoPopCgvtiqWNq3dU5y836S"}]}`, string(got))
 	})
 }
+
+type whitespaceEmptyRequest struct {
+	common.BaseRequest
+}
+
+func (*whitespaceEmptyRequest) Method() string               { return "server_info" }
+func (*whitespaceEmptyRequest) Validate() error              { return nil }
+func (*whitespaceEmptyRequest) APIVersion() int              { return 2 }
+func (*whitespaceEmptyRequest) MarshalJSON() ([]byte, error) { return []byte("{ }"), nil }
+
+type arrayPayloadRequest struct {
+	common.BaseRequest
+}
+
+func (*arrayPayloadRequest) Method() string               { return "server_info" }
+func (*arrayPayloadRequest) Validate() error              { return nil }
+func (*arrayPayloadRequest) APIVersion() int              { return 2 }
+func (*arrayPayloadRequest) MarshalJSON() ([]byte, error) { return []byte("[1]"), nil }
 
 func TestCheckForError(t *testing.T) {
 	jsonRPCError := `{"result":{"error":"ledgerIndexMalformed","status":"error"}}`

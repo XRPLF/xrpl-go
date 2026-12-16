@@ -151,6 +151,26 @@ var (
 	ErrCannotFundWalletWithoutClassicAddress = clientinternal.ErrCannotFundWalletWithoutClassicAddress
 	// ErrFundWalletBalanceNotUpdated is returned when the wallet balance does not update on the validated ledger after polling.
 	ErrFundWalletBalanceNotUpdated = clientinternal.ErrFundWalletBalanceNotUpdated
+	// ErrFaucetProviderRequired is returned when FundWalletWithOptions has neither a faucet provider, a faucet host, nor a known faucet network ID.
+	ErrFaucetProviderRequired = clientinternal.ErrFaucetProviderRequired
+	// ErrUnsupportedFaucetOptions is returned when FundWalletWithOptions receives custom faucet options
+	// while using a legacy FaucetProvider that does not implement FaucetProviderWithOptions.
+	ErrUnsupportedFaucetOptions = clientinternal.ErrUnsupportedFaucetOptions
+
+	// pagination and query sugar
+
+	// ErrNoNextPage is returned by RequestNextPage when a response has no pagination marker.
+	ErrNoNextPage = clientinternal.ErrNoNextPage
+	// ErrPaginationLoop is returned by RequestAll when the server returns a repeated pagination marker.
+	ErrPaginationLoop = clientinternal.ErrPaginationLoop
+	// ErrInvalidMarker is returned by RequestAll when a pagination marker cannot be canonicalized as JSON.
+	ErrInvalidMarker = clientinternal.ErrInvalidMarker
+	// ErrInvalidMaxPages is returned when RequestAllOptions.MaxPages is negative.
+	ErrInvalidMaxPages = clientinternal.ErrInvalidMaxPages
+	// ErrMaxPagesExceeded is returned when RequestAll reaches MaxPages while more pages remain.
+	ErrMaxPagesExceeded = clientinternal.ErrMaxPagesExceeded
+	// ErrInvalidLimit is returned when a query helper receives a negative limit.
+	ErrInvalidLimit = clientinternal.ErrInvalidLimit
 
 	// fees
 
@@ -224,9 +244,14 @@ type ErrFailedToMarshalJSONRPCRequest struct {
 	Err    error
 }
 
-// Error implements the error interface for ErrFailedToMarshalJSONRPCRequest
+// Error implements the error interface for ErrFailedToMarshalJSONRPCRequest.
 func (e ErrFailedToMarshalJSONRPCRequest) Error() string {
 	return fmt.Sprintf("failed to marshal JSON-RPC request for method %s with parameters %+v: %v", e.Method, e.Params, e.Err)
+}
+
+// Unwrap returns the underlying marshaling error.
+func (e ErrFailedToMarshalJSONRPCRequest) Unwrap() error {
+	return e.Err
 }
 
 // ErrFailedToParseFee was returned when fee parsing failed.

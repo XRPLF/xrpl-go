@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	ledgerentry "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
 )
@@ -242,6 +244,60 @@ func TestDecodeResultInto_ReusedDestinationClearsStaleFields(t *testing.T) {
 		"ledger_index": "not-a-number",
 	}, &dst))
 	require.Equal(t, uint32(11), dst.LedgerIndex)
+}
+
+func TestValidateRequest(t *testing.T) {
+	var (
+		nilLines    *account.LinesRequest
+		nilChannels *account.ChannelsRequest
+		nilSimulate *transactions.SimulateRequest
+		nilTx       *transactions.TxRequest
+		nilEntry    *transactions.EntryRequest
+		nilAccTx    *account.TransactionsRequest
+	)
+
+	tests := []struct {
+		name    string
+		req     Request
+		wantErr error
+	}{
+		{name: "untyped nil", req: nil, wantErr: ErrInvalidRequestPayload},
+		{name: "typed nil with no-op validator", req: nilLines, wantErr: ErrInvalidRequestPayload},
+		{name: "typed nil with dereferencing validator", req: nilChannels, wantErr: ErrInvalidRequestPayload},
+		{name: "typed nil SimulateRequest returns ErrInvalidRequestPayload", req: nilSimulate, wantErr: ErrInvalidRequestPayload},
+		{name: "typed nil TxRequest returns ErrInvalidRequestPayload", req: nilTx, wantErr: ErrInvalidRequestPayload},
+		{name: "typed nil EntryRequest returns ErrInvalidRequestPayload", req: nilEntry, wantErr: ErrInvalidRequestPayload},
+		{name: "typed nil TransactionsRequest returns ErrInvalidRequestPayload", req: nilAccTx, wantErr: ErrInvalidRequestPayload},
+		{name: "valid request succeeds", req: &account.LinesRequest{Account: "rAcc"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateRequest(tt.req)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+type arrayJSONRequest struct{}
+
+func (arrayJSONRequest) MarshalJSON() ([]byte, error) { return []byte("[1]"), nil }
+
+func TestMarshalRequestObject(t *testing.T) {
+	_, err := MarshalRequestObject(arrayJSONRequest{})
+	require.ErrorIs(t, err, ErrInvalidRequestPayload)
+
+	_, err = MarshalRequestObject(nil)
+	require.ErrorIs(t, err, ErrInvalidRequestPayload)
+
+	params, err := MarshalRequestObject(&account.LinesRequest{Account: "rAcc", Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, "rAcc", params["account"])
+	require.Equal(t, json.Number("10"), params["limit"])
 }
 
 func TestMarshalRequestObject_InvalidPayloads(t *testing.T) {
