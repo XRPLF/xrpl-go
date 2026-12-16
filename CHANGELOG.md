@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `types.SerializedType.ToJSON` now takes a `types.DecodeContext`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
 - `Encode`, `EncodeBytes`, `EncodeForSigning*`, `EncodeForMultisigning*`, and `STObject.FromJSON` now apply one unknown-field rule at every nesting depth (matching `xrpl.js`): unknown lowercase keys (`a-z`, client/RPC annotations) are ignored, while unknown non-lowercase keys (such as typos or `DeliverMax` on non-`Payment` transactions) return an error instead of being silently dropped at the top level.
-- Currency encoding across `types.EncodeIssuedCurrencyCode`, `types.Currency.FromJSON`, and `PathSet` now accepts only 3-character standard ASCII codes or 40-character hex strings (matching `xrpld` and `xrpl.js`), rejecting legacy 42-character `0x`-prefixed currency codes with `*types.InvalidCodeError` (wrapping `types.ErrInvalidCurrency`).
+- Currency encoding across `types.EncodeIssuedCurrencyCode`, `types.Currency.FromJSON`, and `PathSet` now accepts only 3-character standard ASCII codes or 40-character hex strings (matching `xrpld` and `xrpl.js`), rejecting legacy 42-character `0x`-prefixed currency codes with `*types.InvalidCodeError` (wrapping `types.ErrInvalidCurrency`). Issued currency encoding (`types.EncodeIssuedCurrencyCode` and issued `Amount`) also rejects the all-zero 40-character XRP hex code (`0000000000000000000000000000000000000000`), matching `xrpld`.
 - `Decode` and `STObject.ToJSON` now reject duplicate fields (`types.ErrDuplicateField`) and top-level `ObjectEndMarker` or `ArrayEndMarker` (`types.ErrUnexpectedEndMarker`), matching `xrpld`.
 - `types.Hash128.ToJSON` now returns `""` instead of `"00000000000000000000000000000000"` when decoding 16 zero bytes (such as a cleared `EmailHash`), matching `xrpl.js` and `xrpl-py`.
 
@@ -167,7 +167,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Added `PathStep.MPTIssuanceID` (`mpt_issuance_id`) and updated `PathStep.Flatten()` and `IsPath` to support MPT path hops.
 - Added validation sentinels `ErrAMMDepositTradingFeeRequiresTwoAssetIfEmpty`, `ErrDIDSetInvalidData`, `ErrDIDSetInvalidDIDDocument`, `ErrDIDSetInvalidURI`, `ErrAccountSetInvalidDomain`, `ErrAccountSetInvalidEmailHash`, and `ErrAccountSetInvalidMessageKey`, plus length constants `Hex128Length`, `DIDSetMaxDataBytes`, `DIDSetMaxDIDDocumentBytes`, `DIDSetMaxURIBytes`, and `MaxDomainLength`.
 - Added `ParseTransactionFlags` to decode a transaction's numeric `Flags` bitmask into a map of enabled flag names (including global flags).
-- Added NFT helpers `ParseNFTokenID`, `GetNFTokenID`, and `GetNFTokenIDFromBlob`.
+- Added NFT helpers `ParseNFTokenID`, `GetNFTokenID`, and `GetNFTokenIDFromBlob`, along with `ErrInvalidNFTokenMintMeta` and `ErrNFTokenIDNotFound`.
 
 #### xrpl/transaction/types
 

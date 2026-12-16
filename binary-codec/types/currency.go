@@ -46,7 +46,8 @@ func (c *Currency) ToJSON(p interfaces.BinaryParser, _ DecodeContext) (any, erro
 
 // EncodeIssuedCurrencyCode serializes an issued currency code to its 20-byte XRPL representation.
 // The currency code must be 3 allowed standard ASCII characters or 40 hex characters.
-// Native "XRP" and the reserved ISO-encoded XRP code (0000000000000000000000005852500000000000) are rejected.
+// Native "XRP", the all-zero XRP hex code (0000000000000000000000000000000000000000),
+// and the reserved ISO-encoded XRP code (0000000000000000000000005852500000000000) are rejected.
 func EncodeIssuedCurrencyCode(currency string) ([]byte, error) {
 	return encodeCurrencyCode(currency, false)
 }
@@ -74,6 +75,9 @@ func encodeCurrencyCode(currency string, allowXRP bool) ([]byte, error) {
 		decodedHex, err := hex.DecodeString(currency)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", &InvalidCodeError{Disallowed: currency}, err)
+		}
+		if !allowXRP && bytes.Equal(decodedHex, XRPBytes) {
+			return nil, &InvalidCodeError{Disallowed: currency}
 		}
 		return decodedHex, nil
 	default:

@@ -75,6 +75,9 @@ type LedgerData struct {
 }
 
 // LedgerHeader computes the SHA-512Half hash of a ledger header prefixed with LedgerPrefix ('LWR\0').
+// It hashes the provided struct fields as populated; zero values for ParentCloseTime, CloseTime,
+// and CloseFlags are accepted (including when omitted in JSON) because zero is a valid header value.
+// Compare the returned hash against a trusted ledger hash to verify header completeness.
 func LedgerHeader(header LedgerHeaderData) (string, error) {
 	if header.LedgerIndex == 0 {
 		return "", fmt.Errorf("%w: ledger_index must be non-zero", ErrInvalidLedgerHeader)

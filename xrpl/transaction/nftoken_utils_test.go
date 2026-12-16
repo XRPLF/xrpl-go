@@ -342,6 +342,26 @@ func TestGetNFTokenID(t *testing.T) {
 			wantErr: ErrNFTokenIDNotFound,
 		},
 		{
+			name: "fail - replacement-only modified NFTokenPage without net mint",
+			meta: &TxObjMeta{
+				TransactionResult: "tesSUCCESS",
+				AffectedNodes: []AffectedNode{
+					{
+						ModifiedNode: &ModifiedNode{
+							LedgerEntryType: ledger.NFTokenPageEntry,
+							PreviousFields: ledger.FlatLedgerObject{
+								"NFTokens": []any{makeNFTokenEntry(existingID1)},
+							},
+							FinalFields: ledger.FlatLedgerObject{
+								"NFTokens": []any{makeNFTokenEntry(mintedID1)},
+							},
+						},
+					},
+				},
+			},
+			wantErr: ErrNFTokenIDNotFound,
+		},
+		{
 			name: "fail - ambiguous CreatedNode with multiple distinct new NFTokenIDs",
 			meta: &TxObjMeta{
 				TransactionResult: "tesSUCCESS",
@@ -507,6 +527,32 @@ func TestGetNFTokenIDFromBlob(t *testing.T) {
 	require.NoError(t, err)
 
 	got, err = GetNFTokenIDFromBlob(burnMergeBlob)
+	require.ErrorIs(t, err, ErrNFTokenIDNotFound)
+	require.Empty(t, got)
+
+	replacementMetaMap := map[string]any{
+		"AffectedNodes": []any{
+			map[string]any{
+				"ModifiedNode": map[string]any{
+					"LedgerEntryType": "NFTokenPage",
+					"LedgerIndex":     "DC1AB4937C899037B2FDFC3CB20F6F64E73120BBFFFFFFFFFFFFFFFFFFFFFFFF",
+					"PreviousFields": map[string]any{
+						"NFTokens": []any{makeNFTokenEntry(existingID1)},
+					},
+					"FinalFields": map[string]any{
+						"NFTokens": []any{makeNFTokenEntry(mintedID)},
+					},
+				},
+			},
+		},
+		"TransactionIndex":  uint32(0),
+		"TransactionResult": "tesSUCCESS",
+	}
+
+	replacementBlob, err := binarycodec.Encode(replacementMetaMap)
+	require.NoError(t, err)
+
+	got, err = GetNFTokenIDFromBlob(replacementBlob)
 	require.ErrorIs(t, err, ErrNFTokenIDNotFound)
 	require.Empty(t, got)
 

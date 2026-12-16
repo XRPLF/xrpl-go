@@ -1471,16 +1471,30 @@ func TestEncodeForSigningBytesMatchesEncodeForSigning(t *testing.T) {
 		"Sequence":        uint32(1),
 		"TxnSignature":    "AABBCC",
 	}
+	const expectedHex = "53545800120003240000000168400000000000000C811495F14B0E44F78A264E41713C64B5F89242540EE2"
 
 	raw, err := EncodeForSigningBytes(input)
 	require.NoError(t, err)
+	require.Equal(t, expectedHex, hexutil.EncodeToUpperHex(raw))
 
 	encodedHex, err := EncodeForSigning(input)
 	require.NoError(t, err)
-	require.Equal(t, encodedHex, hexutil.EncodeToUpperHex(raw))
+	require.Equal(t, expectedHex, encodedHex)
 }
 
 func TestEncodeBytesNestedLowercaseAnnotationsAndUnknownProtocolFields(t *testing.T) {
+	unannotated := map[string]any{
+		"TransactionType": "AccountSet",
+		"Account":         "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+		"Fee":             "12",
+		"Sequence":        uint32(1),
+		"Memos": []any{
+			map[string]any{"Memo": map[string]any{"MemoType": "74657374"}},
+		},
+	}
+	wantRaw, err := EncodeBytes(unannotated)
+	require.NoError(t, err)
+
 	memo := map[string]any{
 		"MemoType":         "74657374",
 		"parsed_memo_type": "test",
@@ -1497,7 +1511,7 @@ func TestEncodeBytesNestedLowercaseAnnotationsAndUnknownProtocolFields(t *testin
 
 	raw, err := EncodeBytes(input)
 	require.NoError(t, err)
-	require.NotEmpty(t, raw)
+	require.Equal(t, wantRaw, raw)
 	require.Equal(t, "test", memo["parsed_memo_type"])
 
 	_, err = EncodeBytes(map[string]any{

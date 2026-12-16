@@ -1572,6 +1572,15 @@ func TestAmount_FromJson_Errors(t *testing.T) {
 			input:  123,
 			expErr: "invalid amount type",
 		},
+		{
+			name: "fail - issued currency with all-zero XRP hex currency",
+			input: map[string]any{
+				"value":    "1",
+				"currency": "0000000000000000000000000000000000000000",
+				"issuer":   "rNCFjv8Ek5oDrNiMJ3pw6eLLFtMjZLJnf2",
+			},
+			expErr: "disallowed or invalid",
+		},
 	}
 
 	for _, tc := range cases {

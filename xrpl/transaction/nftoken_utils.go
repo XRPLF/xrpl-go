@@ -69,8 +69,8 @@ func unscrambleNFTokenTaxon(taxon, sequence uint32) uint32 {
 // It inspects CreatedNode, ModifiedNode, and DeletedNode NFTokenPage entries in AffectedNodes
 // and returns the unique valid 32-byte NFTokenID present in final/new fields that did not exist
 // in previous (or deleted) fields, comparing normalized uppercase hexadecimal IDs.
-// Matching xrpld's NFTokenID extraction, it returns ErrNFTokenIDNotFound if zero or more than one
-// distinct new NFTokenID is found.
+// Matching xrpld's NFTokenID extraction, it requires a net growth of one distinct NFTokenID across
+// the affected pages and returns ErrNFTokenIDNotFound otherwise.
 func GetNFTokenID(meta *TxObjMeta) (string, error) {
 	if meta == nil || meta.AffectedNodes == nil {
 		return "", ErrInvalidNFTokenMintMeta
@@ -159,7 +159,7 @@ func GetNFTokenIDFromBlob(metaBlob string) (string, error) {
 
 type nftokenPageDiff struct {
 	previous map[string]struct{}
-	final    []string
+	final    map[string]struct{}
 }
 
 func (d *nftokenPageDiff) addPrevious(raw any) {
@@ -170,7 +170,10 @@ func (d *nftokenPageDiff) addPrevious(raw any) {
 }
 
 func (d *nftokenPageDiff) addFinal(raw any) {
-	forEachNFTokenID(raw, func(id string) { d.final = append(d.final, id) })
+	if d.final == nil {
+		d.final = make(map[string]struct{})
+	}
+	forEachNFTokenID(raw, func(id string) { d.final[id] = struct{}{} })
 }
 
 // addModified records previous and final tokens from a modified NFTokenPage,
@@ -191,16 +194,18 @@ func (d *nftokenPageDiff) addDeleted(prev, final any) {
 }
 
 func (d *nftokenPageDiff) mintedID() (string, error) {
+	if len(d.final) != len(d.previous)+1 {
+		return "", ErrNFTokenIDNotFound
+	}
 	var mintedID string
-	for _, id := range d.final {
+	for id := range d.final {
 		if _, existed := d.previous[id]; existed {
 			continue
 		}
-		if mintedID == "" {
-			mintedID = id
-		} else if mintedID != id {
+		if mintedID != "" {
 			return "", ErrNFTokenIDNotFound
 		}
+		mintedID = id
 	}
 	if mintedID == "" {
 		return "", ErrNFTokenIDNotFound

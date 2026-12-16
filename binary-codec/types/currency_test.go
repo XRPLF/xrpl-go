@@ -177,6 +177,15 @@ func TestCurrency_FromJSON(t *testing.T) {
 			err: nil,
 		},
 		{
+			name:  "pass - 40-char all-zero XRP hex currency",
+			input: "0000000000000000000000000000000000000000",
+			expected: []byte{
+				0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+				0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+			},
+			err: nil,
+		},
+		{
 			name:  "pass - 3 letter currency code",
 			input: "USD",
 			expected: []byte{
@@ -307,10 +316,10 @@ func TestSerializeIssuedCurrencyCode(t *testing.T) {
 			expectedErr: nil,
 		},
 		{
-			name:        "pass - special case - XRP - hex",
+			name:        "fail - disallowed all-zero XRP hex currency",
 			input:       "0000000000000000000000000000000000000000",
-			expected:    []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
-			expectedErr: nil,
+			expected:    nil,
+			expectedErr: &InvalidCodeError{Disallowed: "0000000000000000000000000000000000000000"},
 		},
 		{
 			name:        "pass - standard currency - valid symbols in currency code - 3 characters",

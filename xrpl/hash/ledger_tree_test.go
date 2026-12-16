@@ -392,6 +392,12 @@ func TestTxTree(t *testing.T) {
 	require.Equal(t, multiA, multiB)
 
 	// Nested client annotation in Memos is ignored without mutating caller data.
+	var unannotatedTx map[string]any
+	require.NoError(t, json.Unmarshal([]byte(ledger38129TxJSON), &unannotatedTx))
+	unannotatedTx["Memos"] = []any{map[string]any{"Memo": map[string]any{"MemoType": "74657374"}}}
+	unannotatedHash, err := TxTree([]map[string]any{unannotatedTx})
+	require.NoError(t, err)
+
 	var annotatedTx map[string]any
 	require.NoError(t, json.Unmarshal([]byte(ledger38129TxJSON), &annotatedTx))
 	memo := map[string]any{
@@ -401,7 +407,7 @@ func TestTxTree(t *testing.T) {
 	annotatedTx["Memos"] = []any{map[string]any{"Memo": memo}}
 	annotatedHash, err := TxTree([]map[string]any{annotatedTx})
 	require.NoError(t, err)
-	require.Len(t, annotatedHash, 64)
+	require.Equal(t, unannotatedHash, annotatedHash)
 	require.Equal(t, "test", memo["parsed_memo_type"])
 
 	// Error at index 1 includes array position while preserving sentinel identity.
@@ -559,21 +565,21 @@ func TestStateTree(t *testing.T) {
 			"PreviousTxnID":     "8D7F42ED0621FBCFAE55CC6F2A9403A2AFB205708CCBA3109BB61DB8DDA261B4",
 			"PreviousTxnLgrSeq": uint32(10),
 		}
-		zeroCurrencyState := map[string]any{
+		otherCurrencyState := map[string]any{
 			"LedgerEntryType": "RippleState",
 			"index":           trustlineIndex,
 			"Balance": map[string]any{
-				"currency": "0000000000000000000000000000000000000000",
+				"currency": "0002000000000000000000000000000000000000",
 				"issuer":   "rrrrrrrrrrrrrrrrrrrrBZbvji",
 				"value":    "10",
 			},
 			"LowLimit": map[string]any{
-				"currency": "0000000000000000000000000000000000000000",
+				"currency": "0002000000000000000000000000000000000000",
 				"issuer":   "rB5TihdPbKgMrkFqrqUC3yLdE8hhv4BdeY",
 				"value":    "100",
 			},
 			"HighLimit": map[string]any{
-				"currency": "0000000000000000000000000000000000000000",
+				"currency": "0002000000000000000000000000000000000000",
 				"issuer":   "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 				"value":    "100",
 			},
@@ -586,9 +592,9 @@ func TestStateTree(t *testing.T) {
 
 		gotCustom, err := StateTree([]map[string]any{rippleState})
 		require.NoError(t, err)
-		gotZero, err := StateTree([]map[string]any{zeroCurrencyState})
+		gotOther, err := StateTree([]map[string]any{otherCurrencyState})
 		require.NoError(t, err)
-		require.NotEqual(t, gotZero, gotCustom)
+		require.NotEqual(t, gotOther, gotCustom)
 	})
 
 	t.Run("pass - RippleState with raw 160-bit non-ISO bytes in standard slot", func(t *testing.T) {

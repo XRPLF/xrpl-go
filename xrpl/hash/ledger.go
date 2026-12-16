@@ -80,9 +80,9 @@ func Trustline(address1, address2, currency string) (string, error) {
 		return "", fmt.Errorf("failed to decode second address: %w", err)
 	}
 
-	currencyBytes, err := encodeTrustlineCurrency(currency)
+	currencyBytes, err := bctypes.EncodeIssuedCurrencyCode(currency)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", ErrInvalidCurrencyCode, err)
 	}
 
 	low, high := id1, id2
@@ -118,17 +118,6 @@ func hashLedgerSpace(space byte, parts ...[]byte) [shamapHashByteLen]byte {
 func hashLedgerSpaceHex(space byte, parts ...[]byte) string {
 	sum := hashLedgerSpace(space, parts...)
 	return hexutil.EncodeToUpperHex(sum[:])
-}
-
-func encodeTrustlineCurrency(currency string) ([]byte, error) {
-	currencyBytes, err := bctypes.EncodeIssuedCurrencyCode(currency)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidCurrencyCode, err)
-	}
-	if bytes.Equal(currencyBytes, bctypes.XRPBytes) {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidCurrencyCode, bctypes.ErrInvalidCurrency)
-	}
-	return currencyBytes, nil
 }
 
 // Vault computes the hash of a Vault ledger entry.
