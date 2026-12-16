@@ -256,14 +256,6 @@ func TestParseTransactionFlags(t *testing.T) {
 			},
 		},
 		{
-			name:   "XChainModifyBridge flags",
-			txType: XChainModifyBridgeTx,
-			flags:  TfClearAccountCreateAmount,
-			want: map[string]bool{
-				"tfClearAccountCreateAmount": true,
-			},
-		},
-		{
 			name:   "tx type without specific flags still parses global flag",
 			txType: CheckCancelTx,
 			flags:  types.TfInnerBatchTxn,

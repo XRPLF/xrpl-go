@@ -3,6 +3,7 @@ package transaction
 import (
 	"encoding/json"
 
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 )
 
@@ -28,7 +29,7 @@ func (f FlatTransaction) Flatten() FlatTransaction {
 // carry tf flags (AccountSet, AMMClawback, AMMDeposit, AMMWithdraw, Batch,
 // LoanManage, LoanPay, LoanSet, MPTokenAuthorize, MPTokenIssuanceCreate,
 // MPTokenIssuanceSet, NFTokenCreateOffer, NFTokenMint, OfferCreate, Payment,
-// PaymentChannelClaim, TrustSet, VaultCreate, XChainModifyBridge).
+// PaymentChannelClaim, TrustSet, VaultCreate).
 func (f FlatTransaction) NormalizeFlags() error {
 	raw, present := f["Flags"]
 	if !present {
@@ -44,8 +45,8 @@ func (f FlatTransaction) NormalizeFlags() error {
 }
 
 // RequireTransactionType returns ErrTransactionTypeMissing when the
-// flattened transaction has no TransactionType set, or when TransactionType
-// is present with a non-string value.
+// flattened transaction has no valid TransactionType set (either a recognized
+// transaction type name or its numeric code in definitions.json).
 func (f FlatTransaction) RequireTransactionType() error {
 	if f.TxType() == "" {
 		return ErrTransactionTypeMissing
@@ -53,9 +54,10 @@ func (f FlatTransaction) RequireTransactionType() error {
 	return nil
 }
 
-// TxType returns the transaction type of the flattened transaction.
+// TxType returns the canonical transaction type of the flattened transaction,
+// resolving recognized transaction type names and numeric codes via definitions.
 func (f FlatTransaction) TxType() TxType {
-	txType, ok := typecheck.ToString(f["TransactionType"])
+	txType, ok := definitions.Get().TransactionTypeName(f["TransactionType"])
 	if !ok {
 		return TxType("")
 	}

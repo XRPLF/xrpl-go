@@ -27,7 +27,7 @@ func SignLoanSetByCounterparty(
 	tx *transaction.FlatTransaction,
 	opts *SignLoanSetByCounterpartyOptions,
 ) (txBlob string, txHash string, err error) {
-	if (*tx)["TransactionType"] != "LoanSet" {
+	if tx.TxType() != transaction.LoanSetTx {
 		return "", "", ErrTxMustBeLoanSet
 	}
 
@@ -112,7 +112,7 @@ func CombineLoanSetCounterpartySigners(transactions []transaction.FlatTransactio
 	// Validate and extract CounterpartySignature.Signers from each tx.
 	allSigners := make([]any, 0, len(transactions))
 	for _, tx := range transactions {
-		if tx["TransactionType"] != "LoanSet" {
+		if tx.TxType() != transaction.LoanSetTx {
 			return nil, "", ErrTxMustBeLoanSet
 		}
 		cs, ok := tx["CounterpartySignature"].(map[string]any)

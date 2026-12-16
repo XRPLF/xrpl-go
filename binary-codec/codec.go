@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
-	"maps"
 	"math"
 	"strconv"
 	"strings"
@@ -51,19 +50,13 @@ func EncodeBytes(json map[string]any) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	input := json
-	if overrides != nil {
-		// UInt16 expects a built-in string. Normalize only the private copy used for encoding.
-		input = maps.Clone(json)
-		input["TransactionType"] = unlModifyTransactionType
-	}
 
-	return st.FromJSONWithRawFieldValueOverrides(input, overrides)
+	return st.FromJSONWithRawFieldValueOverrides(json, overrides)
 }
 
 func transactionRawFieldValueOverrides(json map[string]any) (types.RawFieldValueOverrides, error) {
-	transactionType, ok := typecheck.ToString(json["TransactionType"])
-	if !ok || transactionType != unlModifyTransactionType {
+	txType, ok := definitions.Get().TransactionTypeName(json["TransactionType"])
+	if !ok || txType != unlModifyTransactionType {
 		return nil, nil
 	}
 

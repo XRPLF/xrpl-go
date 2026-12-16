@@ -6,8 +6,8 @@ import (
 	"maps"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	"github.com/XRPLF/xrpl-go/pkg/hexutil"
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
@@ -93,7 +93,7 @@ func encodeHashableTx(tx map[string]any) ([]byte, [shamapHashByteLen]byte, error
 }
 
 func validateHashableTransactionForm(tx map[string]any) error {
-	txType, ok := typecheck.ToString(tx["TransactionType"])
+	txType, ok := definitions.Get().TransactionTypeName(tx["TransactionType"])
 	if ok && transaction.IsPseudoTransactionType(transaction.TxType(txType)) {
 		if signingPubKey, present := tx["SigningPubKey"]; present {
 			value, isString := signingPubKey.(string)
