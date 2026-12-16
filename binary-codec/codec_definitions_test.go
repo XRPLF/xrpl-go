@@ -244,7 +244,8 @@ func TestCustomDefinitionsUInt8FieldScopedEnums(t *testing.T) {
 			_, err := codec.Encode(map[string]any{
 				fieldName: "tecCUSTOM_ERR",
 			})
-			require.ErrorIs(t, err, types.ErrUInt8OutOfRange)
+			require.ErrorIs(t, err, types.ErrInvalidUInt8Type)
+			require.Contains(t, err.Error(), fieldName)
 		})
 	}
 }

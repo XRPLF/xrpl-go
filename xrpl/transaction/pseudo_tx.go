@@ -1,10 +1,6 @@
 package transaction
 
 import (
-	"bytes"
-	"encoding/json"
-	"strings"
-
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -21,7 +17,7 @@ var zeroAccountID [addresscodec.AccountAddressLength]byte
 
 // flattenPseudoBaseTx populates BaseTx fields for a consensus-generated pseudo-transaction,
 // preserving the canonical zero Fee, zero Sequence, and empty SigningPubKey wire fields.
-func flattenPseudoBaseTx(base *BaseTx, txType TxType) FlatTransaction {
+func flattenPseudoBaseTx(base *BaseTx, txType TxType, previousTxnID types.Hash256) FlatTransaction {
 	flattened := base.Flatten()
 	flattened["TransactionType"] = txType.String()
 	if _, exists := flattened["Fee"]; !exists {
@@ -33,41 +29,10 @@ func flattenPseudoBaseTx(base *BaseTx, txType TxType) FlatTransaction {
 	if _, exists := flattened["SigningPubKey"]; !exists {
 		flattened["SigningPubKey"] = ""
 	}
+	if previousTxnID != "" {
+		flattened["PreviousTxnID"] = previousTxnID.String()
+	}
 	return flattened
-}
-
-// unmarshalPseudoTx decodes JSON into a fresh value of alias type T and replaces *dst
-// atomically on success (leaving *dst unchanged on error or top-level null). It rejects
-// forbidden PreviousTxnID presence (Change.cpp) and preserves explicit Signers presence
-// (including null) without rejecting extra RPC metadata fields such as hash, date,
-// ledger_index, or meta.
-func unmarshalPseudoTx[T any](data []byte, dst *T, baseOf func(*T) *BaseTx) error {
-	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
-		return nil
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	var hasSigners bool
-	for key := range raw {
-		if strings.EqualFold(key, "PreviousTxnID") {
-			return ErrPseudoTransactionPreviousTxnID
-		}
-		if strings.EqualFold(key, "Signers") {
-			hasSigners = true
-		}
-	}
-	var decoded T
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		return err
-	}
-	base := baseOf(&decoded)
-	if hasSigners && base.Signers == nil {
-		base.Signers = []types.Signer{}
-	}
-	*dst = decoded
-	return nil
 }
 
 // validatePseudoBaseTx enforces common preflight invariants for consensus-generated
@@ -75,8 +40,9 @@ func unmarshalPseudoTx[T any](data []byte, dst *T, baseOf func(*T) *BaseTx) erro
 // TransactionType, shared flag mask (TfFullyCanonicalSig | TfGotMajority | TfLostMajority,
 // rejecting TfInnerBatchTxn and unknown bits), classic ACCOUNT_ZERO source (or empty for
 // UNLModify), zero Fee, absence of signing fields (including empty non-nil Signers),
-// zero Sequence, and shared BaseTx sub-object invariants (Delegate, Sponsor, Memos).
-func validatePseudoBaseTx(base *BaseTx, expectedType TxType) error {
+// zero Sequence, absence of PreviousTxnID, and shared BaseTx sub-object invariants
+// (Delegate, Sponsor, Memos).
+func validatePseudoBaseTx(base *BaseTx, expectedType TxType, previousTxnID types.Hash256) error {
 	if base.TransactionType != expectedType {
 		return ErrInvalidTransactionType
 	}
@@ -95,6 +61,9 @@ func validatePseudoBaseTx(base *BaseTx, expectedType TxType) error {
 	}
 	if base.Sequence != 0 {
 		return ErrPseudoTransactionNonZeroSequence
+	}
+	if previousTxnID != "" {
+		return ErrPseudoTransactionPreviousTxnID
 	}
 	return base.validateCommonObjects(zeroAccountID[:])
 }

@@ -122,27 +122,29 @@ func TestEnableAmendment_JSONRoundTrip(t *testing.T) {
 		require.True(t, ok)
 	})
 
-	t.Run("rejects PreviousTxnID on unmarshal", func(t *testing.T) {
-		for _, key := range []string{"PreviousTxnID", "previousTxnid"} {
-			rawWithPrev := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","Amendment":"AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E","Fee":"0","LedgerSequence":84206081,"` + key + `":"0000000000000000000000000000000000000000000000000000000000000001","Sequence":0,"SigningPubKey":"","TransactionType":"EnableAmendment"}`
-			var prevTx EnableAmendment
-			err := json.Unmarshal([]byte(rawWithPrev), &prevTx)
-			require.ErrorIs(t, err, ErrPseudoTransactionPreviousTxnID)
-			require.ErrorIs(t, err, ErrPseudoTransactionNonZeroSequence)
-		}
+	t.Run("decodes PreviousTxnID for inspection and rejects it in Validate", func(t *testing.T) {
+		rawWithPrev := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","Amendment":"AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E","Fee":"0","LedgerSequence":84206081,"PreviousTxnID":"0000000000000000000000000000000000000000000000000000000000000001","Sequence":0,"SigningPubKey":"","TransactionType":"EnableAmendment"}`
+		var prevTx EnableAmendment
+		require.NoError(t, json.Unmarshal([]byte(rawWithPrev), &prevTx))
+		require.Equal(t, types.Hash256("0000000000000000000000000000000000000000000000000000000000000001"), prevTx.PreviousTxnID)
+
+		ok, err := prevTx.Validate()
+		require.False(t, ok)
+		require.ErrorIs(t, err, ErrPseudoTransactionPreviousTxnID)
+		require.ErrorIs(t, err, ErrPseudoTransactionNonZeroSequence)
+
+		marshaled, err := json.Marshal(&prevTx)
+		require.NoError(t, err)
+		require.JSONEq(t, rawWithPrev, string(marshaled))
 	})
 
-	t.Run("preserves empty or null Signers for Validate rejection", func(t *testing.T) {
-		for _, key := range []string{"Signers", "signers"} {
-			for _, signersJSON := range []string{`[]`, `null`} {
-				rawWithSigners := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","Amendment":"AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E","Fee":"0","LedgerSequence":84206081,"Sequence":0,"` + key + `":` + signersJSON + `,"SigningPubKey":"","TransactionType":"EnableAmendment"}`
-				var signedTx EnableAmendment
-				require.NoError(t, json.Unmarshal([]byte(rawWithSigners), &signedTx))
-				ok, err := signedTx.Validate()
-				require.False(t, ok)
-				require.ErrorIs(t, err, ErrPseudoTransactionSigned)
-			}
-		}
+	t.Run("preserves empty Signers for Validate rejection", func(t *testing.T) {
+		rawWithSigners := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","Amendment":"AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E","Fee":"0","LedgerSequence":84206081,"Sequence":0,"Signers":[],"SigningPubKey":"","TransactionType":"EnableAmendment"}`
+		var signedTx EnableAmendment
+		require.NoError(t, json.Unmarshal([]byte(rawWithSigners), &signedTx))
+		ok, err := signedTx.Validate()
+		require.False(t, ok)
+		require.ErrorIs(t, err, ErrPseudoTransactionSigned)
 	})
 }
 
@@ -204,6 +206,13 @@ func TestEnableAmendment_Validate(t *testing.T) {
 			name:        "fail - non-zero Sequence",
 			mutate:      func(tx *EnableAmendment) { tx.Sequence = 1 },
 			expectedErr: ErrPseudoTransactionNonZeroSequence,
+		},
+		{
+			name: "fail - carries PreviousTxnID",
+			mutate: func(tx *EnableAmendment) {
+				tx.PreviousTxnID = "0000000000000000000000000000000000000000000000000000000000000001"
+			},
+			expectedErr: ErrPseudoTransactionPreviousTxnID,
 		},
 		{
 			name:        "fail - carries SigningPubKey",

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
-	binarycodectypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	transactiontypes "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -120,22 +119,6 @@ func RunPseudoTransactionRejectionTests(
 					{"RawTransaction": map[string]any{"TransactionType": "Payment", "Account": signer.ClassicAddress.String(), "Flags": uint32(0x40000000)}},
 				},
 			},
-			{
-				"TransactionType": "Batch",
-				"Account":         signer.ClassicAddress.String(),
-				"RawTransactions": []map[string]any{
-					{
-						"RawTransaction": map[string]any{
-							"TransactionType": "Batch",
-							"Account":         signer.ClassicAddress.String(),
-							"RawTransactions": []map[string]any{
-								{"RawTransaction": map[string]any{"TransactionType": "EnableAmendment"}},
-							},
-						},
-					},
-					{"RawTransaction": map[string]any{"TransactionType": "Payment", "Account": signer.ClassicAddress.String(), "Flags": uint32(0x40000000)}},
-				},
-			},
 		}
 		for _, tx := range numericCases {
 			require.ErrorIs(t, h.SubmitTx(tx, &signer), clientinternal.ErrPseudoTransactionNotSubmittable)
@@ -150,15 +133,23 @@ func RunPseudoTransactionRejectionTests(
 	t.Run("cold client with uncached identity rejects Batch pseudo-tx and malformed wrappers with zero network I/O", func(t *testing.T) {
 		h := newColdHarness(t)
 
-		deepBatch := transaction.FlatTransaction{"TransactionType": "SetFee"}
-		for range 11 {
-			deepBatch = transaction.FlatTransaction{
-				"TransactionType": "Batch",
-				"Account":         signer.ClassicAddress.String(),
-				"RawTransactions": []map[string]any{
-					{"RawTransaction": map[string]any(deepBatch)},
-				},
-			}
+		nestedBatch := transaction.FlatTransaction{
+			"TransactionType": "Batch",
+			"Account":         signer.ClassicAddress.String(),
+			"RawTransactions": []map[string]any{
+				{"RawTransaction": map[string]any{
+					"TransactionType": "Batch",
+					"Account":         signer.ClassicAddress.String(),
+					"RawTransactions": []map[string]any{
+						{"RawTransaction": map[string]any{"TransactionType": "SetFee"}},
+					},
+				}},
+				{"RawTransaction": map[string]any{
+					"TransactionType": "Payment",
+					"Account":         signer.ClassicAddress.String(),
+					"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+				}},
+			},
 		}
 
 		cases := []struct {
@@ -191,9 +182,9 @@ func RunPseudoTransactionRejectionTests(
 				wantErr: clientinternal.ErrRawTransactionFieldIsNotAnObject,
 			},
 			{
-				name:    "excessively nested Batch rejected locally before discovery",
-				tx:      deepBatch,
-				wantErr: binarycodectypes.ErrMaxNestingDepth,
+				name:    "nested Batch rejected locally before discovery",
+				tx:      nestedBatch,
+				wantErr: transactiontypes.ErrBatchNestedTransaction,
 			},
 		}
 

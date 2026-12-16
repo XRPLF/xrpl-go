@@ -11,7 +11,6 @@ import (
 	"maps"
 	"math"
 	"strconv"
-	"strings"
 )
 
 var (
@@ -20,10 +19,6 @@ var (
 
 	// definitions is the singleton instance of the Definitions struct.
 	definitions *Definitions
-
-	// Reverse lookup tables for the package singleton's read-only enum maps.
-	transactionTypeNamesByCode map[int32]string
-	ledgerEntryTypeNamesByCode map[int32]string
 )
 
 // FieldOptionality represents xrpld's SOEStyle values for format fields.
@@ -58,6 +53,13 @@ type Definitions struct {
 	FieldIDNameMap         map[FieldHeader]string
 	GranularPermissions    map[string]int32
 	DelegatablePermissions map[string]int32
+
+	// reverseIndexOwner records the *Definitions address for which the reverse
+	// code->name maps below were built, so a value copy (*Get()) whose exported
+	// maps are swapped falls back safely instead of reading stale indexes.
+	reverseIndexOwner          *Definitions
+	transactionTypeNamesByCode map[int32]string
+	ledgerEntryTypeNamesByCode map[int32]string
 }
 
 // Get returns the singleton instance of Definitions.
@@ -73,74 +75,83 @@ func DefaultDefinitionsJSON() []byte {
 type definitionsDoc struct {
 	Types              json.RawMessage
 	LedgerEntryTypes   json.RawMessage
-	LedgerEntryFormats map[string][]FormatField
+	LedgerEntryFormats json.RawMessage
 	Fields             json.RawMessage
 	TransactionResults json.RawMessage
 	TransactionTypes   json.RawMessage
 }
 
-func canonicalSectionKey(key string) (string, bool) {
-	for _, section := range [...]string{
-		"TYPES",
-		"LEDGER_ENTRY_TYPES",
-		"LEDGER_ENTRY_FORMATS",
-		"FIELDS",
-		"TRANSACTION_RESULTS",
-		"TRANSACTION_TYPES",
-	} {
-		if strings.EqualFold(key, section) {
-			return section, true
-		}
+func formatDecodeObjectErr(baseErr error, section, detail string) error {
+	if section != "" {
+		return fmt.Errorf("%w: %s: %s", baseErr, section, detail)
 	}
-	return "", false
+	return fmt.Errorf("%w: %s", baseErr, detail)
 }
 
-func parseDefinitionsDoc(jsonBytes []byte) (definitionsDoc, error) {
-	dec := json.NewDecoder(bytes.NewReader(jsonBytes))
+func wrapDecodeObjectErr(baseErr error, section string, err error) error {
+	if section != "" {
+		return fmt.Errorf("%w: %s: %w", baseErr, section, err)
+	}
+	return fmt.Errorf("%w: %w", baseErr, err)
+}
+
+func decodeObject(raw []byte, baseErr error, section string, fn func(key string, val json.RawMessage) error) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
 	tok, err := dec.Token()
 	if err != nil {
-		return definitionsDoc{}, fmt.Errorf("%w: %w", ErrInvalidDefinitions, err)
+		return wrapDecodeObjectErr(baseErr, section, err)
 	}
 	if delim, ok := tok.(json.Delim); !ok || delim != '{' {
-		return definitionsDoc{}, fmt.Errorf("%w: expected JSON object", ErrInvalidDefinitions)
+		return formatDecodeObjectErr(baseErr, section, "expected JSON object")
 	}
 
-	var data definitionsDoc
-	seen := make(map[string]struct{}, 6)
+	seen := make(map[string]struct{})
 	for dec.More() {
 		keyTok, err := dec.Token()
 		if err != nil {
-			return definitionsDoc{}, fmt.Errorf("%w: %w", ErrInvalidDefinitions, err)
+			return wrapDecodeObjectErr(baseErr, section, err)
 		}
 		key, ok := keyTok.(string)
 		if !ok {
-			return definitionsDoc{}, fmt.Errorf("%w: expected object key", ErrInvalidDefinitions)
+			return formatDecodeObjectErr(baseErr, section, "expected object key")
 		}
+		if _, dup := seen[key]; dup {
+			return formatDecodeObjectErr(baseErr, section, fmt.Sprintf("duplicate key %q", key))
+		}
+		seen[key] = struct{}{}
+
 		var val json.RawMessage
 		if err := dec.Decode(&val); err != nil {
-			return definitionsDoc{}, fmt.Errorf("%w: %w", ErrInvalidDefinitions, err)
+			return wrapDecodeObjectErr(baseErr, section, err)
 		}
+		if err := fn(key, val); err != nil {
+			return err
+		}
+	}
 
-		section, recognized := canonicalSectionKey(key)
-		if !recognized {
-			continue
-		}
-		if _, exists := seen[section]; exists {
-			return definitionsDoc{}, fmt.Errorf("%w: duplicate section %q", ErrInvalidDefinitions, key)
-		}
-		seen[section] = struct{}{}
+	endTok, err := dec.Token()
+	if err != nil {
+		return wrapDecodeObjectErr(baseErr, section, err)
+	}
+	if delim, ok := endTok.(json.Delim); !ok || delim != '}' {
+		return formatDecodeObjectErr(baseErr, section, "expected closing brace")
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return formatDecodeObjectErr(baseErr, section, "trailing data")
+	}
+	return nil
+}
 
-		switch section {
+func parseDefinitionsDoc(jsonBytes []byte) (definitionsDoc, error) {
+	var data definitionsDoc
+	err := decodeObject(jsonBytes, ErrInvalidDefinitions, "", func(key string, val json.RawMessage) error {
+		switch key {
 		case "TYPES":
 			data.Types = val
 		case "LEDGER_ENTRY_TYPES":
 			data.LedgerEntryTypes = val
 		case "LEDGER_ENTRY_FORMATS":
-			formats, err := parseLedgerEntryFormats(val)
-			if err != nil {
-				return definitionsDoc{}, err
-			}
-			data.LedgerEntryFormats = formats
+			data.LedgerEntryFormats = val
 		case "FIELDS":
 			data.Fields = val
 		case "TRANSACTION_RESULTS":
@@ -148,17 +159,10 @@ func parseDefinitionsDoc(jsonBytes []byte) (definitionsDoc, error) {
 		case "TRANSACTION_TYPES":
 			data.TransactionTypes = val
 		}
-	}
-
-	endTok, err := dec.Token()
+		return nil
+	})
 	if err != nil {
-		return definitionsDoc{}, fmt.Errorf("%w: %w", ErrInvalidDefinitions, err)
-	}
-	if delim, ok := endTok.(json.Delim); !ok || delim != '}' {
-		return definitionsDoc{}, fmt.Errorf("%w: expected closing brace", ErrInvalidDefinitions)
-	}
-	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return definitionsDoc{}, fmt.Errorf("%w: trailing data after JSON document", ErrInvalidDefinitions)
+		return definitionsDoc{}, err
 	}
 	return data, nil
 }
@@ -168,44 +172,18 @@ func parseLedgerEntryFormats(raw json.RawMessage) (map[string][]FormatField, err
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 		return nil, nil
 	}
-	dec := json.NewDecoder(bytes.NewReader(trimmed))
-	tok, err := dec.Token()
-	if err != nil {
-		return nil, fmt.Errorf("%w: LEDGER_ENTRY_FORMATS: %w", ErrInvalidDefinitions, err)
-	}
-	if delim, ok := tok.(json.Delim); !ok || delim != '{' {
-		return nil, fmt.Errorf("%w: LEDGER_ENTRY_FORMATS: expected JSON object", ErrInvalidDefinitions)
-	}
 
 	out := make(map[string][]FormatField)
-	for dec.More() {
-		keyTok, err := dec.Token()
-		if err != nil {
-			return nil, fmt.Errorf("%w: LEDGER_ENTRY_FORMATS: %w", ErrInvalidDefinitions, err)
-		}
-		name, ok := keyTok.(string)
-		if !ok {
-			return nil, fmt.Errorf("%w: LEDGER_ENTRY_FORMATS: expected object key", ErrInvalidDefinitions)
-		}
-		if _, exists := out[name]; exists {
-			return nil, fmt.Errorf("%w: LEDGER_ENTRY_FORMATS: duplicate key %q", ErrInvalidDefinitions, name)
-		}
+	err := decodeObject(trimmed, ErrInvalidDefinitions, "LEDGER_ENTRY_FORMATS", func(name string, val json.RawMessage) error {
 		var fields []FormatField
-		if err := dec.Decode(&fields); err != nil {
-			return nil, fmt.Errorf("%w: LEDGER_ENTRY_FORMATS[%q]: %w", ErrInvalidDefinitions, name, err)
+		if err := json.Unmarshal(val, &fields); err != nil {
+			return fmt.Errorf("%w: LEDGER_ENTRY_FORMATS[%q]: %w", ErrInvalidDefinitions, name, err)
 		}
 		out[name] = fields
-	}
-
-	endTok, err := dec.Token()
+		return nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("%w: LEDGER_ENTRY_FORMATS: %w", ErrInvalidDefinitions, err)
-	}
-	if delim, ok := endTok.(json.Delim); !ok || delim != '}' {
-		return nil, fmt.Errorf("%w: LEDGER_ENTRY_FORMATS: expected closing brace", ErrInvalidDefinitions)
-	}
-	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("%w: LEDGER_ENTRY_FORMATS: trailing data", ErrInvalidDefinitions)
+		return nil, err
 	}
 	return out, nil
 }
@@ -223,6 +201,10 @@ func LoadDefinitions(jsonBytes []byte) (*Definitions, error) {
 		return nil, err
 	}
 
+	ledgerEntryFormats, err := parseLedgerEntryFormats(data.LedgerEntryFormats)
+	if err != nil {
+		return nil, err
+	}
 	typesMap, err := parseEnumMap("TYPES", data.Types, isValidTypeCode)
 	if err != nil {
 		return nil, err
@@ -249,7 +231,7 @@ func LoadDefinitions(jsonBytes []byte) (*Definitions, error) {
 		Types:              typesMap,
 		Fields:             fields,
 		LedgerEntryTypes:   ledgerEntryTypes,
-		LedgerEntryFormats: data.LedgerEntryFormats,
+		LedgerEntryFormats: ledgerEntryFormats,
 		TransactionResults: transactionResults,
 		TransactionTypes:   transactionTypes,
 	}
@@ -266,6 +248,7 @@ func LoadDefinitions(jsonBytes []byte) (*Definitions, error) {
 	if err := d.initializePermissions(); err != nil {
 		return nil, err
 	}
+	d.createReverseTypeMaps()
 
 	return d, nil
 }
@@ -279,61 +262,30 @@ func parseEnumMap(
 		return nil, fmt.Errorf("%w: missing %s", ErrInvalidDefinitions, section)
 	}
 
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-
-	tok, err := dec.Token()
-	if err != nil {
-		return nil, fmt.Errorf("%w: %s: %w", ErrInvalidDefinitions, section, err)
-	}
-	if delim, ok := tok.(json.Delim); !ok || delim != '{' {
-		return nil, fmt.Errorf("%w: %s: expected JSON object", ErrInvalidDefinitions, section)
-	}
-
 	out := make(map[string]int32)
 	seenCodes := make(map[int32]string)
-	for dec.More() {
-		keyTok, err := dec.Token()
+	err := decodeObject(raw, ErrInvalidDefinitions, section, func(name string, val json.RawMessage) error {
+		if name == "" {
+			return fmt.Errorf("%w: %s: empty enum name", ErrInvalidDefinitions, section)
+		}
+		trimmed := bytes.TrimSpace(val)
+		parsed, err := strconv.ParseInt(string(trimmed), 10, 32)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s: %w", ErrInvalidDefinitions, section, err)
-		}
-		name, ok := keyTok.(string)
-		if !ok || name == "" {
-			return nil, fmt.Errorf("%w: %s: empty enum name", ErrInvalidDefinitions, section)
-		}
-		if _, exists := out[name]; exists {
-			return nil, fmt.Errorf("%w: %s: duplicate key %q", ErrInvalidDefinitions, section, name)
-		}
-
-		valTok, err := dec.Token()
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s[%q]: %w", ErrInvalidDefinitions, section, name, err)
-		}
-		num, ok := valTok.(json.Number)
-		if !ok {
-			return nil, fmt.Errorf("%w: %s[%q]: expected integer code, got %T", ErrInvalidDefinitions, section, name, valTok)
-		}
-		parsed, err := strconv.ParseInt(num.String(), 10, 32)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s[%q]: invalid integer code %q", ErrInvalidDefinitions, section, name, num.String())
+			return fmt.Errorf("%w: %s[%q]: invalid integer code %s", ErrInvalidDefinitions, section, name, string(trimmed))
 		}
 		code := int32(parsed)
 		if !validCode(name, code) {
-			return nil, fmt.Errorf("%w: %s[%q]: code %d out of range", ErrInvalidDefinitions, section, name, code)
+			return fmt.Errorf("%w: %s[%q]: code %d out of range", ErrInvalidDefinitions, section, name, code)
 		}
 		if prev, exists := seenCodes[code]; exists {
-			return nil, fmt.Errorf("%w: %s: duplicate code %d for %q and %q", ErrInvalidDefinitions, section, code, prev, name)
+			return fmt.Errorf("%w: %s: duplicate code %d for %q and %q", ErrInvalidDefinitions, section, code, prev, name)
 		}
 		out[name] = code
 		seenCodes[code] = name
-	}
-
-	endTok, err := dec.Token()
+		return nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s: %w", ErrInvalidDefinitions, section, err)
-	}
-	if delim, ok := endTok.(json.Delim); !ok || delim != '}' {
-		return nil, fmt.Errorf("%w: %s: expected closing brace", ErrInvalidDefinitions, section)
+		return nil, err
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("%w: missing %s", ErrInvalidDefinitions, section)
@@ -347,21 +299,6 @@ type rawFieldInfo struct {
 	IsSerialized   *bool
 	IsSigningField *bool
 	Type           *string
-}
-
-func canonicalFieldInfoKey(key string) (string, bool) {
-	for _, attr := range [...]string{
-		"nth",
-		"isVLEncoded",
-		"isSerialized",
-		"isSigningField",
-		"type",
-	} {
-		if strings.EqualFold(key, attr) {
-			return attr, true
-		}
-	}
-	return "", false
 }
 
 func parseFields(raw json.RawMessage) (map[string]*FieldInstance, error) {
@@ -402,71 +339,32 @@ func parseFields(raw json.RawMessage) (map[string]*FieldInstance, error) {
 }
 
 func parseFieldInfo(raw json.RawMessage) (FieldInfo, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	tok, err := dec.Token()
-	if err != nil {
-		return FieldInfo{}, fmt.Errorf("%w: %w", ErrUnableToCastFieldInfo, err)
-	}
-	if delim, ok := tok.(json.Delim); !ok || delim != '{' {
-		return FieldInfo{}, ErrUnableToCastFieldInfo
-	}
-
 	var info rawFieldInfo
-	seen := make(map[string]struct{}, 5)
-	for dec.More() {
-		keyTok, err := dec.Token()
-		if err != nil {
-			return FieldInfo{}, fmt.Errorf("%w: %w", ErrUnableToCastFieldInfo, err)
-		}
-		key, ok := keyTok.(string)
-		if !ok {
-			return FieldInfo{}, ErrUnableToCastFieldInfo
-		}
-		var val json.RawMessage
-		if err := dec.Decode(&val); err != nil {
-			return FieldInfo{}, fmt.Errorf("%w: %w", ErrUnableToCastFieldInfo, err)
-		}
-
-		attr, recognized := canonicalFieldInfoKey(key)
-		if !recognized {
-			continue
-		}
-		if _, exists := seen[attr]; exists {
-			return FieldInfo{}, fmt.Errorf("%w: duplicate attribute %q", ErrUnableToCastFieldInfo, key)
-		}
-		seen[attr] = struct{}{}
-
-		switch attr {
+	err := decodeObject(raw, ErrUnableToCastFieldInfo, "", func(key string, val json.RawMessage) error {
+		switch key {
 		case "nth":
 			info.Nth = val
 		case "isVLEncoded":
 			if err := json.Unmarshal(val, &info.IsVLEncoded); err != nil {
-				return FieldInfo{}, fmt.Errorf("%w: %w", ErrUnableToCastFieldInfo, err)
+				return fmt.Errorf("%w: %w", ErrUnableToCastFieldInfo, err)
 			}
 		case "isSerialized":
 			if err := json.Unmarshal(val, &info.IsSerialized); err != nil {
-				return FieldInfo{}, fmt.Errorf("%w: %w", ErrUnableToCastFieldInfo, err)
+				return fmt.Errorf("%w: %w", ErrUnableToCastFieldInfo, err)
 			}
 		case "isSigningField":
 			if err := json.Unmarshal(val, &info.IsSigningField); err != nil {
-				return FieldInfo{}, fmt.Errorf("%w: %w", ErrUnableToCastFieldInfo, err)
+				return fmt.Errorf("%w: %w", ErrUnableToCastFieldInfo, err)
 			}
 		case "type":
 			if err := json.Unmarshal(val, &info.Type); err != nil {
-				return FieldInfo{}, fmt.Errorf("%w: %w", ErrUnableToCastFieldInfo, err)
+				return fmt.Errorf("%w: %w", ErrUnableToCastFieldInfo, err)
 			}
 		}
-	}
-
-	endTok, err := dec.Token()
+		return nil
+	})
 	if err != nil {
-		return FieldInfo{}, fmt.Errorf("%w: %w", ErrUnableToCastFieldInfo, err)
-	}
-	if delim, ok := endTok.(json.Delim); !ok || delim != '}' {
-		return FieldInfo{}, ErrUnableToCastFieldInfo
-	}
-	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return FieldInfo{}, fmt.Errorf("%w: trailing data", ErrUnableToCastFieldInfo)
+		return FieldInfo{}, err
 	}
 
 	nth, err := strconv.ParseInt(string(bytes.TrimSpace(info.Nth)), 10, 32)
@@ -537,21 +435,21 @@ func loadDefinitions() {
 		panic(err)
 	}
 	definitions = d
-	createReverseTypeMaps()
 }
 
-func createReverseTypeMaps() {
-	transactionTypeNamesByCode = make(map[int32]string, len(definitions.TransactionTypes))
-	for name, code := range definitions.TransactionTypes {
+func (d *Definitions) createReverseTypeMaps() {
+	d.reverseIndexOwner = d
+	d.transactionTypeNamesByCode = make(map[int32]string, len(d.TransactionTypes))
+	for name, code := range d.TransactionTypes {
 		if isValidUint16Code(code) {
-			transactionTypeNamesByCode[code] = name
+			d.transactionTypeNamesByCode[code] = name
 		}
 	}
 
-	ledgerEntryTypeNamesByCode = make(map[int32]string, len(definitions.LedgerEntryTypes))
-	for name, code := range definitions.LedgerEntryTypes {
+	d.ledgerEntryTypeNamesByCode = make(map[int32]string, len(d.LedgerEntryTypes))
+	for name, code := range d.LedgerEntryTypes {
 		if isValidUint16Code(code) {
-			ledgerEntryTypeNamesByCode[code] = name
+			d.ledgerEntryTypeNamesByCode[code] = name
 		}
 	}
 }

@@ -154,14 +154,14 @@ func TestSetFee_Flatten(t *testing.T) {
 }
 
 func TestSetFee_JSONRoundTrip(t *testing.T) {
-	t.Run("legacy including zero reserve", func(t *testing.T) {
+	t.Run("legacy including zero reserve decodes and round-trips but fails Validate", func(t *testing.T) {
 		raw := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","BaseFee":"000000000000000A","Fee":"0","ReferenceFeeUnits":10,"ReserveBase":0,"ReserveIncrement":0,"Sequence":0,"SigningPubKey":"","TransactionType":"SetFee"}`
 		var tx SetFee
 		require.NoError(t, json.Unmarshal([]byte(raw), &tx))
 
 		valid, err := tx.Validate()
-		require.NoError(t, err)
-		require.True(t, valid)
+		require.False(t, valid)
+		require.ErrorIs(t, err, ErrSetFeeLegacyFields)
 		require.Nil(t, tx.LedgerSequence)
 		require.Equal(t, "000000000000000A", tx.BaseFee)
 		require.NotNil(t, tx.ReferenceFeeUnits)
@@ -212,41 +212,20 @@ func TestSetFee_JSONRoundTrip(t *testing.T) {
 		require.JSONEq(t, raw, string(marshaled))
 	})
 
-	t.Run("rejects PreviousTxnID on unmarshal", func(t *testing.T) {
+	t.Run("decodes PreviousTxnID for inspection and rejects it in Validate", func(t *testing.T) {
 		raw := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","BaseFeeDrops":"10","Fee":"0","PreviousTxnID":"0000000000000000000000000000000000000000000000000000000000000001","ReserveBaseDrops":"10000000","ReserveIncrementDrops":"2000000","Sequence":0,"SigningPubKey":"","TransactionType":"SetFee"}`
 		var tx SetFee
-		err := json.Unmarshal([]byte(raw), &tx)
-		require.ErrorIs(t, err, ErrPseudoTransactionPreviousTxnID)
-	})
+		require.NoError(t, json.Unmarshal([]byte(raw), &tx))
+		require.Equal(t, types.Hash256("0000000000000000000000000000000000000000000000000000000000000001"), tx.PreviousTxnID)
 
-	t.Run("replaces receiver atomically on reuse and leaves receiver unchanged on error or null", func(t *testing.T) {
-		legacyRaw := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","BaseFee":"000000000000000A","Fee":"0","ReferenceFeeUnits":10,"ReserveBase":20000000,"ReserveIncrement":5000000,"Sequence":0,"SigningPubKey":"","TransactionType":"SetFee"}`
-		dropsRaw := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","BaseFeeDrops":"10","Fee":"0","ReserveBaseDrops":"10000000","ReserveIncrementDrops":"2000000","Sequence":0,"SigningPubKey":"","TransactionType":"SetFee"}`
-
-		var tx SetFee
-		require.NoError(t, json.Unmarshal([]byte(legacyRaw), &tx))
-		require.Equal(t, "000000000000000A", tx.BaseFee)
-
-		// Reusing tx for a post-XRPFees SetFee must clear legacy fields atomically.
-		require.NoError(t, json.Unmarshal([]byte(dropsRaw), &tx))
-		require.Empty(t, tx.BaseFee)
-		require.Nil(t, tx.ReferenceFeeUnits)
-		require.Nil(t, tx.ReserveBase)
-		require.Nil(t, tx.ReserveIncrement)
-		require.NotNil(t, tx.BaseFeeDrops)
 		valid, err := tx.Validate()
+		require.False(t, valid)
+		require.ErrorIs(t, err, ErrPseudoTransactionPreviousTxnID)
+		require.ErrorIs(t, err, ErrPseudoTransactionNonZeroSequence)
+
+		marshaled, err := json.Marshal(&tx)
 		require.NoError(t, err)
-		require.True(t, valid)
-
-		// Failed decode must not partially mutate the receiver.
-		before := tx
-		err = json.Unmarshal([]byte(`{"Account":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","BaseFee":"000000000000000A","ReferenceFeeUnits":"not-a-uint32"}`), &tx)
-		require.Error(t, err)
-		require.Equal(t, before, tx)
-
-		// Top-level null leaves the receiver unchanged.
-		require.NoError(t, json.Unmarshal([]byte(`null`), &tx))
-		require.Equal(t, before, tx)
+		require.JSONEq(t, raw, string(marshaled))
 	})
 }
 
@@ -276,27 +255,6 @@ func TestSetFee_Validate(t *testing.T) {
 		expectedErrSub string
 	}{
 		{
-			name: "pass - legacy SetFee",
-			tx: SetFee{
-				BaseTx:            BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
-				BaseFee:           "000000000000000A",
-				ReferenceFeeUnits: &refFeeUnits,
-				ReserveBase:       &reserveBase,
-				ReserveIncrement:  &reserveInc,
-			},
-		},
-		{
-			name: "pass - legacy SetFee with explicit zero values",
-			tx: SetFee{
-				BaseTx:            BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
-				LedgerSequence:    &zeroU32,
-				BaseFee:           "000000000000000A",
-				ReferenceFeeUnits: &zeroU32,
-				ReserveBase:       &zeroU32,
-				ReserveIncrement:  &zeroU32,
-			},
-		},
-		{
 			name: "pass - post-XRPFees SetFee with explicit zero SmartEscrow limits",
 			tx: SetFee{
 				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
@@ -307,19 +265,6 @@ func TestSetFee_Validate(t *testing.T) {
 				GasLimit:              &zeroU32,
 				BytecodeSizeLimit:     &zeroU32,
 				GasPrice:              &gasPriceMin,
-			},
-		},
-		{
-			name: "pass - legacy SetFee combined with SmartEscrow fields",
-			tx: SetFee{
-				BaseTx:            BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
-				BaseFee:           "000000000000000A",
-				ReferenceFeeUnits: &refFeeUnits,
-				ReserveBase:       &reserveBase,
-				ReserveIncrement:  &reserveInc,
-				GasLimit:          &zeroU32,
-				BytecodeSizeLimit: &zeroU32,
-				GasPrice:          &gasPriceMin,
 			},
 		},
 		{
@@ -344,6 +289,31 @@ func TestSetFee_Validate(t *testing.T) {
 				ReserveBaseDrops:      &drops10,
 				ReserveIncrementDrops: &drops10,
 			},
+		},
+		{
+			name: "fail - legacy pre-XRPFees SetFee rejected",
+			tx: SetFee{
+				BaseTx:            BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
+				BaseFee:           "000000000000000A",
+				ReferenceFeeUnits: &refFeeUnits,
+				ReserveBase:       &reserveBase,
+				ReserveIncrement:  &reserveInc,
+			},
+			expectedErr: ErrSetFeeLegacyFields,
+		},
+		{
+			name: "fail - legacy SetFee combined with SmartEscrow fields rejected",
+			tx: SetFee{
+				BaseTx:            BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
+				BaseFee:           "000000000000000A",
+				ReferenceFeeUnits: &refFeeUnits,
+				ReserveBase:       &reserveBase,
+				ReserveIncrement:  &reserveInc,
+				GasLimit:          &zeroU32,
+				BytecodeSizeLimit: &zeroU32,
+				GasPrice:          &gasPriceMin,
+			},
+			expectedErr: ErrSetFeeLegacyFields,
 		},
 		{
 			name: "fail - wrong TransactionType",
@@ -426,6 +396,17 @@ func TestSetFee_Validate(t *testing.T) {
 			expectedErr: ErrPseudoTransactionSigned,
 		},
 		{
+			name: "fail - carries PreviousTxnID",
+			tx: SetFee{
+				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
+				BaseFeeDrops:          &drops10,
+				ReserveBaseDrops:      &drops10,
+				ReserveIncrementDrops: &drops10,
+				PreviousTxnID:         "0000000000000000000000000000000000000000000000000000000000000001",
+			},
+			expectedErr: ErrPseudoTransactionPreviousTxnID,
+		},
+		{
 			name: "fail - missing fee fields",
 			tx: SetFee{
 				BaseTx: BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
@@ -433,7 +414,7 @@ func TestSetFee_Validate(t *testing.T) {
 			expectedErr: ErrSetFeeMissingFields,
 		},
 		{
-			name: "fail - mixed legacy and XRPFees fields",
+			name: "fail - mixed legacy and XRPFees fields rejected",
 			tx: SetFee{
 				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
 				BaseFee:               "000000000000000A",
@@ -441,7 +422,7 @@ func TestSetFee_Validate(t *testing.T) {
 				ReserveBaseDrops:      &drops10,
 				ReserveIncrementDrops: &drops10,
 			},
-			expectedErr: ErrSetFeeMixedFields,
+			expectedErr: ErrSetFeeLegacyFields,
 		},
 		{
 			name: "fail - incomplete XRPFees drops fields",
@@ -537,46 +518,37 @@ func TestSetFee_Validate(t *testing.T) {
 			expectedErr: ErrSetFeeInvalidGasPrice,
 		},
 		{
-			name: "fail - legacy missing BaseFee",
+			name: "fail - legacy ReferenceFeeUnits alone rejected",
 			tx: SetFee{
-				BaseTx:            BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
-				ReferenceFeeUnits: &refFeeUnits,
-				ReserveBase:       &reserveBase,
-				ReserveIncrement:  &reserveInc,
+				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
+				ReferenceFeeUnits:     &refFeeUnits,
+				BaseFeeDrops:          &drops10,
+				ReserveBaseDrops:      &drops10,
+				ReserveIncrementDrops: &drops10,
 			},
-			expectedErr: ErrSetFeeMissingFields,
+			expectedErr: ErrSetFeeLegacyFields,
 		},
 		{
-			name: "fail - legacy missing ReserveIncrement",
+			name: "fail - legacy ReserveBase alone rejected",
 			tx: SetFee{
-				BaseTx:            BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
-				BaseFee:           "000000000000000A",
-				ReferenceFeeUnits: &refFeeUnits,
-				ReserveBase:       &reserveBase,
+				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
+				ReserveBase:           &reserveBase,
+				BaseFeeDrops:          &drops10,
+				ReserveBaseDrops:      &drops10,
+				ReserveIncrementDrops: &drops10,
 			},
-			expectedErr: ErrSetFeeMissingFields,
+			expectedErr: ErrSetFeeLegacyFields,
 		},
 		{
-			name: "fail - invalid BaseFee hex",
+			name: "fail - legacy ReserveIncrement alone rejected",
 			tx: SetFee{
-				BaseTx:            BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
-				BaseFee:           "NOTHEX",
-				ReferenceFeeUnits: &refFeeUnits,
-				ReserveBase:       &reserveBase,
-				ReserveIncrement:  &reserveInc,
+				BaseTx:                BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
+				ReserveIncrement:      &reserveInc,
+				BaseFeeDrops:          &drops10,
+				ReserveBaseDrops:      &drops10,
+				ReserveIncrementDrops: &drops10,
 			},
-			expectedErr: ErrSetFeeInvalidBaseFee,
-		},
-		{
-			name: "fail - BaseFee longer than UInt64 hex",
-			tx: SetFee{
-				BaseTx:            BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
-				BaseFee:           "00000000000000001",
-				ReferenceFeeUnits: &refFeeUnits,
-				ReserveBase:       &reserveBase,
-				ReserveIncrement:  &reserveInc,
-			},
-			expectedErr: ErrSetFeeInvalidBaseFee,
+			expectedErr: ErrSetFeeLegacyFields,
 		},
 	}
 

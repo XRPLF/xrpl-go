@@ -4,6 +4,7 @@ package types
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"math"
 
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
@@ -83,7 +84,7 @@ func (u *UInt8) FromJSON(value any) ([]byte, error) {
 
 func (u *UInt8) fromJSONForField(value any, fieldName string) ([]byte, error) {
 	if _, ok := typecheck.ToString(value); ok && fieldName != "TransactionResult" {
-		return nil, ErrUInt8OutOfRange
+		return nil, fmt.Errorf("%w: field %s does not accept string values", ErrInvalidUInt8Type, fieldName)
 	}
 	return u.FromJSON(value)
 }

@@ -25,6 +25,8 @@ var (
 	ErrBlobNotString = errors.New("blob must be a string")
 	// ErrUInt8OutOfRange is returned when a value is outside the uint8 range (0-255).
 	ErrUInt8OutOfRange = errors.New("value out of uint8 range (0-255)")
+	// ErrInvalidUInt8Type is returned when a UInt8 field receives a value of an unsupported type (for example a string on a field other than TransactionResult).
+	ErrInvalidUInt8Type = errors.New("invalid uint8 value type")
 	// ErrUInt16OutOfRange is returned when a value is outside the uint16 range (0-65535).
 	ErrUInt16OutOfRange = errors.New("value out of uint16 range (0-65535)")
 	// ErrUInt32OutOfRange is returned when a value is outside the uint32 range (0-4294967295).

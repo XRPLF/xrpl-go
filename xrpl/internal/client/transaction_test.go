@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"testing"
 
-	binarycodectypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
@@ -14,17 +13,6 @@ import (
 
 func TestRejectPseudoTransaction(t *testing.T) {
 	validInner := map[string]any{"RawTransaction": map[string]any{"TransactionType": "Payment", "Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": ""}}
-
-	nestedBatch := func(levels int, leaf map[string]any) map[string]any {
-		cur := leaf
-		for range levels {
-			cur = map[string]any{
-				"TransactionType": "Batch",
-				"RawTransactions": []any{map[string]any{"RawTransaction": cur}},
-			}
-		}
-		return cur
-	}
 
 	tests := []struct {
 		name       string
@@ -45,10 +33,6 @@ func TestRejectPseudoTransaction(t *testing.T) {
 		{name: "Batch pseudo-tx before malformed wrapper still rejects pseudo-tx", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []map[string]any{{"RawTransaction": map[string]any{"TransactionType": "SetFee"}}, {"RawTransaction": nil}}}, wantErr: ErrPseudoTransactionNotSubmittable, wantErrSub: "RawTransactions[0]"},
 		{name: "Batch malformed wrapper before pseudo-tx rejects wrapper shape locally", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []map[string]any{{"RawTransaction": nil}, {"RawTransaction": map[string]any{"TransactionType": "SetFee"}}}}, wantErr: ErrRawTransactionFieldIsNotAnObject, wantErrSub: "RawTransactions[0]"},
 		{name: "Batch non-array RawTransactions rejected locally", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": "not-an-array"}, wantErr: ErrRawTransactionsFieldIsNotAnArray},
-		{name: "nested Batch carrying pseudo-tx rejected locally", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": "EnableAmendment"}}, validInner}}}, validInner}}, wantErr: ErrPseudoTransactionNotSubmittable, wantErrSub: "RawTransactions[0].RawTransactions[0]"},
-		{name: "depth-3 nested Batch carrying numeric pseudo-tx rejected locally", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": 71, "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": uint16(101)}}}}}}}}}}, wantErr: ErrPseudoTransactionNotSubmittable, wantErrSub: "RawTransactions[0].RawTransactions[0].RawTransactions[0]"},
-		{name: "depth-10 nested Batch carrying pseudo-tx rejected locally", tx: nestedBatch(maxBatchNestingDepth, map[string]any{"TransactionType": "SetFee"}), wantErr: ErrPseudoTransactionNotSubmittable, wantErrSub: "RawTransactions[0]"},
-		{name: "depth-11 nested Batch exceeds nesting limit", tx: nestedBatch(maxBatchNestingDepth+1, map[string]any{"TransactionType": "SetFee"}), wantErr: binarycodectypes.ErrMaxNestingDepth, wantErrSub: "RawTransactions[0]"},
 		{name: "Payment allowed", tx: map[string]any{"TransactionType": "Payment"}},
 		{name: "Payment numeric 0 allowed", tx: map[string]any{"TransactionType": 0}},
 		{name: "missing TransactionType allowed", tx: map[string]any{}},
@@ -149,8 +133,6 @@ func TestInspectSignedBatchInners(t *testing.T) {
 		{name: "flattened inner slice", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []map[string]any{validInner, validInner}}},
 		{name: "inner with LastLedgerSequence", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "LastLedgerSequence": uint32(1000)}}, validInner}}},
 		{name: "inner carries a signature", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": "", "TxnSignature": signature}}, validInner}}, wantErr: ErrInvalidSignedTransaction},
-		{name: "inner pseudo-transaction rejected by name", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": "EnableAmendment", "Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": ""}}, validInner}}, wantErr: ErrPseudoTransactionNotSubmittable},
-		{name: "inner pseudo-transaction rejected by numeric code", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": uint16(101), "Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": ""}}, validInner}}, wantErr: ErrPseudoTransactionNotSubmittable},
 		{name: "nested Batch by name", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": "Batch", "Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": ""}}, validInner}}, wantErr: types.ErrBatchNestedTransaction},
 		{name: "nested Batch by numeric code", tx: map[string]any{"TransactionType": 71, "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": 71, "Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": ""}}, validInner}}, wantErr: types.ErrBatchNestedTransaction},
 		{name: "inner missing inner-batch flag", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"SigningPubKey": ""}}, validInner}}, wantErr: ErrInvalidSignedTransaction},
@@ -172,25 +154,39 @@ func TestInspectSignedBatchInners(t *testing.T) {
 	}
 }
 
-func TestAutofillBatchRawTransactionsRejectsPseudoTransaction(t *testing.T) {
-	fetchCalled := false
-	tx := map[string]any{
-		"TransactionType": "Batch",
-		"Account":         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
-		"RawTransactions": []map[string]any{
-			{"RawTransaction": map[string]any{
-				"TransactionType": 100,
-				"Account":         "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
-				"Flags":           uint32(types.TfInnerBatchTxn),
-			}},
-		},
+func TestInspectSubmittableTransactionRejectsInnerPseudoTransaction(t *testing.T) {
+	const (
+		publicKey = "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A"
+		signature = "AABBCC"
+	)
+	validInner := map[string]any{"RawTransaction": map[string]any{"Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": ""}}
+
+	tests := []struct {
+		name      string
+		innerType any
+	}{
+		{name: "by name", innerType: "EnableAmendment"},
+		{name: "by numeric code", innerType: uint16(101)},
 	}
-	err := AutofillBatchRawTransactions(tx, func(string) (uint32, error) {
-		fetchCalled = true
-		return 1, nil
-	})
-	require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
-	require.False(t, fetchCalled, "must reject pseudo-transaction inner before fetching sequences")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tx := map[string]any{
+				"TransactionType": "Batch",
+				"SigningPubKey":   publicKey,
+				"TxnSignature":    signature,
+				"RawTransactions": []any{
+					map[string]any{"RawTransaction": map[string]any{
+						"TransactionType": tt.innerType,
+						"Flags":           uint32(types.TfInnerBatchTxn),
+						"SigningPubKey":   "",
+					}},
+					validInner,
+				},
+			}
+			_, err := InspectSubmittableTransaction(tx)
+			require.ErrorIs(t, err, ErrPseudoTransactionNotSubmittable)
+		})
+	}
 }
 
 func TestInspectSignedBatchInnersCount(t *testing.T) {

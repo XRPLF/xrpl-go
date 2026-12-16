@@ -335,9 +335,6 @@ func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := clientinternal.RejectPseudoTransaction(*tx); err != nil {
-		return err
-	}
 	if err := tx.RequireTransactionType(); err != nil {
 		return err
 	}
@@ -409,6 +406,9 @@ func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, 
 func (c *Client) AutofillMultisigned(tx *transaction.FlatTransaction, nSigners uint64) error {
 	if tx == nil || *tx == nil {
 		return ErrNilTransaction
+	}
+	if err := clientinternal.RejectPseudoTransaction(*tx); err != nil {
+		return err
 	}
 	working := transaction.FlatTransaction(clientinternal.CloneTransaction(*tx))
 	if err := c.autofill(context.Background(), &working, nSigners); err != nil {
@@ -601,12 +601,8 @@ func (c *Client) submitTxBlob(
 	tx map[string]any,
 	failHard bool,
 ) (*requests.SubmitResponse, error) {
-	signingType, err := clientinternal.InspectSubmittableTransaction(tx)
-	if err != nil {
+	if err := clientinternal.ValidateSignedSubmittableTransaction(tx); err != nil {
 		return nil, err
-	}
-	if signingType == clientinternal.UnsignedTransaction {
-		return nil, ErrMissingTxSignatureOrSigningPubKey
 	}
 
 	return c.submitRequest(ctx, &requests.SubmitRequest{
@@ -684,7 +680,7 @@ func (c *Client) submitTxBlobAndWait(
 	if err != nil {
 		return nil, err
 	}
-	if err := clientinternal.RejectPseudoTransaction(tx); err != nil {
+	if err := clientinternal.ValidateSignedSubmittableTransaction(tx); err != nil {
 		return nil, err
 	}
 
@@ -695,7 +691,10 @@ func (c *Client) submitTxBlobAndWait(
 	if err := clientinternal.ValidateLastLedgerSequence(lastLedgerSequence); err != nil {
 		return nil, err
 	}
-	submitResponse, err := c.submitTxBlob(ctx, txBlob, tx, failHard)
+	submitResponse, err := c.submitRequest(ctx, &requests.SubmitRequest{
+		TxBlob:   txBlob,
+		FailHard: clientinternal.SubmissionFailHard(tx, failHard),
+	})
 	if err != nil {
 		return nil, err
 	}

@@ -103,7 +103,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### binary-codec
 
 - Added `definitions.LoadDefinitions`, `definitions.DefaultDefinitionsJSON`, and `definitions.ErrInvalidDefinitions` to load standalone binary codec definitions without mutating the package singleton.
-- Added `Codec` (`NewCodec`), `types.NewSTObjectWithDefinitions`, `types.NewPermissionValueWithDefinitions`, `types.GetSerializedTypeWithDefinitions`, and `types.ErrUnexpectedEnumValueType` for concurrency-safe encoding and decoding with custom definitions.
+- Added `Codec` (`NewCodec`), `types.NewSTObjectWithDefinitions`, `types.NewPermissionValueWithDefinitions`, `types.GetSerializedTypeWithDefinitions`, `types.ErrUnexpectedEnumValueType`, and `types.ErrInvalidUInt8Type` for concurrency-safe encoding and decoding with custom definitions.
 - Added `definitions.FormatField`, `definitions.FieldOptionality` (`SOEInvalid`, `SOERequired`, `SOEOptional`, `SOEDefault`), and `definitions.Definitions.LedgerEntryFormats`, decoded from `LEDGER_ENTRY_FORMATS` in `definitions.json`.
 - Added `definitions.Definitions.ResolveTransactionType`, `TransactionTypeName`, `ResolveLedgerEntryType`, `LedgerEntryTypeName`, and `definitions.ErrInvalidEnumValue` to resolve JSON `TransactionType` and `LedgerEntryType` values (plain or named strings excluding `json.Number`, or `uint16` numeric codes) to their canonical names and wire codes.
 - Added `ErrInvalidSigningClaimAmount`, returned by `EncodeForSigningClaim` when `Amount` is not a non-negative 64-bit integer in drops.
@@ -161,8 +161,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/transaction
 
-- Added 64 missing `TxResult` constants matching `binary-codec/definitions/definitions.json`, while preserving existing legacy Go-only constants.
-- Added typed pseudo-transaction models `EnableAmendment` (including `TfGotMajority` and `TfLostMajority`), `SetFee` (legacy, post-`XRPFees`, and `SmartEscrow` fields), and `UNLModify` with canonical JSON round-trips, `xrpld`-aligned validation sentinel errors, and `types.ErrBatchPseudoTransaction` for pseudo-transactions inside `Batch.RawTransactions`.
+- Added 64 missing `TxResult` constants matching `binary-codec/definitions/definitions.json`, while preserving and deprecating the four legacy Go-only constants (`TecAMM_UNFUNDED`, `TemBAD_AUTH_MASTER`, `TemREDUNDANT_SEND_MAX`, `TerSUBMITTED`) that are not `xrpld` result codes.
+- Added typed pseudo-transaction models `EnableAmendment` (including `TfGotMajority` and `TfLostMajority`), `SetFee` (decoding legacy pre-`XRPFees` fields for history while validating post-`XRPFees` drops and `SmartEscrow` fields against current `xrpld`), and `UNLModify` with canonical JSON round-trips, `xrpld`-aligned validation sentinel errors, and `types.ErrBatchPseudoTransaction` for pseudo-transactions inside `Batch.RawTransactions`.
 - Added `ConfidentialMPTHolderKeyUpdateTx`, `TransactionProposalCancelTx`, and `TransactionProposalCreateTx` `TxType` constants for `xrpld 3.5.0`.
 - Added `DomainID`, `TfLoanBrokerPrivate`, and `SetLoanBrokerPrivateFlag()` to `LoanBrokerSet` for private loan brokers (`LendingProtocolV1_2`), along with preflight validation and `ErrLoanBrokerSetDomainIDInvalid` (wrapping `ErrInvalidDomainID`), `ErrLoanBrokerSetDomainIDRequiresPrivateFlag`, and `ErrLoanBrokerSetPrivateFlagImmutable` (wrapping `ErrInvalidFlags`).
 - Added `ErrAMMDuplicateAssets`, returned when `AMMBid`, `AMMVote`, `AMMDelete`, `AMMDeposit`, or `AMMWithdraw` specify two equivalent non-XRP assets.
@@ -200,7 +200,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
-- Field-aware `UInt8` encoding now resolves `TransactionResult` only against `TRANSACTION_RESULTS` (accepting plain and named string types such as `transaction.TxResult`), rejecting enum strings on non-enum `UInt8` fields.
+- Field-aware `UInt8` encoding now resolves `TransactionResult` only against `TRANSACTION_RESULTS` (accepting plain and named string types such as `transaction.TxResult`), rejecting string values on non-enum `UInt8` fields with `types.ErrInvalidUInt8Type`.
 - `EncodeForSigningClaim` now returns `ErrInvalidSigningClaimAmount` for invalid `Amount` inputs instead of `types.Amount` parser errors.
 - A `PathSet` step that is not an object now returns an error wrapping `types.ErrInvalidPathSet`. Its text gains the `invalid path set: ` prefix.
 - A non-string `AccountID` value now returns `account ID must be a string: got <type>` instead of `expected a string but got <type>`.
@@ -231,6 +231,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - `ErrMissingTxSignatureOrSigningPubKey`, `ErrNilTransaction`, `ErrMissingLastLedgerSequenceInTransaction`, `ErrMissingWallet`, `ErrMissingAccountInTransaction`, `ErrInvalidFulfillmentLength`, `ErrFeeFieldMissing`, `ErrCannotFundWalletWithoutClassicAddress`, `ErrFundWalletBalanceNotUpdated`, `ErrCouldNotFetchLoanBroker`, and `ErrCounterpartyRequired` now share values across both clients, so `errors.Is` matches an error raised by either client. `websocket.ErrCannotFundWalletWithoutClassicAddress` now returns `cannot fund wallet without a classic address` instead of `cannot fund a wallet without a classic address`, matching `rpc`.
 - `SubmitTx`, `SubmitTxAndWait`, `SubmitTxBlob`, `SubmitTxBlobAndWait`, `SubmitMultisigned`, `Autofill`, and `AutofillMultisigned` now explicitly reject consensus-generated pseudo-transactions (by name or numeric type code `100`/`101`/`102`, including inside `Batch` inner transactions) locally with `ErrPseudoTransactionNotSubmittable`. Previously, unsigned pseudo-transactions with an empty `SigningPubKey` failed with `ErrInvalidSignedTransaction` and signed or autofilled pseudo-transactions were not blocked locally. Binary decoding and hashing of historical pseudo-transactions are unaffected.
+- `ErrRawTransactionFieldIsNotAnObject` errors from both clients now include a `RawTransactions[i]: ` prefix while preserving `errors.Is` matching.
 
 #### xrpl/transaction
 

@@ -18,6 +18,8 @@ const (
 	TecAMM_ACCOUNT TxResult = "tecAMM_ACCOUNT"
 
 	// The AMMCreate transaction failed because the sender does not have enough of the specified assets to fund it. (Added by the AMM amendment)
+	//
+	// Deprecated: not an xrpld result code. Use TecUNFUNDED_AMM instead.
 	TecAMM_UNFUNDED TxResult = "tecAMM_UNFUNDED"
 
 	// The AMMDeposit or AMMWithdraw transaction failed because either the AMM or the user does not hold enough of one of the specified assets. (Added by the AMM amendment)
@@ -439,6 +441,8 @@ const (
 	TemBAD_AMOUNT TxResult = "temBAD_AMOUNT"
 
 	// Key used for signing doesn't match master key, and no Regular Key is set.
+	//
+	// Deprecated: not an xrpld result code. Use TefBAD_AUTH_MASTER instead.
 	TemBAD_AUTH_MASTER TxResult = "temBAD_AUTH_MASTER"
 
 	// Currency field improperly specified.
@@ -520,6 +524,8 @@ const (
 	TemREDUNDANT TxResult = "temREDUNDANT"
 
 	// Removed in: rippled 0.28.0.
+	//
+	// Deprecated: not an xrpld result code.
 	TemREDUNDANT_SEND_MAX TxResult = "temREDUNDANT_SEND_MAX"
 
 	// Payment transaction includes empty Paths.
@@ -644,6 +650,8 @@ const (
 	TerRETRY TxResult = "terRETRY"
 
 	// Transaction submitted but not yet applied.
+	//
+	// Deprecated: not an xrpld result code.
 	TerSUBMITTED TxResult = "terSUBMITTED"
 
 	// Failed to allocate a unique account address.

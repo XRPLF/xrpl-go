@@ -833,10 +833,10 @@ var (
 	ErrInvalidAmendment = errors.New("invalid Amendment, must be a valid 64-character hexadecimal string")
 	// ErrMissingLedgerSequence is returned when a required LedgerSequence field is zero.
 	ErrMissingLedgerSequence = errors.New("missing required field: LedgerSequence")
-	// ErrSetFeeMixedFields is returned when a SetFee transaction mixes legacy fee fields with XRPFees drops fields.
-	ErrSetFeeMixedFields = errors.New("set fee: legacy fee fields and XRPFees drops fields cannot be mixed")
-	// ErrSetFeeMissingFields is returned when a SetFee transaction lacks either all legacy fee fields or all XRPFees drops fields.
-	ErrSetFeeMissingFields = errors.New("set fee: must set either all legacy fee fields (BaseFee, ReferenceFeeUnits, ReserveBase, ReserveIncrement) or all XRPFees drops fields (BaseFeeDrops, ReserveBaseDrops, ReserveIncrementDrops)")
+	// ErrSetFeeLegacyFields is returned when a SetFee transaction includes retired pre-XRPFees fields.
+	ErrSetFeeLegacyFields = errors.New("set fee: legacy pre-XRPFees fields (BaseFee, ReferenceFeeUnits, ReserveBase, ReserveIncrement) are not allowed")
+	// ErrSetFeeMissingFields is returned when a SetFee transaction lacks any required XRPFees drops field.
+	ErrSetFeeMissingFields = errors.New("set fee: must set all XRPFees drops fields (BaseFeeDrops, ReserveBaseDrops, ReserveIncrementDrops)")
 	// ErrSetFeeMissingSmartEscrowFields is returned when a SetFee transaction sets only a subset of the SmartEscrow fee fields (GasLimit, BytecodeSizeLimit, GasPrice).
 	ErrSetFeeMissingSmartEscrowFields = errors.New("set fee: SmartEscrow fee fields (GasLimit, BytecodeSizeLimit, GasPrice) must either all be set or all be omitted")
 	// ErrSetFeeInvalidGasLimit is returned when GasLimit exceeds the protocol maximum (2000000).
@@ -845,8 +845,6 @@ var (
 	ErrSetFeeInvalidBytecodeSizeLimit = errors.New("set fee: BytecodeSizeLimit exceeds maximum allowed (200000)")
 	// ErrSetFeeInvalidGasPrice is returned when GasPrice is below the protocol minimum (1).
 	ErrSetFeeInvalidGasPrice = errors.New("set fee: GasPrice must be at least 1")
-	// ErrSetFeeInvalidBaseFee is returned when BaseFee is not a valid hexadecimal UInt64 string.
-	ErrSetFeeInvalidBaseFee = errors.New("set fee: BaseFee must be a valid hexadecimal UInt64 string")
 	// ErrSetFeeDropsExceedsMax is returned when a SetFee drops field exceeds the native XRP limit.
 	ErrSetFeeDropsExceedsMax = errors.New("set fee: drops field exceeds the native XRP limit")
 	// ErrInvalidUNLModifyDisabling is returned when UNLModifyDisabling is missing or neither 0 nor 1.

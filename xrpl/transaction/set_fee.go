@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -45,6 +44,9 @@ type SetFee struct {
 	BytecodeSizeLimit *uint32 `json:",omitempty"`
 	// Post-SmartEscrow: price per gas unit in micro-drops (at least 1).
 	GasPrice *uint32 `json:",omitempty"`
+	// PreviousTxnID is forbidden on pseudo-transactions by xrpld; present on the struct
+	// so payloads carrying it decode for inspection and are rejected by Validate.
+	PreviousTxnID types.Hash256 `json:",omitempty"`
 }
 
 // TxType returns the SetFee transaction type.
@@ -58,17 +60,9 @@ func (tx SetFee) MarshalJSON() ([]byte, error) {
 	return json.Marshal(tx.Flatten())
 }
 
-// UnmarshalJSON decodes SetFee from JSON, replacing the receiver atomically on success
-// (top-level null leaves it unchanged), while rejecting forbidden PreviousTxnID
-// presence and preserving explicit empty or null Signers for Validate.
-func (tx *SetFee) UnmarshalJSON(data []byte) error {
-	type setFeeAlias SetFee
-	return unmarshalPseudoTx(data, (*setFeeAlias)(tx), func(a *setFeeAlias) *BaseTx { return &a.BaseTx })
-}
-
 // Flatten converts SetFee into a FlatTransaction map.
 func (tx *SetFee) Flatten() FlatTransaction {
-	flattened := flattenPseudoBaseTx(&tx.BaseTx, tx.TxType())
+	flattened := flattenPseudoBaseTx(&tx.BaseTx, tx.TxType(), tx.PreviousTxnID)
 	if tx.LedgerSequence != nil {
 		flattened["LedgerSequence"] = *tx.LedgerSequence
 	}
@@ -105,63 +99,46 @@ func (tx *SetFee) Flatten() FlatTransaction {
 	return flattened
 }
 
-// Validate checks SetFee against xrpld's Change::preflight and SetFee rules:
+// Validate checks SetFee against current xrpld's Change::preflight and Change::preclaim rules:
 //   - Common pseudo-transaction invariants: TransactionType is SetFee, Flags contain only
 //     TfFullyCanonicalSig | TfGotMajority | TfLostMajority (rejecting TfInnerBatchTxn and
-//     unknown bits), Account is classic ACCOUNT_ZERO, Fee and Sequence are zero, and no
-//     signing fields (including empty Signers) or sponsorship are present.
-//   - Fee/reserve group: either all four legacy fields (BaseFee as valid UInt64 hex,
-//     ReferenceFeeUnits, ReserveBase, ReserveIncrement) or all three XRPFees drops fields
-//     (BaseFeeDrops, ReserveBaseDrops, ReserveIncrementDrops, each within native XRP limits),
-//     never mixed and never absent.
-//   - SmartEscrow group (validated independently of the legacy vs. XRPFees fee group,
-//     matching xrpld): either all three fields (GasLimit, BytecodeSizeLimit, GasPrice) are
+//     unknown bits), Account is classic ACCOUNT_ZERO, Fee and Sequence are zero, PreviousTxnID
+//     is absent, and no signing fields (including empty Signers) or sponsorship are present.
+//   - Fee/reserve fields: XRPFees is retired in current xrpld, so all legacy fields (BaseFee,
+//     ReferenceFeeUnits, ReserveBase, ReserveIncrement) are rejected (they remain on the struct
+//     only for decoding historical ledgers) and all three XRPFees drops fields (BaseFeeDrops,
+//     ReserveBaseDrops, ReserveIncrementDrops) are required and must be within native XRP limits.
+//   - SmartEscrow group: either all three fields (GasLimit, BytecodeSizeLimit, GasPrice) are
 //     nil or all three are present within xrpld bounds (GasLimit <= 2,000,000,
 //     BytecodeSizeLimit <= 200,000, GasPrice >= 1).
 //
-// Validate is stateless and does not check which amendments (XRPFees or SmartEscrow) are
-// active on a given ledger.
+// Validate is stateless and does not check whether the SmartEscrow amendment is active on a
+// given ledger.
 func (tx *SetFee) Validate() (bool, error) {
-	if err := validatePseudoBaseTx(&tx.BaseTx, tx.TxType()); err != nil {
+	if err := validatePseudoBaseTx(&tx.BaseTx, tx.TxType(), tx.PreviousTxnID); err != nil {
 		return false, err
 	}
 
-	hasLegacy := tx.BaseFee != "" || tx.ReferenceFeeUnits != nil || tx.ReserveBase != nil || tx.ReserveIncrement != nil
-	hasDrops := tx.BaseFeeDrops != nil || tx.ReserveBaseDrops != nil || tx.ReserveIncrementDrops != nil
-	hasSmartEscrow := tx.GasLimit != nil || tx.BytecodeSizeLimit != nil || tx.GasPrice != nil
-
-	if hasLegacy && hasDrops {
-		return false, ErrSetFeeMixedFields
+	if tx.BaseFee != "" || tx.ReferenceFeeUnits != nil || tx.ReserveBase != nil || tx.ReserveIncrement != nil {
+		return false, ErrSetFeeLegacyFields
 	}
-	if !hasLegacy && !hasDrops {
+	if tx.BaseFeeDrops == nil || tx.ReserveBaseDrops == nil || tx.ReserveIncrementDrops == nil {
 		return false, ErrSetFeeMissingFields
 	}
-	if hasDrops {
-		if tx.BaseFeeDrops == nil || tx.ReserveBaseDrops == nil || tx.ReserveIncrementDrops == nil {
-			return false, ErrSetFeeMissingFields
-		}
-		for _, field := range []struct {
-			name  string
-			value *types.XRPCurrencyAmount
-		}{
-			{name: "BaseFeeDrops", value: tx.BaseFeeDrops},
-			{name: "ReserveBaseDrops", value: tx.ReserveBaseDrops},
-			{name: "ReserveIncrementDrops", value: tx.ReserveIncrementDrops},
-		} {
-			if !field.value.IsValid() {
-				return false, fmt.Errorf("%w: %s=%s", ErrSetFeeDropsExceedsMax, field.name, field.value.String())
-			}
-		}
-	} else {
-		if tx.BaseFee == "" || tx.ReferenceFeeUnits == nil || tx.ReserveBase == nil || tx.ReserveIncrement == nil {
-			return false, ErrSetFeeMissingFields
-		}
-		if len(tx.BaseFee) > 16 || !typecheck.IsHex(tx.BaseFee) {
-			return false, ErrSetFeeInvalidBaseFee
+	for _, field := range []struct {
+		name  string
+		value *types.XRPCurrencyAmount
+	}{
+		{name: "BaseFeeDrops", value: tx.BaseFeeDrops},
+		{name: "ReserveBaseDrops", value: tx.ReserveBaseDrops},
+		{name: "ReserveIncrementDrops", value: tx.ReserveIncrementDrops},
+	} {
+		if !field.value.IsValid() {
+			return false, fmt.Errorf("%w: %s=%s", ErrSetFeeDropsExceedsMax, field.name, field.value.String())
 		}
 	}
 
-	if hasSmartEscrow {
+	if tx.GasLimit != nil || tx.BytecodeSizeLimit != nil || tx.GasPrice != nil {
 		if tx.GasLimit == nil || tx.BytecodeSizeLimit == nil || tx.GasPrice == nil {
 			return false, ErrSetFeeMissingSmartEscrowFields
 		}

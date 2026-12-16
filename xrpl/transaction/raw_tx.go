@@ -9,7 +9,6 @@ import (
 
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
-	"github.com/XRPLF/xrpl-go/xrpl/internal/txtype"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -129,18 +128,13 @@ func (r *RawTransaction) Validate() (bool, error) {
 	}
 
 	txType := r.RawTransaction.TxType()
+	flatTxType := flat.TxType()
 	// Reject consensus-generated pseudo-transactions inside Batch (by typed TxType,
 	// string name, or numeric transaction type code).
-	if IsPseudoTransactionType(txType) {
+	if IsPseudoTransactionType(txType) || IsPseudoTransactionType(flatTxType) {
 		return false, types.ErrBatchPseudoTransaction
 	}
-	if _, ok := txtype.PseudoName(flat["TransactionType"]); ok {
-		return false, types.ErrBatchPseudoTransaction
-	}
-	if txType == "" {
-		return false, ErrInvalidTransactionType
-	}
-	if flat.TxType() != txType {
+	if txType == "" || flatTxType != txType {
 		return false, ErrInvalidTransactionType
 	}
 

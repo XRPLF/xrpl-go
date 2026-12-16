@@ -118,11 +118,20 @@ func TestUNLModify_JSONRoundTrip(t *testing.T) {
 		}
 	})
 
-	t.Run("rejects PreviousTxnID on unmarshal", func(t *testing.T) {
+	t.Run("decodes PreviousTxnID for inspection and rejects it in Validate", func(t *testing.T) {
 		rawPrev := `{"Account":"","Fee":"0","LedgerSequence":67850752,"PreviousTxnID":"0000000000000000000000000000000000000000000000000000000000000001","Sequence":0,"SigningPubKey":"","TransactionType":"UNLModify","UNLModifyDisabling":1,"UNLModifyValidator":"EDB6FC8E803EE8EDC2793F1EC917B2EE41D35255618DEB91D3F9B1FC89B75D4539"}`
 		var prevTx UNLModify
-		err := json.Unmarshal([]byte(rawPrev), &prevTx)
+		require.NoError(t, json.Unmarshal([]byte(rawPrev), &prevTx))
+		require.Equal(t, types.Hash256("0000000000000000000000000000000000000000000000000000000000000001"), prevTx.PreviousTxnID)
+
+		ok, err := prevTx.Validate()
+		require.False(t, ok)
 		require.ErrorIs(t, err, ErrPseudoTransactionPreviousTxnID)
+		require.ErrorIs(t, err, ErrPseudoTransactionNonZeroSequence)
+
+		marshaled, err := json.Marshal(&prevTx)
+		require.NoError(t, err)
+		require.JSONEq(t, rawPrev, string(marshaled))
 	})
 }
 
@@ -201,6 +210,13 @@ func TestUNLModify_Validate(t *testing.T) {
 			name:        "fail - non-zero Sequence",
 			mutate:      func(tx *UNLModify) { tx.Sequence = 1 },
 			expectedErr: ErrPseudoTransactionNonZeroSequence,
+		},
+		{
+			name: "fail - carries PreviousTxnID",
+			mutate: func(tx *UNLModify) {
+				tx.PreviousTxnID = "0000000000000000000000000000000000000000000000000000000000000001"
+			},
+			expectedErr: ErrPseudoTransactionPreviousTxnID,
 		},
 		{
 			name:        "fail - carries signature",

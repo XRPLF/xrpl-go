@@ -23,6 +23,9 @@ type EnableAmendment struct {
 	Amendment types.Hash256
 	// The ledger index where this pseudo-transaction appears.
 	LedgerSequence uint32
+	// PreviousTxnID is forbidden on pseudo-transactions by xrpld; present on the struct
+	// so payloads carrying it decode for inspection and are rejected by Validate.
+	PreviousTxnID types.Hash256 `json:",omitempty"`
 }
 
 // TxType returns the EnableAmendment transaction type.
@@ -34,14 +37,6 @@ func (*EnableAmendment) TxType() TxType {
 // zero-valued pseudo-transaction fields (Fee, Sequence, SigningPubKey) survive JSON round-trips.
 func (tx EnableAmendment) MarshalJSON() ([]byte, error) {
 	return json.Marshal(tx.Flatten())
-}
-
-// UnmarshalJSON decodes EnableAmendment from JSON, replacing the receiver atomically on
-// success (top-level null leaves it unchanged), while rejecting forbidden PreviousTxnID
-// presence and preserving explicit empty or null Signers for Validate.
-func (tx *EnableAmendment) UnmarshalJSON(data []byte) error {
-	type enableAmendmentAlias EnableAmendment
-	return unmarshalPseudoTx(data, (*enableAmendmentAlias)(tx), func(a *enableAmendmentAlias) *BaseTx { return &a.BaseTx })
 }
 
 // SetGotMajorityFlag enables TfGotMajority.
@@ -56,7 +51,7 @@ func (tx *EnableAmendment) SetLostMajorityFlag() {
 
 // Flatten converts EnableAmendment into a FlatTransaction map.
 func (tx *EnableAmendment) Flatten() FlatTransaction {
-	flattened := flattenPseudoBaseTx(&tx.BaseTx, tx.TxType())
+	flattened := flattenPseudoBaseTx(&tx.BaseTx, tx.TxType(), tx.PreviousTxnID)
 	if tx.Amendment != "" {
 		flattened["Amendment"] = tx.Amendment.String()
 	}
@@ -75,7 +70,7 @@ func (tx *EnableAmendment) Flatten() FlatTransaction {
 //   - Amendment is a valid 64-character hexadecimal Hash256.
 //   - LedgerSequence is non-zero.
 func (tx *EnableAmendment) Validate() (bool, error) {
-	if err := validatePseudoBaseTx(&tx.BaseTx, tx.TxType()); err != nil {
+	if err := validatePseudoBaseTx(&tx.BaseTx, tx.TxType(), tx.PreviousTxnID); err != nil {
 		return false, err
 	}
 	if flag.Contains(tx.Flags, TfGotMajority) && flag.Contains(tx.Flags, TfLostMajority) {

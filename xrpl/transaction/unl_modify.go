@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/XRPLF/xrpl-go/keypairs"
+	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
 // UNLModify marks a change to the Negative UNL.
@@ -17,6 +18,9 @@ type UNLModify struct {
 	UNLModifyDisabling *uint8 `json:",omitempty"`
 	// The validator to add or remove, identified by its hex-encoded 33-byte master public key.
 	UNLModifyValidator string
+	// PreviousTxnID is forbidden on pseudo-transactions by xrpld; present on the struct
+	// so payloads carrying it decode for inspection and are rejected by Validate.
+	PreviousTxnID types.Hash256 `json:",omitempty"`
 }
 
 // TxType returns the UNLModify transaction type.
@@ -30,17 +34,9 @@ func (tx UNLModify) MarshalJSON() ([]byte, error) {
 	return json.Marshal(tx.Flatten())
 }
 
-// UnmarshalJSON decodes UNLModify from JSON, replacing the receiver atomically on success
-// (top-level null leaves it unchanged), while rejecting forbidden PreviousTxnID
-// presence and preserving explicit empty or null Signers for Validate.
-func (tx *UNLModify) UnmarshalJSON(data []byte) error {
-	type unlModifyAlias UNLModify
-	return unmarshalPseudoTx(data, (*unlModifyAlias)(tx), func(a *unlModifyAlias) *BaseTx { return &a.BaseTx })
-}
-
 // Flatten converts UNLModify into a FlatTransaction map.
 func (tx *UNLModify) Flatten() FlatTransaction {
-	flattened := flattenPseudoBaseTx(&tx.BaseTx, tx.TxType())
+	flattened := flattenPseudoBaseTx(&tx.BaseTx, tx.TxType(), tx.PreviousTxnID)
 	if tx.Account == "" {
 		flattened["Account"] = ""
 	}
@@ -66,7 +62,7 @@ func (tx *UNLModify) Flatten() FlatTransaction {
 //   - UNLModifyValidator is a valid 33-byte hex-encoded Ed25519 (0xED) or compressed
 //     secp256k1 (0x02/0x03) public key.
 func (tx *UNLModify) Validate() (bool, error) {
-	if err := validatePseudoBaseTx(&tx.BaseTx, tx.TxType()); err != nil {
+	if err := validatePseudoBaseTx(&tx.BaseTx, tx.TxType(), tx.PreviousTxnID); err != nil {
 		return false, err
 	}
 	if tx.LedgerSequence == 0 {
