@@ -693,6 +693,35 @@ func TestCombineLoanSetCounterpartySigners_Hardening(t *testing.T) {
 		require.Contains(t, err.Error(), "transaction 0")
 	})
 
+	t.Run("rejects unexpected encodable field in signer", func(t *testing.T) {
+		bad := maps.Clone(signedTx)
+		origSigners := signedTx["CounterpartySignature"].(map[string]any)["Signers"].([]any)
+		origSigner := origSigners[0].(map[string]any)["Signer"].(map[string]any)
+		signerWithExtra := maps.Clone(origSigner)
+		signerWithExtra["Sequence"] = uint32(12)
+		bad["CounterpartySignature"] = map[string]any{
+			"Signers": []any{map[string]any{"Signer": signerWithExtra}},
+		}
+		_, _, err := CombineLoanSetCounterpartySigners([]transaction.FlatTransaction{bad})
+		require.ErrorIs(t, err, ErrTxMustIncludeCounterpartySigners)
+		require.Contains(t, err.Error(), "transaction 0")
+		require.Contains(t, err.Error(), "Signers[0]")
+	})
+
+	t.Run("rejects unexpected field in signer wrapper", func(t *testing.T) {
+		bad := maps.Clone(signedTx)
+		origSigners := signedTx["CounterpartySignature"].(map[string]any)["Signers"].([]any)
+		wrapperWithExtra := maps.Clone(origSigners[0].(map[string]any))
+		wrapperWithExtra["Sequence"] = uint32(12)
+		bad["CounterpartySignature"] = map[string]any{
+			"Signers": []any{wrapperWithExtra},
+		}
+		_, _, err := CombineLoanSetCounterpartySigners([]transaction.FlatTransaction{bad})
+		require.ErrorIs(t, err, ErrTxMustIncludeCounterpartySigners)
+		require.Contains(t, err.Error(), "transaction 0")
+		require.Contains(t, err.Error(), "Signers[0]")
+	})
+
 	t.Run("rejects ACCOUNT_ZERO signer", func(t *testing.T) {
 		bad := maps.Clone(baseTx)
 		bad["CounterpartySignature"] = map[string]any{

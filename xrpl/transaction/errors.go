@@ -742,8 +742,8 @@ var (
 	ErrVaultCreateInvestmentPeriodInvalid = errors.New("vaultCreate: investment period must be at least 180 and less than 946708560 seconds")
 	// ErrVaultCreateAssetRequired is returned when Asset is not set on a VaultCreate transaction.
 	ErrVaultCreateAssetRequired = errors.New("vaultCreate: Asset is required")
-	// ErrVaultCreateAssetsMaximumInvalid is returned when AssetsMaximum is not a valid XRPL number.
-	ErrVaultCreateAssetsMaximumInvalid = errors.New("vaultCreate: AssetsMaximum must be a valid XRPL number")
+	// ErrVaultCreateAssetsMaximumInvalid is returned when AssetsMaximum is not a valid non-negative XRPL number.
+	ErrVaultCreateAssetsMaximumInvalid = errors.New("vaultCreate: AssetsMaximum must be a valid non-negative XRPL number")
 	// ErrVaultCreateWithdrawalPolicyInvalid is returned when WithdrawalPolicy is set to an unsupported value.
 	ErrVaultCreateWithdrawalPolicyInvalid = fmt.Errorf(
 		"vaultCreate: WithdrawalPolicy must be %d (first come, first served)",
@@ -766,8 +766,8 @@ var (
 	ErrVaultSetVaultIDRequired = errors.New("vaultSet: VaultID is required")
 	// ErrVaultSetVaultIDInvalid is returned when VaultID is not a valid 64-character hexadecimal string.
 	ErrVaultSetVaultIDInvalid = errors.New("vaultSet: VaultID must be a valid 64-character hexadecimal string")
-	// ErrVaultSetAssetsMaximumInvalid is returned when AssetsMaximum is not a valid XRPL number.
-	ErrVaultSetAssetsMaximumInvalid = errors.New("vaultSet: AssetsMaximum must be a valid XRPL number")
+	// ErrVaultSetAssetsMaximumInvalid is returned when AssetsMaximum is not a valid non-negative XRPL number.
+	ErrVaultSetAssetsMaximumInvalid = errors.New("vaultSet: AssetsMaximum must be a valid non-negative XRPL number")
 	// ErrVaultSetDataInvalid is returned when Data is not a valid hex string or exceeds 512 characters (256 bytes).
 	ErrVaultSetDataInvalid = errors.New("vaultSet: Data must be a valid hex string and at most 512 characters (256 bytes)")
 	// ErrVaultSetDomainIDInvalid is returned when DomainID is not a valid 64-character hexadecimal string.

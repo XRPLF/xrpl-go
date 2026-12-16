@@ -132,7 +132,7 @@ func (tx *VaultCreate) Flatten() FlatTransaction {
 
 // Validate checks VaultCreate transaction fields against xrpld preflight rules and returns false with an error if invalid.
 // When Data is non-nil it must be a non-empty even-length hex blob of at most 256 bytes,
-// and AssetsMaximum (when non-empty) must be a valid XRPL STNumber.
+// and AssetsMaximum (when non-empty) must be a non-negative XRPL STNumber.
 func (tx *VaultCreate) Validate() (bool, error) {
 	if ok, err := tx.BaseTx.Validate(); !ok {
 		return false, err
@@ -153,7 +153,8 @@ func (tx *VaultCreate) Validate() (bool, error) {
 	}
 
 	if tx.AssetsMaximum != nil && *tx.AssetsMaximum != "" {
-		if _, err := bctypes.ParseNumber(tx.AssetsMaximum.String()); err != nil {
+		assetsMax, err := bctypes.ParseNumber(tx.AssetsMaximum.String())
+		if err != nil || assetsMax.Sign() < 0 {
 			return false, ErrVaultCreateAssetsMaximumInvalid
 		}
 	}

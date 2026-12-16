@@ -83,7 +83,8 @@ func (tx *VaultSet) Validate() (bool, error) {
 	}
 
 	if tx.AssetsMaximum != nil && *tx.AssetsMaximum != "" {
-		if _, err := bctypes.ParseNumber(tx.AssetsMaximum.String()); err != nil {
+		assetsMax, err := bctypes.ParseNumber(tx.AssetsMaximum.String())
+		if err != nil || assetsMax.Sign() < 0 {
 			return false, ErrVaultSetAssetsMaximumInvalid
 		}
 	}

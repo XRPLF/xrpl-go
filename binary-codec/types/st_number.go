@@ -76,8 +76,10 @@ func (p ParsedNumber) canonicalMag() (uint64, int64) {
 	return m, exp
 }
 
-// ParseNumber parses and normalizes an XRPL STNumber string using xrpld's exact
-// grammar, exponent bounds, and lossless representation rules (STNumber.cpp).
+// ParseNumber parses and normalizes an XRPL STNumber string using STNumber
+// grammar, exponent bounds, and lossless wire representation rules.
+// Unlike xrpld's partsFromString JSON parser, trailing zeros are trimmed before
+// range checks so lossless literals with extra zeros still normalize cleanly.
 func ParseNumber(s string) (ParsedNumber, error) {
 	mantissa, exponent, err := parseAndNormalize(s)
 	if err != nil {
@@ -172,7 +174,7 @@ func (n *Number) ToJSON(p interfaces.BinaryParser, _ DecodeContext) (any, error)
 }
 
 // parseAndNormalize extracts mantissa and exponent from a string and normalizes
-// them without precision loss or integer-narrowing overflow, matching xrpld STNumber.cpp.
+// them without precision loss or integer-narrowing overflow.
 func parseAndNormalize(s string) (int64, int32, error) {
 	match := numberRegex.FindStringSubmatch(s)
 	if match == nil {

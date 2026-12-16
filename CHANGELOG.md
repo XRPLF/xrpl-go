@@ -112,7 +112,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
-- Added `types.ParsedNumber` and `types.ParseNumber` to parse, validate, and compare XRPL `STNumber` values using xrpld's exact grammar, exponent bounds, and lossless representation rules.
+- Added `types.ParsedNumber` and `types.ParseNumber` to parse, validate, and compare XRPL `STNumber` values using `STNumber` grammar, exponent bounds, and lossless wire normalization rules.
 
 #### xrpl/currency
 
@@ -221,6 +221,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - `ErrInvalidChannel` now returns `invalid Channel, must be a non-zero 64-character hexadecimal string` instead of `invalid Channel, must be a valid 64-character hexadecimal string`.
 - `ErrInvalidHexPublicKey` now returns `invalid PublicKey, must be a hex-encoded 33-byte Ed25519 or compressed secp256k1 public key` instead of `invalid PublicKey, must be a valid hexadecimal string`.
 - `DepositPreauth.Validate()` credential validation errors now wrap both the field sentinel (`ErrDepositPreauthInvalidAuthorizeCredentials` or `ErrDepositPreauthInvalidUnauthorizeCredentials`) and the underlying `types` credential error sentinel, so callers can match either with `errors.Is`.
+- `ErrVaultCreateAssetsMaximumInvalid` and `ErrVaultSetAssetsMaximumInvalid` now state `must be a valid non-negative XRPL number` instead of `must be a valid XRPL number`.
 
 #### xrpl/transaction/types
 
@@ -245,7 +246,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `EncodeForSigningClaim` to serialize claim amounts as raw 8-byte big-endian `uint64` drops (accepting `[0, 2^64-1]` as base-10 ASCII strings) instead of masking a native `Amount`, fixing corruption for amounts at or above 2^56 drops and rejecting non-string, non-integer, negative, overflowing, and non-XRP amount inputs.
 - Fixed `PathSet` decoding to reject missing `0x00` terminators, unknown path hop type bits, empty hop type bytes, empty paths after a separator, and hops that set both currency and MPT bits.
 - Fixed `types.Hash128.FromJSON` to accept `""` as 16 zero bytes (matching `xrpl.js` and `xrpl-py`), so clearing `EmailHash` via `AccountSet.Flatten()` or `json.Marshal` encodes cleanly.
-- Fixed `types.Number.FromJSON` to match xrpld `STNumber.cpp`: check exponent bounds before narrowing to `int32`, reject non-canonical grammar (such as leading zeros), and reject values that cannot be represented without rounding.
+- Fixed `types.Number.FromJSON` wire normalization to check exponent bounds before narrowing to `int32`, reject non-canonical grammar (such as leading zeros), and reject values that cannot be represented without rounding.
 
 #### dependencies
 
@@ -300,11 +301,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `LoanSet.Validate()` to reject a typed inner Batch `LoanSet` (with `TfInnerBatchTxn`) that omits `Counterparty` with `ErrLoanSetInnerBatchCounterpartyRequired` when validating the `LoanSet` before flattening it into a `Batch`.
 - Fixed `AMMWithdraw.Validate()` to skip `LPTokenIn` validation when omitted (unblocking withdrawals such as `TfWithdrawAll` and `TfSingleAsset`), and fixed `IsIssuedCurrency` to accept `*types.IssuedCurrencyAmount` pointers while rejecting typed nil pointers.
 - Fixed `PaymentChannelFund.Validate()` to remove the non-deterministic local `time.Now()` check on `Expiration` (deprecating `ErrInvalidExpiration`).
-- Fixed `BaseTx.Flatten()` to preserve an explicit empty `SigningPubKey` when `Signers` is populated, so multisigned transactions round-trip through typed structs cleanly.
+- Fixed `BaseTx.Flatten()` to preserve an explicit empty `SigningPubKey` when `Signers` is populated, so multisigned transactions round-trip through typed structs cleanly via `Flatten()`.
 - Fixed `IsMPTCurrency` to accept `*types.MPTCurrencyAmount` (rejecting typed nil pointers) and require a 24-byte (48-hex-character) `MPTIssuanceID`.
 - Fixed `LoanSet.Flatten()` to preserve explicit non-nil empty `Data` and fee string pointers, and updated `LoanSet.Validate()` to validate `STNumber` fields with `binary-codec/types.ParseNumber` and enforce xrpld preflight bounds on `LoanBrokerID` (non-zero), `PrincipalRequested` (positive), `LoanOriginationFee`, `LoanServiceFee`, `LatePaymentFee`, `ClosePaymentFee`, and even-length `Data`.
 - Fixed `LoanBrokerSet.Flatten()` to preserve explicit non-nil zero rate and empty `Data` pointers, and fixed lending preflight validation in `LoanBrokerSet`, `LoanBrokerCoverClawback`, `LoanBrokerCoverWithdraw`, `LoanBrokerCoverDeposit`, `LoanBrokerDelete`, `LoanDelete`, `LoanManage`, and `LoanPay` to reject zero ledger IDs, immutable update fields with `LoanBrokerID`, `DebtMaximum` above `9223372036854775807`, invalid IOU/MPT or brokerless clawbacks (including explicit empty `LoanBrokerID`), zero deposit/withdrawal/payment amounts, zero `Destination`, odd-length `LoanBrokerSet.Data`, and conflicting `LoanManage` flags (wrapping `ErrInvalidFlags` in `ErrLoanManageFlagsConflict` and `ErrLoanPayMutuallyExclusiveFlags`, and both `ErrInvalidIssuer` and `ErrZeroAccountID` in `ErrLoanBrokerCoverClawbackIssuerZero`).
-- Fixed `VaultCreate.Flatten()` to preserve an explicit empty `Data` pointer, updated `VaultCreate.Validate()` to reject an explicit empty `Data` field, and aligned `VaultCreate`/`VaultSet` `AssetsMaximum` validation with `binary-codec/types.ParseNumber`.
+- Fixed `VaultCreate.Flatten()` to preserve an explicit empty `Data` pointer, updated `VaultCreate.Validate()` to reject an explicit empty `Data` field, and aligned `VaultCreate`/`VaultSet` `AssetsMaximum` validation with `binary-codec/types.ParseNumber` while rejecting negative values.
 
 #### xrpl/transaction/types
 

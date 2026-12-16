@@ -221,6 +221,30 @@ func TestVaultCreate_Validate(t *testing.T) {
 			expected: ErrVaultCreateAssetsMaximumInvalid,
 		},
 		{
+			name: "fail - AssetsMaximum negative",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "XRP"},
+				AssetsMaximum: new(types.XRPLNumber("-1")),
+			},
+			expected: ErrVaultCreateAssetsMaximumInvalid,
+		},
+		{
+			name: "pass - AssetsMaximum zero",
+			tx: &VaultCreate{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultCreateTx,
+				},
+				Asset:         ledger.Asset{Currency: "XRP"},
+				AssetsMaximum: new(types.XRPLNumber("0")),
+			},
+			expected: nil,
+		},
+		{
 			name: "fail - Data not hex",
 			tx: &VaultCreate{
 				BaseTx: BaseTx{

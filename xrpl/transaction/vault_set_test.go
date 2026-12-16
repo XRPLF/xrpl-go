@@ -157,6 +157,30 @@ func TestVaultSet_Validate(t *testing.T) {
 			expected: ErrVaultSetAssetsMaximumInvalid,
 		},
 		{
+			name: "fail - AssetsMaximum negative",
+			tx: &VaultSet{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultSetTx,
+				},
+				VaultID:       types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
+				AssetsMaximum: new(types.XRPLNumber("-1")),
+			},
+			expected: ErrVaultSetAssetsMaximumInvalid,
+		},
+		{
+			name: "pass - AssetsMaximum zero",
+			tx: &VaultSet{
+				BaseTx: BaseTx{
+					Account:         "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
+					TransactionType: VaultSetTx,
+				},
+				VaultID:       types.Hash256("B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"),
+				AssetsMaximum: new(types.XRPLNumber("0")),
+			},
+			expected: nil,
+		},
+		{
 			name: "pass - complete",
 			tx: &VaultSet{
 				BaseTx: BaseTx{

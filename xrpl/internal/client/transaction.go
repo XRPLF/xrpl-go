@@ -199,32 +199,19 @@ func InspectLoanSetCounterpartySignature(tx map[string]any) error {
 		return ErrLoanSetMissingCounterpartySignature
 	}
 
-	for key := range cs {
-		if key != "SigningPubKey" && key != "TxnSignature" && key != "Signers" {
-			return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, invalidSignedForm(fmt.Sprintf("CounterpartySignature contains unexpected field %q", key)))
-		}
-	}
-
-	pubKeyVal, hasPubKey := cs["SigningPubKey"]
-	sigVal, hasSig := cs["TxnSignature"]
-	signersVal, hasSigners := cs["Signers"]
-
-	if hasSigners {
-		if hasSig {
-			return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, invalidSignedForm("CounterpartySignature cannot mix TxnSignature and Signers"))
-		}
-		if hasPubKey {
-			pubKey, ok := pubKeyVal.(string)
-			if !ok || pubKey != "" {
-				return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, invalidSignedForm("multisigned CounterpartySignature SigningPubKey must be empty when present"))
-			}
-		}
-		if err := ValidateSigners(signersVal); err != nil {
+	if _, hasSigners := cs["Signers"]; hasSigners {
+		if _, err := validateMultisignedCounterpartySignature(cs, true); err != nil {
 			return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, err)
 		}
 		return nil
 	}
 
+	if err := checkCounterpartySignatureKeys(cs); err != nil {
+		return fmt.Errorf("%w: %w", ErrLoanSetMissingCounterpartySignature, err)
+	}
+
+	pubKeyVal, hasPubKey := cs["SigningPubKey"]
+	sigVal, hasSig := cs["TxnSignature"]
 	pubKey, pubKeyOK := pubKeyVal.(string)
 	sig, sigOK := sigVal.(string)
 	if !hasPubKey || !pubKeyOK || pubKey == "" || !hasSig || !sigOK || sig == "" {
@@ -248,10 +235,21 @@ func ExtractMultisignedCounterpartySigners(tx map[string]any) ([]any, error) {
 	if !ok {
 		return nil, invalidSignedForm("CounterpartySignature must be an object with Signers")
 	}
+	return validateMultisignedCounterpartySignature(cs, false)
+}
+
+func checkCounterpartySignatureKeys(cs map[string]any) error {
 	for key := range cs {
 		if key != "SigningPubKey" && key != "TxnSignature" && key != "Signers" {
-			return nil, invalidSignedForm(fmt.Sprintf("CounterpartySignature contains unexpected field %q", key))
+			return invalidSignedForm(fmt.Sprintf("CounterpartySignature contains unexpected field %q", key))
 		}
+	}
+	return nil
+}
+
+func validateMultisignedCounterpartySignature(cs map[string]any, requireStrictOrder bool) ([]any, error) {
+	if err := checkCounterpartySignatureKeys(cs); err != nil {
+		return nil, err
 	}
 	if _, hasSig := cs["TxnSignature"]; hasSig {
 		return nil, invalidSignedForm("CounterpartySignature cannot mix TxnSignature and Signers")
@@ -266,7 +264,7 @@ func ExtractMultisignedCounterpartySigners(tx map[string]any) ([]any, error) {
 	if !hasSigners {
 		return nil, invalidSignedForm("CounterpartySignature must include Signers")
 	}
-	return validateSignerEntries(signersVal, false)
+	return validateSignerEntries(signersVal, requireStrictOrder)
 }
 
 // IsTransactionType reports whether tx's TransactionType matches want, accepting
@@ -324,8 +322,8 @@ func IsInnerBatchTransaction(tx map[string]any) bool {
 
 // ValidateSigners enforces the canonical XRPL multisigner list rules (STTx.cpp):
 // 1 to types.MaxTransactionSigners (32) entries, each with a valid non-zero classic
-// Account, non-empty SigningPubKey and TxnSignature, unique accounts, and strict
-// ascending decoded AccountID byte order.
+// Account, non-empty SigningPubKey and TxnSignature, no unexpected wrapper or
+// signer fields, unique accounts, and strict ascending decoded AccountID byte order.
 func ValidateSigners(value any) error {
 	_, err := validateSignerEntries(value, true)
 	return err
@@ -350,10 +348,20 @@ func validateSignerEntries(value any, requireStrictOrder bool) ([]any, error) {
 		if !ok {
 			return nil, invalidSignedForm(fmt.Sprintf("Signers[%d].Signer must be an object", i))
 		}
+		for key := range wrapper {
+			if key != "Signer" {
+				return nil, invalidSignedForm(fmt.Sprintf("Signers[%d] contains unexpected field %q", i, key))
+			}
+		}
 		for _, field := range []string{"Account", "SigningPubKey", "TxnSignature"} {
 			v, ok := signer[field].(string)
 			if !ok || v == "" {
 				return nil, invalidSignedForm(fmt.Sprintf("Signers[%d].Signer.%s must be a nonempty string", i, field))
+			}
+		}
+		for key := range signer {
+			if key != "Account" && key != "SigningPubKey" && key != "TxnSignature" {
+				return nil, invalidSignedForm(fmt.Sprintf("Signers[%d].Signer contains unexpected field %q", i, key))
 			}
 		}
 		account := signer["Account"].(string)
