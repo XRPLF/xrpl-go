@@ -3,9 +3,12 @@ package transaction
 import (
 	"bytes"
 	"encoding/hex"
+	"fmt"
+	"strconv"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	bctypes "github.com/XRPLF/xrpl-go/binary-codec/types"
+	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -107,10 +110,6 @@ func validateMemos(memoWrapper []types.MemoWrapper) error {
 	return nil
 }
 
-// maxTransactionSigners is STTx::kMaxMultiSigners in rippled 21890d9d.
-// This bounds transaction signatures, independently of SignerListSet entries.
-const maxTransactionSigners = 32
-
 // validateSigners checks entries and strict ascending decoded AccountID order.
 // Nil and empty lists are allowed here. Callers enforce required list presence.
 // Validation never sorts or otherwise changes the supplied signers.
@@ -119,10 +118,10 @@ func validateSigners(signers []types.Signer) error {
 }
 
 // validateSignerList enforces the shared transaction multisigner list bounds
-// (at most maxTransactionSigners unique accounts in strict ascending AccountID
+// (at most types.MaxTransactionSigners unique accounts in strict ascending AccountID
 // byte order) using validateEntry for per-entry rules.
 func validateSignerList(signers []types.Signer, validateEntry func(types.SignerData) ([]byte, error)) error {
-	if len(signers) > maxTransactionSigners {
+	if len(signers) > types.MaxTransactionSigners {
 		return errTooManyTransactionSigners
 	}
 	var previous []byte
@@ -142,4 +141,56 @@ func validateSignerList(signers []types.Signer, validateEntry func(types.SignerD
 		previous = accountID
 	}
 	return nil
+}
+
+var (
+	maxMPTAmountNumber         = mustParseNumber(strconv.FormatUint(uint64(types.MaxMPTAmount), 10))
+	maxRepresentableXRPNumber  = mustParseNumber("100000000000000000.5")
+	iouOverflowThresholdNumber = mustParseNumber("9999999999999999.5e80")
+)
+
+func mustParseNumber(s string) bctypes.ParsedNumber {
+	n, err := bctypes.ParseNumber(s)
+	if err != nil {
+		panic(err)
+	}
+	return n
+}
+
+func parseXRPLNumber(raw types.XRPLNumber, invalidErr error) (bctypes.ParsedNumber, error) {
+	parsed, err := bctypes.ParseNumber(raw.String())
+	if err != nil {
+		return bctypes.ParsedNumber{}, fmt.Errorf("%w: %w", invalidErr, err)
+	}
+	return parsed, nil
+}
+
+func parseOptionalNonNegativeXRPLNumber(raw *types.XRPLNumber, invalidErr, negativeErr error) error {
+	if raw == nil {
+		return nil
+	}
+	parsed, err := parseXRPLNumber(*raw, invalidErr)
+	if err != nil {
+		return err
+	}
+	if parsed.Sign() < 0 {
+		return negativeErr
+	}
+	return nil
+}
+
+// isNumberRepresentableForAsset mirrors rippled's isRepresentable(Asset, Number)
+// for a non-negative ParsedNumber (STAmount::fromNumber + STAmount::canonicalize
+// under Number::RoundingMode::ToNearest ties-to-even).
+func isNumberRepresentableForAsset(asset ledger.Asset, value bctypes.ParsedNumber) bool {
+	switch asset.Kind() {
+	case ledger.AssetXRP:
+		return value.Cmp(maxRepresentableXRPNumber) <= 0
+	case ledger.AssetMPT:
+		return value.Cmp(maxMPTAmountNumber) <= 0
+	case ledger.AssetIOU:
+		return value.Cmp(iouOverflowThresholdNumber) < 0
+	default:
+		return false
+	}
 }

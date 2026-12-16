@@ -1,6 +1,10 @@
 //revive:disable:var-naming
 package types
 
+// MaxTransactionSigners is the protocol maximum number of Signers on a multisigned
+// transaction or role signature (STTx.h maxMultiSigners).
+const MaxTransactionSigners = 32
+
 // Signer represents a transaction signer wrapper, containing signer data.
 type Signer struct {
 	SignerData SignerData `json:"Signer"`

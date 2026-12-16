@@ -1,9 +1,6 @@
 package transaction
 
 import (
-	"strconv"
-
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
@@ -36,21 +33,26 @@ const (
 // ```
 type LoanBrokerSet struct {
 	BaseTx
-	// The Vault ID that the Lending Protocol will use to access liquidity.
+	// The Vault ID that the Lending Protocol will use to access liquidity (non-zero 64-character hex string).
 	VaultID string
-	// The Loan Broker ID that the transaction is modifying.
+	// The Loan Broker ID that the transaction is modifying (non-zero 64-character hex string).
+	// Nil selects broker creation; any non-nil pointer is emitted on the wire and validated as a modification.
 	LoanBrokerID *types.LoanBrokerID `json:",omitempty"`
-	// Arbitrary metadata in hex format. The field is limited to 512 characters.
+	// Arbitrary metadata in even-length hex format up to 256 bytes (512 hex chars).
+	// Nil omits the field; a non-nil pointer to "" is emitted on the wire to clear existing metadata on update.
 	Data *types.Data `json:",omitempty"`
-	// The 1/10th basis point fee charged by the Lending Protocol Owner. Valid values are between 0 and 10000 inclusive (1% - 10%).
+	// The 1/10th basis point fee charged by the Lending Protocol Owner. Valid values are between 0 and 10000 inclusive (0% - 10%).
+	// Immutable on update (must be nil when LoanBrokerID is set).
 	ManagementFeeRate *types.InterestRate `json:",omitempty"`
 	// The maximum amount the protocol can owe the Vault.
-	// The default value of 0 means there is no limit to the debt. Must not be negative.
+	// The default value of 0 means there is no limit to the debt. Must be a non-negative STNumber
+	// no greater than 9223372036854775807 (types.MaxMPTAmount). Nil omits the field.
 	DebtMaximum *types.XRPLNumber `json:",omitempty"`
 	// The 1/10th basis point DebtTotal that the first loss capital must cover. Valid values are between 0 and 100000 inclusive.
+	// Immutable on update (must be nil when LoanBrokerID is set).
 	CoverRateMinimum *types.InterestRate `json:",omitempty"`
 	// The 1/10th basis point of minimum required first loss capital liquidated to cover a Loan default.
-	// Valid values are between 0 and 100000 inclusive.
+	// Valid values are between 0 and 100000 inclusive. Immutable on update (must be nil when LoanBrokerID is set).
 	CoverRateLiquidation *types.InterestRate `json:",omitempty"`
 	// DomainID is the PermissionedDomain object ID that restricts access to this private LoanBroker.
 	// Requires the LendingProtocolV1_2 amendment. When modifying an existing private LoanBroker,
@@ -86,23 +88,23 @@ func (tx *LoanBrokerSet) Flatten() FlatTransaction {
 		flattened["LoanBrokerID"] = string(*tx.LoanBrokerID)
 	}
 
-	if tx.Data != nil && *tx.Data != "" {
+	if tx.Data != nil {
 		flattened["Data"] = string(*tx.Data)
 	}
 
-	if tx.ManagementFeeRate != nil && *tx.ManagementFeeRate != 0 {
+	if tx.ManagementFeeRate != nil {
 		flattened["ManagementFeeRate"] = uint32(*tx.ManagementFeeRate)
 	}
 
-	if tx.DebtMaximum != nil && *tx.DebtMaximum != "" {
+	if tx.DebtMaximum != nil {
 		flattened["DebtMaximum"] = tx.DebtMaximum.String()
 	}
 
-	if tx.CoverRateMinimum != nil && *tx.CoverRateMinimum != 0 {
+	if tx.CoverRateMinimum != nil {
 		flattened["CoverRateMinimum"] = uint32(*tx.CoverRateMinimum)
 	}
 
-	if tx.CoverRateLiquidation != nil && *tx.CoverRateLiquidation != 0 {
+	if tx.CoverRateLiquidation != nil {
 		flattened["CoverRateLiquidation"] = uint32(*tx.CoverRateLiquidation)
 	}
 
@@ -113,7 +115,10 @@ func (tx *LoanBrokerSet) Flatten() FlatTransaction {
 	return flattened
 }
 
-// Validate checks LoanBrokerSet transaction fields and returns false with an error if invalid.
+// Validate checks LoanBrokerSet transaction fields against xrpld preflight rules and returns false with an error if invalid.
+// It rejects zero VaultID/LoanBrokerID, immutable rate fields or TfLoanBrokerPrivate on updates,
+// invalid even-length hex Data (allowing explicit "" to clear metadata), out-of-range rates or
+// DebtMaximum (above types.MaxMPTAmount), mismatched cover rates, and invalid DomainID combinations.
 func (tx *LoanBrokerSet) Validate() (bool, error) {
 	if ok, err := tx.BaseTx.Validate(); !ok {
 		return false, err
@@ -123,17 +128,22 @@ func (tx *LoanBrokerSet) Validate() (bool, error) {
 		return false, ErrLoanBrokerSetVaultIDRequired
 	}
 
-	if !IsLedgerEntryID(tx.VaultID) {
+	if !isNonZeroHex256(tx.VaultID) {
 		return false, ErrLoanBrokerSetVaultIDInvalid
 	}
 
 	isModify := tx.isModify()
-	if isModify && !IsLedgerEntryID(tx.LoanBrokerID.Value()) {
-		return false, ErrLoanBrokerSetLoanBrokerIDInvalid
+	if isModify {
+		if !isNonZeroHex256(tx.LoanBrokerID.Value()) {
+			return false, ErrLoanBrokerSetLoanBrokerIDInvalid
+		}
+		if tx.ManagementFeeRate != nil || tx.CoverRateMinimum != nil || tx.CoverRateLiquidation != nil {
+			return false, ErrLoanBrokerSetImmutableFieldsOnUpdate
+		}
 	}
 
 	if tx.Data != nil && *tx.Data != "" {
-		if !ValidateHexMetadata(tx.Data.Value(), LoanBrokerSetMaxDataLength) {
+		if !isHexBlobUpTo(tx.Data.Value(), LoanBrokerSetMaxDataLength/2) {
 			return false, ErrLoanBrokerSetDataInvalid
 		}
 	}
@@ -142,14 +152,16 @@ func (tx *LoanBrokerSet) Validate() (bool, error) {
 		return false, ErrLoanBrokerSetManagementFeeRateInvalid
 	}
 
-	if tx.DebtMaximum != nil && *tx.DebtMaximum != "" {
-		if !typecheck.IsXRPLNumber(tx.DebtMaximum.String()) {
-			return false, ErrLoanBrokerSetDebtMaximumInvalid
+	if tx.DebtMaximum != nil {
+		debtMax, err := parseXRPLNumber(*tx.DebtMaximum, ErrLoanBrokerSetDebtMaximumInvalid)
+		if err != nil {
+			return false, err
 		}
-		// Check that DebtMaximum is non-negative
-		val, err := strconv.ParseFloat(tx.DebtMaximum.String(), 64)
-		if err != nil || val < 0 {
+		if debtMax.Sign() < 0 {
 			return false, ErrLoanBrokerSetDebtMaximumNegative
+		}
+		if debtMax.Cmp(maxMPTAmountNumber) > 0 {
+			return false, ErrLoanBrokerSetDebtMaximumTooHigh
 		}
 	}
 
@@ -202,5 +214,5 @@ func (tx *LoanBrokerSet) Validate() (bool, error) {
 }
 
 func (tx *LoanBrokerSet) isModify() bool {
-	return tx.LoanBrokerID != nil && *tx.LoanBrokerID != ""
+	return tx.LoanBrokerID != nil
 }

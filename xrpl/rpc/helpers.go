@@ -9,7 +9,6 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"strconv"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	account "github.com/XRPLF/xrpl-go/xrpl/queries/account"
@@ -31,44 +30,25 @@ const (
 	RequiredNetworkIDVersion = clientinternal.RequiredNetworkIDVersion
 )
 
-// CreateRequest formats the parameters and method name ready for sending request
-// Params will have been serialised if required and added to request struct before being passed to this method
+// createRequest formats the parameters and method name ready for sending a request
+// without mutating reqParams.
 func createRequest(reqParams XRPLRequest) ([]byte, error) {
-	if clientinternal.IsNilRequest(reqParams) {
-		return nil, ErrInvalidRequestPayload
-	}
+	return createRequestWithOverlay(reqParams, nil, 0)
+}
 
-	paramBytes, err := clientinternal.MarshalRequestObject(reqParams)
+// createRequestWithOverlay formats a JSON-RPC request while overlaying api_version,
+// marker (when active), and pinnedLedger (when non-zero and not already pinned) on
+// the serialized params without mutating reqParams.
+func createRequestWithOverlay(
+	reqParams XRPLRequest,
+	marker any,
+	pinnedLedger common.LedgerIndex,
+) ([]byte, error) {
+	paramsMap, err := clientinternal.MarshalRequestObject(reqParams)
 	if err != nil {
-		return nil, err
-	}
-	paramBytes, err = injectAPIVersion(paramBytes, reqParams.APIVersion())
-	if err != nil {
-		return nil, err
-	}
-
-	// Omit the Params field if method doesn't require any
-	if bytes.Equal(paramBytes, []byte("{}")) {
-		body := Request{
-			Method: reqParams.Method(),
-		}
-
-		jsonBytes, err := json.Marshal(body)
-		if err != nil {
+		if errors.Is(err, ErrInvalidRequestPayload) {
 			return nil, err
 		}
-
-		return jsonBytes, nil
-	}
-
-	body := Request{
-		Method: reqParams.Method(),
-		// each param object will have a struct with json serialising tags
-		Params: [1]any{json.RawMessage(paramBytes)},
-	}
-
-	jsonBytes, err := json.Marshal(body)
-	if err != nil {
 		return nil, ErrFailedToMarshalJSONRPCRequest{
 			Method: reqParams.Method(),
 			Params: reqParams,
@@ -76,38 +56,29 @@ func createRequest(reqParams XRPLRequest) ([]byte, error) {
 		}
 	}
 
-	return jsonBytes, nil
+	if apiVersion := reqParams.APIVersion(); apiVersion != 0 {
+		paramsMap["api_version"] = apiVersion
+	}
+	clientinternal.ApplyMarkerOverlay(paramsMap, marker)
+	clientinternal.ApplyLedgerIndexOverlay(paramsMap, pinnedLedger)
+
+	body := Request{Method: reqParams.Method()}
+	if len(paramsMap) > 0 {
+		body.Params = [1]any{paramsMap}
+	}
+	return marshalJSONRPCRequest(reqParams.Method(), body, paramsMap)
 }
 
-// injectAPIVersion sets the top-level "api_version" field on a marshaled JSON
-// object without mutating the caller's request struct.
-func injectAPIVersion(obj []byte, apiVersion int) ([]byte, error) {
-	if apiVersion == 0 {
-		return obj, nil
-	}
-	if bytes.Equal(obj, []byte("{}")) {
-		return fmt.Appendf(nil, `{"api_version":%d}`, apiVersion), nil
-	}
-	versionRaw := strconv.AppendInt(nil, int64(apiVersion), 10)
-	if bytes.Contains(obj, []byte(`"api_version":`)) {
-		var top map[string]json.RawMessage
-		if err := json.Unmarshal(obj, &top); err != nil {
-			return nil, err
-		}
-		if existing, ok := top["api_version"]; ok {
-			if bytes.Equal(bytes.TrimSpace(existing), versionRaw) {
-				return obj, nil
-			}
-			top["api_version"] = versionRaw
-			return json.Marshal(top)
+func marshalJSONRPCRequest(method string, body Request, params any) ([]byte, error) {
+	jsonBytes, err := json.Marshal(body)
+	if err != nil {
+		return nil, ErrFailedToMarshalJSONRPCRequest{
+			Method: method,
+			Params: params,
+			Err:    err,
 		}
 	}
-	out := make([]byte, 0, len(`{"api_version":,`)+len(versionRaw)+len(obj)-1)
-	out = append(out, `{"api_version":`...)
-	out = append(out, versionRaw...)
-	out = append(out, ',')
-	out = append(out, obj[1:]...)
-	return out, nil
+	return jsonBytes, nil
 }
 
 // checkForError reads the http response and formats the error if it exists
@@ -351,7 +322,7 @@ func (c *Client) getSignedTx(
 		return "", err
 	}
 
-	signingType, err := clientinternal.InspectSignedTransaction(working, false)
+	signingType, err := clientinternal.ValidateSubmission(working, clientinternal.PrepareSubmit)
 	if err != nil {
 		return "", err
 	}

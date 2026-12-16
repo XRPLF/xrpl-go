@@ -562,6 +562,37 @@ func TestBaseTx_Flatten(t *testing.T) {
 			}`,
 		},
 		{
+			name: "Empty SigningPubKey preserved when Signers is set",
+			tx: &BaseTx{
+				Account:         "rhbi7TGHknHCsRrVYmW57tQHmHjmFgjEpU",
+				TransactionType: PaymentTx,
+				Fee:             types.XRPCurrencyAmount(10),
+				Sequence:        1,
+				SigningPubKey:   "",
+				Signers: []types.Signer{{SignerData: types.SignerData{
+					Account:       "rDqbKhee18wUCnvjPjZA5Kgpe4zeubLQUC",
+					TxnSignature:  "abc123",
+					SigningPubKey: "def456",
+				}}},
+			},
+			expected: `{
+				"Account": "rhbi7TGHknHCsRrVYmW57tQHmHjmFgjEpU",
+				"TransactionType": "Payment",
+				"Fee": "10",
+				"Sequence": 1,
+				"SigningPubKey": "",
+				"Signers": [
+					{
+						"Signer": {
+							"Account": "rDqbKhee18wUCnvjPjZA5Kgpe4zeubLQUC",
+							"TxnSignature": "abc123",
+							"SigningPubKey": "def456"
+						}
+					}
+				]
+			}`,
+		},
+		{
 			name: "Sequence absent when both Sequence and TicketSequence are zero",
 			tx: &BaseTx{
 				Account:         "rhbi7TGHknHCsRrVYmW57tQHmHjmFgjEpU",

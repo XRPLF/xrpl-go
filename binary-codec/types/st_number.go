@@ -2,10 +2,14 @@
 package types
 
 import (
+	"cmp"
 	"encoding/binary"
 	"errors"
+	"fmt"
+	"math"
 	"math/big"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
@@ -15,24 +19,101 @@ import (
 // It is encoded as 12 bytes: 8-byte signed mantissa + 4-byte signed exponent, both big-endian.
 type Number struct{}
 
+// ParsedNumber holds a validated, wire-normalized XRPL STNumber value.
+// mantissa and exponent are the exact 12-byte wire values serialized by Number.FromJSON.
+type ParsedNumber struct {
+	mantissa int64
+	exponent int32
+}
+
+// Sign returns -1 if p < 0, 0 if p == 0, and +1 if p > 0.
+func (p ParsedNumber) Sign() int {
+	switch {
+	case p.mantissa < 0:
+		return -1
+	case p.mantissa > 0:
+		return 1
+	default:
+		return 0
+	}
+}
+
+// Cmp compares p and other using their exact wire-normalized values.
+// It returns -1 if p < other, 0 if p == other, and +1 if p > other.
+func (p ParsedNumber) Cmp(other ParsedNumber) int {
+	ps, os := p.Sign(), other.Sign()
+	if ps != os {
+		return cmp.Compare(ps, os)
+	}
+	if ps == 0 {
+		return 0
+	}
+	pm, pe := p.canonicalMag()
+	om, oe := other.canonicalMag()
+	mag := cmp.Compare(pe, oe)
+	if mag == 0 {
+		mag = cmp.Compare(pm, om)
+	}
+	if ps < 0 {
+		return -mag
+	}
+	return mag
+}
+
+func (p ParsedNumber) canonicalMag() (uint64, int64) {
+	var m uint64
+	if p.mantissa < 0 {
+		// ParsedNumber guarantees |mantissa| <= math.MaxInt64, so -p.mantissa cannot overflow.
+		m = uint64(-p.mantissa)
+	} else {
+		m = uint64(p.mantissa)
+	}
+	exp := int64(p.exponent)
+	if m < minMantissaUint64 {
+		m *= 10
+		exp--
+	}
+	return m, exp
+}
+
+// ParseNumber parses and normalizes an XRPL STNumber string using STNumber
+// grammar, exponent bounds, and lossless wire representation rules.
+// Unlike xrpld's partsFromString JSON parser, trailing zeros are trimmed before
+// range checks so lossless literals with extra zeros still normalize cleanly.
+func ParseNumber(s string) (ParsedNumber, error) {
+	mantissa, exponent, err := parseAndNormalize(s)
+	if err != nil {
+		return ParsedNumber{}, err
+	}
+	return ParsedNumber{mantissa: mantissa, exponent: exponent}, nil
+}
+
+const (
+	minMantissaUint64 uint64 = 1_000_000_000_000_000_000 // 10^18
+	maxDigits                = 19
+	minExponent       int32  = -32768
+	maxExponent       int32  = 32768
+	defaultZeroExp    int32  = -2147483648 // 0x80000000
+	rangeLog                 = 18
+)
+
 // Constants for mantissa and exponent normalization per XRPL Number spec.
 var (
-	minMantissa, _     = big.NewInt(0).SetString("1000000000000000000", 10) // 10^18
-	maxMantissa, _     = big.NewInt(0).SetString("9999999999999999999", 10) // 10^19 - 1
-	maxInt64, _        = big.NewInt(0).SetString("9223372036854775807", 10) // 2^63 - 1
-	minExponent        = int32(-32768)
-	maxExponent        = int32(32768)
-	defaultZeroExp     = int32(-2147483648) // 0x80000000
-	rangeLog           = 18
+	minMantissa    = new(big.Int).SetUint64(minMantissaUint64)
+	minExponentBig = big.NewInt(int64(minExponent))
+	maxExponentBig = big.NewInt(int64(maxExponent))
+	minInt32Big    = big.NewInt(math.MinInt32)
+	maxInt32Big    = big.NewInt(math.MaxInt32)
+
 	ErrInvalidNumber   = errors.New("invalid Number string")
 	ErrNumberOverflow  = errors.New("mantissa and exponent are too large")
 	ErrNumberUnderflow = errors.New("underflow: value too small to represent")
 	ErrInvalidExponent = errors.New("exponent out of range")
 )
 
-// numberRegex matches decimal/float/scientific number strings.
-// Pattern: optional sign, integer part, optional decimal, optional exponent
-var numberRegex = regexp.MustCompile(`^([-+]?)([0-9]+)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?$`)
+// numberRegex matches xrpld STNumber.cpp partsFromString grammar:
+// optional sign, integer without leading zeros (unless 0), optional fraction, optional exponent.
+var numberRegex = regexp.MustCompile(`^([-+]?)(0|[1-9][0-9]*)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?$`)
 
 // FromJSON converts a JSON value (string) into a serialized 12-byte slice.
 func (n *Number) FromJSON(value any) ([]byte, error) {
@@ -41,14 +122,14 @@ func (n *Number) FromJSON(value any) ([]byte, error) {
 		return nil, ErrInvalidNumber
 	}
 
-	mantissa, exponent, err := parseAndNormalize(s)
+	parsed, err := ParseNumber(s)
 	if err != nil {
 		return nil, err
 	}
 
 	buf := make([]byte, 12)
-	writeInt64BE(buf, mantissa.Int64(), 0)
-	writeInt32BE(buf, exponent, 8)
+	writeInt64BE(buf, parsed.mantissa, 0)
+	writeInt32BE(buf, parsed.exponent, 8)
 
 	return buf, nil
 }
@@ -92,11 +173,12 @@ func (n *Number) ToJSON(p interfaces.BinaryParser, _ DecodeContext) (any, error)
 	return formatDecimalBig(mantissaAbs, exponent, isNegative), nil
 }
 
-// parseAndNormalize extracts mantissa, exponent from a string and normalizes them.
-func parseAndNormalize(s string) (*big.Int, int32, error) {
+// parseAndNormalize extracts mantissa and exponent from a string and normalizes
+// them without precision loss or integer-narrowing overflow.
+func parseAndNormalize(s string) (int64, int32, error) {
 	match := numberRegex.FindStringSubmatch(s)
 	if match == nil {
-		return nil, 0, ErrInvalidNumber
+		return 0, 0, ErrInvalidNumber
 	}
 
 	sign := match[1]
@@ -104,129 +186,89 @@ func parseAndNormalize(s string) (*big.Int, int32, error) {
 	fracPart := match[3]
 	expPart := match[4]
 
-	// Remove leading zeros (unless entire intPart is zeros)
-	intPart = strings.TrimLeft(intPart, "0")
-	if intPart == "" {
-		intPart = "0"
-	}
-
-	mantissaStr := intPart
-	exponent := int32(0)
-
-	if fracPart != "" {
-		mantissaStr += fracPart
-		//nolint:gosec // G115: integer overflow conversion int -> int32 (gosec)
-		exponent -= int32(len(fracPart))
-	}
-
+	expPartBig := new(big.Int)
 	if expPart != "" {
-		var expVal int64
-		_, err := parseIntFromString(expPart, &expVal)
-		if err != nil {
-			return nil, 0, err
+		if _, ok := expPartBig.SetString(expPart, 10); !ok {
+			return 0, 0, ErrInvalidNumber
 		}
-		//nolint:gosec // G115: integer overflow conversion int64 -> int32 (gosec)
-		exponent += int32(expVal)
 	}
 
-	// Remove trailing zeros from mantissa and adjust exponent
-	for len(mantissaStr) > 1 && mantissaStr[len(mantissaStr)-1] == '0' {
-		mantissaStr = mantissaStr[:len(mantissaStr)-1]
-		exponent++
+	rawDigits := intPart + fracPart
+	sigDigits := strings.TrimLeft(rawDigits, "0")
+	if sigDigits == "" {
+		// Reject exponents outside int32 range even for zero, matching STNumber.cpp lexical_cast<int>.
+		if expPartBig.Cmp(minInt32Big) < 0 || expPartBig.Cmp(maxInt32Big) > 0 {
+			return 0, 0, ErrInvalidExponent
+		}
+		return 0, defaultZeroExp, nil
 	}
 
-	mantissa := new(big.Int)
-	mantissa.SetString(mantissaStr, 10)
-
-	if sign == "-" {
-		mantissa.Neg(mantissa)
+	// Reject raw exponents outside int32 range before narrowing.
+	if expPartBig.Cmp(minInt32Big) < 0 {
+		return 0, 0, ErrNumberUnderflow
+	}
+	if expPartBig.Cmp(maxInt32Big) > 0 {
+		return 0, 0, ErrInvalidExponent
 	}
 
-	// Check for zero
-	if mantissa.Sign() == 0 {
-		return big.NewInt(0), defaultZeroExp, nil
+	trimmed := strings.TrimRight(sigDigits, "0")
+	trailingZeros := len(sigDigits) - len(trimmed)
+	sigDigits = trimmed
+	sigLen := len(sigDigits)
+
+	// Exact canonical exponent for a 19-digit mantissa in [10^18, 10^19-1]:
+	// value = sigDigits * 10^(expPart - len(fracPart) + trailingZeros)
+	//       = (sigDigits * 10^(19 - sigLen)) * 10^(expPart - len(fracPart) + trailingZeros + sigLen - 19)
+	canonExp := new(big.Int).Set(expPartBig)
+	canonExp.Sub(canonExp, big.NewInt(int64(len(fracPart))))
+	canonExp.Add(canonExp, big.NewInt(int64(trailingZeros+sigLen-maxDigits)))
+
+	if sigLen > maxDigits {
+		if canonExp.Cmp(maxExponentBig) > 0 {
+			return 0, 0, ErrNumberOverflow
+		}
+		if canonExp.Cmp(minExponentBig) < 0 {
+			return 0, 0, ErrNumberUnderflow
+		}
+		return 0, 0, fmt.Errorf("%w: value cannot be represented without rounding", ErrInvalidNumber)
 	}
 
-	// Normalize
-	mantissa, exponent, err := normalize(mantissa, exponent)
+	if canonExp.Cmp(minExponentBig) < 0 {
+		return 0, 0, ErrNumberUnderflow
+	}
+	if canonExp.Cmp(maxExponentBig) > 0 {
+		return 0, 0, ErrInvalidExponent
+	}
+
+	m, err := strconv.ParseUint(sigDigits, 10, 64)
 	if err != nil {
-		return nil, 0, err
+		return 0, 0, ErrInvalidNumber
+	}
+	for i := sigLen; i < maxDigits; i++ {
+		m *= 10
 	}
 
-	return mantissa, exponent, nil
-}
-
-// normalize adjusts mantissa and exponent to XRPL constraints.
-func normalize(mantissa *big.Int, exponent int32) (*big.Int, int32, error) {
-	isNegative := mantissa.Sign() < 0
-	m := new(big.Int).Abs(mantissa)
-	ten := big.NewInt(10)
-	five := big.NewInt(5)
-
-	// Handle zero
-	if m.Sign() == 0 {
-		return big.NewInt(0), defaultZeroExp, nil
-	}
-
-	// Scale up if too small
-	for m.Cmp(minMantissa) < 0 && exponent > minExponent {
-		exponent--
-		m.Mul(m, ten)
-	}
-
-	// Scale down if too large, tracking last digit for rounding
-	var lastDigit *big.Int
-	for m.Cmp(maxMantissa) > 0 {
-		if exponent >= maxExponent {
-			return nil, 0, ErrNumberOverflow
+	if m > math.MaxInt64 {
+		// Storing mantissa in signed int64 requires dividing by 10.
+		// Without trailing zeros, sigLen == 19 means m % 10 != 0 and would lose precision.
+		if sigLen == maxDigits {
+			return 0, 0, fmt.Errorf("%w: value cannot be represented without rounding", ErrInvalidNumber)
 		}
-		exponent++
-		lastDigit = new(big.Int).Mod(m, ten)
-		m.Div(m, ten)
-	}
-
-	// Underflow check
-	if exponent < minExponent || m.Cmp(minMantissa) < 0 {
-		return nil, 0, ErrNumberUnderflow
-	}
-
-	// Exponent overflow check
-	if exponent > maxExponent {
-		return nil, 0, ErrInvalidExponent
-	}
-
-	// MAX_INT64 check: mantissa must fit in signed int64
-	if m.Cmp(maxInt64) > 0 {
-		if exponent >= maxExponent {
-			return nil, 0, ErrInvalidExponent
-		}
-		exponent++
-		lastDigit = new(big.Int).Mod(m, ten)
-		m.Div(m, ten)
-	}
-
-	// Rounding: if last discarded digit >= 5, round up
-	if lastDigit != nil && lastDigit.Cmp(five) >= 0 {
-		m.Add(m, big.NewInt(1))
-		// Re-check after rounding may push mantissa over MAX_INT64
-		if m.Cmp(maxInt64) > 0 {
-			if exponent >= maxExponent {
-				return nil, 0, ErrInvalidExponent
-			}
-			lastDigit = new(big.Int).Mod(m, ten)
-			exponent++
-			m.Div(m, ten)
-			if lastDigit.Cmp(five) >= 0 {
-				m.Add(m, big.NewInt(1))
-			}
+		m /= 10
+		canonExp.Add(canonExp, big.NewInt(1))
+		if canonExp.Cmp(maxExponentBig) > 0 {
+			return 0, 0, ErrInvalidExponent
 		}
 	}
 
-	if isNegative {
-		m.Neg(m)
+	// m is guaranteed <= math.MaxInt64, and canonExp is guaranteed in [minExponent, maxExponent].
+	//nolint:gosec // G115: m is bounds-checked to <= math.MaxInt64 above
+	signedMantissa := int64(m)
+	if sign == "-" {
+		signedMantissa = -signedMantissa
 	}
-
-	return m, exponent, nil
+	//nolint:gosec // G115: canonExp is bounds-checked to [minExponent, maxExponent] above
+	return signedMantissa, int32(canonExp.Int64()), nil
 }
 
 // formatScientificBig formats mantissa and exponent as scientific notation string.
@@ -301,16 +343,6 @@ func readInt64BE(buf []byte, offset int) int64 {
 func readInt32BE(buf []byte, offset int) int32 {
 	//nolint:gosec // G115: integer overflow conversion uint32 -> int32 (gosec)
 	return int32(binary.BigEndian.Uint32(buf[offset:]))
-}
-
-func parseIntFromString(s string, result *int64) (bool, error) {
-	n := new(big.Int)
-	_, ok := n.SetString(s, 10)
-	if !ok {
-		return false, ErrInvalidNumber
-	}
-	*result = n.Int64()
-	return true, nil
 }
 
 func itoa(n int) string {

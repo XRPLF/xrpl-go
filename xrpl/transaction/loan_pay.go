@@ -1,7 +1,8 @@
 package transaction
 
 import (
-	flag "github.com/XRPLF/xrpl-go/xrpl/flag"
+	"math/bits"
+
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
@@ -83,7 +84,7 @@ func (tx *LoanPay) Validate() (bool, error) {
 		return false, ErrLoanPayLoanIDRequired
 	}
 
-	if !IsLedgerEntryID(tx.LoanID) {
+	if !isNonZeroHex256(tx.LoanID) {
 		return false, ErrLoanPayLoanIDInvalid
 	}
 
@@ -95,15 +96,12 @@ func (tx *LoanPay) Validate() (bool, error) {
 		return false, err
 	}
 
-	// Validate mutually exclusive flags: at most one of the three payment type flags can be set.
-	paymentFlags := []uint32{TfLoanPayOverpayment, TfLoanPayFullPayment, TfLoanPayLatePayment}
-	setCount := 0
-	for _, f := range paymentFlags {
-		if flag.Contains(tx.Flags, f) {
-			setCount++
-		}
+	if tx.Amount.IsZeroAmount() {
+		return false, ErrLoanPayAmountZero
 	}
-	if setCount > 1 {
+
+	// Validate mutually exclusive flags: at most one of the three payment type flags can be set.
+	if bits.OnesCount32(tx.Flags&(TfLoanPayOverpayment|TfLoanPayFullPayment|TfLoanPayLatePayment)) > 1 {
 		return false, ErrLoanPayMutuallyExclusiveFlags
 	}
 

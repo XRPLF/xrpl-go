@@ -5,32 +5,35 @@
 // A failed discovery is returned and a later operation retries it. A trusted
 // identity configured with WithNetworkIdentity bypasses discovery only when its
 // build version is non-empty.
+//
+// Raw Request, RequestContext, RequestNextPage, and RequestAll calls attach
+// PartialPaymentWarningID (2001) to Response.Warnings when a JSON tx, account_tx,
+// or transaction_entry response contains a partial payment. Binary responses
+// (Binary: true) are skipped by automatic scanning so callers avoid decoding blobs
+// unnecessarily. Because Clio servers also emit warning ID 2001 on every response,
+// match both ID and PartialPaymentWarningMessage or use HasPartialPayment. Typed
+// query wrappers (GetTransaction, GetTransactionEntry, GetAccountTransactions)
+// decode only the result payload; call HasPartialPayment or
+// DetectPartialPaymentWarning on the returned entries (after decoding TxBlob for
+// binary responses).
 package rpc
 
 import (
 	"bytes"
 	"context"
-	"errors"
 	"io"
 	"net/http"
-	"time"
 
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	commonconstants "github.com/XRPLF/xrpl-go/xrpl/common"
 	"github.com/XRPLF/xrpl-go/xrpl/hash"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	querycommon "github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	requests "github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
 	rpctypes "github.com/XRPLF/xrpl-go/xrpl/rpc/types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
-
-	"github.com/XRPLF/xrpl-go/xrpl/wallet"
-)
-
-var (
-	fundWalletMaxAttempts  = 20
-	fundWalletPollInterval = 1 * time.Second
 )
 
 // maxDrainBytes caps how much of an error response body is drained before
@@ -78,7 +81,19 @@ func (c *Client) RequestContext(ctx context.Context, reqParams XRPLRequest) (XRP
 }
 
 func (c *Client) request(ctx context.Context, reqParams XRPLRequest) (XRPLResponse, error) {
+	return c.requestWithOverlay(ctx, reqParams, nil, 0)
+}
+
+func (c *Client) requestWithOverlay(
+	ctx context.Context,
+	reqParams XRPLRequest,
+	marker any,
+	pinnedLedger querycommon.LedgerIndex,
+) (XRPLResponse, error) {
 	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := clientinternal.ValidateRequest(reqParams); err != nil {
 		return nil, err
 	}
 
@@ -89,15 +104,7 @@ func (c *Client) request(ctx context.Context, reqParams XRPLRequest) (XRPLRespon
 		return nil, err
 	}
 
-	if clientinternal.IsNilRequest(reqParams) {
-		return nil, ErrInvalidRequestPayload
-	}
-
-	if err := reqParams.Validate(); err != nil {
-		return nil, err
-	}
-
-	body, err := createRequest(reqParams)
+	body, err := createRequestWithOverlay(reqParams, marker, pinnedLedger)
 	if err != nil {
 		return nil, err
 	}
@@ -185,6 +192,8 @@ func (c *Client) request(ctx context.Context, reqParams XRPLRequest) (XRPLRespon
 		return nil, redactAuthorizationError(err, requestURL, headers)
 	}
 
+	jr.Warnings = clientinternal.AppendPartialPaymentWarning(reqParams.Method(), map[string]any(jr.Result), jr.Warnings)
+
 	return &jr, nil
 }
 
@@ -215,7 +224,7 @@ func (c *Client) submitTxBlob(
 	tx map[string]any,
 	failHard bool,
 ) (*requests.SubmitResponse, error) {
-	if err := clientinternal.ValidateSignedSubmittableTransaction(tx); err != nil {
+	if _, err := clientinternal.ValidateSubmission(tx, clientinternal.SubmitSigned); err != nil {
 		return nil, err
 	}
 
@@ -258,7 +267,7 @@ func (c *Client) submitTxBlobAndWait(
 	if err != nil {
 		return nil, err
 	}
-	if err := clientinternal.ValidateSignedSubmittableTransaction(tx); err != nil {
+	if _, err := clientinternal.ValidateSubmission(tx, clientinternal.SubmitSigned); err != nil {
 		return nil, err
 	}
 
@@ -352,12 +361,8 @@ func (c *Client) SubmitMultisigned(txBlob string, failHard bool) (*requests.Subm
 	if err != nil {
 		return nil, err
 	}
-	signingType, err := clientinternal.InspectSubmittableTransaction(tx)
-	if err != nil {
+	if _, err := clientinternal.ValidateSubmission(tx, clientinternal.SubmitMultisigned); err != nil {
 		return nil, err
-	}
-	if signingType != clientinternal.MultiSignedTransaction {
-		return nil, ErrTransactionNotMultisigned
 	}
 
 	return c.submitMultisignedRequest(&requests.SubmitMultisignedRequest{
@@ -462,49 +467,6 @@ func (c *Client) AutofillMultisigned(tx *transaction.FlatTransaction, nSigners u
 // FaucetProvider returns the faucet provider for the client.
 func (c *Client) FaucetProvider() commonconstants.FaucetProvider {
 	return c.cfg.faucetProvider
-}
-
-// FundWallet funds a wallet with the client's faucet provider and polls the
-// validated ledger until the account's balance increases. It returns
-// ErrFundWalletBalanceNotUpdated if the balance fails to update within the
-// poll window.
-func (c *Client) FundWallet(wallet *wallet.Wallet) error {
-	if wallet.ClassicAddress == "" {
-		return ErrCannotFundWalletWithoutClassicAddress
-	}
-
-	// Starting balance. An error here (typically actNotFound for a
-	// brand-new account) is treated as a zero balance so polling can still
-	// detect the faucet deposit.
-	startBalance, err := c.GetXrpDropsBalanceValidated(wallet.ClassicAddress)
-	if err != nil && !isFundWalletActNotFound(err) {
-		return err
-	}
-
-	if err := c.cfg.faucetProvider.FundWallet(wallet.ClassicAddress); err != nil {
-		return err
-	}
-
-	for range fundWalletMaxAttempts {
-		time.Sleep(fundWalletPollInterval)
-		balance, err := c.GetXrpDropsBalanceValidated(wallet.ClassicAddress)
-		if err != nil {
-			if isFundWalletActNotFound(err) {
-				continue
-			}
-			return err
-		}
-		if balance > startBalance {
-			return nil
-		}
-	}
-
-	return ErrFundWalletBalanceNotUpdated
-}
-
-func isFundWalletActNotFound(err error) bool {
-	var clientErr *ClientError
-	return errors.As(err, &clientErr) && clientErr.ErrorString == actNotFound
 }
 
 func (c *Client) autofillRawTransactions(

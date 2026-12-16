@@ -1,4 +1,4 @@
-package path
+package path_test
 
 import (
 	"encoding/json"
@@ -7,6 +7,7 @@ import (
 
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/path"
 
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
@@ -16,7 +17,7 @@ import (
 )
 
 func TestRipplePathFindRequest(t *testing.T) {
-	s := RipplePathFindRequest{
+	s := path.RipplePathFindRequest{
 		SourceAccount:      "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 		DestinationAccount: "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 		DestinationAmount: types.IssuedCurrencyAmount{
@@ -58,7 +59,7 @@ func TestRipplePathFindRequest(t *testing.T) {
 
 func TestRipplePathFindRequestWithDomain(t *testing.T) {
 	domain := "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
-	s := RipplePathFindRequest{
+	s := path.RipplePathFindRequest{
 		SourceAccount:      "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 		DestinationAccount: "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 		DestinationAmount: types.IssuedCurrencyAmount{
@@ -100,8 +101,8 @@ func TestRipplePathFindRequestWithDomain(t *testing.T) {
 	}
 }
 
-func ripplePathFindResponseFixture() (RipplePathFindResponse, string) {
-	s := RipplePathFindResponse{
+func ripplePathFindResponseFixture() (path.RipplePathFindResponse, string) {
+	s := path.RipplePathFindResponse{
 		Alternatives: []pathtypes.RippleAlternative{
 			{
 				PathsComputed: [][]transaction.PathStep{
@@ -261,7 +262,7 @@ func TestRipplePathFindResponseSerialize(t *testing.T) {
 
 func TestRipplePathFindResponseJSONDecode(t *testing.T) {
 	want, payload := ripplePathFindResponseFixture()
-	var got RipplePathFindResponse
+	var got path.RipplePathFindResponse
 	decoder := json.NewDecoder(strings.NewReader(payload))
 	decoder.UseNumber()
 	require.NoError(t, decoder.Decode(&got))
@@ -274,13 +275,13 @@ func TestRipplePathFindResponseClientDecode(t *testing.T) {
 	decoder := json.NewDecoder(strings.NewReader(payload))
 	decoder.UseNumber()
 	require.NoError(t, decoder.Decode(&data))
-	var got RipplePathFindResponse
+	var got path.RipplePathFindResponse
 	require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 	require.Equal(t, want, got)
 }
 
-func ripplePathFindResponseIssuedSourceAmountFixture() (RipplePathFindResponse, string) {
-	expected := RipplePathFindResponse{
+func ripplePathFindResponseIssuedSourceAmountFixture() (path.RipplePathFindResponse, string) {
+	expected := path.RipplePathFindResponse{
 		Alternatives: []pathtypes.RippleAlternative{
 			{
 				PathsComputed: [][]transaction.PathStep{
@@ -343,7 +344,7 @@ func TestRipplePathFindResponseIssuedSourceAmountSerialize(t *testing.T) {
 
 func TestRipplePathFindResponseIssuedSourceAmountJSONDecode(t *testing.T) {
 	want, payload := ripplePathFindResponseIssuedSourceAmountFixture()
-	var got RipplePathFindResponse
+	var got path.RipplePathFindResponse
 	decoder := json.NewDecoder(strings.NewReader(payload))
 	decoder.UseNumber()
 	require.NoError(t, decoder.Decode(&got))
@@ -356,7 +357,7 @@ func TestRipplePathFindResponseIssuedSourceAmountClientDecode(t *testing.T) {
 	decoder := json.NewDecoder(strings.NewReader(payload))
 	decoder.UseNumber()
 	require.NoError(t, decoder.Decode(&data))
-	var got RipplePathFindResponse
+	var got path.RipplePathFindResponse
 	require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 	require.Equal(t, want, got)
 }
@@ -384,7 +385,7 @@ func TestRipplePathFindResponseWireParityFields(t *testing.T) {
 	dec.UseNumber()
 	require.NoError(t, dec.Decode(&raw))
 
-	var got RipplePathFindResponse
+	var got path.RipplePathFindResponse
 	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
 	require.Equal(t, "-1", got.DestinationAmount)
 	require.Len(t, got.Alternatives, 1)

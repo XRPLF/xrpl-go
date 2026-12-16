@@ -219,21 +219,32 @@ func validateIssuedCurrency(input types.CurrencyAmount, allowZero bool) (bool, e
 
 // IsMPTCurrency checks if the given object is a valid MPTCurrencyAmount object.
 func IsMPTCurrency(input types.CurrencyAmount) (bool, error) {
-	if input.Kind() != types.MPT {
+	if input == nil {
 		return false, ErrInvalidMPTType
 	}
 
-	mptAmount, _ := input.(types.MPTCurrencyAmount)
+	var mptAmount types.MPTCurrencyAmount
+	switch v := input.(type) {
+	case types.MPTCurrencyAmount:
+		mptAmount = v
+	case *types.MPTCurrencyAmount:
+		if v == nil {
+			return false, ErrInvalidMPTType
+		}
+		mptAmount = *v
+	default:
+		return false, ErrInvalidMPTType
+	}
 
 	if strings.TrimSpace(mptAmount.MPTIssuanceID) == "" {
 		return false, ErrMissingMPTIssuanceID
 	}
 
-	if !typecheck.IsHex(mptAmount.MPTIssuanceID) {
+	if !IsMPTIssuanceID(mptAmount.MPTIssuanceID) {
 		return false, ErrInvalidMPTIssuanceID
 	}
 
-	// Check if the value is a valid positive integer in the range 0 to 0x7FFFFFFFFFFFFFFF
+	// Check if the value is a valid non-negative integer in the range 0 to 0x7FFFFFFFFFFFFFFF.
 	value, err := strconv.ParseInt(mptAmount.Value, 10, 64)
 	if err != nil || value < 0 {
 		return false, ErrInvalidMPTValue

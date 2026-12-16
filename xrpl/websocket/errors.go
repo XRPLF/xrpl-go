@@ -24,6 +24,8 @@ var (
 	ErrMissingTxSignatureOrSigningPubKey = clientinternal.ErrMissingTxSignatureOrSigningPubKey
 	// ErrInvalidSignedTransaction is returned when signing fields are malformed, incomplete, empty, or mixed.
 	ErrInvalidSignedTransaction = clientinternal.ErrInvalidSignedTransaction
+	// ErrLoanSetMissingCounterpartySignature is returned when a standalone LoanSet is submitted with a missing or structurally incomplete CounterpartySignature.
+	ErrLoanSetMissingCounterpartySignature = clientinternal.ErrLoanSetMissingCounterpartySignature
 	// ErrNilTransaction is returned when a nil transaction is submitted or autofilled.
 	ErrNilTransaction = clientinternal.ErrNilTransaction
 	// ErrTransactionNotMultisigned is returned when SubmitMultisigned receives a transaction in another signing form.
@@ -164,6 +166,26 @@ var (
 	ErrCannotFundWalletWithoutClassicAddress = clientinternal.ErrCannotFundWalletWithoutClassicAddress
 	// ErrFundWalletBalanceNotUpdated is returned when the wallet balance does not update on the validated ledger after polling.
 	ErrFundWalletBalanceNotUpdated = clientinternal.ErrFundWalletBalanceNotUpdated
+	// ErrFaucetProviderRequired is returned when FundWalletWithOptions has neither a faucet provider, a faucet host, nor a known faucet network ID.
+	ErrFaucetProviderRequired = clientinternal.ErrFaucetProviderRequired
+	// ErrUnsupportedFaucetOptions is returned when FundWalletWithOptions receives custom faucet options
+	// while using a legacy FaucetProvider that does not implement FaucetProviderWithOptions.
+	ErrUnsupportedFaucetOptions = clientinternal.ErrUnsupportedFaucetOptions
+
+	// pagination and query sugar
+
+	// ErrNoNextPage is returned by RequestNextPage when a response has no pagination marker.
+	ErrNoNextPage = clientinternal.ErrNoNextPage
+	// ErrPaginationLoop is returned by RequestAll when the server returns a repeated pagination marker.
+	ErrPaginationLoop = clientinternal.ErrPaginationLoop
+	// ErrInvalidMarker is returned by RequestAll when a pagination marker cannot be canonicalized as JSON.
+	ErrInvalidMarker = clientinternal.ErrInvalidMarker
+	// ErrInvalidMaxPages is returned when RequestAllOptions.MaxPages is negative.
+	ErrInvalidMaxPages = clientinternal.ErrInvalidMaxPages
+	// ErrMaxPagesExceeded is returned when RequestAll reaches MaxPages while more pages remain.
+	ErrMaxPagesExceeded = clientinternal.ErrMaxPagesExceeded
+	// ErrInvalidLimit is returned when a query helper receives a negative limit.
+	ErrInvalidLimit = clientinternal.ErrInvalidLimit
 
 	// fees
 

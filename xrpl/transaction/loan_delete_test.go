@@ -1,6 +1,7 @@
 package transaction
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -114,6 +115,14 @@ func TestLoanDelete_Validate(t *testing.T) {
 			},
 			expected: nil,
 		},
+		{
+			name: "fail - zero LoanID",
+			tx: &LoanDelete{
+				BaseTx: BaseTx{Account: "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5", TransactionType: LoanDeleteTx},
+				LoanID: strings.Repeat("0", 64),
+			},
+			expected: ErrLoanDeleteLoanIDInvalid,
+		},
 	}
 
 	for _, testcase := range testcases {
@@ -121,7 +130,7 @@ func TestLoanDelete_Validate(t *testing.T) {
 			ok, err := testcase.tx.Validate()
 			assert.Equal(t, ok, testcase.expected == nil)
 			if testcase.expected != nil {
-				assert.Contains(t, err.Error(), testcase.expected.Error())
+				assert.ErrorIs(t, err, testcase.expected)
 			} else {
 				require.NoError(t, err)
 			}
