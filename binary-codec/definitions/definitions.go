@@ -20,6 +20,10 @@ var (
 
 	// definitions is the singleton instance of the Definitions struct.
 	definitions *Definitions
+
+	// Reverse lookup tables for the package singleton's read-only enum maps.
+	transactionTypeNamesByCode map[int32]string
+	ledgerEntryTypeNamesByCode map[int32]string
 )
 
 // FieldOptionality represents xrpld's SOEStyle values for format fields.
@@ -43,6 +47,7 @@ type FormatField struct {
 }
 
 // Definitions holds the binary serialization definitions for the XRP Ledger, loaded from the RFC JSON document.
+// The exported maps are treated as read-only after loadDefinitions populates derived lookup tables.
 type Definitions struct {
 	Types                  map[string]int32
 	LedgerEntryTypes       map[string]int32
@@ -505,8 +510,12 @@ func isValidTypeCode(name string, code int32) bool {
 	}
 }
 
+func isValidUint16Code(code int32) bool {
+	return code >= 0 && code <= math.MaxUint16
+}
+
 func isValidUInt16EnumCode(name string, code int32) bool {
-	if code >= 0 && code <= math.MaxUint16 {
+	if isValidUint16Code(code) {
 		return true
 	}
 	return name == "Invalid" && code == -1
@@ -526,6 +535,23 @@ func loadDefinitions() {
 		panic(err)
 	}
 	definitions = d
+	createReverseTypeMaps()
+}
+
+func createReverseTypeMaps() {
+	transactionTypeNamesByCode = make(map[int32]string, len(definitions.TransactionTypes))
+	for name, code := range definitions.TransactionTypes {
+		if isValidUint16Code(code) {
+			transactionTypeNamesByCode[code] = name
+		}
+	}
+
+	ledgerEntryTypeNamesByCode = make(map[int32]string, len(definitions.LedgerEntryTypes))
+	for name, code := range definitions.LedgerEntryTypes {
+		if isValidUint16Code(code) {
+			ledgerEntryTypeNamesByCode[code] = name
+		}
+	}
 }
 
 func (d *Definitions) addFieldHeadersAndOrdinals() error {
@@ -633,6 +659,9 @@ func (d *Definitions) initializePermissions() {
 	maps.Copy(d.DelegatablePermissions, d.GranularPermissions)
 
 	for txType, value := range d.TransactionTypes {
+		if !isValidUint16Code(value) {
+			continue
+		}
 		d.DelegatablePermissions[txType] = value + 1
 	}
 }

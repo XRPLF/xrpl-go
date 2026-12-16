@@ -893,14 +893,6 @@ func TestReserveSponsorshipRejectsUnsupportedTypes(t *testing.T) {
 		VaultDepositTx,
 		VaultSetTx,
 		VaultWithdrawTx,
-		XChainAccountCreateCommitTx,
-		XChainAddAccountCreateAttestationTx,
-		XChainAddClaimAttestationTx,
-		XChainClaimTx,
-		XChainCommitTx,
-		XChainCreateBridgeTx,
-		XChainCreateClaimIDTx,
-		XChainModifyBridgeTx,
 		"UnknownTransaction",
 	} {
 		t.Run(txType.String(), func(t *testing.T) {
@@ -917,6 +909,42 @@ func TestReserveSponsorshipRejectsUnsupportedTypes(t *testing.T) {
 			valid, err = tx.Validate()
 			require.False(t, valid)
 			require.ErrorIs(t, err, ErrReserveSponsorshipNotAllowed)
+		})
+	}
+}
+
+func TestInspectSponsorFieldsResolvesNumericTransactionType(t *testing.T) {
+	t.Parallel()
+
+	const account = "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"
+	const sponsor = "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59"
+
+	tests := []struct {
+		name    string
+		txType  any
+		wantErr error
+	}{
+		{name: "valid numeric Payment code", txType: 0, wantErr: nil},
+		{name: "pseudo transaction numeric code rejected", txType: 100, wantErr: ErrPseudoTransactionSponsorship},
+		{name: "unsupported reserve tx numeric code rejected", txType: 7, wantErr: ErrReserveSponsorshipNotAllowed},
+		{name: "unknown numeric code rejected", txType: 42, wantErr: ErrInvalidTransactionType},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			sig, err := InspectSponsorFields(FlatTransaction{
+				"Account":         account,
+				"TransactionType": tt.txType,
+				"Sponsor":         sponsor,
+				"SponsorFlags":    types.SpfSponsorReserve,
+			})
+			require.Nil(t, sig)
+			if tt.wantErr == nil {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorIs(t, err, tt.wantErr)
 		})
 	}
 }

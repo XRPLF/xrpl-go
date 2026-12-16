@@ -347,6 +347,9 @@ func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, 
 	if err := clientinternal.NormalizePaymentDeliverMax(*tx); err != nil {
 		return err
 	}
+	if err := clientinternal.PrepareBatchRawTransactions(*tx); err != nil {
+		return err
+	}
 
 	identity, err := c.networkIdentity()
 	if err != nil {
@@ -1242,6 +1245,9 @@ func (c *Client) getSignedTx(
 			return "", err
 		}
 	} else {
+		if err := clientinternal.PrepareBatchRawTransactions(working); err != nil {
+			return "", err
+		}
 		identity, err := c.networkIdentity()
 		if err != nil {
 			return "", err

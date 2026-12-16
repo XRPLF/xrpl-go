@@ -81,10 +81,6 @@ func (c *Codec) Encode(json map[string]any) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if overrides != nil {
-		// UInt16 expects a built-in string. Normalize only the private copy used for encoding.
-		filteredJSON["TransactionType"] = unlModifyTransactionType
-	}
 
 	b, err := st.FromJSONWithRawFieldValueOverrides(filteredJSON, overrides)
 	if err != nil {
@@ -95,8 +91,8 @@ func (c *Codec) Encode(json map[string]any) (string, error) {
 }
 
 func transactionRawFieldValueOverrides(json map[string]any) (types.RawFieldValueOverrides, error) {
-	transactionType, ok := typecheck.ToString(json["TransactionType"])
-	if !ok || transactionType != unlModifyTransactionType {
+	txType, ok := definitions.Get().TransactionTypeName(json["TransactionType"])
+	if !ok || txType != unlModifyTransactionType {
 		return nil, nil
 	}
 

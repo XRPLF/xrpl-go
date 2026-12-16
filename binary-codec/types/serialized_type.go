@@ -77,8 +77,6 @@ func GetSerializedTypeWithDefinitions(t string, defs *definitions.Definitions) S
 		return &STArray{definitions: defs}
 	case "PathSet":
 		return &PathSet{}
-	case "XChainBridge":
-		return &XChainBridge{}
 	case "Issue":
 		return &Issue{}
 	case "Currency":

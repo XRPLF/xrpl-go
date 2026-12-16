@@ -13,6 +13,9 @@ var ErrUnableToCastFieldInfo = errors.New("unable to cast to field info")
 // ErrInvalidDefinitions is returned when a definitions JSON document is malformed or incomplete.
 var ErrInvalidDefinitions = errors.New("invalid definitions")
 
+// ErrInvalidEnumValue is returned when a JSON enum value is neither a string name nor a uint16 numeric code.
+var ErrInvalidEnumValue = errors.New("invalid enum value")
+
 // Dynamic errors
 
 // NotFoundError is an error that occurs when a value is not found.

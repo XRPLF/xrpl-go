@@ -90,14 +90,10 @@ func TestLedgerCurrencyAmount_CoverageGuard(t *testing.T) {
 	registered := []any{
 		&AMM{},
 		&AuctionSlot{},
-		&Bridge{},
 		&Check{},
 		&Escrow{},
 		&NFTokenOffer{},
 		&Offer{},
-		&XChainClaimProofSig{},
-		&XChainCreateAccountProofSig{},
-		&XChainOwnedClaimID{},
 	}
 
 	discovered := discoverLedgerCurrencyAmountStructs(t, ".")

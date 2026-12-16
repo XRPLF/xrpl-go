@@ -3,6 +3,7 @@ package hash
 import (
 	"encoding/json"
 	"maps"
+	"strconv"
 	"testing"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
@@ -191,6 +192,7 @@ func TestSignTxPseudoTransactions(t *testing.T) {
 	tests := []struct {
 		name   string
 		txType transaction.TxType
+		code   int32
 		tx     map[string]any
 		typed  interface {
 			Flatten() transaction.FlatTransaction
@@ -200,6 +202,7 @@ func TestSignTxPseudoTransactions(t *testing.T) {
 		{
 			name:   "EnableAmendment",
 			txType: transaction.EnableAmendmentTx,
+			code:   100,
 			tx: map[string]any{
 				"Account":         "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
 				"Amendment":       "AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E",
@@ -219,6 +222,7 @@ func TestSignTxPseudoTransactions(t *testing.T) {
 		{
 			name:   "SetFee",
 			txType: transaction.SetFeeTx,
+			code:   101,
 			tx: map[string]any{
 				"Account":           "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
 				"BaseFee":           "000000000000000A",
@@ -242,6 +246,7 @@ func TestSignTxPseudoTransactions(t *testing.T) {
 		{
 			name:   "UNLModify",
 			txType: transaction.UNLModifyTx,
+			code:   102,
 			tx: map[string]any{
 				"Account":            "",
 				"Fee":                "0",
@@ -287,6 +292,21 @@ func TestSignTxPseudoTransactions(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, tt.expected, actual)
 			require.IsType(t, transaction.TxType(""), namedTx["TransactionType"])
+
+			for _, numericType := range []any{tt.code, json.Number(strconv.Itoa(int(tt.code)))} {
+				numericTx := maps.Clone(tt.tx)
+				numericTx["TransactionType"] = numericType
+
+				actual, err = SignTx(numericTx)
+				require.NoError(t, err)
+				require.Equal(t, tt.expected, actual)
+
+				blob, err := binarycodec.Encode(numericTx)
+				require.NoError(t, err)
+				actual, err = SignTxBlob(blob)
+				require.NoError(t, err)
+				require.Equal(t, tt.expected, actual)
+			}
 
 			blob, err := binarycodec.Encode(tt.tx)
 			require.NoError(t, err)
