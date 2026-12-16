@@ -211,7 +211,7 @@ With concrete transaction pointers, `batchTx.Validate()` now runs both the inner
 Two changes in `v0.4.0` can cause `wallet.FromMnemonic` to derive a different address than `v0.1.13` through `v0.3.1` without returning an error:
 
 1. **Unicode NFKD normalization and whitespace**: `FromMnemonic` now applies NFKD normalization before validation and derivation, like xrpl.js. Released versions `v0.1.0` through `v0.3.1` validated the words but derived the wallet from the original string. If your original mnemonic has one space between each word and no surrounding whitespace, and any of those spaces are non-ASCII spaces that Unicode NFKD maps to ASCII spaces (such as non-breaking spaces), `FromMnemonic` now derives the address of the same words separated by single ASCII spaces instead of the original address. A newline, tab, repeated space, or leading or trailing space now returns an error.
-2. **Strict 32-byte BIP32 hardened derivation**: `v0.4.0` upgrades `github.com/bsv-blockchain/go-sdk` to `v1.7.12` so `FromMnemonic` pads intermediate hardened private keys to 32 bytes as required by BIP32 and matching xrpl.js. Versions `v0.1.13` through `v0.3.1` omitted a leading `0x00` byte on intermediate hardened keys, so roughly 0.78% of mnemonics on the default path (`m/44'/144'/0'/0/0`) derived a non-standard address, even when separated by single ASCII spaces with no surrounding whitespace.
+2. **Strict 32-byte BIP32 hardened derivation**: `v0.4.0` upgrades `github.com/bsv-blockchain/go-sdk` to `v1.7.12` so `FromMnemonic` pads intermediate hardened private keys to 32 bytes as required by BIP32 and matching xrpl.js. Versions `v0.1.13` through `v0.3.1` omitted a leading `0x00` byte on an intermediate hardened key; when such a key was followed by another hardened derivation, the next key differed. On the default path (`m/44'/144'/0'/0/0`), the affected intermediate steps are `m/44'` and `m/44'/144'`, so roughly 0.78% of mnemonics derived a non-standard address, even when separated by single ASCII spaces with no surrounding whitespace.
 
 Compare the derived address with your funded address before you use the wallet in `v0.4.0`:
 
@@ -289,8 +289,8 @@ blob, hash, err := w.Sign(tx)
 | --- | --- |
 | `LoanSet.Counterparty` | `ErrLoanSetCounterpartyInvalid` |
 | `MPTokenAuthorize.Holder`, `MPTokenIssuanceSet.Holder` | `ErrInvalidHolder` |
-| `AMMBid.AuthAccounts[].Account` | `ErrAMMInvalidAuthAccount` |
-| `SignerListSet.SignerEntries[].Account` | `ErrInvalidSignerAccount` |
+| `AMMBid.AuthAccounts[].AuthAccount.Account` | `ErrAMMInvalidAuthAccount` |
+| `SignerListSet.SignerEntries[].SignerEntry.Account` | `ErrInvalidSignerAccount` |
 
 ### Batch transactions
 
@@ -298,7 +298,7 @@ blob, hash, err := w.Sign(tx)
 
 `wallet.SignMultiBatch` now matches `xrpld` by rejecting the outer `Batch` `Account` in every inner role (`Account`, `Delegate`, `Counterparty`, and `Sponsor`) with `wallet.ErrBatchOuterAccountSigner` (which wraps `wallet.ErrBatchAccountNotFound`). Do not call `SignMultiBatch` for the submitting outer account; sign the outer `Batch` transaction directly after combining the other `BatchSigners`. `SignMultiBatch` also rejects nil transactions, self-multisigned `BatchSigner` entries (`wallet.ErrBatchMultisignSelf`), missing `TfInnerBatchTxn` flags, invalid inner sponsor fields, and tagged or zero-account `BatchAccount`/`MultisignAccount` values.
 
-Pseudo-transactions (`EnableAmendment`, `SetFee`, `UNLModify`, by name or numeric code) inside `Batch.RawTransactions` now return `types.ErrBatchPseudoTransaction` (wrapping `types.ErrBatchInnerTransactionInvalid`) during `Batch.Validate` and `RawTransaction.Validate`, before account, transaction-type, and sponsorship checks. Any `errors.Is` check expecting `ErrAccountZero`, `ErrInvalidTransactionType`, or `ErrPseudoTransactionSponsorship` for a pseudo-transaction inner must be updated to `types.ErrBatchPseudoTransaction`.
+Pseudo-transactions (`EnableAmendment`, `SetFee`, `UNLModify`, by name or numeric code) inside `Batch.RawTransactions` now return `types.ErrBatchPseudoTransaction` (wrapping `types.ErrBatchInnerTransactionInvalid`) during `Batch.Validate` and `RawTransaction.Validate`, before account, transaction-type, and sponsorship checks. Previously, unsponsored pseudo-transaction inners passed validation, while sponsored pseudo inners failed with `ErrPseudoTransactionSponsorship`; match `types.ErrBatchPseudoTransaction` instead.
 
 ### Pseudo-transaction submission guard
 
