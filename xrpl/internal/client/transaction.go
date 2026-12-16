@@ -191,6 +191,7 @@ func ValidateSubmission(tx map[string]any, mode SubmissionMode) (SignedTransacti
 	}
 	return signingType, nil
 }
+
 // InspectSignedTransaction returns the transaction's structural signing form.
 // It checks field presence, types, and nonempty values only. rippled remains
 // authoritative for whether signatures are cryptographically valid.
