@@ -108,7 +108,7 @@ Configure the account's signer list and quorum on the ledger first. Autofill the
 ## Additional signatures
 
 - [Sponsorship](/docs/xrpl/sponsorship) covers co-signed and pre-funded transactions. Prepare the sponsor fields before the account signs.
-- [Batch authorization](/docs/xrpl/transaction#build-a-batch) covers inner accounts and the outer submitter. `SignMultiBatch` adds a Batch signature to the prepared map. The submitter must still sign the outer transaction.
+- [Batch authorization](/docs/xrpl/transaction#authorize-other-accounts) covers inner accounts and the outer submitter. On success, `SignMultiBatch` replaces `BatchSigners` with one entry. For multiple signatures, sign separate copies of the prepared transaction and merge them with `CombineBatchSigners`. The submitter signs the outer transaction last.
 - [LoanSet signing](/docs/xrpl/transaction#sign-a-loan-agreement) covers the first-party and counterparty signatures.
 
 ## Authorize a payment-channel claim

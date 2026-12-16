@@ -6,7 +6,7 @@ See the [confidential module changelog](confidential/CHANGELOG.md) for cryptogra
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v0.4.0]
 
 **The same mnemonic can now produce a different wallet address.** If you use `wallet.FromMnemonic`, compare the derived address with the one you funded before signing. See the [mnemonic recovery guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#wallet-mnemonics).
 
@@ -14,13 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### module path
 
-- The module path changed from `github.com/Peersyst/xrpl-go` to `github.com/XRPLF/xrpl-go`. Versions through `v0.3.1` remain available at the old path. New releases use only the new path. Once `v0.4.0` is published, update your imports and run `go get github.com/XRPLF/xrpl-go@v0.4.0` followed by `go mod tidy`. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#update-the-module-path).
+- The module path changed from `github.com/Peersyst/xrpl-go` to `github.com/XRPLF/xrpl-go`. Versions through `v0.3.1` remain available at the old path. To migrate to `v0.4.0`, update your imports and run `go get github.com/XRPLF/xrpl-go@v0.4.0` followed by `go mod tidy`. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#update-the-module-path).
 
 #### binary-codec
 
+- `types.UInt8`, `types.UInt16`, `types.PermissionValue` and `types.STArray` now hold private definitions. Assignments from `struct{}{}` and generic constraints on `~struct{}` no longer work for these types. Use typed literals such as `types.UInt8{}`. Existing typed literals still compile.
 - Changed `definitions.Definitions.Fields` from the unexported `fieldInstanceMap` type to `map[string]*FieldInstance` and removed the `github.com/ugorji/go/codec` dependency; `&defs.Fields` no longer implements `codec.Selfer` (`CodecEncodeSelf`/`CodecDecodeSelf`). Decode full definitions JSON documents with `definitions.LoadDefinitions` instead.
 - The layout of `definitions.Definitions` changed with new exported and unexported fields, so existing non-empty unkeyed struct literals no longer compile; use keyed literals or `definitions.LoadDefinitions`. Loaded definitions are read-only for type-code reverse lookups: `GetTransactionTypeNameByTransactionTypeCode` and `GetLedgerEntryTypeNameByLedgerEntryTypeCode` use indexes built at load time, so mutating `TransactionTypes` or `LedgerEntryTypes` in place leaves those two lookups stale instead of rescanning as v0.3.1 did; a copied `Definitions` value falls back to scanning. Other lookups, such as transaction results, delegatable permissions, and field headers, still read their maps directly.
-- `types.SerializedType.ToJSON` now takes a `types.DecodeContext`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
+- `types.SerializedType.ToJSON` and all concrete decoders now take a `types.DecodeContext` instead of `...int`. This also changes the promoted methods on `Hash160`, `Hash192` and `Hash256`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
 - `Encode`, `EncodeBytes`, `EncodeForSigning`, `EncodeForSigningBytes`, `EncodeForSigningCounterparty`, `EncodeForSigningSponsor`, `EncodeForMultisigning`, `EncodeForMultisigningCounterparty`, `EncodeForMultisigningSponsor`, and `STObject.FromJSON` reject unknown fields at the top level and in nested `STObject` and `STArray` values, matching `xrpld`'s `STParsedJSON`. In v0.3.1, `Encode` and the signing helpers silently dropped unknown top-level fields. `STObject.FromJSON` already rejected them. Signing helpers now also check skipped non-signing containers supplied as `map[string]any`, `[]any`, or `[]map[string]any`. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#strict-binary-codec-encoding-and-decoding).
 - Currency encoding across `types.EncodeIssuedCurrencyCode`, `types.Currency.FromJSON`, and `PathSet` now accepts only 3-character standard ASCII codes or 40-character hex strings (matching `xrpld` and `xrpl.js`), rejecting legacy 42-character `0x`-prefixed currency codes with `*types.InvalidCodeError` (wrapping `types.ErrInvalidCurrency`). Issued currency encoding (`types.EncodeIssuedCurrencyCode` and issued `Amount`) also rejects the all-zero 40-character XRP hex code (`0000000000000000000000000000000000000000`), and `Currency.FromJSON` rejects the reserved ISO-encoded XRP code (`0000000000000000000000005852500000000000`), matching `xrpld`.
 - `Decode`, `DecodeBytes`, and `STObject.ToJSON` now reject duplicate fields (`types.ErrDuplicateField`) and top-level `ObjectEndMarker` or `ArrayEndMarker` (`types.ErrUnexpectedEndMarker`), matching `xrpld`.
@@ -32,8 +33,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Raised the minimum Go version from 1.25.13 to 1.26.12 to fix standard-library vulnerabilities in `net/http`, `net/textproto`, and `crypto/tls` (GO-2026-6603, GO-2026-6605, GO-2026-6607, GO-2026-6608, GO-2026-6610, GO-2026-6611, GO-2026-6612, GO-2026-6613, GO-2026-6617, GO-2026-6859). Go 1.25 no longer receives security fixes, and `golang.org/x/crypto` v0.60.0 requires Go 1.26. Modules that build with Go 1.25 must upgrade Go before they use this release.
 
+#### examples
+
+- Removed the importable `examples/clients` package. Create clients with `rpc.NewClient` or `websocket.NewClient`. To replace `clients.SubmitTxBlobAndWait`, flatten the transaction, call `client.Autofill`, sign with `Wallet.Sign`, and pass the signed blob to `client.SubmitTxBlobAndWait`.
+
 #### xrpl/ledger-entry-types
 
+- `AMM` and `AuctionSlot` now implement `json.Unmarshaler` to decode `LPTokenBalance` and `Price`, respectively. If you embed either type anonymously, its promoted `UnmarshalJSON` method skips sibling fields. Use a named field such as `AMM ledger.AMM` for nested JSON, or implement `UnmarshalJSON` on the wrapper for flat JSON.
 - Added fields to `AMM`, `Delegate`, `DepositPreauthObj`, `DirectoryNode`, `Escrow`, `FeeSettings`, `LoanBroker`, `MPToken`, `MPTokenIssuance`, `Oracle`, `PayChannel`, and `SignerList`. Existing non-empty unkeyed struct literals for these types no longer compile. Use keyed literals instead.
 - Added `AuthorizeCredentials` (`types.AuthorizeCredentialList`, a slice) to `DepositPreauthObj` and marked `Authorize` with `omitempty`; the new slice field makes `DepositPreauthObj` non-comparable in Go (`a == b` no longer compiles and `any(a) == any(b)` panics at runtime). Use `reflect.DeepEqual` or field-by-field comparison instead.
 - Changed `FeeSettings.ReferenceFeeUnits`, `FeeSettings.ReserveBase`, and `FeeSettings.ReserveIncrement` from `uint32` to `*uint32` with `omitempty` so absent post-`XRPFees` fields remain distinct from explicit `0`.
@@ -45,6 +51,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### xrpl/queries
 
+- Embedding `path/types.BookOffer`, `server.FeatureResponse`, or `transactions.TxResponse` (v1 and v2) anonymously now promotes `UnmarshalJSON`, which can silently skip sibling fields. A defined type removes the SDK methods. To preserve both SDK decoding and sibling fields, [decode the two parts separately](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#embedded-json-methods).
+- When marshaling responses, `encoding/json` now omits some fields that previously appeared as zero, an empty string, an empty object, or `null`. Update consumers that require these keys to be present.
+  - In v1 and v2, this affects `account.CurrenciesResponse.LedgerIndex`, `account.NoRippleCheckResponse.LedgerCurrentIndex` and `NoRippleCheckResponse.Transactions`, `account.TransactionsResponse.Limit`, `account.Transaction.Tx` and `TxBlob`, `Meta` on `account.Transaction`, `clio.NFTHistoryTransactions` and `transactions.TxResponse`, `LedgerHash` and `LedgerIndex` on both `ledger.Response` and `ledger.DataResponse`, `ledger.DataResponse.Marker`, `ledger/types.BaseLedger.CloseTimeHuman`, and `transactions.TxResponse.Date` and `LedgerIndex`.
+  - In v1, this also affects `account.Transaction.LedgerIndex`, `clio.NFTHistoryTransactions.LedgerIndex`, `ledger/types.QueueData.Tx`, and `transactions.TxResponse.Hash`.
+  - In v2, this also affects `CloseTimeISO`, `Hash` and `LedgerHash` on `account.Transaction`.
+  - Other affected fields include `oracle.GetAggregatePriceResponse.LedgerCurrentIndex`, `server/types.ClosedLedgerState.Age`, and `server/types.FeatureStatus.Name`.
 - Added request and response fields to existing structs across `xrpl/queries/account`, `clio`, `ledger`, `nft`, `oracle`, `path`, `server`, `subscription`, and `transactions` (including embedding `common.BaseRequest` in `transactions.EntryRequest`). Existing non-empty unkeyed positional struct literals for these types no longer compile. Use keyed literals instead.
 - Removed redundant custom `MarshalJSON` methods from `amm.InfoRequest`, `ledger.EntryRequest`, `server.DefinitionsRequest`, and `transactions.SimulateRequest`, so these request types no longer implement `json.Marshaler`. Call `json.Marshal(req)` instead of `req.MarshalJSON()`.
 - In v1 and v2, `account_tx`, `nft_history`, and `tx` now decode numbers in dynamic transaction and metadata maps as `json.Number`. Existing type assertions to `float64` can panic. For `Sequence`, use `seq, ok := typecheck.ToUint32(tx["Sequence"])` and check `ok`.
@@ -53,7 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Changed `InfoResponse.QueueData` (v1 & v2) from `types.QueueData` to `*types.QueueData`, `QueueData.AuthChangeQueued` from `bool` to `*bool`, and `QueueData.MaxSpendDropsTotal` from `types.XRPCurrencyAmount` to `*types.XRPCurrencyAmount`, so absent fields remain distinct from zero/false and an empty `queue_data: {"txn_count": 0}` is preserved.
 - Changed `Transaction.Meta` (v1 & v2) from `transaction.TxObjMeta` to `transaction.TxMetadataBuilder` so expanded `account_tx` responses preserve synthetic fields (`NFTokenID`, `NFTokenIDs`, `OfferID`, `MPTIssuanceID`). Call `tx.Meta.AsTxObjMeta()` where a `transaction.TxObjMeta` or `transaction.TxMeta` is required.
-- `Transaction` (v2) and `v1/types.AccountData` now implement `json.Unmarshaler`, and `v1.Transaction` now implements `json.Unmarshaler` and `json.Marshaler`. Anonymously embedding them (or pointers to them) in a wrapper struct promotes these methods; embed a defined type to keep standard sibling field encoding/decoding.
+- `Transaction` (v2) and `v1/types.AccountData` now implement `json.Unmarshaler`, and `v1.Transaction` now implements `json.Unmarshaler` and `json.Marshaler`. Anonymously embedding them (or pointers to them) promotes these methods. Decode the SDK type and sibling fields separately to preserve custom decoding.
 - `TransactionsRequest.Validate` (v1 & v2) now uses `types.ValidateTransactionsRequest` to reject empty `Account` (`ErrNoAccountID`, now aliased to `types.ErrNoAccountID`), reversed `LedgerIndexMin`/`LedgerIndexMax` bounds (`common.ErrInvalidLedgerRange`), conflicting point selector plus range (including `-1` bounds) on v2 (`common.ErrLedgerSelectorAndRange`), invalid `Delegate.DelegateFilter` values (`types.ErrInvalidDelegateFilter`), and malformed non-empty `Delegate.CounterParty` addresses (`types.ErrInvalidDelegateCounterParty`).
 
 #### xrpl/queries/clio
@@ -62,7 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changed `NFTHistoryRequest.LedgerIndexMin` and `LedgerIndexMax` (v1 & v2) from `uint` to `int` so Clio's `-1` open-bound sentinel can be represented.
 - Changed `NFTsByIssuerRequest.NftTaxon` and `NFTsByIssuerResponse.NFTokenTaxon` from `uint32` to `*uint32` so explicit taxon `0` is distinct from absent, and removed `omitempty` from `types.NFToken.URI`.
 - Changed the JSON tag on `NFTInfoResponse.NFTokenSequence` (v1 & v2) and `types.NFToken.NFTokenSequence` from `nft_sequence` to `nft_serial`.
-- `NFTHistoryTransactions` (v1 & v2) now implement `json.Unmarshaler` (and v1 `NFTHistoryTransactions` implements `json.Marshaler`). Anonymously embedding them promotes these methods; embed a defined type to keep standard sibling decoding.
+- `NFTHistoryTransactions` (v1 & v2) now implement `json.Unmarshaler` (and v1 `NFTHistoryTransactions` implements `json.Marshaler`). Anonymously embedding them promotes these methods. Decode the SDK type and sibling fields separately to preserve binary metadata.
 - `NFTHistoryRequest.Validate` (v1 & v2) now rejects unsupported Clio ledger names `current`/`closed` and typed nil ledger pointers (`common.ErrUnsupportedClioLedgerSpecifier`), bounds below `-1` or reversed bounds (`common.ErrInvalidLedgerRange`), and combining any point ledger selector (including `common.Validated`) with a concrete range (`types.ErrNFTHistoryLedgerAndRange`, wrapping `common.ErrLedgerSelectorAndRange`). `NFTsByIssuerRequest.Validate` now rejects unsupported Clio ledger specifiers (`common.ErrUnsupportedClioLedgerSpecifier`).
 
 #### xrpl/queries/ledger
@@ -72,7 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changed v2 `DataResponse.LedgerIndex` from `string` to `common.LedgerIndex` to match xrpld's numeric `ledger_index`.
 - Changed `BaseLedger.AccountState` (v1 & v2) from `[]ledger.FlatLedgerObject` to `[]any` and v1 `QueueData.Tx` from `transaction.FlatTransaction` to `any` so unexpanded string IDs and hashes decode without error, and removed v2 `QueueData.Tx` (API v2 emits item-level `hash`/`tx_json`/`tx_blob` instead).
 - `v1/types.State` is now a type alias for `types.State` (`type State = ledgertypes.State`). Remove duplicate cases from type switches that distinguish them.
-- `types.State` now implements `json.Unmarshaler` and `json.Marshaler` (rejecting empty string `"data": ""` with `types.ErrInvalidStateField`), using `json.Decoder.UseNumber` for dynamic ledger objects. Anonymously embedding `types.State` promotes these methods; embed a defined type to keep standard sibling encoding/decoding.
+- `types.State` now implements `json.Unmarshaler` and `json.Marshaler` (rejecting empty string `"data": ""` with `types.ErrInvalidStateField`), using `json.Decoder.UseNumber` for dynamic ledger objects. Anonymously embedding `types.State` promotes these methods. For flat wrappers, decode the state and sibling fields separately to preserve `LedgerObject`.
 
 #### xrpl/queries/oracle
 
@@ -84,8 +96,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed `types.BookOfferCurrency`; `BookOffersRequest.TakerGets` and `TakerPays` (v1 & v2) now use `ledger.Asset`.
 - Changed `BookOffersResponse.Validated` (v1 & v2) from `bool` to `*bool` with `omitempty` so omitted Clio fields remain distinct from explicit `false`.
 - Changed `types.BookOffer.TakerPays`, `TakerGets`, `TakerPaysFunded`, and `TakerGetsFunded` from `any` to `types.CurrencyAmount`, implemented `BookOffer.UnmarshalJSON`, and added `AdditionalBooks` (`[]ledger.Book`, making `BookOffer` non-comparable in Go).
-- Changed `BookOffersRequest.LedgerIndex` (v1 & v2) from `common.LedgerIndex` to `common.LedgerSpecifier`, and updated `BookOffersRequest.Validate` to reject conflicting MPT and currency/issuer selectors (`common.ErrConflictingBookAsset`), invalid book assets (`common.ErrInvalidBookAsset`), and identical book sides (`common.ErrIdenticalBookAssets`).
-- Changed `FindResponse.Status` (v1 & v2) from `bool` to `string` to match xrpld's `"status": "success"` result field.
+- Changed `BookOffersRequest.LedgerIndex` (v1 & v2) from `common.LedgerIndex` to `common.LedgerSpecifier`. Omit the selector with `nil`. A numeric zero now sends `0`. For saved requests, [decode the selector explicitly](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#book-offers-and-ledger-selectors). Updated `BookOffersRequest.Validate` to reject conflicting MPT and currency/issuer selectors (`common.ErrConflictingBookAsset`), invalid book assets (`common.ErrInvalidBookAsset`), and identical book sides (`common.ErrIdenticalBookAssets`).
+- Changed `FindResponse.Status` (v1 & v2) from `bool` to `string`. On success, xrpld can return `"success"` in `result.status` or omit the field.
 - Changed `types.RippleAlternative` to a type alias for `types.Alternative` (`type RippleAlternative = Alternative`) so convert-all `ripple_path_find` responses expose per-alternative `DestinationAmount`. Remove duplicate cases from type switches that distinguish them.
 - Changed `FindCreateRequest.Paths` (v1 & v2) from `[]transaction.PathStep` to `[][]transaction.PathStep` so each path can contain multiple steps.
 - Added the `Credentials` slice (`txtypes.CredentialIDs`) to `DepositAuthorizedRequest` and `DepositAuthorizedResponse` (v1 & v2). These structs are no longer comparable.
@@ -93,7 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### xrpl/queries/server
 
 - Changed `FeatureResponse` from `map[string]types.FeatureStatus` to a struct (`Features`, `Majority *uint32`, `LedgerHash`, `LedgerIndex`, `Validated *bool`) implementing `json.Unmarshaler` and `json.Marshaler`. Decoding places 64-hex amendment entries in `Features`, accepts known envelope fields, and ignores unknown non-amendment keys; malformed envelope fields and invalid amendment values return `ErrInvalidFeatureResponse`. Encoding rejects non-64-hex amendment keys with `ErrInvalidFeatureResponse`.
-- Changed `types.State.ValidatorListExpires` from `string` to `*uint32` to match xrpld's machine-readable `server_state` response, and removed `types.State.UnmarshalJSON`.
+- Changed `types.State.ValidatorListExpires` from `string` to `*uint32` to match xrpld's machine-readable `server_state` response, and removed `types.State.UnmarshalJSON`. Use `json.Unmarshal` with a JSON number. Omitted fields now keep previous values on a reused state. [Decode each observation into a fresh state](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#server-features-and-expiry) and convert quoted numbers in saved responses.
 
 #### xrpl/queries/subscription
 
@@ -107,7 +119,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Removed v2 `EntryResponse.Metadata` in favor of `Meta` (`transaction.TxMetadataBuilder`, `json:"meta,omitzero"`), matching xrpld and Clio API v2 responses and `TxResponse.Meta`, and changed v1 `EntryResponse.Metadata` from `transaction.TxObjMeta` to `transaction.TxMetadataBuilder` (keeping `json:"metadata"`).
 - Changed the JSON tag on v1 `TxResponse.CtID` from `ct_id` to `ctid`, implemented `UnmarshalJSON`/`MarshalJSON` on v1 `TxResponse` to place JSON transaction fields at the response root and binary payloads under string `"tx"`/`"meta"`, and implemented `UnmarshalJSON` on v2 `TxResponse`.
-- `TxRequest.Validate` (v1 & v2) now rejects a nil receiver and requires exactly one of `Transaction` or `CTID` (`ErrInvalidTxRequest`). The hash must be `"0"` or 64 hexadecimal characters (`common.ErrInvalidTxHash`). A CTID must have 16 hexadecimal characters starting with `C` or `c` (`common.ErrInvalidCTID`). When both ledger bounds are positive, `max_ledger - min_ledger` must be between 0 and 1000 inclusive (`common.ErrInvalidLedgerRange`, `common.ErrExcessiveTxLedgerRange`).
+- `TxRequest.Validate` (v1 & v2) now rejects a nil receiver and requires exactly one of `Transaction` or `CTID` (`ErrInvalidTxRequest`). An empty `Transaction` is now omitted from JSON for CTID lookups. The hash must be `"0"` or 64 hexadecimal characters (`common.ErrInvalidTxHash`). A CTID must have 16 hexadecimal characters starting with `C` or `c` (`common.ErrInvalidCTID`). When both ledger bounds are positive, `max_ledger - min_ledger` must be between 0 and 1000 inclusive (`common.ErrInvalidLedgerRange`, `common.ErrExcessiveTxLedgerRange`).
 
 #### xrpl/rpc, xrpl/websocket
 
@@ -118,6 +130,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### xrpl/transaction
 
+- `AMMBid`, `AMMCreate`, `AMMDeposit`, `AMMWithdraw`, `CheckCash`, `CheckCreate`, `LoanBrokerCoverClawback`, `LoanBrokerCoverDeposit`, `LoanBrokerCoverWithdraw`, `LoanPay`, `NFTokenAcceptOffer`, `NFTokenCreateOffer`, `NFTokenMint`, `OfferCreate`, `Payment`, `TrustSet`, `VaultClawback`, `VaultDeposit`, and `VaultWithdraw` now implement `json.Unmarshaler` to decode `types.CurrencyAmount` fields. Decoding a JSON object replaces the whole transaction on success and ignores `json.Decoder.DisallowUnknownFields`. If you embed one of these types anonymously, its promoted `UnmarshalJSON` method skips sibling fields. Use a named field such as `Payment transaction.Payment` for nested JSON, or implement `UnmarshalJSON` on the wrapper for flat JSON.
 - Added `DomainID` to `LoanBrokerSet`. Unkeyed positional `LoanBrokerSet{...}` struct literals must be updated to keyed literals or include the new ninth field.
 - Added `MPTIssuanceID` (`mpt_issuance_id`) to `PathStep`. Unkeyed positional `PathStep{...}` struct literals must be updated to keyed literals or include the new fourth field.
 - Changed `AMMClawback.Asset2` from `types.CurrencyAmount` to required `ledger.Asset` (always included in `Flatten()` and validated with `IsAsset` in `Validate()`) to match xrpld's required `Asset2` `Issue` field and the other `AMM*` transaction structs (`AMMClawback.Asset` remains `types.IssuedCurrency`).
@@ -146,7 +159,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### xrpl/wallet
 
-- `FromMnemonic(mnemonic, opts)` now takes `*MnemonicOptions` for a custom BIP32 derivation path or `MasterAddress` and returns `(Wallet, error)` by value instead of `(*Wallet, error)`. Pass `nil` for the defaults and use `&w` where a `*wallet.Wallet` is required.
+- `FromMnemonic(mnemonic)` is now `FromMnemonic(mnemonic, opts)`. It takes `*MnemonicOptions` for a custom BIP32 derivation path or `MasterAddress` and returns `(Wallet, error)` by value instead of `(*Wallet, error)`. Pass `nil` for the defaults and use `&w` where a `*wallet.Wallet` is required.
 - `FromMnemonic` applies NFKD normalization before validation and derivation, matching xrpl.js. Compatibility spaces such as non-breaking spaces now produce the same address as single ASCII spaces. Other noncanonical whitespace is rejected.
 - `FromMnemonic` now uses 32-byte BIP32 hardened derivation via `github.com/bsv-blockchain/go-sdk` v1.7.12. If an intermediate hardened private key starts with a zero byte, a subsequent hardened derivation produces a different key than in v0.1.13 through v0.3.1; a normal (non-hardened) child derived after that key is unaffected. On the default path (`m/44'/144'/0'/0/0`), the affected intermediate steps are `m/44'` and `m/44'/144'`, so about 0.78% of mnemonics derive a different address.
 - `FromSeed` (and the new wallet constructors that accept a `MasterAddress` override) now validate `MasterAddress` with `addresscodec.DecodeAddress`, rejecting invalid addresses with `ErrInvalidMasterAddress` (wrapping `addresscodec.ErrInvalidAddressFormat`), tagged X-addresses with `ErrInvalidMasterAddress` wrapping `ErrAddressHasTag`, and `ACCOUNT_ZERO` with `ErrMasterAddressZero` (wrapping `ErrInvalidMasterAddress` and `transaction.ErrZeroAccountID`).
@@ -368,7 +381,7 @@ Errors that were created inline now have sentinels or error types. Several error
 
 #### examples
 
-- Removed the shared `examples/clients` package. The RPC and WebSocket examples now configure their own clients. The sponsor-signing example is split into `examples/sponsor-signing/rpc` and `examples/sponsor-signing/ws`. The `examples/queries/account-tx` example now funds a new account so that its history query has a transaction to return. The `examples/queries/vault-info` example now funds a new account and creates the vault that it queries.
+- The sponsor-signing example is split into `examples/sponsor-signing/rpc` and `examples/sponsor-signing/ws`. The `examples/queries/account-tx` example now funds a new account so that its history query has a transaction to return. The `examples/queries/vault-info` example now funds a new account and creates the vault that it queries.
 
 #### pkg/hexutil
 
@@ -466,7 +479,7 @@ Errors that were created inline now have sentinels or error types. Several error
 
 - Added `omitempty` to ledger entry fields that xrpld omits when 0 or absent so absent fields round-trip without re-emitting zero or empty values: `AMM.TradingFee`, `AuctionSlot.DiscountedFee`, `VoteEntry.TradingFee`, `Loan.TotalValueOutstanding`, `Loan.PrincipalOutstanding`, `Loan.GracePeriod`, `Loan.NextPaymentDueDate`, `Loan.PaymentRemaining`, `LoanBroker.DebtMaximum`, `Credential.SubjectNode`, `RippleState.LowNode`, and `RippleState.HighNode`. (Numeric fields omit `0`; string-backed `XRPLNumber` fields omit `""` rather than explicit `"0"`.)
 - Removed `omitempty` from required ledger entry fields so JSON retains zero and empty values for `AccountRoot.Balance`, `AMM.LedgerEntryType`, `Check.DestinationNode`, `NFTokenOffer.OwnerNode`, `NFTokenOffer.NFTokenOfferNode`, `NFTokenPage.PreviousTxnID` and `NFTokenPage.PreviousTxnLgrSeq`.
-- Added `UnmarshalJSON` decoding for `types.CurrencyAmount` fields on `AMM` (`LPTokenBalance`) and `AuctionSlot` (`Price`), and aligned `Check`, `Escrow`, `NFTokenOffer`, and `Offer` on consistent top-level `null` and field-prefixed error handling.
+- Top-level `null` now leaves a reused `Escrow`, `NFTokenOffer` or `Offer` unchanged, as it already did for `Check`. Previously it cleared those three values. [Decode through a pointer variable](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#clear-a-record-on-null) if `null` means absence. Amount errors include the field name.
 - Fixed `FlatLedgerObject.EntryType` to return `""` instead of panicking when `LedgerEntryType` is absent or not a string.
 
 #### xrpl/queries
@@ -480,7 +493,7 @@ Errors that were created inline now have sentinels or error types. Several error
 
 #### xrpl/queries/amm
 
-- Generated `Info.UnmarshalJSON` via `currencyamountgen`, aligning `Info` on atomic receiver replacement, top-level `null` handling, and `Info.Amount:` / `Info.Amount2:` error prefixes.
+- `Info.UnmarshalJSON` now replaces the whole value on a successful object read. Omitted fields reset to zero values. [Merge partial updates explicitly](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#apply-partial-amm-updates) to keep previous fields. Top-level `null` and errors leave the value unchanged. Amount errors include `Info.Amount:` or `Info.Amount2:`.
 
 #### xrpl/queries/common
 
@@ -529,7 +542,7 @@ Errors that were created inline now have sentinels or error types. Several error
 - Updated `NonDelegatableTransactionsMap` and `DelegateSet.Validate()` to reject `ConfidentialMPTHolderKeyUpdate`, `TransactionProposalCancel`, and `TransactionProposalCreate` per `xrpld 3.5.0`, and to reject unrecognized or retired permission names (including removed XChain permissions) with `ErrDelegateSetInvalidPermissionValue`.
 - Fixed `IsPath` to validate every step in a path instead of returning after the first valid step, to reject hops that combine `Account` with `Currency` and `Issuer`, and to reject MPT hops followed by bare `Account` or `Issuer` hops or with zero/non-classic/mismatched issuers.
 - Fixed native XRP currency detection in `IsAsset`, `IsIssuedCurrency`, `IsPath`, and AMM asset-pair validation (`AMMBid`, `AMMVote`, `AMMDelete`, `AMMDeposit`, `AMMWithdraw`) to recognize only exact `"XRP"` and the 40-zero hex currency code as native XRP, treating case variants such as `"XRp"`, `"xrP"`, and `"xrp"` as issued currencies, rejecting any non-empty issuer (including whitespace) on native XRP assets, and rejecting duplicate native XRP or non-XRP asset pairs across all five AMM transactions.
-- Added `UnmarshalJSON` decoding for `types.CurrencyAmount` fields on `AMMBid`, `AMMCreate`, `AMMDeposit`, `AMMWithdraw`, `CheckCash`, `CheckCreate`, `LoanBrokerCoverClawback`, `LoanBrokerCoverDeposit`, `LoanBrokerCoverWithdraw`, `LoanPay`, `NFTokenAcceptOffer`, `NFTokenCreateOffer`, `NFTokenMint`, `OfferCreate`, `Payment`, `TrustSet`, `VaultClawback`, `VaultDeposit`, and `VaultWithdraw`, and aligned `Clawback` and `EscrowCreate` on the same top-level `null` and field-prefixed error handling. As with Go `json.Unmarshaler` implementations in general, decoding a JSON object replaces the whole receiver on success (rather than merging omitted fields), does not inherit `json.Decoder.DisallowUnknownFields`, and promotes `UnmarshalJSON` if embedded anonymously in a wrapper struct.
+- Top-level `null` now leaves a reused `Clawback` or `EscrowCreate` unchanged. Previously it cleared the transaction. [Decode through a pointer variable](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#clear-a-record-on-null) if `null` means absence. Amount errors include the field name.
 - Fixed `LoanSet.Validate()` to return `ErrInvalidCounterpartySignature` for a malformed `CounterpartySignature`: an unsupported `SigningPubKey`, a signature blob that is not whole-byte hex, a `TxnSignature` without `SigningPubKey`, `Signers` combined with a single-signature field, any signature field on an inner Batch transaction, or an invalid, duplicate, unsorted, or oversized `Signers` list. Unsigned and simulated placeholders are still allowed.
 - Fixed `LoanSet.Validate()` to return `ErrLoanSetPaymentTotalInvalid` for an explicit zero `PaymentTotal`. `LoanSet.Flatten()` now includes any non-nil `PaymentTotal`, instead of dropping zero so that the ledger default applied.
 - Fixed `OracleSet.Validate()` to reject a non-empty `Provider`, `URI`, or `AssetClass` that is not whole-byte hex of at most `OracleSetProviderMaxLength` (256), `OracleSetURIMaxLength` (256), or `OracleSetAssetClassMaxLength` (16) bytes, with `ErrOracleProviderInvalid`, `ErrOracleURIInvalid`, or `ErrOracleAssetClassInvalid`. `Provider` is now measured in decoded bytes, so a hex `Provider` of 129 to 256 bytes is valid. It also rejects a `LastUpdateTime` before the Ripple Epoch (946684800 Unix seconds), which xrpld always rejects with a fee-charging `tecINVALID_UPDATE_TIME`, with `ErrOracleLastUpdateTimeInvalid`.

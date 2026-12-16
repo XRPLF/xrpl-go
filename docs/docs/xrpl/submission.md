@@ -83,7 +83,7 @@ Use `AutofillMultisigned(&flat, nSigners)` before collecting signatures. Count t
 - Each account multisigner and each entry in `SponsorSignature.Signers`. A single account signature or single outer sponsor signature adds zero.
 - Each single-signed `BatchSigner` and each nested signer of a multisigned `BatchSigner`, including sponsors of inner transactions.
 
-With a zero count, the client can count existing `BatchSigners`. For a standalone `LoanSet` it estimates the counterparty cost separately from the account's signer list, or counts one signature if there is no list.
+With a zero count, the client can count existing `BatchSigners`. For a standalone `LoanSet`, the client estimates the counterparty fee separately. It counts one signature per entry in the counterparty's signer list, or one signature if the counterparty has no signer list.
 
 Both methods support [Batch transactions](/docs/xrpl/transaction#build-a-batch) and fill the inner `RawTransactions` and the outer `Batch` transaction. They convert X-addresses in `Account`, `Destination`, `Authorize`, `Unauthorize`, `Owner`, `RegularKey`, `Delegate`, `Sponsor`, `Sponsee`, `CounterpartySponsor`, `NFTokenMinter`, `Subject`, `Issuer`, and `Holder` to classic addresses. Embedded tags in `Account` and `Destination` populate `SourceTag` and `DestinationTag`. A conflicting explicit tag returns `ErrMismatchedTag`. A tagged X-address in any other listed field returns `ErrAccountIDTagNotAllowed`.
 

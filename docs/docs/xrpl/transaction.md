@@ -235,7 +235,9 @@ for _, change := range changes {
 }
 ```
 
-`GetBalanceChanges` returns nonzero XRP and trust line changes grouped by account. XRP values are signed decimal strings in XRP. Invalid balance data returns an error. The helper does not report MPT balances. To find the amount a payment delivered, [read the delivery fields](/docs/xrpl/submission#check-the-delivered-amount).
+`GetBalanceChanges` returns nonzero XRP and trust line changes grouped by account. XRP values are signed decimal strings in XRP. The helper does not report MPT balances. To find the amount a payment delivered, [read the delivery fields](/docs/xrpl/submission#check-the-delivered-amount).
+
+Check the error before using the changes. XRP balances must be whole, non-negative drops within the XRP supply limit. For trust lines, [`GetBalanceChanges`](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/transaction#GetBalanceChanges) checks decimal syntax and parser limits. It does not enforce the protocol's precision and exponent limits for issued amounts.
 
 For a successful `NFTokenMint`, the server can supply `response.Meta.AsNFTokenMintMetadata().NFTokenID`. If this pointer is nil, `transaction.GetNFTokenID(&meta)` can find the newly added token by comparing the affected NFT pages. For binary metadata use `transaction.GetNFTokenIDFromBlob(metaBlob)`. `transaction.ParseNFTokenID(id)` extracts the issuer, flags, transfer fee, unscrambled taxon and sequence. See the [mint and burn example](https://github.com/XRPLF/xrpl-go/tree/main/examples/nft/nft-burn/rpc).
 

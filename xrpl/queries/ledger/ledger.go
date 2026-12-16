@@ -27,7 +27,11 @@ type Request struct {
 	Transactions bool `json:"transactions,omitempty"`
 	// If true, include owner_funds field in the metadata of OfferCreate transactions in the response. The default is false. Ignored unless transactions are included and expand is true.
 	OwnerFunds bool `json:"owner_funds,omitempty"`
-	// If true, and transactions and expand are both also true, return transaction information in binary format (hexadecimal string) instead of JSON format. The default is false. Ignored unless transactions and expand are both true.
+	// Binary requests hex-encoded data when LedgerHash or LedgerIndex is set.
+	// For closed ledgers, LedgerData holds the header. State entries include
+	// tx_blob even without Expand. For transaction blobs, set Binary,
+	// Transactions and Expand. Without elevated privileges, xrpld returns
+	// noPermission for Full or Accounts.
 	Binary bool `json:"binary,omitempty"`
 	// If true, and the command is requesting the current ledger, includes an array of queued transactions in the results. The default is false.
 	Queue bool             `json:"queue,omitempty"`

@@ -1,15 +1,16 @@
 package transaction
 
-// MPTokenIssuanceDestroy transaction is used to remove an MPTokenIssuance object from the directory node
-// in which it is being held, effectively removing the token from the ledger ("destroying" it).
+// MPTokenIssuanceDestroy removes an MPTokenIssuance object and releases its owner reserve.
+// Only the issuer can destroy the issuance. OutstandingAmount must be zero,
+// and LockedAmount must be absent or zero. Holders with zero balances do not prevent removal.
 //
-// If this operation succeeds, the corresponding MPTokenIssuance is removed and the owner’s reserve requirement is reduced by one.
-// This operation must fail if there are any holders of the MPT in question.
+// Example:
 //
-//	 {
-//	     "TransactionType": "MPTokenIssuanceDestroy",
-//	     "Fee": "10",
-//	     "MPTokenIssuanceID": "000004C463C52827307480341125DA0577DEFC38405B0E3E"
+//	{
+//	    "TransactionType": "MPTokenIssuanceDestroy",
+//	    "Account": "rwaYngyMnjWrWcLw3A9kzmLLQnjNAkAzvk",
+//	    "Fee": "10",
+//	    "MPTokenIssuanceID": "000004C463C52827307480341125DA0577DEFC38405B0E3E"
 //	}
 type MPTokenIssuanceDestroy struct {
 	BaseTx

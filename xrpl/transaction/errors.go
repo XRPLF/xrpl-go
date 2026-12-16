@@ -322,7 +322,7 @@ var (
 	// ErrInvalidMPTokenIssuanceIDAuthorize is returned when the MPTokenIssuanceID is empty or invalid in MPTokenAuthorize.
 	ErrInvalidMPTokenIssuanceIDAuthorize = errors.New("mptoken authorize: invalid MPTokenIssuanceID")
 
-	// ErrTransferFeeRequiresCanTransfer is returned when TransferFee is set without enabling TfMPTCanTransfer flag.
+	// ErrTransferFeeRequiresCanTransfer is returned when TransferFee is nonzero and TfMPTCanTransfer is unset.
 	ErrTransferFeeRequiresCanTransfer = errors.New("mptoken issuance create: TransferFee cannot be provided without enabling TfMPTCanTransfer flag")
 	// ErrInvalidMPTokenMetadata is returned when MPTokenMetadata is not a valid hex string or exceeds size limit.
 	ErrInvalidMPTokenMetadata = errors.New("mptoken issuance create: MPTokenMetadata must be a valid hex string and at most 1024 bytes")

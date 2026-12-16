@@ -64,8 +64,9 @@ type MPTokenIssuanceCreateMetadata struct {
 	MPTIssuanceID *types.MPTIssuanceID `json:"mpt_issuance_id,omitempty"`
 }
 
-// MPTokenIssuanceCreate represents a transaction to create a new MPTokenIssuance object.
-// This is the only opportunity an issuer has to specify immutable token fields.
+// MPTokenIssuanceCreate creates an MPTokenIssuance object.
+// The issuer can set ImmutableFlags at creation and add more with [MPTokenIssuanceSet].
+// Once set, these flags cannot be cleared.
 //
 // Example:
 //
@@ -89,10 +90,9 @@ type MPTokenIssuanceCreate struct {
 	//
 	// A nil pointer omits this field; a pointer to zero encodes 0.
 	AssetScale *uint8 `json:",omitempty"`
-	// Specifies the fee to charged by the issuer for secondary sales of the Token,
-	// if such sales are allowed. Valid values for this field are between 0 and 50,000 inclusive,
-	// allowing transfer rates of between 0.000% and 50.000% in increments of 0.001.
-	// The field must NOT be present if the `TfMPTCanTransfer` flag is not set.
+	// TransferFee is the issuer's fee for transfers between holders, in units of 0.001%.
+	// Valid values range from 0 to 50,000 inclusive. A nonzero fee requires
+	// [TfMPTCanTransfer] and cannot be combined with [TfMPTCanHoldConfidentialBalance].
 	TransferFee *uint16 `json:",omitempty"`
 	// Specifies the maximum number of MPT units that may be issued.
 	// When present, the value must be between 1 and 2^63-1. If omitted, the
@@ -241,7 +241,6 @@ func (m *MPTokenIssuanceCreate) Validate() (bool, error) {
 		return false, err
 	}
 
-	// Validate TransferFee: must not exceed MAX_TRANSFER_FEE and requires TfMPTCanTransfer flag.
 	if m.TransferFee != nil && *m.TransferFee > 0 {
 		if *m.TransferFee > MaxTransferFee {
 			return false, ErrInvalidTransferFee

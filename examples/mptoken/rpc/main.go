@@ -49,7 +49,7 @@ func main() {
 		MaximumAmount:   &amount,
 		MPTokenMetadata: types.MPTokenMetadata("464F4F"), // "FOO" in hex
 	}
-	// Since TransferFee is provided, enable the TfMPTCanTransfer flag.
+	// A nonzero TransferFee requires TfMPTCanTransfer.
 	issuanceTx.SetMPTCanTransferFlag()
 
 	if _, err := issuanceTx.Validate(); err != nil {

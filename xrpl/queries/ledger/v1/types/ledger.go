@@ -6,8 +6,9 @@ package types
 import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
 // BaseLedger holds ledger header fields and any requested contents.
-// AccountState contains entry IDs by default, expanded objects with Expand or
-// Full, and objects with hash and tx_blob with Binary. Binary takes precedence.
+// AccountState requires Accounts or Full. It contains entry IDs by default
+// and expanded objects with Expand or Full. Binary takes precedence and
+// returns objects with hash and tx_blob.
 // CloseTime and ParentCloseTime are seconds since the Ripple Epoch.
 type BaseLedger struct {
 	AccountHash         string                  `json:"account_hash"`

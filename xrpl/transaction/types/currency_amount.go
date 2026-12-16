@@ -19,7 +19,7 @@ const (
 	XRP CurrencyKind = iota
 	// ISSUED is a non-native currency amount issued by an account.
 	ISSUED
-	// MPT is a multi-party token currency amount.
+	// MPT is a multi-purpose token currency amount.
 	MPT
 )
 

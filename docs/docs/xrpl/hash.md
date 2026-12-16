@@ -8,7 +8,7 @@ Use `xrpl/hash` for three offline tasks: calculating transaction hashes and sign
 
 `hash.SignTxBlob(blob)` returns the transaction hash (`TXN\0`) as an uppercase hex string. `hash.SignTx(flat)` accepts a decoded transaction map, normalizes API v2 `Payment` `DeliverMax` to `Amount` and strips known RPC response envelope fields on a private copy, and does not modify the caller's map. Wallet signing already returns the hash, so you usually do not need to calculate it again.
 
-`hash.TxSigning(flat)` computes the single-signing digest (SHA-512Half of `STX\0` plus the canonical signing fields), excluding non-signing fields such as `TxnSignature` and `Signers` and normalizing `DeliverMax` on a private copy. This digest is the 32-byte value signed by secp256k1; Ed25519 signs the unhashed prefixed payload returned by `binarycodec.EncodeForSigning`.
+`hash.TxSigning(flat)` computes the single-signing digest (SHA-512Half of `STX\0` plus the canonical signing fields), excluding non-signing fields such as `TxnSignature` and `Signers` and normalizing `DeliverMax` on a private copy. The secp256k1 algorithm signs this 32-byte digest. Ed25519 signs the raw, unhashed prefixed bytes returned by `binarycodec.EncodeForSigningBytes`.
 
 `SignTx` and `SignTxBlob` check the signing structure:
 

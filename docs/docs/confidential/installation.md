@@ -63,7 +63,7 @@ Confidential `v0.2.0` requires core `github.com/XRPLF/xrpl-go v0.4.0` or later. 
 | `github.com/Peersyst/xrpl-go`, any version | Does not upgrade it. Go adds `github.com/XRPLF/xrpl-go v0.4.0` as a separate module, and its types do not mix with the old module's. [Update the module path](../upgrading-from-v0.3.x-to-v0.4.0.md#update-the-module-path) first |
 | `github.com/XRPLF/xrpl-go v0.4.0` or newer | Keeps your version |
 
-A minimum dependency is not an exact version lock or a guarantee that every future version is compatible. Check the [core changelog](/changelog/unreleased/core) and [confidential changelog](/changelog/unreleased/confidential) before upgrading.
+A minimum dependency is not an exact version lock or a guarantee that every future version is compatible. Check the [core changelog](/changelog/v0.4.x/changelog) and [confidential changelog](/changelog/unreleased/confidential) before upgrading.
 
 Once both releases are available at the new paths, you can update them separately:
 
