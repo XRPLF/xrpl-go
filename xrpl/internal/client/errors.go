@@ -50,8 +50,6 @@ var (
 
 	// pagination and query sugar
 
-	// ErrNilRequest is returned when a request or pagination helper receives a nil request.
-	ErrNilRequest = errors.New("request must not be nil")
 	// ErrNoNextPage is returned by RequestNextPage when a response has no pagination marker.
 	ErrNoNextPage = errors.New("response does not have a next page")
 	// ErrPaginationLoop is returned by RequestAll when the server returns a repeated pagination marker.

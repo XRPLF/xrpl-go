@@ -338,7 +338,7 @@ func TestHasPartialPaymentInResponse(t *testing.T) {
 			want: true,
 		},
 		{
-			name:    "transaction_entry partial payment",
+			name:    "transaction_entry v2 meta partial payment",
 			command: "transaction_entry",
 			result: map[string]any{
 				"validated": true,
@@ -346,6 +346,23 @@ func TestHasPartialPaymentInResponse(t *testing.T) {
 					"TransactionType": "Payment",
 					"Flags":           transaction.TfPartialPayment,
 					"DeliverMax":      "1000",
+				},
+				"meta": map[string]any{
+					"TransactionResult": "tesSUCCESS",
+					"delivered_amount":  "400",
+				},
+			},
+			want: true,
+		},
+		{
+			name:    "transaction_entry v1 metadata partial payment",
+			command: "transaction_entry",
+			result: map[string]any{
+				"validated": true,
+				"tx_json": map[string]any{
+					"TransactionType": "Payment",
+					"Flags":           transaction.TfPartialPayment,
+					"Amount":          "1000",
 				},
 				"metadata": map[string]any{
 					"TransactionResult": "tesSUCCESS",

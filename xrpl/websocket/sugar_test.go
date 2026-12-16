@@ -12,8 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	accounttypes "github.com/XRPLF/xrpl-go/xrpl/queries/account/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/clio"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
@@ -99,7 +101,7 @@ func TestClient_Pagination(t *testing.T) {
 
 		reqs := captured()
 		require.Len(t, reqs, 2)
-		require.Nil(t, reqs[0]["marker"])
+		require.NotContains(t, reqs[0], "marker")
 		require.Equal(t, map[string]any{"ledger": float64(100), "seq": float64(1)}, reqs[1]["marker"])
 
 		_, err = cl.RequestNextPage(context.Background(), req, page2)
@@ -135,6 +137,32 @@ func TestClient_Pagination(t *testing.T) {
 		cancel()
 		_, err = cl.RequestAll(ctx, &account.LinesRequest{Account: "rAcc"}, nil)
 		require.ErrorIs(t, err, context.Canceled)
+	})
+
+	t.Run("RequestAll omits absent initial markers on wire and detects reordered raw JSON marker loops", func(t *testing.T) {
+		var nilStr *string
+		for _, absent := range []any{nilStr, "", json.RawMessage("null"), json.RawMessage(`""`)} {
+			cl, captured := setupSequencedWSClient(t, []map[string]any{
+				{"status": "success", "type": "response", "result": map[string]any{"account": "rAcc", "lines": []any{}}},
+			})
+			pages, err := cl.RequestAll(context.Background(), &account.LinesRequest{Account: "rAcc", Marker: absent}, nil)
+			require.NoError(t, err)
+			require.Len(t, pages, 1)
+			reqs := captured()
+			require.Len(t, reqs, 1)
+			require.NotContains(t, reqs[0], "marker")
+		}
+
+		cl, captured := setupSequencedWSClient(t, []map[string]any{
+			{"status": "success", "type": "response", "result": map[string]any{"account": "rAcc", "lines": []any{}, "marker": map[string]any{"ledger": 1, "seq": 2}}},
+			{"status": "success", "type": "response", "result": map[string]any{"account": "rAcc", "lines": []any{}}},
+		})
+		_, err := cl.RequestAll(context.Background(), &account.LinesRequest{
+			Account: "rAcc",
+			Marker:  json.RawMessage(`{"seq":2,"ledger":1}`),
+		}, nil)
+		require.ErrorIs(t, err, ErrPaginationLoop)
+		require.Len(t, captured(), 1)
 	})
 }
 
@@ -261,7 +289,21 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 			wantCount: 1,
 		},
 		{
-			name: "transaction_entry partial payment attaches warning 2001",
+			name: "transaction_entry v2 meta partial payment attaches warning 2001",
+			req:  &transactions.EntryRequest{TxHash: "0000000000000000000000000000000000000000000000000000000000000003", LedgerIndex: common.Validated},
+			response: map[string]any{
+				"status": "success", "type": "response",
+				"result": map[string]any{
+					"validated": true,
+					"tx_json":   map[string]any{"TransactionType": "Payment", "Flags": transaction.TfPartialPayment, "DeliverMax": "1000"},
+					"meta":      map[string]any{"TransactionResult": "tesSUCCESS", "delivered_amount": "250"},
+				},
+			},
+			wantWarn:  true,
+			wantCount: 1,
+		},
+		{
+			name: "transaction_entry v1 metadata partial payment attaches warning 2001",
 			req:  &transactions.EntryRequest{TxHash: "0000000000000000000000000000000000000000000000000000000000000003", LedgerIndex: common.Validated},
 			response: map[string]any{
 				"status": "success", "type": "response",
@@ -302,17 +344,30 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 	require.Nil(t, DetectPartialPaymentWarning(tx, map[string]any{"TransactionResult": "tesSUCCESS", "delivered_amount": "1000"}))
 }
 
-func TestClient_TypedNilRequestsReturnErrNilRequest(t *testing.T) {
+func TestClient_TypedNilRequests(t *testing.T) {
 	cl := NewClient(*NewClientConfig())
-	var nilLines *account.LinesRequest
-	_, err := cl.Request(nilLines)
-	require.ErrorIs(t, err, ErrNilRequest)
+	var (
+		nilLines    *account.LinesRequest
+		nilChannels *account.ChannelsRequest
+	)
+	_, err := cl.Request(nil)
+	require.ErrorIs(t, err, ErrInvalidRequestPayload)
+	_, err = cl.Request(nilLines)
+	require.ErrorIs(t, err, ErrInvalidRequestPayload)
+	_, err = cl.Request(nilChannels)
+	require.ErrorIs(t, err, ErrInvalidRequestPayload)
 	_, err = cl.GetNFTInfo(nil)
-	require.ErrorIs(t, err, ErrNilRequest)
+	require.ErrorIs(t, err, ErrInvalidRequestPayload)
 	_, err = cl.RequestAll(context.Background(), nilLines, nil)
-	require.ErrorIs(t, err, ErrNilRequest)
+	require.ErrorIs(t, err, ErrInvalidRequestPayload)
 	_, err = cl.RequestNextPage(context.Background(), nilLines, &ClientResponse{Result: map[string]any{"marker": "m1"}})
-	require.ErrorIs(t, err, ErrNilRequest)
+	require.ErrorIs(t, err, ErrInvalidRequestPayload)
+	_, err = cl.GetTransaction(nil)
+	require.ErrorIs(t, err, transactions.ErrInvalidTxRequest)
+	_, err = cl.GetTransactionEntry(nil)
+	require.ErrorIs(t, err, transactions.ErrNoTxHash)
+	_, err = cl.GetAccountTransactions(nil)
+	require.ErrorIs(t, err, accounttypes.ErrInvalidTransactionsRequest)
 }
 
 func TestClient_FundWalletWithOptions(t *testing.T) {
@@ -400,12 +455,28 @@ func TestClient_FundWalletWithOptions(t *testing.T) {
 		require.Zero(t, faucetCalls.Load())
 	})
 
-	t.Run("legacy faucet provider rejects custom options", func(t *testing.T) {
-		cl, _ := setupSequencedWSClient(t, nil, func(c ClientConfig) ClientConfig {
+	t.Run("legacy faucet provider rejects custom options including FaucetHost without network calls", func(t *testing.T) {
+		cl, captured := setupSequencedWSClient(t, nil, func(c ClientConfig) ClientConfig {
 			return c.WithFaucetProvider(&mockFaucetProvider{})
 		})
-		res, err := cl.FundWalletWithOptions(context.Background(), nil, &FundWalletOptions{Amount: "100"})
-		require.ErrorIs(t, err, ErrUnsupportedFaucetOptions)
+		for _, opts := range []*FundWalletOptions{
+			{Amount: "100"},
+			{FaucetHost: "override.example.com", Amount: "100"},
+		} {
+			res, err := cl.FundWalletWithOptions(context.Background(), &wallet.Wallet{ClassicAddress: types.Address("rExisting")}, opts)
+			require.ErrorIs(t, err, ErrUnsupportedFaucetOptions)
+			require.Nil(t, res)
+		}
+		require.Empty(t, captured())
+	})
+
+	t.Run("invalid built-in faucet options fail before ledger reads", func(t *testing.T) {
+		cl, captured := setupSequencedWSClient(t, nil)
+		res, err := cl.FundWalletWithOptions(context.Background(), &wallet.Wallet{ClassicAddress: types.Address("rExisting")}, &FundWalletOptions{
+			FaucetHost: "https://invalid.example",
+		})
+		require.ErrorIs(t, err, faucet.ErrInvalidFaucetHost)
 		require.Nil(t, res)
+		require.Empty(t, captured())
 	})
 }

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/XRPLF/xrpl-go/xrpl/common"
+	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	ledgerentry "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
 	querycommon "github.com/XRPLF/xrpl-go/xrpl/queries/common"
@@ -184,16 +185,83 @@ func TestFundWallet(t *testing.T) {
 
 	t.Run("legacy FaucetProvider rejects custom options with ErrUnsupportedFaucetOptions", func(t *testing.T) {
 		provider := &stubFaucetProvider{}
-		_, err := FundWallet(context.Background(), FundWalletParams{
-			Address:     "rLegacy",
-			IsNewWallet: true,
-			Provider:    provider,
-			Options:     &FundWalletOptions{Amount: "50"},
-			IsNotFound:  isNotFound,
-			MaxAttempts: 1,
-		})
-		require.ErrorIs(t, err, ErrUnsupportedFaucetOptions)
+		fundWithHostCalled := false
+		ledgerCalled := false
+		for _, opts := range []*FundWalletOptions{
+			{Amount: "50"},
+			{FaucetHost: "override.example.com"},
+			{FaucetHost: "override.example.com", Amount: "50"},
+		} {
+			_, err := FundWallet(context.Background(), FundWalletParams{
+				Address:  "rLegacy",
+				Provider: provider,
+				Options:  opts,
+				FundWithHost: func(_ context.Context, _ types.Address, _ *FundWalletOptions) error {
+					fundWithHostCalled = true
+					return nil
+				},
+				RequestResult: func(_ context.Context, _ Request, _ any) error {
+					ledgerCalled = true
+					return nil
+				},
+				IsNotFound:  isNotFound,
+				MaxAttempts: 1,
+			})
+			require.ErrorIs(t, err, ErrUnsupportedFaucetOptions)
+		}
 		require.Empty(t, provider.calledWith)
+		require.False(t, fundWithHostCalled)
+		require.False(t, ledgerCalled)
+	})
+
+	t.Run("invalid built-in faucet options fail before ledger reads or funding", func(t *testing.T) {
+		tests := []struct {
+			name     string
+			provider common.FaucetProvider
+			opts     *FundWalletOptions
+			wantErr  error
+		}{
+			{
+				name:    "invalid host without provider",
+				opts:    &FundWalletOptions{FaucetHost: "https://invalid.example"},
+				wantErr: faucet.ErrInvalidFaucetHost,
+			},
+			{
+				name:    "invalid protocol without provider",
+				opts:    &FundWalletOptions{FaucetHost: "localhost:8000", FaucetProtocol: "ftp"},
+				wantErr: faucet.ErrInvalidFaucetProtocol,
+			},
+			{
+				name:     "invalid host with built-in testnet provider",
+				provider: faucet.NewTestnetFaucetProvider(),
+				opts:     &FundWalletOptions{FaucetHost: "https://invalid.example"},
+				wantErr:  faucet.ErrInvalidFaucetHost,
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				ledgerCalled := false
+				fundCalled := false
+				_, err := FundWallet(context.Background(), FundWalletParams{
+					Address:  "rExisting",
+					Provider: tt.provider,
+					Options:  tt.opts,
+					FundWithHost: func(_ context.Context, _ types.Address, _ *FundWalletOptions) error {
+						fundCalled = true
+						return nil
+					},
+					RequestResult: func(_ context.Context, _ Request, _ any) error {
+						ledgerCalled = true
+						return nil
+					},
+					IsNotFound:  isNotFound,
+					MaxAttempts: 1,
+				})
+				require.ErrorIs(t, err, tt.wantErr)
+				require.False(t, ledgerCalled)
+				require.False(t, fundCalled)
+			})
+		}
 	})
 
 	t.Run("mainnet network ID returns ErrFaucetProviderRequired with context", func(t *testing.T) {

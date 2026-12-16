@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/XRPLF/xrpl-go/pkg/crypto"
+	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 )
@@ -75,12 +76,19 @@ func (c *Client) FundWalletWithOptions(
 	}
 
 	var networkID *uint32
-	if c.cfg.faucetProvider == nil && (opts == nil || opts.FaucetHost == "") {
-		identity, err := c.ensureNetworkIdentity(ctx)
-		if err != nil {
+	if c.cfg.faucetProvider == nil {
+		if err := faucet.ValidateOptions(opts); err != nil {
 			return nil, err
 		}
-		networkID = identity.NetworkID
+		if opts == nil || opts.FaucetHost == "" {
+			identity, err := c.ensureNetworkIdentity(ctx)
+			if err != nil {
+				return nil, err
+			}
+			networkID = identity.NetworkID
+		} else {
+			networkID, _ = c.NetworkIdentity()
+		}
 	} else {
 		networkID, _ = c.NetworkIdentity()
 	}

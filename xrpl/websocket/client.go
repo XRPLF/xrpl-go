@@ -432,10 +432,7 @@ func (c *Client) requestWithMarker(ctx context.Context, req interfaces.Request, 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if clientinternal.IsNilRequest(req) {
-		return nil, ErrNilRequest
-	}
-	if err := req.Validate(); err != nil {
+	if err := clientinternal.ValidateRequest(req); err != nil {
 		return nil, err
 	}
 
@@ -786,9 +783,7 @@ func (c *Client) formatRequest(req interfaces.Request, id uint64, marker any) ([
 	m["id"] = id
 	m["command"] = req.Method()
 	m["api_version"] = req.APIVersion()
-	if marker != nil {
-		m["marker"] = marker
-	}
+	clientinternal.ApplyMarkerOverlay(m, marker)
 
 	return json.Marshal(m)
 }

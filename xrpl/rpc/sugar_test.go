@@ -13,8 +13,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
+	accounttypes "github.com/XRPLF/xrpl-go/xrpl/queries/account/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/clio"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
@@ -74,7 +76,7 @@ func TestClient_Pagination(t *testing.T) {
 		require.Zero(t, req.BaseRequest.APIVersion(), "RequestNextPage must not mutate caller request BaseRequest.Version")
 
 		require.Len(t, *captured, 2)
-		require.Nil(t, (*captured)[0]["marker"])
+		require.NotContains(t, (*captured)[0], "marker")
 		require.EqualValues(t, 2, (*captured)[0]["api_version"])
 		require.EqualValues(t, 2, (*captured)[1]["api_version"])
 		require.Equal(t, map[string]any{"ledger": float64(100), "seq": float64(1)}, (*captured)[1]["marker"])
@@ -137,7 +139,7 @@ func TestClient_Pagination(t *testing.T) {
 		require.Zero(t, sharedReq.BaseRequest.APIVersion())
 	})
 
-	t.Run("typed-nil requests return ErrNilRequest without network calls", func(t *testing.T) {
+	t.Run("typed-nil requests preserve specific sentinels and fall back to ErrInvalidRequestPayload without network calls", func(t *testing.T) {
 		called := false
 		mc := &testutil.JSONRPCMockClient{}
 		mc.DoFunc = func(*http.Request) (*http.Response, error) {
@@ -148,16 +150,65 @@ func TestClient_Pagination(t *testing.T) {
 		require.NoError(t, err)
 		client := NewClient(cfg)
 
-		var nilLines *account.LinesRequest
+		var (
+			nilLines    *account.LinesRequest
+			nilChannels *account.ChannelsRequest
+		)
+		_, err = client.Request(nil)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
 		_, err = client.Request(nilLines)
-		require.ErrorIs(t, err, ErrNilRequest)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
+		_, err = client.Request(nilChannels)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
 		_, err = client.GetNFTInfo(nil)
-		require.ErrorIs(t, err, ErrNilRequest)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
 		_, err = client.RequestAll(context.Background(), nilLines, nil)
-		require.ErrorIs(t, err, ErrNilRequest)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
 		_, err = client.RequestNextPage(context.Background(), nilLines, &Response{Result: map[string]any{"marker": "m1"}})
-		require.ErrorIs(t, err, ErrNilRequest)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
+		_, err = client.GetTransaction(nil)
+		require.ErrorIs(t, err, transactions.ErrInvalidTxRequest)
+		_, err = client.GetTransactionEntry(nil)
+		require.ErrorIs(t, err, transactions.ErrNoTxHash)
+		_, err = client.GetAccountTransactions(nil)
+		require.ErrorIs(t, err, accounttypes.ErrInvalidTransactionsRequest)
 		require.False(t, called)
+	})
+
+	t.Run("RequestAll omits absent initial markers on wire and detects reordered raw JSON marker loops", func(t *testing.T) {
+		var nilStr *string
+		for _, absent := range []any{nilStr, "", json.RawMessage("null"), json.RawMessage(`""`)} {
+			client, captured := setupSequencedRPCClient(t, []string{
+				`{"result":{"account":"rAcc","lines":[]}}`,
+			})
+			pages, err := client.RequestAll(context.Background(), &account.LinesRequest{Account: "rAcc", Marker: absent}, nil)
+			require.NoError(t, err)
+			require.Len(t, pages, 1)
+			require.Len(t, *captured, 1)
+			require.NotContains(t, (*captured)[0], "marker")
+		}
+
+		client, captured := setupSequencedRPCClient(t, []string{
+			`{"result":{"account":"rAcc","lines":[],"marker":{"ledger":1,"seq":2}}}`,
+			`{"result":{"account":"rAcc","lines":[]}}`,
+		})
+		_, err := client.RequestAll(context.Background(), &account.LinesRequest{
+			Account: "rAcc",
+			Marker:  json.RawMessage(`{"seq":2,"ledger":1}`),
+		}, nil)
+		require.ErrorIs(t, err, ErrPaginationLoop)
+		require.Len(t, *captured, 1)
+	})
+
+	t.Run("RequestNextPage unwraps marshal errors for unsupported nested markers", func(t *testing.T) {
+		client, _ := setupSequencedRPCClient(t, nil)
+		_, err := client.RequestNextPage(
+			context.Background(),
+			&account.LinesRequest{Account: "rAcc"},
+			&Response{Result: map[string]any{"marker": map[string]any{"bad": func() {}}}},
+		)
+		var unsupportedErr *json.UnsupportedTypeError
+		require.ErrorAs(t, err, &unsupportedErr)
 	})
 
 	t.Run("RequestAll guards repeated markers and context cancellation", func(t *testing.T) {
@@ -277,7 +328,14 @@ func TestClient_PartialPaymentWarnings(t *testing.T) {
 			wantCount: 1,
 		},
 		{
-			name:      "transaction_entry partial payment attaches warning 2001",
+			name:      "transaction_entry v2 meta partial payment attaches warning 2001",
+			req:       &transactions.EntryRequest{TxHash: "0000000000000000000000000000000000000000000000000000000000000004", LedgerIndex: common.Validated},
+			body:      `{"result":{"validated":true,"tx_json":{"TransactionType":"Payment","Flags":131072,"DeliverMax":"1000"},"meta":{"TransactionResult":"tesSUCCESS","delivered_amount":"250"}}}`,
+			wantWarn:  true,
+			wantCount: 1,
+		},
+		{
+			name:      "transaction_entry v1 metadata partial payment attaches warning 2001",
 			req:       &transactions.EntryRequest{TxHash: "0000000000000000000000000000000000000000000000000000000000000004", LedgerIndex: common.Validated},
 			body:      `{"result":{"validated":true,"tx_json":{"TransactionType":"Payment","Flags":131072,"Amount":"1000"},"metadata":{"TransactionResult":"tesSUCCESS","delivered_amount":"250"}}}`,
 			wantWarn:  true,
@@ -431,15 +489,61 @@ func TestClient_FundWalletWithOptions(t *testing.T) {
 		require.Nil(t, res)
 	})
 
-	t.Run("legacy faucet provider rejects custom options", func(t *testing.T) {
-		mc := &testutil.JSONRPCMockClient{}
+	t.Run("legacy faucet provider rejects custom options including FaucetHost without network calls", func(t *testing.T) {
+		rpcCalled := false
+		mc := &testutil.JSONRPCMockClient{
+			DoFunc: func(*http.Request) (*http.Response, error) {
+				rpcCalled = true
+				return nil, fmt.Errorf("unexpected RPC call")
+			},
+		}
+		faucetCalled := false
+		faucetHTTP := &http.Client{
+			Transport: rpcRoundTripFunc(func(*http.Request) (*http.Response, error) {
+				faucetCalled = true
+				return nil, fmt.Errorf("unexpected faucet HTTP call")
+			}),
+		}
 		cfg, err := NewClientConfig("http://testnode/", WithHTTPClient(mc), WithFaucetProvider(&mockFaucetProvider{}))
 		require.NoError(t, err)
 		client := NewClient(cfg)
 
-		res, err := client.FundWalletWithOptions(context.Background(), nil, &FundWalletOptions{Amount: "100"})
-		require.ErrorIs(t, err, ErrUnsupportedFaucetOptions)
+		for _, opts := range []*FundWalletOptions{
+			{Amount: "100"},
+			{FaucetHost: "override.example.com", Amount: "100", HTTPClient: faucetHTTP},
+		} {
+			res, err := client.FundWalletWithOptions(context.Background(), &wallet.Wallet{ClassicAddress: types.Address("rExisting")}, opts)
+			require.ErrorIs(t, err, ErrUnsupportedFaucetOptions)
+			require.Nil(t, res)
+		}
+		require.False(t, rpcCalled)
+		require.False(t, faucetCalled)
+	})
+
+	t.Run("invalid built-in faucet options fail before discovery or ledger reads", func(t *testing.T) {
+		rpcCalled := false
+		mc := &testutil.JSONRPCMockClient{
+			DoFunc: func(*http.Request) (*http.Response, error) {
+				rpcCalled = true
+				return nil, fmt.Errorf("unexpected RPC call")
+			},
+		}
+		cfg, err := NewClientConfig("http://testnode/", WithHTTPClient(mc))
+		require.NoError(t, err)
+		client := NewClient(cfg)
+
+		res, err := client.FundWalletWithOptions(context.Background(), nil, &FundWalletOptions{
+			FaucetProtocol: "ftp",
+		})
+		require.ErrorIs(t, err, faucet.ErrInvalidFaucetProtocol)
 		require.Nil(t, res)
+
+		res, err = client.FundWalletWithOptions(context.Background(), &wallet.Wallet{ClassicAddress: types.Address("rExisting")}, &FundWalletOptions{
+			FaucetHost: "https://invalid.example",
+		})
+		require.ErrorIs(t, err, faucet.ErrInvalidFaucetHost)
+		require.Nil(t, res)
+		require.False(t, rpcCalled)
 	})
 }
 

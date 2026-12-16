@@ -107,7 +107,7 @@ func TestClient_SimulateRejectsNil(t *testing.T) {
 
 	response, err := client.Simulate(nil)
 	require.False(t, called, "nil requests must not reach the transport")
-	require.ErrorIs(t, err, ErrNilRequest)
+	require.ErrorIs(t, err, transactions.ErrInvalidSimulateRequest)
 	require.Nil(t, response)
 }
 

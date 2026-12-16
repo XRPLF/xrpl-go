@@ -84,7 +84,7 @@ func TestClient_SimulateRejectsNil(t *testing.T) {
 	// No connection: nil requests must be rejected before transport is used.
 	client := NewClient(*NewClientConfig())
 	response, err := client.Simulate(nil)
-	require.ErrorIs(t, err, ErrNilRequest)
+	require.ErrorIs(t, err, transactions.ErrInvalidSimulateRequest)
 	require.Nil(t, response)
 }
 

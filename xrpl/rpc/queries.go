@@ -99,8 +99,10 @@ func (c *Client) GetAccountOffers(req *account.OffersRequest) (*account.OffersRe
 // It takes an AccountTransactionsRequest as input and returns an AccountTransactionsResponse,
 // along with any error encountered. Because this typed wrapper decodes only the response
 // result payload (not Response.Warnings), use HasPartialPayment or DetectPartialPaymentWarning
-// on returned entries (or inspect Response.Warnings via Request/RequestContext) when checking
-// for partial payment warning 2001.
+// on returned JSON entries (or inspect Response.Warnings via Request/RequestContext) when
+// checking for partial payment warning 2001. For Binary: true requests, inspect
+// Response.Warnings on the raw call or decode each entry's TxBlob before calling
+// HasPartialPayment.
 func (c *Client) GetAccountTransactions(req *account.TransactionsRequest) (*account.TransactionsResponse, error) {
 	return clientinternal.DecodeResult[account.TransactionsResponse](c.Request(req))
 }
@@ -131,9 +133,10 @@ func (c *Client) GetChannelVerify(req *channel.VerifyRequest) (*channel.VerifyRe
 
 // GetTransaction retrieves information about a single transaction by hash or CTID.
 // Because this typed wrapper decodes only the response result payload (not Response.Warnings),
-// use HasPartialPayment or DetectPartialPaymentWarning on the returned transaction/meta (or
+// use HasPartialPayment or DetectPartialPaymentWarning on the returned TxJSON/Meta (or
 // inspect Response.Warnings via Request/RequestContext) when checking for partial payment
-// warning 2001.
+// warning 2001. For Binary: true requests, TxJSON is nil, so inspect Response.Warnings on the
+// raw call or decode TxBlob before calling HasPartialPayment.
 func (c *Client) GetTransaction(req *transactions.TxRequest) (*transactions.TxResponse, error) {
 	return clientinternal.DecodeResult[transactions.TxResponse](c.Request(req))
 }

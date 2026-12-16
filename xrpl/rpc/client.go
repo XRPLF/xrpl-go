@@ -76,18 +76,14 @@ func (c *Client) requestWithMarker(ctx context.Context, reqParams XRPLRequest, m
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if clientinternal.IsNilRequest(reqParams) {
-		return nil, ErrNilRequest
+	if err := clientinternal.ValidateRequest(reqParams); err != nil {
+		return nil, err
 	}
 
 	requestURL := c.cfg.URL
 	headers := http.Header(c.cfg.Headers).Clone()
 	requestHTTPClient, err := validateAuthorizationTransport(requestURL, headers, c.cfg.HTTPClient)
 	if err != nil {
-		return nil, err
-	}
-
-	if err := reqParams.Validate(); err != nil {
 		return nil, err
 	}
 

@@ -213,6 +213,16 @@ func TestRequestAll(t *testing.T) {
 			wantFetches: 1,
 			wantErr:     ErrPaginationLoop,
 		},
+		{
+			name:          "raw JSON initial marker with different key order matches decoded object marker",
+			initialMarker: json.RawMessage(`{"seq":2,"ledger":1}`),
+			pages: []page{
+				{id: 1, marker: map[string]any{"ledger": json.Number("1"), "seq": json.Number("2")}},
+				{id: 2, marker: map[string]any{"ledger": json.Number("1"), "seq": json.Number("2")}},
+			},
+			wantFetches: 1,
+			wantErr:     ErrPaginationLoop,
+		},
 	}
 
 	for _, tt := range tests {
@@ -271,4 +281,29 @@ func TestRequestAll_ContextCanceledBetweenPages(t *testing.T) {
 	require.ErrorIs(t, err, context.Canceled)
 	require.Nil(t, got)
 	require.Equal(t, 1, calls)
+}
+
+func TestApplyMarkerOverlay(t *testing.T) {
+	t.Run("removes absent serialized markers when override is absent", func(t *testing.T) {
+		var nilStr *string
+		for _, override := range []any{nil, "", nilStr} {
+			for _, absent := range []any{nil, ""} {
+				params := map[string]any{"account": "rAcc", "marker": absent}
+				ApplyMarkerOverlay(params, override)
+				require.NotContains(t, params, "marker")
+			}
+		}
+	})
+
+	t.Run("preserves active initial marker when override is nil", func(t *testing.T) {
+		params := map[string]any{"account": "rAcc", "marker": "m1"}
+		ApplyMarkerOverlay(params, nil)
+		require.Equal(t, "m1", params["marker"])
+	})
+
+	t.Run("sets explicit marker override", func(t *testing.T) {
+		params := map[string]any{"account": "rAcc"}
+		ApplyMarkerOverlay(params, "m2")
+		require.Equal(t, "m2", params["marker"])
+	})
 }

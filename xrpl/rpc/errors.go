@@ -157,8 +157,6 @@ var (
 
 	// pagination and query sugar
 
-	// ErrNilRequest is returned when a request or pagination helper receives a nil request.
-	ErrNilRequest = clientinternal.ErrNilRequest
 	// ErrNoNextPage is returned by RequestNextPage when a response has no pagination marker.
 	ErrNoNextPage = clientinternal.ErrNoNextPage
 	// ErrPaginationLoop is returned by RequestAll when the server returns a repeated pagination marker.
@@ -242,9 +240,14 @@ type ErrFailedToMarshalJSONRPCRequest struct {
 	Err    error
 }
 
-// Error implements the error interface for ErrFailedToMarshalJSONRPCRequest
+// Error implements the error interface for ErrFailedToMarshalJSONRPCRequest.
 func (e ErrFailedToMarshalJSONRPCRequest) Error() string {
 	return fmt.Sprintf("failed to marshal JSON-RPC request for method %s with parameters %+v: %v", e.Method, e.Params, e.Err)
+}
+
+// Unwrap returns the underlying marshaling error.
+func (e ErrFailedToMarshalJSONRPCRequest) Unwrap() error {
+	return e.Err
 }
 
 // ErrFailedToParseFee was returned when fee parsing failed.

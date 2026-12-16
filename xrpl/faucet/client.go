@@ -38,9 +38,31 @@ type faucetRequestBody struct {
 // Fund sends a context-aware faucet funding request for address using opts.
 // opts must specify a valid bare FaucetHost (host or host:port); FaucetPath
 // defaults to "/accounts", FaucetProtocol defaults to "https", and HTTPClient
-// defaults to a bounded-timeout HTTP client. Any 2xx status code is accepted.
+// defaults to a bounded-timeout HTTP client. Any 2xx status code is accepted,
+// and if a Content-Type header is present it must be a JSON media type
+// (application/json or *+json); the response body is not decoded.
 func Fund(ctx context.Context, address types.Address, opts *common.FaucetRequestOptions) error {
 	return requestFunding(ctx, address, "", DefaultFaucetPath, opts, defaultHTTPClient, validateFaucetResponse)
+}
+
+// ValidateOptions validates explicit built-in faucet protocol and host overrides.
+// Empty FaucetHost and FaucetProtocol fields are allowed so callers can fall back
+// to defaults before discovery or ledger reads.
+func ValidateOptions(opts *common.FaucetRequestOptions) error {
+	if opts == nil {
+		return nil
+	}
+	protocol := opts.FaucetProtocol
+	if protocol == "" {
+		protocol = DefaultFaucetProtocol
+	}
+	if protocol != "https" && protocol != "http" {
+		return fmt.Errorf("%w: %q", ErrInvalidFaucetProtocol, protocol)
+	}
+	if opts.FaucetHost != "" {
+		return validateFaucetHost(protocol, opts.FaucetHost)
+	}
+	return nil
 }
 
 // HostForNetwork returns the default XRPL faucet hostname for a known network ID
@@ -86,11 +108,10 @@ func requestFunding(
 	if protocol == "" {
 		protocol = DefaultFaucetProtocol
 	}
-	if protocol != "https" && protocol != "http" {
-		return fmt.Errorf("%w: %q", ErrInvalidFaucetProtocol, protocol)
-	}
-
-	if err := validateFaucetHost(protocol, host); err != nil {
+	if err := ValidateOptions(&common.FaucetRequestOptions{
+		FaucetHost:     host,
+		FaucetProtocol: protocol,
+	}); err != nil {
 		return err
 	}
 

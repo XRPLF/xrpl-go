@@ -104,6 +104,14 @@ func TestCreateRequest(t *testing.T) {
 		_, err = createRequest(nil)
 		require.ErrorIs(t, err, ErrInvalidRequestPayload)
 	})
+
+	t.Run("Unwraps underlying marshal error", func(t *testing.T) {
+		_, err := createRequestWithMarker(&account.LinesRequest{Account: "rAcc"}, map[string]any{"bad": func() {}})
+		var marshalErr ErrFailedToMarshalJSONRPCRequest
+		require.ErrorAs(t, err, &marshalErr)
+		var unsupportedErr *json.UnsupportedTypeError
+		require.ErrorAs(t, err, &unsupportedErr)
+	})
 }
 
 type whitespaceEmptyRequest struct {

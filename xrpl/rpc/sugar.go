@@ -47,7 +47,7 @@ func (c *Client) RequestNextPage(
 	resp XRPLResponse,
 ) (XRPLResponse, error) {
 	if clientinternal.IsNilRequest(req) {
-		return nil, ErrNilRequest
+		return nil, clientinternal.ValidateRequest(req)
 	}
 	return clientinternal.RequestNextPage(
 		ctx,
@@ -70,7 +70,7 @@ func (c *Client) RequestAll(
 	opts *RequestAllOptions,
 ) ([]XRPLResponse, error) {
 	if clientinternal.IsNilRequest(req) {
-		return nil, ErrNilRequest
+		return nil, clientinternal.ValidateRequest(req)
 	}
 	return clientinternal.RequestAll(
 		ctx,

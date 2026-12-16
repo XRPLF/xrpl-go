@@ -3,6 +3,7 @@ package faucet
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -307,4 +308,38 @@ func TestFund_HostForNetwork(t *testing.T) {
 	require.Equal(t, DevnetFaucetHost, HostForNetwork(2))
 	require.Empty(t, HostForNetwork(0))
 	require.Empty(t, HostForNetwork(99))
+}
+
+func TestValidateOptions(t *testing.T) {
+	require.NoError(t, ValidateOptions(nil))
+	require.NoError(t, ValidateOptions(&common.FaucetRequestOptions{}))
+	require.NoError(t, ValidateOptions(&common.FaucetRequestOptions{
+		FaucetHost:     "localhost:8000",
+		FaucetProtocol: "http",
+	}))
+	require.ErrorIs(t, ValidateOptions(&common.FaucetRequestOptions{
+		FaucetProtocol: "ftp",
+	}), ErrInvalidFaucetProtocol)
+	require.ErrorIs(t, ValidateOptions(&common.FaucetRequestOptions{
+		FaucetHost: "https://invalid.example",
+	}), ErrInvalidFaucetHost)
+}
+
+func TestFaucetErrors_Unwrap(t *testing.T) {
+	sentinel := errors.New("transport boom")
+	err := Fund(context.Background(), types.Address("rAccount"), &common.FaucetRequestOptions{
+		FaucetHost:     "localhost:8000",
+		FaucetProtocol: "http",
+		HTTPClient: &http.Client{
+			Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+				return nil, sentinel
+			}),
+		},
+	})
+	var sendErr ErrSendRequest
+	require.ErrorAs(t, err, &sendErr)
+	require.ErrorIs(t, err, sentinel)
+
+	require.ErrorIs(t, ErrMarshalPayload{Err: sentinel}, sentinel)
+	require.ErrorIs(t, ErrCreateRequest{Err: sentinel}, sentinel)
 }

@@ -170,8 +170,6 @@ var (
 
 	// pagination and query sugar
 
-	// ErrNilRequest is returned when a request or pagination helper receives a nil request.
-	ErrNilRequest = clientinternal.ErrNilRequest
 	// ErrNoNextPage is returned by RequestNextPage when a response has no pagination marker.
 	ErrNoNextPage = clientinternal.ErrNoNextPage
 	// ErrPaginationLoop is returned by RequestAll when the server returns a repeated pagination marker.

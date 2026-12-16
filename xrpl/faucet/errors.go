@@ -19,9 +19,14 @@ type ErrMarshalPayload struct {
 	Err error
 }
 
-// Error implements the error interface for ErrMarshalPayload
+// Error implements the error interface for ErrMarshalPayload.
 func (e ErrMarshalPayload) Error() string {
 	return fmt.Sprintf("failed to marshal faucet payload: %v", e.Err)
+}
+
+// Unwrap returns the underlying marshaling error.
+func (e ErrMarshalPayload) Unwrap() error {
+	return e.Err
 }
 
 // ErrCreateRequest is returned when the faucet request cannot be created.
@@ -29,9 +34,14 @@ type ErrCreateRequest struct {
 	Err error
 }
 
-// Error implements the error interface for ErrCreateRequest
+// Error implements the error interface for ErrCreateRequest.
 func (e ErrCreateRequest) Error() string {
 	return fmt.Sprintf("failed to create faucet request: %v", e.Err)
+}
+
+// Unwrap returns the underlying request-creation error.
+func (e ErrCreateRequest) Unwrap() error {
+	return e.Err
 }
 
 // ErrSendRequest is returned when the faucet request cannot be sent.
@@ -39,9 +49,14 @@ type ErrSendRequest struct {
 	Err error
 }
 
-// Error implements the error interface for ErrSendRequest
+// Error implements the error interface for ErrSendRequest.
 func (e ErrSendRequest) Error() string {
 	return fmt.Sprintf("failed to send POST request to faucet: %v", e.Err)
+}
+
+// Unwrap returns the underlying transport error.
+func (e ErrSendRequest) Unwrap() error {
+	return e.Err
 }
 
 // ErrUnexpectedStatusCode is returned when the faucet responds with an unexpected

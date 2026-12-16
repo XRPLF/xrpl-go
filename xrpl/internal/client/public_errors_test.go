@@ -37,7 +37,7 @@ func TestPublicClientErrorIdentity(t *testing.T) {
 	require.ErrorIs(t, rpc.ErrCouldNotFetchLoanBrokerOwner, websocket.ErrCouldNotFetchLoanBrokerOwner)
 	require.ErrorIs(t, rpc.ErrFaucetProviderRequired, websocket.ErrFaucetProviderRequired)
 	require.ErrorIs(t, rpc.ErrUnsupportedFaucetOptions, websocket.ErrUnsupportedFaucetOptions)
-	require.ErrorIs(t, rpc.ErrNilRequest, websocket.ErrNilRequest)
+	require.ErrorIs(t, rpc.ErrInvalidRequestPayload, websocket.ErrInvalidRequestPayload)
 	require.ErrorIs(t, rpc.ErrNoNextPage, websocket.ErrNoNextPage)
 	require.ErrorIs(t, rpc.ErrPaginationLoop, websocket.ErrPaginationLoop)
 	require.ErrorIs(t, rpc.ErrInvalidMaxPages, websocket.ErrInvalidMaxPages)

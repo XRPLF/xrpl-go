@@ -13,6 +13,32 @@ func IsNilRequest(req any) bool {
 	return isNilPointer(req)
 }
 
+// ValidateRequest validates req and rejects untyped or typed-nil requests before
+// transport access. For a typed-nil request whose Validate returns a
+// request-specific sentinel (such as SimulateRequest or TxRequest), that
+// sentinel is preserved; otherwise ErrInvalidRequestPayload is returned.
+func ValidateRequest(req interface{ Validate() error }) error {
+	if req == nil {
+		return ErrInvalidRequestPayload
+	}
+	if IsNilRequest(req) {
+		return validateTypedNilRequest(req)
+	}
+	return req.Validate()
+}
+
+func validateTypedNilRequest(req interface{ Validate() error }) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = ErrInvalidRequestPayload
+		}
+	}()
+	if err = req.Validate(); err != nil {
+		return err
+	}
+	return ErrInvalidRequestPayload
+}
+
 func isNilPointer(v any) bool {
 	if v == nil {
 		return true

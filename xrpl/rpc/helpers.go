@@ -69,9 +69,7 @@ func createRequestWithMarker(reqParams XRPLRequest, marker any) ([]byte, error) 
 	if apiVersion := reqParams.APIVersion(); apiVersion != 0 {
 		paramsMap["api_version"] = apiVersion
 	}
-	if marker != nil {
-		paramsMap["marker"] = marker
-	}
+	clientinternal.ApplyMarkerOverlay(paramsMap, marker)
 
 	body := Request{Method: reqParams.Method()}
 	if len(paramsMap) > 0 {

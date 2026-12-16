@@ -133,6 +133,12 @@ func resolveFaucetInvoker(params FundWalletParams) (func(ctx context.Context, ad
 
 	if params.Provider != nil {
 		if withOpts, ok := params.Provider.(common.FaucetProviderWithOptions); ok {
+			switch params.Provider.(type) {
+			case *faucet.TestnetFaucetProvider, *faucet.DevnetFaucetProvider:
+				if err := faucet.ValidateOptions(params.Options); err != nil {
+					return nil, err
+				}
+			}
 			var optsCopy *FundWalletOptions
 			if params.Options != nil {
 				c := *params.Options
@@ -140,12 +146,6 @@ func resolveFaucetInvoker(params FundWalletParams) (func(ctx context.Context, ad
 			}
 			return func(ctx context.Context, addr types.Address) error {
 				return withOpts.FundWalletWithOptions(ctx, addr, optsCopy)
-			}, nil
-		}
-		if params.Options != nil && params.Options.FaucetHost != "" {
-			optsCopy := *params.Options
-			return func(ctx context.Context, addr types.Address) error {
-				return fundWithHost(ctx, addr, &optsCopy)
 			}, nil
 		}
 		if hasProviderOptions(params.Options) {
@@ -157,6 +157,10 @@ func resolveFaucetInvoker(params FundWalletParams) (func(ctx context.Context, ad
 			}
 			return params.Provider.FundWallet(addr)
 		}, nil
+	}
+
+	if err := faucet.ValidateOptions(params.Options); err != nil {
+		return nil, err
 	}
 
 	if params.Options != nil && params.Options.FaucetHost != "" {
@@ -189,6 +193,7 @@ func hasProviderOptions(opts *FundWalletOptions) bool {
 	}
 	return opts.Amount != "" ||
 		opts.UsageContext != "" ||
+		opts.FaucetHost != "" ||
 		opts.FaucetPath != "" ||
 		opts.FaucetProtocol != "" ||
 		opts.HTTPClient != nil

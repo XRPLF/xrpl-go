@@ -50,6 +50,19 @@ func HasMarker(marker any) bool {
 	return true
 }
 
+// ApplyMarkerOverlay sets marker on params when active (HasMarker), or deletes
+// an absent/empty marker carried over from the serialized request (such as
+// typed-nil pointers, empty strings, or JSON null).
+func ApplyMarkerOverlay(params map[string]any, marker any) {
+	if HasMarker(marker) {
+		params["marker"] = marker
+		return
+	}
+	if rawMarker, ok := params["marker"]; ok && !HasMarker(rawMarker) {
+		delete(params, "marker")
+	}
+}
+
 // ExtractRequestMarker inspects req for an exported Marker field and returns its
 // value when present, or nil otherwise.
 func ExtractRequestMarker(req any) any {
@@ -201,5 +214,15 @@ func canonicalMarkerKey(marker any) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrPaginationLoop, err)
 	}
-	return string(encoded), nil
+	var normalized any
+	dec := json.NewDecoder(bytes.NewReader(encoded))
+	dec.UseNumber()
+	if err := dec.Decode(&normalized); err != nil {
+		return "", fmt.Errorf("%w: %w", ErrPaginationLoop, err)
+	}
+	canonical, err := json.Marshal(normalized)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrPaginationLoop, err)
+	}
+	return string(canonical), nil
 }
