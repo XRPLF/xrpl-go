@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### binary-codec
 
+- Changed `definitions.Definitions.Fields` from the unexported `fieldInstanceMap` type to `map[string]*FieldInstance` and removed the `github.com/ugorji/go/codec` dependency; `&defs.Fields` no longer implements `codec.Selfer` (`CodecEncodeSelf`/`CodecDecodeSelf`). Decode full definitions JSON documents with `definitions.LoadDefinitions` instead.
 - `types.SerializedType.ToJSON` now takes a `types.DecodeContext`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
 - `Encode`, `EncodeBytes`, `EncodeForSigning`, `EncodeForSigningBytes`, `EncodeForSigningCounterparty`, `EncodeForSigningSponsor`, `EncodeForMultisigning`, `EncodeForMultisigningCounterparty`, `EncodeForMultisigningSponsor`, and `STObject.FromJSON` now reject every unknown field inside `STObject` and `STArray` containers at every nesting depth (matching `xrpld`'s `STParsedJSON`), instead of silently dropping unknown top-level fields. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#strict-binary-codec-encoding-and-decoding).
 - Currency encoding across `types.EncodeIssuedCurrencyCode`, `types.Currency.FromJSON`, and `PathSet` now accepts only 3-character standard ASCII codes or 40-character hex strings (matching `xrpld` and `xrpl.js`), rejecting legacy 42-character `0x`-prefixed currency codes with `*types.InvalidCodeError` (wrapping `types.ErrInvalidCurrency`). Issued currency encoding (`types.EncodeIssuedCurrencyCode` and issued `Amount`) also rejects the all-zero 40-character XRP hex code (`0000000000000000000000000000000000000000`), matching `xrpld`.
@@ -161,6 +162,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
+- Added `definitions.LoadDefinitions`, `definitions.DefaultDefinitionsJSON`, and `definitions.ErrInvalidDefinitions` to load standalone binary codec definitions without mutating the package singleton.
+- Added `Codec` (`NewCodec`), `types.NewSTObjectWithDefinitions`, `types.NewPermissionValueWithDefinitions`, `types.GetSerializedTypeWithDefinitions`, `types.ErrUnexpectedEnumValueType`, and `types.ErrInvalidUInt8Type` for concurrency-safe encoding and decoding with custom definitions.
 - Added `definitions.FormatField`, `definitions.FieldOptionality` (`SOEInvalid`, `SOERequired`, `SOEOptional`, `SOEDefault`), and `definitions.Definitions.LedgerEntryFormats`, decoded from `LEDGER_ENTRY_FORMATS` in `definitions.json`.
 - Added `definitions.Definitions.ResolveTransactionType`, `TransactionTypeName`, `ResolveLedgerEntryType`, `LedgerEntryTypeName`, and `definitions.ErrInvalidEnumValue` to resolve JSON `TransactionType` and `LedgerEntryType` values (plain or named strings excluding `json.Number`, or `uint16` numeric codes) to their canonical names and wire codes.
 - Added `ErrInvalidSigningClaimAmount`, returned by `EncodeForSigningClaim` when `Amount` is not a non-negative 64-bit integer in drops.
@@ -267,10 +270,13 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc, xrpl/websocket
 
 - Added `RequestContext`, a `Request` variant with caller cancellation and deadlines.
+- Added `ErrPseudoTransactionNotSubmittable`, returned when attempting to submit a consensus-generated pseudo-transaction (`EnableAmendment`, `SetFee`, or `UNLModify`).
 - Added shared `ErrInvalidRequestPayload`, returned when a request is `nil`, a typed `nil` pointer, or does not encode as a JSON object.
 
 #### xrpl/transaction
 
+- Added 64 missing `TxResult` constants matching `binary-codec/definitions/definitions.json`, while preserving and deprecating the four legacy Go-only constants (`TecAMM_UNFUNDED`, `TemBAD_AUTH_MASTER`, `TemREDUNDANT_SEND_MAX`, `TerSUBMITTED`) that are not `xrpld` result codes.
+- Added typed pseudo-transaction models `EnableAmendment` (including `TfGotMajority` and `TfLostMajority`), `SetFee` (decoding legacy pre-`XRPFees` fields for history while validating post-`XRPFees` drops and `SmartEscrow` fields against current `xrpld`), and `UNLModify` with canonical JSON round-trips, `xrpld`-aligned validation sentinel errors, and `types.ErrBatchPseudoTransaction` for pseudo-transactions inside `Batch.RawTransactions`.
 - Added `ConfidentialMPTHolderKeyUpdateTx`, `TransactionProposalCancelTx`, and `TransactionProposalCreateTx` `TxType` constants for `xrpld 3.5.0`.
 - Added `DomainID`, `TfLoanBrokerPrivate`, and `SetLoanBrokerPrivateFlag()` to `LoanBrokerSet` for private loan brokers (`LendingProtocolV1_2`), along with preflight validation and `ErrLoanBrokerSetDomainIDInvalid` (wrapping `ErrInvalidDomainID`), `ErrLoanBrokerSetDomainIDRequiresPrivateFlag`, and `ErrLoanBrokerSetPrivateFlagImmutable` (wrapping `ErrInvalidFlags`).
 - Added `ErrAMMDuplicateAssets`, returned when `AMMBid`, `AMMVote`, `AMMDelete`, `AMMDeposit`, or `AMMWithdraw` specify two equivalent non-XRP assets.
@@ -310,6 +316,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
+- Field-aware `UInt8` encoding now resolves `TransactionResult` only against `TRANSACTION_RESULTS` (accepting plain and named string types such as `transaction.TxResult`), rejecting string values on non-enum `UInt8` fields with `types.ErrInvalidUInt8Type`.
 - `EncodeForSigningClaim` now returns `ErrInvalidSigningClaimAmount` for invalid `Amount` inputs instead of `types.Amount` parser errors.
 - A `PathSet` step that is not an object now returns an error wrapping `types.ErrInvalidPathSet`. Its text gains the `invalid path set: ` prefix.
 - A non-string `AccountID` value now returns `account ID must be a string: got <type>` instead of `expected a string but got <type>`.
@@ -340,9 +347,12 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/rpc, xrpl/websocket
 
 - `ErrMissingTxSignatureOrSigningPubKey`, `ErrNilTransaction`, `ErrMissingLastLedgerSequenceInTransaction`, `ErrMissingWallet`, `ErrMissingAccountInTransaction`, `ErrInvalidFulfillmentLength`, `ErrFeeFieldMissing`, `ErrCannotFundWalletWithoutClassicAddress`, `ErrFundWalletBalanceNotUpdated`, `ErrCouldNotFetchLoanBroker`, and `ErrCounterpartyRequired` now share values across both clients, so `errors.Is` matches an error raised by either client. `websocket.ErrCannotFundWalletWithoutClassicAddress` now returns `cannot fund wallet without a classic address` instead of `cannot fund a wallet without a classic address`, matching `rpc`.
+- `SubmitTx`, `SubmitTxAndWait`, `SubmitTxBlob`, `SubmitTxBlobAndWait`, `SubmitMultisigned`, `Autofill`, and `AutofillMultisigned` now explicitly reject consensus-generated pseudo-transactions (by name or numeric type code `100`/`101`/`102`, including inside `Batch` inner transactions) locally with `ErrPseudoTransactionNotSubmittable`. Previously, unsigned pseudo-transactions with an empty `SigningPubKey` failed with `ErrInvalidSignedTransaction` and signed or autofilled pseudo-transactions were not blocked locally. Binary decoding and hashing of historical pseudo-transactions are unaffected.
+- `ErrRawTransactionFieldIsNotAnObject` errors from both clients now include a `RawTransactions[i]: ` prefix while preserving `errors.Is` matching.
 
 #### xrpl/transaction
 
+- `Batch.Validate` and `RawTransaction.Validate` now reject pseudo-transaction inner transactions (by name or numeric code) before envelope, account, and sponsorship checks with `types.ErrBatchPseudoTransaction` (wrapping `types.ErrBatchInnerTransactionInvalid`), superseding the previous `ErrInvalidTransactionType`, `ErrAccountZero`, and `ErrPseudoTransactionSponsorship` errors for pseudo inners.
 - `ErrInvalidDestinationAddress` now returns `invalid destination address` instead of `xchain claim: invalid destination address`.
 - `ErrInvalidTokenCurrency` now returns `invalid token currency: issued currency cannot be native XRP` instead of `invalid or missing token currency, it also cannot have a similar standard code as XRP`.
 - `ErrInvalidAssetIssuer` now returns `invalid asset issuer` instead of `issuer field must be a valid XRPL classic address`, and `IsAsset` wraps it with specific context for native XRP assets with an issuer vs. non-XRP assets with an invalid classic address.
@@ -368,6 +378,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
+- Fixed `definitions.Definitions.GetFieldNameByFieldHeader` to look up field headers on the receiver's `FieldIDNameMap` instead of the package singleton.
 - Encode and Decode return an error for fields nested deeper than xrpld's limit of 10.
 - Blob fields return an error for non-string JSON values.
 - Empty Vector256 fields decode to JSON arrays and can be encoded again after a JSON round trip.

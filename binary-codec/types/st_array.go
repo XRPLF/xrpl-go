@@ -18,7 +18,16 @@ const (
 )
 
 // STArray represents an array of STObject instances.
-type STArray struct{}
+type STArray struct {
+	definitions *definitions.Definitions
+}
+
+func (t *STArray) defs() *definitions.Definitions {
+	if t == nil {
+		return definitions.Get()
+	}
+	return resolveDefinitions(t.definitions)
+}
 
 // ErrNotSTObjectInSTArray is returned when a non-STObject value is found in an STArray.
 var ErrNotSTObjectInSTArray = errors.New("not STObject in STArray. Array fields must be STObjects")
@@ -27,10 +36,10 @@ var ErrNotSTObjectInSTArray = errors.New("not STObject in STArray. Array fields 
 // serialized form of the STArray, including the array end marker.
 // It returns an error if the JSON value is not a slice.
 func (t *STArray) FromJSON(json any) ([]byte, error) {
-	return arrayFromJSON(json, 0)
+	return arrayFromJSON(json, 0, t.defs())
 }
 
-func arrayFromJSON(json any, depth int) ([]byte, error) {
+func arrayFromJSON(json any, depth int, defs *definitions.Definitions) ([]byte, error) {
 	switch v := json.(type) {
 	case []any:
 		json = v
@@ -43,16 +52,22 @@ func arrayFromJSON(json any, depth int) ([]byte, error) {
 		return nil, ErrNotSTObjectInSTArray
 	}
 
+	fieldIDCodec := serdes.NewFieldIDCodec(defs)
+	endMarker, err := fieldIDCodec.Encode("ArrayEndMarker")
+	if err != nil {
+		return nil, err
+	}
+
 	var sink []byte
 	for _, v := range json.([]any) {
-		st := NewSTObject(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get())))
+		st := NewSTObjectWithDefinitions(serdes.NewBinarySerializer(fieldIDCodec), defs)
 		b, err := st.fromJSON(v, nil, depth)
 		if err != nil {
 			return nil, err
 		}
 		sink = append(sink, b...)
 	}
-	sink = append(sink, ArrayEndMarker)
+	sink = append(sink, endMarker...)
 
 	return sink, nil
 }
@@ -60,6 +75,7 @@ func arrayFromJSON(json any, depth int) ([]byte, error) {
 // ToJSON reads serialized STObjects from the BinaryParser until the array end marker
 // or the end of the data, and returns them as a slice of JSON objects.
 func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, error) {
+	defs := t.defs()
 	// Initialize as empty slice (not nil) so empty arrays marshal to [] not null
 	value := make([]any, 0)
 
@@ -82,7 +98,16 @@ func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, err
 			return nil, wrapArrayElementErr(ctx.FieldName, len(value), ErrMaxNestingDepth)
 		}
 
-		res, err := (&STObject{}).ToJSON(p, DecodeContext{FieldName: fi.FieldName, depth: ctx.depth + 1})
+		field := DecodeContext{FieldName: fi.FieldName, depth: ctx.depth + 1}
+		if fi.IsVLEncoded {
+			length, err := p.ReadVariableLength()
+			if err != nil {
+				return nil, fmt.Errorf("ReadVariableLength error for field %q: %w", fi.FieldName, err)
+			}
+			field.Length = &length
+		}
+
+		res, err := (&STObject{definitions: defs}).ToJSON(p, field)
 		if err != nil {
 			return nil, wrapArrayElementErr(ctx.FieldName, len(value), err)
 		}

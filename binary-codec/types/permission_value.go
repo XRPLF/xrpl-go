@@ -18,14 +18,29 @@ var (
 )
 
 // PermissionValue represents a 32-bit unsigned integer permission value.
-type PermissionValue struct{}
+type PermissionValue struct {
+	definitions *definitions.Definitions
+}
+
+// NewPermissionValueWithDefinitions returns a PermissionValue bound to defs.
+// When defs is nil, it uses the default singleton definitions.
+func NewPermissionValueWithDefinitions(defs *definitions.Definitions) *PermissionValue {
+	return &PermissionValue{definitions: defs}
+}
+
+func (p *PermissionValue) defs() *definitions.Definitions {
+	if p == nil {
+		return definitions.Get()
+	}
+	return resolveDefinitions(p.definitions)
+}
 
 // FromJSON converts a JSON value into a serialized byte slice representing a 32-bit unsigned integer permission value.
 // If the input value is a string, it's assumed to be a permission name, and the method will
 // attempt to convert it into a corresponding permission value. If the conversion fails, an error is returned.
 func (p *PermissionValue) FromJSON(value any) ([]byte, error) {
 	if s, ok := value.(string); ok {
-		pv, err := definitions.Get().GetDelegatablePermissionValueByName(s)
+		pv, err := p.defs().GetDelegatablePermissionValueByName(s)
 		if err != nil {
 			return nil, err
 		}
@@ -59,7 +74,7 @@ func (p *PermissionValue) ToJSON(parser interfaces.BinaryParser, _ DecodeContext
 	permissionValue := binary.BigEndian.Uint32(b)
 
 	// #nosec G115
-	if name, err := definitions.Get().GetDelegatablePermissionNameByValue(int32(permissionValue)); err == nil {
+	if name, err := p.defs().GetDelegatablePermissionNameByValue(int32(permissionValue)); err == nil {
 		return name, nil
 	}
 

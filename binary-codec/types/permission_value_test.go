@@ -5,6 +5,8 @@ import (
 	"math"
 	"testing"
 
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
+	"github.com/XRPLF/xrpl-go/binary-codec/serdes"
 	"github.com/stretchr/testify/require"
 )
 
@@ -70,4 +72,31 @@ func TestPermissionValue_FromJSON(t *testing.T) {
 			require.Equal(t, tt.expected, actual)
 		})
 	}
+}
+
+func TestPermissionValue_WithDefinitions(t *testing.T) {
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal(definitions.DefaultDefinitionsJSON(), &raw))
+	raw["TRANSACTION_TYPES"].(map[string]any)["CustomPermTx"] = 250
+	encodedDefs, err := json.Marshal(raw)
+	require.NoError(t, err)
+
+	customDefs, err := definitions.LoadDefinitions(encodedDefs)
+	require.NoError(t, err)
+
+	pv := NewPermissionValueWithDefinitions(customDefs)
+	encoded, err := pv.FromJSON("CustomPermTx")
+	require.NoError(t, err)
+	require.Equal(t, []byte{0x00, 0x00, 0x00, 251}, encoded)
+
+	decoded, err := pv.ToJSON(serdes.NewBinaryParser(encoded, customDefs), DecodeContext{})
+	require.NoError(t, err)
+	require.Equal(t, "CustomPermTx", decoded)
+
+	// Default PermissionValue must not see custom definitions.
+	_, err = (&PermissionValue{}).FromJSON("CustomPermTx")
+	require.Error(t, err)
+	defaultDecoded, err := (&PermissionValue{}).ToJSON(serdes.NewBinaryParser(encoded, definitions.Get()), DecodeContext{})
+	require.NoError(t, err)
+	require.Equal(t, uint32(251), defaultDecoded)
 }

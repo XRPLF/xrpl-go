@@ -123,21 +123,22 @@ func TestClientSubmitOptionsAndCallerOwnership(t *testing.T) {
 func TestClientSubmitRejectsInvalidSignedForms(t *testing.T) {
 	cl := NewClient(*NewClientConfig())
 	tests := []struct {
-		name string
-		tx   transaction.FlatTransaction
+		name    string
+		tx      transaction.FlatTransaction
+		wantErr error
 	}{
-		{name: "partial single-sign", tx: transaction.FlatTransaction{"TransactionType": "Payment", "SigningPubKey": "AABB"}},
-		{name: "malformed multisign", tx: transaction.FlatTransaction{"TransactionType": "Payment", "Signers": []any{"invalid"}}},
-		{name: "inner Batch cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": "Payment", "Flags": uint32(0x40000000), "SigningPubKey": ""}},
-		{name: "EnableAmendment cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": transaction.EnableAmendmentTx.String(), "SigningPubKey": ""}},
-		{name: "SetFee cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": transaction.SetFeeTx.String(), "SigningPubKey": ""}},
-		{name: "UNLModify cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": transaction.UNLModifyTx.String(), "SigningPubKey": ""}},
+		{name: "partial single-sign", tx: transaction.FlatTransaction{"TransactionType": "Payment", "SigningPubKey": "AABB"}, wantErr: ErrInvalidSignedTransaction},
+		{name: "malformed multisign", tx: transaction.FlatTransaction{"TransactionType": "Payment", "Signers": []any{"invalid"}}, wantErr: ErrInvalidSignedTransaction},
+		{name: "inner Batch cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": "Payment", "Flags": uint32(0x40000000), "SigningPubKey": ""}, wantErr: ErrInvalidSignedTransaction},
+		{name: "EnableAmendment cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": transaction.EnableAmendmentTx.String(), "SigningPubKey": ""}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "SetFee cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": transaction.SetFeeTx.String(), "SigningPubKey": ""}, wantErr: ErrPseudoTransactionNotSubmittable},
+		{name: "UNLModify cannot be submitted", tx: transaction.FlatTransaction{"TransactionType": transaction.UNLModifyTx.String(), "SigningPubKey": ""}, wantErr: ErrPseudoTransactionNotSubmittable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			require.NotPanics(t, func() {
 				_, err := cl.SubmitTx(tt.tx, nil)
-				require.ErrorIs(t, err, ErrInvalidSignedTransaction)
+				require.ErrorIs(t, err, tt.wantErr)
 			})
 		})
 	}

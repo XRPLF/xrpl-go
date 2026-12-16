@@ -33,27 +33,33 @@ func (s *BinarySerializer) GetSink() []byte {
 }
 
 // WriteFieldAndValue serializes a field instance and its value into binary format and writes it to the sink.
+// All encoded parts are prepared before appending to the sink so an error leaves the sink unchanged.
 func (s *BinarySerializer) WriteFieldAndValue(fi definitions.FieldInstance, value []byte) error {
 	h, err := s.fieldIDCodec.Encode(fi.FieldName)
 	if err != nil {
 		return err
 	}
 
-	s.put(h)
-
+	var vl []byte
 	if fi.IsVLEncoded {
-		vl, err := EncodeVariableLength(len(value))
+		vl, err = EncodeVariableLength(len(value))
 		if err != nil {
 			return err
 		}
-		s.put(vl)
 	}
 
-	s.put(value)
-
+	var endMarker []byte
 	if fi.Type == "STObject" {
-		s.put([]byte{0xE1})
+		endMarker, err = s.fieldIDCodec.Encode("ObjectEndMarker")
+		if err != nil {
+			return err
+		}
 	}
+
+	s.put(h)
+	s.put(vl)
+	s.put(value)
+	s.put(endMarker)
 	return nil
 }
 
