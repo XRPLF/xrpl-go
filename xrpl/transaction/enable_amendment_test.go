@@ -123,21 +123,25 @@ func TestEnableAmendment_JSONRoundTrip(t *testing.T) {
 	})
 
 	t.Run("rejects PreviousTxnID on unmarshal", func(t *testing.T) {
-		rawWithPrev := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","Amendment":"AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E","Fee":"0","LedgerSequence":84206081,"PreviousTxnID":"0000000000000000000000000000000000000000000000000000000000000001","Sequence":0,"SigningPubKey":"","TransactionType":"EnableAmendment"}`
-		var prevTx EnableAmendment
-		err := json.Unmarshal([]byte(rawWithPrev), &prevTx)
-		require.ErrorIs(t, err, ErrPseudoTransactionPreviousTxnID)
-		require.ErrorIs(t, err, ErrPseudoTransactionNonZeroSequence)
+		for _, key := range []string{"PreviousTxnID", "previousTxnid"} {
+			rawWithPrev := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","Amendment":"AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E","Fee":"0","LedgerSequence":84206081,"` + key + `":"0000000000000000000000000000000000000000000000000000000000000001","Sequence":0,"SigningPubKey":"","TransactionType":"EnableAmendment"}`
+			var prevTx EnableAmendment
+			err := json.Unmarshal([]byte(rawWithPrev), &prevTx)
+			require.ErrorIs(t, err, ErrPseudoTransactionPreviousTxnID)
+			require.ErrorIs(t, err, ErrPseudoTransactionNonZeroSequence)
+		}
 	})
 
 	t.Run("preserves empty or null Signers for Validate rejection", func(t *testing.T) {
-		for _, signersJSON := range []string{`[]`, `null`} {
-			rawWithSigners := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","Amendment":"AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E","Fee":"0","LedgerSequence":84206081,"Sequence":0,"Signers":` + signersJSON + `,"SigningPubKey":"","TransactionType":"EnableAmendment"}`
-			var signedTx EnableAmendment
-			require.NoError(t, json.Unmarshal([]byte(rawWithSigners), &signedTx))
-			ok, err := signedTx.Validate()
-			require.False(t, ok)
-			require.ErrorIs(t, err, ErrPseudoTransactionSigned)
+		for _, key := range []string{"Signers", "signers"} {
+			for _, signersJSON := range []string{`[]`, `null`} {
+				rawWithSigners := `{"Account":"rrrrrrrrrrrrrrrrrrrrrhoLvTp","Amendment":"AE35ABDEFBDE520372B31C957020B34A7A4A9DC3115A69803A44016477C84D6E","Fee":"0","LedgerSequence":84206081,"Sequence":0,"` + key + `":` + signersJSON + `,"SigningPubKey":"","TransactionType":"EnableAmendment"}`
+				var signedTx EnableAmendment
+				require.NoError(t, json.Unmarshal([]byte(rawWithSigners), &signedTx))
+				ok, err := signedTx.Validate()
+				require.False(t, ok)
+				require.ErrorIs(t, err, ErrPseudoTransactionSigned)
+			}
 		}
 	})
 }

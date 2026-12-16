@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### binary-codec
 
+- Changed `definitions.Definitions.Fields` from the unexported `fieldInstanceMap` type to `map[string]*FieldInstance` and removed the `github.com/ugorji/go/codec` dependency; `&defs.Fields` no longer implements `codec.Selfer` (`CodecEncodeSelf`/`CodecDecodeSelf`). Decode full definitions JSON documents with `definitions.LoadDefinitions` instead.
 - `types.SerializedType.ToJSON` now takes a `types.DecodeContext`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
 - `types.Hash128.ToJSON` now returns `""` instead of `"00000000000000000000000000000000"` when decoding 16 zero bytes (such as a cleared `EmailHash`), matching `xrpl.js` and `xrpl-py`.
 
@@ -184,7 +185,6 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
-- `definitions.LoadDefinitions` now parses definitions using the standard `encoding/json` package, removing the `github.com/ugorji/go/codec` dependency and changing `definitions.Definitions.Fields` from the unexported `fieldInstanceMap` type to `map[string]*FieldInstance`.
 - Field-aware `UInt16` and `UInt8` encoding now resolve `TransactionType` only against `TRANSACTION_TYPES`, `LedgerEntryType` only against `LEDGER_ENTRY_TYPES`, and `TransactionResult` only against `TRANSACTION_RESULTS` (accepting plain and named string types such as `transaction.TxResult`), preventing collisions and rejecting enum strings on non-enum integer fields.
 - Refreshed `binary-codec/definitions/definitions.json` from `xrpld 3.5.0`, adding new protocol fields, ledger entry formats and flags, transaction types, and transaction result codes.
 - `EncodeForSigningClaim` now returns `ErrInvalidSigningClaimAmount` for invalid `Amount` inputs instead of `types.Amount` parser errors.

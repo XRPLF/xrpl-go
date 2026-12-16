@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	binarycodectypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	transactiontypes "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -149,6 +150,17 @@ func RunPseudoTransactionRejectionTests(
 	t.Run("cold client with uncached identity rejects Batch pseudo-tx and malformed wrappers with zero network I/O", func(t *testing.T) {
 		h := newColdHarness(t)
 
+		deepBatch := transaction.FlatTransaction{"TransactionType": "SetFee"}
+		for range 11 {
+			deepBatch = transaction.FlatTransaction{
+				"TransactionType": "Batch",
+				"Account":         signer.ClassicAddress.String(),
+				"RawTransactions": []map[string]any{
+					{"RawTransaction": map[string]any(deepBatch)},
+				},
+			}
+		}
+
 		cases := []struct {
 			name    string
 			tx      transaction.FlatTransaction
@@ -177,6 +189,11 @@ func RunPseudoTransactionRejectionTests(
 					},
 				},
 				wantErr: clientinternal.ErrRawTransactionFieldIsNotAnObject,
+			},
+			{
+				name:    "excessively nested Batch rejected locally before discovery",
+				tx:      deepBatch,
+				wantErr: binarycodectypes.ErrMaxNestingDepth,
 			},
 		}
 

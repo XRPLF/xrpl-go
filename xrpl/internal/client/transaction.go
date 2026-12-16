@@ -6,6 +6,7 @@ import (
 	"reflect"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
+	binarycodectypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/internal/txtype"
@@ -45,9 +46,10 @@ func isBatchTransactionType(value any) bool {
 // RejectPseudoTransaction returns ErrPseudoTransactionNotSubmittable when tx is
 // a consensus-generated pseudo-transaction (by name or numeric transaction type code)
 // or a Batch carrying a pseudo-transaction inner transaction (including nested Batches).
-// For Batch transactions, malformed RawTransactions wrappers are also rejected locally in
-// index order so a bad wrapper never suppresses earlier pseudo-transaction checks or
-// triggers network I/O.
+// For Batch transactions, malformed RawTransactions wrappers and Batch nesting beyond
+// the inspection depth limit are also rejected locally in index order so a bad wrapper
+// or over-nested Batch never suppresses earlier pseudo-transaction checks or triggers
+// network I/O.
 func RejectPseudoTransaction(tx map[string]any) error {
 	return rejectPseudoTransaction(tx, "", 0)
 }
@@ -59,8 +61,11 @@ func rejectPseudoTransaction(tx map[string]any, prefix string, depth int) error 
 		}
 		return fmt.Errorf("%w: %s", ErrPseudoTransactionNotSubmittable, name)
 	}
-	if !isBatchTransactionType(tx["TransactionType"]) || depth >= maxBatchNestingDepth {
+	if !isBatchTransactionType(tx["TransactionType"]) {
 		return nil
+	}
+	if depth >= maxBatchNestingDepth {
+		return fmt.Errorf("%s: %w", prefix, binarycodectypes.ErrMaxNestingDepth)
 	}
 	var callbackErr error
 	walkErr := walkRawTransactionObjects(tx["RawTransactions"], func(i int, inner map[string]any) error {

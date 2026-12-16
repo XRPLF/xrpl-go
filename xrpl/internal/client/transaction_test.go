@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	binarycodectypes "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
@@ -13,6 +14,17 @@ import (
 
 func TestRejectPseudoTransaction(t *testing.T) {
 	validInner := map[string]any{"RawTransaction": map[string]any{"TransactionType": "Payment", "Flags": uint32(types.TfInnerBatchTxn), "SigningPubKey": ""}}
+
+	nestedBatch := func(levels int, leaf map[string]any) map[string]any {
+		cur := leaf
+		for range levels {
+			cur = map[string]any{
+				"TransactionType": "Batch",
+				"RawTransactions": []any{map[string]any{"RawTransaction": cur}},
+			}
+		}
+		return cur
+	}
 
 	tests := []struct {
 		name       string
@@ -35,6 +47,8 @@ func TestRejectPseudoTransaction(t *testing.T) {
 		{name: "Batch non-array RawTransactions rejected locally", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": "not-an-array"}, wantErr: ErrRawTransactionsFieldIsNotAnArray},
 		{name: "nested Batch carrying pseudo-tx rejected locally", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": "EnableAmendment"}}, validInner}}}, validInner}}, wantErr: ErrPseudoTransactionNotSubmittable, wantErrSub: "RawTransactions[0].RawTransactions[0]"},
 		{name: "depth-3 nested Batch carrying numeric pseudo-tx rejected locally", tx: map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": 71, "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": "Batch", "RawTransactions": []any{map[string]any{"RawTransaction": map[string]any{"TransactionType": uint16(101)}}}}}}}}}}, wantErr: ErrPseudoTransactionNotSubmittable, wantErrSub: "RawTransactions[0].RawTransactions[0].RawTransactions[0]"},
+		{name: "depth-10 nested Batch carrying pseudo-tx rejected locally", tx: nestedBatch(maxBatchNestingDepth, map[string]any{"TransactionType": "SetFee"}), wantErr: ErrPseudoTransactionNotSubmittable, wantErrSub: "RawTransactions[0]"},
+		{name: "depth-11 nested Batch exceeds nesting limit", tx: nestedBatch(maxBatchNestingDepth+1, map[string]any{"TransactionType": "SetFee"}), wantErr: binarycodectypes.ErrMaxNestingDepth, wantErrSub: "RawTransactions[0]"},
 		{name: "Payment allowed", tx: map[string]any{"TransactionType": "Payment"}},
 		{name: "Payment numeric 0 allowed", tx: map[string]any{"TransactionType": 0}},
 		{name: "missing TransactionType allowed", tx: map[string]any{}},

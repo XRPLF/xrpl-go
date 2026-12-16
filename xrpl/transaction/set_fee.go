@@ -114,10 +114,13 @@ func (tx *SetFee) Flatten() FlatTransaction {
 //     ReferenceFeeUnits, ReserveBase, ReserveIncrement) or all three XRPFees drops fields
 //     (BaseFeeDrops, ReserveBaseDrops, ReserveIncrementDrops, each within native XRP limits),
 //     never mixed and never absent.
-//   - SmartEscrow group (requires XRPFees drops fields; cannot be combined with legacy
-//     fields): either all three fields (GasLimit, BytecodeSizeLimit, GasPrice) are nil or
-//     all three are present within xrpld bounds (GasLimit <= 2,000,000,
+//   - SmartEscrow group (validated independently of the legacy vs. XRPFees fee group,
+//     matching xrpld): either all three fields (GasLimit, BytecodeSizeLimit, GasPrice) are
+//     nil or all three are present within xrpld bounds (GasLimit <= 2,000,000,
 //     BytecodeSizeLimit <= 200,000, GasPrice >= 1).
+//
+// Validate is stateless and does not check which amendments (XRPFees or SmartEscrow) are
+// active on a given ledger.
 func (tx *SetFee) Validate() (bool, error) {
 	if err := validatePseudoBaseTx(&tx.BaseTx, tx.TxType()); err != nil {
 		return false, err
@@ -127,7 +130,7 @@ func (tx *SetFee) Validate() (bool, error) {
 	hasDrops := tx.BaseFeeDrops != nil || tx.ReserveBaseDrops != nil || tx.ReserveIncrementDrops != nil
 	hasSmartEscrow := tx.GasLimit != nil || tx.BytecodeSizeLimit != nil || tx.GasPrice != nil
 
-	if hasLegacy && (hasDrops || hasSmartEscrow) {
+	if hasLegacy && hasDrops {
 		return false, ErrSetFeeMixedFields
 	}
 	if !hasLegacy && !hasDrops {

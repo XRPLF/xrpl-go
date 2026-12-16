@@ -3,6 +3,7 @@ package transaction
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
@@ -48,15 +49,21 @@ func unmarshalPseudoTx[T any](data []byte, dst *T, baseOf func(*T) *BaseTx) erro
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
-	if _, exists := raw["PreviousTxnID"]; exists {
-		return ErrPseudoTransactionPreviousTxnID
+	var hasSigners bool
+	for key := range raw {
+		if strings.EqualFold(key, "PreviousTxnID") {
+			return ErrPseudoTransactionPreviousTxnID
+		}
+		if strings.EqualFold(key, "Signers") {
+			hasSigners = true
+		}
 	}
 	var decoded T
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	base := baseOf(&decoded)
-	if _, hasSigners := raw["Signers"]; hasSigners && base.Signers == nil {
+	if hasSigners && base.Signers == nil {
 		base.Signers = []types.Signer{}
 	}
 	*dst = decoded

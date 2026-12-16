@@ -310,7 +310,7 @@ func TestSetFee_Validate(t *testing.T) {
 			},
 		},
 		{
-			name: "fail - legacy SetFee combined with SmartEscrow fields",
+			name: "pass - legacy SetFee combined with SmartEscrow fields",
 			tx: SetFee{
 				BaseTx:            BaseTx{Account: testAddrZero, TransactionType: SetFeeTx},
 				BaseFee:           "000000000000000A",
@@ -321,7 +321,6 @@ func TestSetFee_Validate(t *testing.T) {
 				BytecodeSizeLimit: &zeroU32,
 				GasPrice:          &gasPriceMin,
 			},
-			expectedErr: ErrSetFeeMixedFields,
 		},
 		{
 			name: "pass - post-XRPFees SetFee including zero and max drops and max SmartEscrow bounds",
