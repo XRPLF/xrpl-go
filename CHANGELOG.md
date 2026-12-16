@@ -112,7 +112,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Added `types.ErrAccountIDNotString`, returned when an `AccountID` field receives a non-string JSON value.
 - Added `types.ErrBlobNotString`, returned when a `Blob` field receives a non-string JSON value.
 - Added the `types.ErrInvalidVector256Length` error type, returned when a `Vector256` byte length is not a multiple of 32. Match it with `errors.As`; its `Got` field holds the byte length.
-- Added `types.ErrMaxNestingDepth`, returned when a serialized field exceeds the maximum nesting depth.
+- Added `types.MaxNestingDepth`, the maximum `STObject`/`STArray` nesting depth, and `types.ErrMaxNestingDepth`, returned when a serialized field exceeds that depth.
 - Added `types.ErrNumberUnderflow`, returned when a `Number` value is too small to represent.
 - Added `types.ErrDuplicateField` and `types.ErrUnexpectedEndMarker` for strict binary `STObject` decoding.
 - Added `EncodeBytes`, `EncodeForSigningBytes`, `DecodeBytes`, and `TxSigningPrefix` to serialize and deserialize canonical XRPL binary bytes directly.

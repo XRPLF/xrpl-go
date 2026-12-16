@@ -1726,6 +1726,33 @@ func TestEncodeForSigningUnknownFieldRule(t *testing.T) {
 		{name: "EncodeForMultisigningSponsor", encode: func(tx map[string]any) (string, error) { return EncodeForMultisigningSponsor(tx, signerAccount) }},
 	}
 
+	unknownCases := []struct {
+		name      string
+		tx        map[string]any
+		wantField string
+	}{
+		{
+			name:      "top-level uppercase unknown field",
+			tx:        withUnknownField,
+			wantField: "UnknownField",
+		},
+		{
+			name:      "top-level lowercase typo",
+			tx:        withUnknownLowercase,
+			wantField: "accout",
+		},
+		{
+			name:      "unknown field inside Signers",
+			tx:        withUnknownInSigners,
+			wantField: "accout",
+		},
+		{
+			name:      "unknown field inside SponsorSignature",
+			tx:        withUnknownInSponsorSignature,
+			wantField: "accout",
+		},
+	}
+
 	for _, enc := range encoders {
 		t.Run(enc.name, func(t *testing.T) {
 			want, err := enc.encode(base)
@@ -1735,27 +1762,45 @@ func TestEncodeForSigningUnknownFieldRule(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, want, got)
 
-			got, err = enc.encode(withUnknownField)
-			require.Error(t, err)
-			require.ErrorContains(t, err, "UnknownField")
-			require.Empty(t, got)
-
-			got, err = enc.encode(withUnknownLowercase)
-			require.Error(t, err)
-			require.ErrorContains(t, err, "accout")
-			require.Empty(t, got)
-
-			got, err = enc.encode(withUnknownInSigners)
-			require.Error(t, err)
-			require.ErrorContains(t, err, "accout")
-			require.Empty(t, got)
-
-			got, err = enc.encode(withUnknownInSponsorSignature)
-			require.Error(t, err)
-			require.ErrorContains(t, err, "accout")
-			require.Empty(t, got)
+			for _, uc := range unknownCases {
+				t.Run(uc.name, func(t *testing.T) {
+					got, err := enc.encode(uc.tx)
+					require.Error(t, err)
+					require.ErrorContains(t, err, uc.wantField)
+					require.Empty(t, got)
+				})
+			}
 		})
 	}
+
+	t.Run("non-signing container depth boundary matches MaxNestingDepth", func(t *testing.T) {
+		buildNested := func(wraps int) map[string]any {
+			nested := map[string]any{"Account": signerAccount}
+			for range wraps {
+				nested = map[string]any{"Memo": nested}
+			}
+			return map[string]any{
+				"TransactionType":  "AccountSet",
+				"Account":          signerAccount,
+				"Fee":              "12",
+				"Sequence":         uint32(1),
+				"SponsorSignature": nested,
+			}
+		}
+
+		// MaxNestingDepth-2 wraps (depth 9 at leaf Account) succeeds.
+		want, err := EncodeForSigning(base)
+		require.NoError(t, err)
+		got, err := EncodeForSigning(buildNested(types.MaxNestingDepth - 2))
+		require.NoError(t, err)
+		require.Equal(t, want, got)
+
+		// MaxNestingDepth-1 wraps (depth 10 at leaf Account) fails with field name + ErrMaxNestingDepth.
+		got, err = EncodeForSigning(buildNested(types.MaxNestingDepth - 1))
+		require.ErrorIs(t, err, types.ErrMaxNestingDepth)
+		require.ErrorContains(t, err, "Account")
+		require.Empty(t, got)
+	})
 }
 
 func TestDecodeRejectsDuplicateFieldsAndEndMarkers(t *testing.T) {

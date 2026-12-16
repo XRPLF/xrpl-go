@@ -38,6 +38,12 @@ var rpcMetaSyntheticFields = []string{
 	"mpt_issuance_id",
 }
 
+// rpcLedgerEntrySyntheticFields lists synthetic ledger entry fields injected by xrpld
+// STLedgerEntry::getJson (see xrpld STLedgerEntry.cpp) that are not serialized into the state SHAMap.
+var rpcLedgerEntrySyntheticFields = []string{
+	"mpt_issuance_id",
+}
+
 func stripKeys(m map[string]any, keys []string) {
 	for _, k := range keys {
 		delete(m, k)
@@ -120,7 +126,7 @@ func encodeHashableTx(tx map[string]any) ([]byte, [shamapHashByteLen]byte, error
 	normalizedTx := maps.Clone(tx)
 	stripKeys(normalizedTx, rpcTxResponseFields)
 	if err := clientinternal.NormalizePaymentDeliverMax(normalizedTx); err != nil {
-		return nil, [shamapHashByteLen]byte{}, err
+		return nil, [shamapHashByteLen]byte{}, fmt.Errorf("normalize payment DeliverMax: %w", err)
 	}
 
 	if err := validateHashableTransactionForm(normalizedTx); err != nil {
@@ -129,7 +135,7 @@ func encodeHashableTx(tx map[string]any) ([]byte, [shamapHashByteLen]byte, error
 
 	txBytes, err := binarycodec.EncodeBytes(normalizedTx)
 	if err != nil {
-		return nil, [shamapHashByteLen]byte{}, err
+		return nil, [shamapHashByteLen]byte{}, fmt.Errorf("encode transaction: %w", err)
 	}
 
 	prefix := uint32Bytes(TransactionPrefix)

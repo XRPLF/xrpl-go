@@ -27,7 +27,7 @@ const (
 	sponsorMultiSigPrefix      uint32 = 0x53504D00 // "SPM\0"
 	txMultiSigPrefix           uint32 = 0x534D5400 // "SMT\0"
 	paymentChannelClaimPrefix  uint32 = 0x434C4D00 // "CLM\0"
-	batchPrefix                       = "42434800"
+	batchPrefix                uint32 = 0x42434800 // "BCH\0"
 	unlModifyTransactionType          = "UNLModify"
 	xrplZeroAccount                   = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
 )
@@ -183,7 +183,7 @@ func signingFieldsOnly(json map[string]any) (map[string]any, error) {
 	signingFields := make(map[string]any, len(json))
 	for k, v := range json {
 		if fi := defs.Fields[k]; fi != nil && !fi.IsSigningField {
-			if err := validateNonSigningContainerFieldNames(defs, fi.Type, v, 0); err != nil {
+			if err := validateNonSigningContainerFieldNames(defs, fi.Type, v, 1); err != nil {
 				return nil, err
 			}
 			continue
@@ -195,9 +195,6 @@ func signingFieldsOnly(json map[string]any) (map[string]any, error) {
 }
 
 func validateNonSigningContainerFieldNames(defs *definitions.Definitions, fieldType string, value any, depth int) error {
-	if depth > 10 {
-		return types.ErrMaxNestingDepth
-	}
 	switch fieldType {
 	case "STObject":
 		obj, ok := value.(map[string]any)
@@ -205,6 +202,9 @@ func validateNonSigningContainerFieldNames(defs *definitions.Definitions, fieldT
 			return nil
 		}
 		for k, v := range obj {
+			if depth >= types.MaxNestingDepth {
+				return fmt.Errorf("%s: %w", k, types.ErrMaxNestingDepth)
+			}
 			fi, err := defs.GetFieldInstanceByFieldName(k)
 			if err != nil {
 				return err
@@ -217,13 +217,13 @@ func validateNonSigningContainerFieldNames(defs *definitions.Definitions, fieldT
 		switch items := value.(type) {
 		case []any:
 			for _, item := range items {
-				if err := validateNonSigningContainerFieldNames(defs, "STObject", item, depth+1); err != nil {
+				if err := validateNonSigningContainerFieldNames(defs, "STObject", item, depth); err != nil {
 					return err
 				}
 			}
 		case []map[string]any:
 			for _, item := range items {
-				if err := validateNonSigningContainerFieldNames(defs, "STObject", item, depth+1); err != nil {
+				if err := validateNonSigningContainerFieldNames(defs, "STObject", item, depth); err != nil {
 					return err
 				}
 			}
@@ -298,7 +298,9 @@ func EncodeForSigningBatch(json map[string]any) (string, error) {
 	}
 
 	var result strings.Builder
-	result.WriteString(batchPrefix)
+	var prefixBytes [4]byte
+	binary.BigEndian.PutUint32(prefixBytes[:], batchPrefix)
+	result.WriteString(hexutil.EncodeToUpperHex(prefixBytes[:]))
 
 	accountBytes, err := (&types.AccountID{}).FromJSON(json["account"])
 	if err != nil {

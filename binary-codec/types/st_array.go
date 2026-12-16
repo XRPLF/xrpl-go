@@ -78,7 +78,7 @@ func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, err
 		if fi.Type != "STObject" {
 			return nil, wrapArrayElementErr(ctx.FieldName, len(value), ErrNotSTObjectInSTArray)
 		}
-		if ctx.depth >= maxNestingDepth {
+		if ctx.depth >= MaxNestingDepth {
 			return nil, wrapArrayElementErr(ctx.FieldName, len(value), ErrMaxNestingDepth)
 		}
 

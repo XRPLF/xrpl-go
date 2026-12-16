@@ -102,6 +102,9 @@ func GetNFTokenID(meta *TxObjMeta) (string, error) {
 // the newly minted NFTokenID.
 // The decoded metadata must contain AffectedNodes, TransactionIndex, and TransactionResult,
 // and TransactionResult must be "tesSUCCESS".
+// Unlike GetNFTokenID (where TxObjMeta.TransactionIndex is a plain uint64, so absent and 0 cannot
+// be distinguished), GetNFTokenIDFromBlob requires TransactionIndex to be present in the decoded
+// map to reject non-metadata blobs.
 func GetNFTokenIDFromBlob(metaBlob string) (string, error) {
 	decoded, err := binarycodec.Decode(metaBlob)
 	if err != nil {
@@ -136,7 +139,7 @@ func decodeTxObjMeta(decoded map[string]any) (*TxObjMeta, error) {
 		}
 
 		var node AffectedNode
-		for _, kind := range []string{"CreatedNode", "ModifiedNode", "DeletedNode"} {
+		for _, kind := range []string{"CreatedNode", "ModifiedNode"} {
 			rawBody := wrapper[kind]
 			if rawBody == nil {
 				continue
@@ -159,15 +162,6 @@ func decodeTxObjMeta(decoded map[string]any) (*TxObjMeta, error) {
 				prevFields, _ := body["PreviousFields"].(map[string]any)
 				finalFields, _ := body["FinalFields"].(map[string]any)
 				node.ModifiedNode = &ModifiedNode{
-					LedgerEntryType: ledger.EntryType(entryType),
-					LedgerIndex:     ledgerIndex,
-					PreviousFields:  ledger.FlatLedgerObject(prevFields),
-					FinalFields:     ledger.FlatLedgerObject(finalFields),
-				}
-			case "DeletedNode":
-				prevFields, _ := body["PreviousFields"].(map[string]any)
-				finalFields, _ := body["FinalFields"].(map[string]any)
-				node.DeletedNode = &DeletedNode{
 					LedgerEntryType: ledger.EntryType(entryType),
 					LedgerIndex:     ledgerIndex,
 					PreviousFields:  ledger.FlatLedgerObject(prevFields),

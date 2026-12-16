@@ -189,6 +189,9 @@ func TxTree(transactions []map[string]any) (string, error) {
 
 // StateTree computes the root hash of the SHAMap containing all ledger state entries.
 // Each entry must include its 64-character hexadecimal "index" field.
+// Synthetic RPC ledger entry fields injected by xrpld's STLedgerEntry::getJson (such as
+// "mpt_issuance_id" on MPTokenIssuance entries) are stripped on a private copy before binary
+// encoding without mutating the caller's map.
 // StateTree hashes the supplied entry maps as provided and does not perform full schema validation;
 // compare against a trusted ledger header via Ledger.
 func StateTree(entries []map[string]any) (string, error) {
@@ -200,7 +203,9 @@ func StateTree(entries []map[string]any) (string, error) {
 			return "", fmt.Errorf("accountState[%d]: %w", i, ErrMissingLedgerEntryIndex)
 		}
 
-		entryBytes, err := binarycodec.EncodeBytes(entry)
+		cleanEntry := maps.Clone(entry)
+		stripKeys(cleanEntry, rpcLedgerEntrySyntheticFields)
+		entryBytes, err := binarycodec.EncodeBytes(cleanEntry)
 		if err != nil {
 			return "", fmt.Errorf("accountState[%d] (%s): failed to encode ledger entry: %w", i, index, err)
 		}

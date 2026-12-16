@@ -10,7 +10,9 @@ import (
 	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
 )
 
-const maxNestingDepth = 10
+// MaxNestingDepth is the maximum STObject/STArray nesting depth accepted during encoding and
+// decoding, matching xrpld.
+const MaxNestingDepth = 10
 
 // STObject represents a map of serialized field instances, where each key is a field name
 // and the associated value is the field's value. This structure allows us to represent nested
@@ -61,7 +63,7 @@ func (t *STObject) fromJSON(json any, overrides RawFieldValueOverrides, depth in
 		if !v.IsSerialized {
 			continue
 		}
-		if depth+1 > maxNestingDepth {
+		if depth >= MaxNestingDepth {
 			return nil, ErrMaxNestingDepth
 		}
 
@@ -125,7 +127,7 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 		if fi.FieldName == "ArrayEndMarker" {
 			return nil, fmt.Errorf("%w: %s", ErrUnexpectedEndMarker, fi.FieldName)
 		}
-		if ctx.depth >= maxNestingDepth {
+		if ctx.depth >= MaxNestingDepth {
 			return nil, ErrMaxNestingDepth
 		}
 

@@ -25,7 +25,7 @@ These checks do not establish cryptographic validity, signer authorization, or q
 Use these helpers to recompute and verify closed ledger hashes offline from expanded `ledger` RPC responses (both API v1 and API v2):
 
 - `hash.TxTree(transactions)` computes the transaction SHAMap root hash (`SND\0` leaf prefix, `MIN\0` inner-node prefix) from expanded transactions and their metadata (`metaData` in API v1 or `meta` in API v2), normalizing `Payment` `DeliverMax` and stripping known RPC envelope and synthetic metadata fields on private copies.
-- `hash.StateTree(accountState)` computes the account-state SHAMap root hash (`MLN\0` leaf prefix, `MIN\0` inner-node prefix) from expanded ledger entries keyed by their 64-character hex `index`.
+- `hash.StateTree(accountState)` computes the account-state SHAMap root hash (`MLN\0` leaf prefix, `MIN\0` inner-node prefix) from expanded ledger entries keyed by their 64-character hex `index`, stripping synthetic RPC ledger-entry fields such as `mpt_issuance_id` (added by `xrpld` on `MPTokenIssuance` entries) on private copies.
 - `hash.LedgerHeader(header)` hashes a `LedgerHeaderData` header (`LWR\0`) without expanded trees. `LedgerIndex` unmarshals from either an API v2 integer or an API v1 decimal string. Compare the returned hash against a trusted ledger hash to verify authenticity.
 - `hash.Ledger(ledgerData)` recomputes both `TxTree` and `StateTree`, verifies them against `TransactionHash` and `AccountHash` in the header, and returns the ledger header hash (compare it against a trusted ledger hash to verify the ledger).
 

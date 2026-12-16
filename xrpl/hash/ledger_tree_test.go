@@ -2,6 +2,7 @@ package hash
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -693,6 +694,36 @@ func TestStateTree(t *testing.T) {
 		require.Equal(t, "5D3E58EEBF9F173009EC899EC5175A5C2AF2B91737B4FEFE7D03EBF05E79FAB6", gotRaw)
 	})
 
+	t.Run("pass - expanded MPTokenIssuance strips synthetic mpt_issuance_id without mutating input", func(t *testing.T) {
+		const issuer = "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"
+		const seq uint32 = 1
+		mptID, err := MPTID(seq, issuer)
+		require.NoError(t, err)
+		issuanceIndex, err := MPTokenIssuance(mptID)
+		require.NoError(t, err)
+
+		baseEntry := map[string]any{
+			"LedgerEntryType":   "MPTokenIssuance",
+			"index":             issuanceIndex,
+			"Issuer":            issuer,
+			"Sequence":          seq,
+			"OwnerNode":         "0",
+			"Flags":             uint32(0),
+			"PreviousTxnID":     "8D7F42ED0621FBCFAE55CC6F2A9403A2AFB205708CCBA3109BB61DB8DDA261B4",
+			"PreviousTxnLgrSeq": uint32(10),
+		}
+		expandedEntry := maps.Clone(baseEntry)
+		expandedEntry["mpt_issuance_id"] = mptID
+
+		wantHash, err := StateTree([]map[string]any{baseEntry})
+		require.NoError(t, err)
+
+		gotHash, err := StateTree([]map[string]any{expandedEntry})
+		require.NoError(t, err)
+		require.Equal(t, wantHash, gotHash)
+		require.Equal(t, mptID, expandedEntry["mpt_issuance_id"])
+	})
+
 	t.Run("fail - missing index field includes array position", func(t *testing.T) {
 		_, err := StateTree([]map[string]any{entry1, {"LedgerEntryType": "AccountRoot"}})
 		require.ErrorIs(t, err, ErrMissingLedgerEntryIndex)
@@ -729,11 +760,10 @@ func TestLedger(t *testing.T) {
 	}
 
 	tests := []struct {
-		name        string
-		data        LedgerData
-		want        string
-		wantErr     error
-		wantErrText string
+		name    string
+		data    LedgerData
+		want    string
+		wantErr error
 	}{
 		{
 			name:    "fail - missing transactions",
@@ -765,26 +795,6 @@ func TestLedger(t *testing.T) {
 				AccountState:     []map[string]any{},
 			},
 			wantErr: ErrStateHashMismatch,
-		},
-		{
-			name: "fail - transaction tree error is wrapped with context",
-			data: LedgerData{
-				LedgerHeaderData: baseHeader,
-				Transactions:     []map[string]any{{"TransactionType": "Payment"}},
-				AccountState:     []map[string]any{},
-			},
-			wantErr:     ErrNonSignedTransaction,
-			wantErrText: "transaction tree:",
-		},
-		{
-			name: "fail - state tree error is wrapped with context",
-			data: LedgerData{
-				LedgerHeaderData: baseHeader,
-				Transactions:     []map[string]any{validTx},
-				AccountState:     []map[string]any{{"LedgerEntryType": "AccountRoot"}},
-			},
-			wantErr:     ErrMissingLedgerEntryIndex,
-			wantErrText: "state tree:",
 		},
 		{
 			name: "pass - matching empty trees",
@@ -825,9 +835,6 @@ func TestLedger(t *testing.T) {
 			got, err := Ledger(tt.data)
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
-				if tt.wantErrText != "" {
-					require.ErrorContains(t, err, tt.wantErrText)
-				}
 				require.Empty(t, got)
 				return
 			}
@@ -835,4 +842,41 @@ func TestLedger(t *testing.T) {
 			require.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestLedgerTreeErrorContext(t *testing.T) {
+	const ledger38129TxJSON = `{"Account":"r3kmLJN5D28dHuH8vZNUZpMC43pEHpaocV","Amount":"10000000000","Destination":"rLQBHVhFnaC5gLEkgr6HgBJJ3bgeZHg9cj","Fee":"10","Flags":0,"Sequence":62,"SigningPubKey":"034AADB09CFF4A4804073701EC53C3510CDC95917C2BB0150FB742D0C66E6CEE9E","TransactionType":"Payment","TxnSignature":"3045022022EB32AECEF7C644C891C19F87966DF9C62B1F34BABA6BE774325E4BB8E2DD62022100A51437898C28C2B297112DF8131F2BB39EA5FE613487DDD611525F1796264639","hash":"3B1A4E1C9BB6A7208EB146BCDB86ECEA6068ED01466D933528CA2B4C64F753EF","metaData":{"AffectedNodes":[{"CreatedNode":{"LedgerEntryType":"AccountRoot","LedgerIndex":"4C6ACBD635B0F07101F7FA25871B0925F8836155462152172755845CE691C49E","NewFields":{"Account":"rLQBHVhFnaC5gLEkgr6HgBJJ3bgeZHg9cj","Balance":"10000000000","Sequence":1}}},{"ModifiedNode":{"FinalFields":{"Account":"r3kmLJN5D28dHuH8vZNUZpMC43pEHpaocV","Balance":"981481999380","Flags":0,"OwnerCount":0,"Sequence":63},"LedgerEntryType":"AccountRoot","LedgerIndex":"B33FDD5CF3445E1A7F2BE9B06336BEBD73A5E3EE885D3EF93F7E3E2992E46F1A","PreviousFields":{"Balance":"991481999390","Sequence":62},"PreviousTxnID":"2485FDC606352F1B0785DA5DE96FB9DBAF43EB60ECBB01B7F6FA970F512CDA5F","PreviousTxnLgrSeq":31317}}],"TransactionIndex":0,"TransactionResult":"tesSUCCESS"}}`
+
+	var validTx map[string]any
+	require.NoError(t, json.Unmarshal([]byte(ledger38129TxJSON), &validTx))
+
+	baseHeader := LedgerHeaderData{
+		LedgerIndex:         38129,
+		TotalCoins:          "99999999999996310",
+		ParentHash:          "3401E5B2E5D3A53EB0891088A5F2D9364BBB6CE5B37A337D2C0660DAF9C4175E",
+		TransactionHash:     "DB83BF807416C5B3499A73130F843CF615AB8E797D79FE7D330ADF1BFA93951A",
+		AccountHash:         "2C23D15B6B549123FB351E4B5CDE81C564318EB845449CD43C3EA7953C4DB452",
+		ParentCloseTime:     410424200,
+		CloseTime:           410424200,
+		CloseTimeResolution: 10,
+		CloseFlags:          0,
+	}
+
+	got, err := Ledger(LedgerData{
+		LedgerHeaderData: baseHeader,
+		Transactions:     []map[string]any{{"TransactionType": "Payment"}},
+		AccountState:     []map[string]any{},
+	})
+	require.ErrorIs(t, err, ErrNonSignedTransaction)
+	require.ErrorContains(t, err, "transaction tree:")
+	require.Empty(t, got)
+
+	got, err = Ledger(LedgerData{
+		LedgerHeaderData: baseHeader,
+		Transactions:     []map[string]any{validTx},
+		AccountState:     []map[string]any{{"LedgerEntryType": "AccountRoot"}},
+	})
+	require.ErrorIs(t, err, ErrMissingLedgerEntryIndex)
+	require.ErrorContains(t, err, "state tree:")
+	require.Empty(t, got)
 }
