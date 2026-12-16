@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 )
@@ -57,7 +57,7 @@ func encodeSignedTxBlob(txBlob string) (string, error) {
 }
 
 func validateHashableTransactionForm(tx map[string]any) error {
-	txType, ok := typecheck.ToString(tx["TransactionType"])
+	txType, ok := definitions.Get().TransactionTypeName(tx["TransactionType"])
 	if ok && transaction.IsPseudoTransactionType(transaction.TxType(txType)) {
 		if signingPubKey, present := tx["SigningPubKey"]; present {
 			value, isString := signingPubKey.(string)

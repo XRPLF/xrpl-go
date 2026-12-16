@@ -37,7 +37,7 @@ func SignLoanSetByCounterparty(
 		return "", "", ErrNilTransaction
 	}
 
-	if !clientinternal.IsTransactionType(*tx, "LoanSet") {
+	if tx.TxType() != transaction.LoanSetTx {
 		return "", "", ErrTxMustBeLoanSet
 	}
 
@@ -129,7 +129,7 @@ func CombineLoanSetCounterpartySigners(transactions []transaction.FlatTransactio
 		if tx == nil {
 			return nil, "", fmt.Errorf("transaction %d: %w", i, ErrNilTransaction)
 		}
-		if !clientinternal.IsTransactionType(tx, "LoanSet") {
+		if tx.TxType() != transaction.LoanSetTx {
 			return nil, "", fmt.Errorf("transaction %d: %w", i, ErrTxMustBeLoanSet)
 		}
 		signers, err := clientinternal.ExtractMultisignedCounterpartySigners(tx)

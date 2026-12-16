@@ -16,8 +16,8 @@ var (
 	// ErrDestinationAccountConflict is returned when the Destination matches the Account.
 	ErrDestinationAccountConflict = errors.New("destination cannot be the same as the Account")
 	// ErrTransactionTypeMissing is returned when the TransactionType field is absent
-	// or not a string.
-	ErrTransactionTypeMissing = errors.New("transaction type is missing or not a string")
+	// or not a recognized transaction type name or numeric code in definitions.json.
+	ErrTransactionTypeMissing = errors.New("transaction type is missing or not a recognized transaction type name or code")
 	// ErrInvalidFlagsValue is returned when the Flags field is present but cannot
 	// be coerced to a uint32.
 	ErrInvalidFlagsValue = errors.New("invalid Flags: must be a non-negative integer that fits in uint32 ([0, 4294967295])")
@@ -140,28 +140,8 @@ var (
 	// ErrInvalidFlags is returned for unsupported or conflicting transaction flags.
 	ErrInvalidFlags = errors.New("invalid flags")
 
-	// xchain
-
 	// ErrInvalidDestinationAddress is returned when the destination address is invalid.
-	ErrInvalidDestinationAddress = errors.New("xchain claim: invalid destination address")
-	// ErrMissingXChainClaimID is returned when the XChainClaimID is missing.
-	ErrMissingXChainClaimID = errors.New("xchain claim: missing XChainClaimID")
-
-	// ErrInvalidXChainClaimID is returned when the XChainClaimID is invalid or missing.
-	ErrInvalidXChainClaimID = errors.New("invalid XChainClaimID")
-
-	// ErrInvalidAttestationRewardAccount is returned when the AttestationRewardAccount is not a valid address.
-	ErrInvalidAttestationRewardAccount = errors.New("invalid attestation reward account")
-	// ErrInvalidAttestationSignerAccount is returned when the AttestationSignerAccount is not a valid address.
-	ErrInvalidAttestationSignerAccount = errors.New("invalid attestation signer account")
-	// ErrInvalidOtherChainSource is returned when OtherChainSource is not a valid address.
-	ErrInvalidOtherChainSource = errors.New("invalid other chain source")
-	// ErrInvalidPublicKey is returned when the PublicKey field is empty or invalid.
-	ErrInvalidPublicKey = errors.New("invalid public key")
-	// ErrInvalidWasLockingChainSend is returned when WasLockingChainSend is not 0 or 1.
-	ErrInvalidWasLockingChainSend = errors.New("invalid was locking chain send")
-	// ErrInvalidXChainAccountCreateCount is returned when XChainAccountCreateCount is not a valid unsigned integer.
-	ErrInvalidXChainAccountCreateCount = errors.New("invalid x chain account create count")
+	ErrInvalidDestinationAddress = errors.New("invalid destination address")
 
 	// validations
 
@@ -448,6 +428,8 @@ var (
 	ErrDelegateSetPermissionsMaxLength = errors.New("permissions array cannot exceed maximum length")
 	// ErrDelegateSetEmptyPermissionValue is returned when a permission value is empty or undefined.
 	ErrDelegateSetEmptyPermissionValue = errors.New("permission value cannot be empty")
+	// ErrDelegateSetInvalidPermissionValue is returned when a permission value is not a recognized delegatable permission.
+	ErrDelegateSetInvalidPermissionValue = errors.New("invalid permission value")
 	// ErrDelegateSetNonDelegatableTransaction is returned when trying to delegate a non-delegatable transaction type.
 	ErrDelegateSetNonDelegatableTransaction = errors.New("cannot delegate non-delegatable transaction types")
 	// ErrDelegateSetDuplicatePermissions is returned when the same permission is specified multiple times.

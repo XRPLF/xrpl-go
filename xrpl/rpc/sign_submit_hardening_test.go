@@ -318,11 +318,24 @@ func TestClientAutofillRawTransactionsRejectsNullSigningFields(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			inner := map[string]any{"Account": "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH", tt.field: nil}
+			validInner := map[string]any{
+				"TransactionType": "Payment",
+				"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+			}
+			inner := map[string]any{
+				"TransactionType": "Payment",
+				"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+				"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+				tt.field:          nil,
+			}
 			tx := transaction.FlatTransaction{
 				"TransactionType": "Batch",
 				"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
-				"RawTransactions": []map[string]any{{"RawTransaction": inner}},
+				"RawTransactions": []map[string]any{
+					{"RawTransaction": inner},
+					{"RawTransaction": validInner},
+				},
 			}
 			cl := setupTestRPCClientForAutofill(t, nil)
 			require.ErrorIs(t, cl.autofillRawTransactions(context.Background(), &tx), tt.expectedErr)
@@ -544,8 +557,8 @@ func TestClientCalculateBatchFeesIncludesConfidentialMultiplier(t *testing.T) {
 	require.Equal(t, 1, requestCount())
 	require.Equal(t, "130", tx["Fee"])
 	rawTransactions := tx["RawTransactions"].([]map[string]any)
-	require.Equal(t, "0", rawTransactions[0]["RawTransaction"].(map[string]any)["Fee"])
-	require.Equal(t, "0", rawTransactions[1]["RawTransaction"].(map[string]any)["Fee"])
+	require.NotContains(t, rawTransactions[0]["RawTransaction"].(map[string]any), "Fee")
+	require.NotContains(t, rawTransactions[1]["RawTransaction"].(map[string]any), "Fee")
 }
 
 func TestClientAutofillSignedBatchAndLoanSetFees(t *testing.T) {
@@ -994,5 +1007,315 @@ func TestClientSubmitLoanSetCounterpartySignatureGuard(t *testing.T) {
 				require.Empty(t, *seen)
 			})
 		}
+	})
+}
+
+func TestClientAutofillAndSubmitBatchStatelessValidation(t *testing.T) {
+	const (
+		account     = "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"
+		destination = "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe"
+	)
+	validPayment := func() map[string]any {
+		return map[string]any{
+			"TransactionType": "Payment",
+			"Account":         account,
+			"Destination":     destination,
+			"Amount":          "1",
+			"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+			"Sequence":        uint32(2),
+		}
+	}
+
+	t.Run("rejects invalid Batch inputs before any RPC request", func(t *testing.T) {
+		tests := []struct {
+			name        string
+			tx          transaction.FlatTransaction
+			expectedErr error
+			errContains string
+		}{
+			{
+				name: "nested Batch with numeric code, []any, and explicit outer Fee",
+				tx: transaction.FlatTransaction{
+					"TransactionType":    71,
+					"Account":            account,
+					"Fee":                "40",
+					"Sequence":           uint32(1),
+					"LastLedgerSequence": uint32(100),
+					"RawTransactions": []any{
+						map[string]any{"RawTransaction": map[string]any{
+							"TransactionType": 71,
+							"Account":         account,
+							"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+							"RawTransactions": []any{},
+						}},
+						map[string]any{"RawTransaction": validPayment()},
+					},
+				},
+				expectedErr: transactiontypes.ErrBatchNestedTransaction,
+				errContains: "RawTransactions[0]",
+			},
+			{
+				name: "nested Batch with string name, []map[string]any, and omitted outer Fee",
+				tx: transaction.FlatTransaction{
+					"TransactionType": "Batch",
+					"Account":         account,
+					"RawTransactions": []map[string]any{
+						{"RawTransaction": validPayment()},
+						{"RawTransaction": map[string]any{
+							"TransactionType": "Batch",
+							"Account":         account,
+							"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+						}},
+					},
+				},
+				expectedErr: transactiontypes.ErrBatchNestedTransaction,
+				errContains: "RawTransactions[1]",
+			},
+			{
+				name: "non-zero inner Fee rejected even when outer Fee is absent",
+				tx: transaction.FlatTransaction{
+					"TransactionType": 71,
+					"Account":         account,
+					"RawTransactions": []any{
+						map[string]any{"RawTransaction": map[string]any{
+							"TransactionType": "Payment",
+							"Account":         account,
+							"Destination":     destination,
+							"Amount":          "1",
+							"Fee":             "12",
+							"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+						}},
+						map[string]any{"RawTransaction": validPayment()},
+					},
+				},
+				expectedErr: transactiontypes.ErrBatchInnerTransactionInvalid,
+				errContains: "RawTransactions[0]",
+			},
+			{
+				name: "nil inner Fee rejected even when outer Fee is absent",
+				tx: transaction.FlatTransaction{
+					"TransactionType": 71,
+					"Account":         account,
+					"RawTransactions": []any{
+						map[string]any{"RawTransaction": map[string]any{
+							"TransactionType": "Payment",
+							"Account":         account,
+							"Destination":     destination,
+							"Amount":          "1",
+							"Fee":             nil,
+							"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+						}},
+						map[string]any{"RawTransaction": validPayment()},
+					},
+				},
+				expectedErr: transactiontypes.ErrBatchInnerTransactionInvalid,
+				errContains: "RawTransactions[0]",
+			},
+			{
+				name: "retired numeric inner type 42",
+				tx: transaction.FlatTransaction{
+					"TransactionType": 71,
+					"Account":         account,
+					"Fee":             "40",
+					"RawTransactions": []any{
+						map[string]any{"RawTransaction": validPayment()},
+						map[string]any{"RawTransaction": map[string]any{
+							"TransactionType": 42,
+							"Account":         account,
+							"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+						}},
+					},
+				},
+				expectedErr: transaction.ErrTransactionTypeMissing,
+				errContains: "RawTransactions[1]",
+			},
+			{
+				name: "retired named inner type XChainCommit",
+				tx: transaction.FlatTransaction{
+					"TransactionType": "Batch",
+					"Account":         account,
+					"RawTransactions": []any{
+						map[string]any{"RawTransaction": map[string]any{
+							"TransactionType": "XChainCommit",
+							"Account":         account,
+							"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+						}},
+						map[string]any{"RawTransaction": validPayment()},
+					},
+				},
+				expectedErr: transaction.ErrTransactionTypeMissing,
+				errContains: "RawTransactions[0]",
+			},
+			{
+				name: "single inner transaction rejected",
+				tx: transaction.FlatTransaction{
+					"TransactionType": "Batch",
+					"Account":         account,
+					"Fee":             "40",
+					"RawTransactions": []any{
+						map[string]any{"RawTransaction": validPayment()},
+					},
+				},
+				expectedErr: ErrBatchRawTransactionsCount,
+			},
+			{
+				name: "missing TfInnerBatchTxn flag rejected",
+				tx: transaction.FlatTransaction{
+					"TransactionType": "Batch",
+					"Account":         account,
+					"Fee":             "40",
+					"RawTransactions": []any{
+						map[string]any{"RawTransaction": validPayment()},
+						map[string]any{"RawTransaction": map[string]any{
+							"TransactionType": "Payment",
+							"Account":         account,
+							"Destination":     destination,
+							"Amount":          "1",
+						}},
+					},
+				},
+				expectedErr: transactiontypes.ErrBatchMissingInnerFlag,
+				errContains: "RawTransactions[1]",
+			},
+			{
+				name: "conflicting inner Payment DeliverMax and Amount rejected",
+				tx: transaction.FlatTransaction{
+					"TransactionType": 71,
+					"Account":         account,
+					"RawTransactions": []any{
+						map[string]any{"RawTransaction": map[string]any{
+							"TransactionType": 0,
+							"Account":         account,
+							"Destination":     destination,
+							"Amount":          "1",
+							"DeliverMax":      "2",
+							"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+						}},
+						map[string]any{"RawTransaction": validPayment()},
+					},
+				},
+				expectedErr: ErrAmountAndDeliverMaxMustBeIdentical,
+				errContains: "RawTransactions[0]",
+			},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				cl, seen := setupRPCSubmitCapture(t)
+				original := clientinternal.CloneTransaction(tt.tx)
+
+				err := cl.Autofill(&tt.tx)
+				require.ErrorIs(t, err, tt.expectedErr)
+				if tt.errContains != "" {
+					require.ErrorContains(t, err, tt.errContains)
+				}
+				require.Empty(t, *seen, "stateless Batch validation must not issue RPC requests")
+				require.Equal(t, original, map[string]any(tt.tx), "failed autofill must not mutate caller map")
+			})
+		}
+	})
+
+	t.Run("normalizes inner numeric Payment DeliverMax in Autofill", func(t *testing.T) {
+		tx := transaction.FlatTransaction{
+			"TransactionType":    71,
+			"Account":            account,
+			"Fee":                "40",
+			"Sequence":           uint32(1),
+			"LastLedgerSequence": uint32(100),
+			"RawTransactions": []any{
+				map[string]any{"RawTransaction": map[string]any{
+					"TransactionType": 0,
+					"Account":         account,
+					"Destination":     destination,
+					"DeliverMax":      "500",
+					"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+					"Sequence":        uint32(2),
+				}},
+				map[string]any{"RawTransaction": validPayment()},
+			},
+		}
+		cl, seen := setupRPCSubmitCapture(t)
+		require.NoError(t, cl.Autofill(&tx))
+		require.Empty(t, *seen)
+
+		inners := tx["RawTransactions"].([]any)
+		inner0 := inners[0].(map[string]any)["RawTransaction"].(map[string]any)
+		require.Equal(t, "500", inner0["Amount"])
+		require.NotContains(t, inner0, "DeliverMax")
+		require.Equal(t, "0", inner0["Fee"])
+		signingPubKey, ok := inner0["SigningPubKey"].(string)
+		require.True(t, ok)
+		require.Empty(t, signingPubKey)
+	})
+
+	t.Run("accepts named-string types.Address inner Account before normalization", func(t *testing.T) {
+		tx := transaction.FlatTransaction{
+			"TransactionType":    transaction.BatchTx,
+			"Account":            transactiontypes.Address(account),
+			"Fee":                "40",
+			"Sequence":           uint32(1),
+			"LastLedgerSequence": uint32(100),
+			"RawTransactions": []map[string]any{
+				{"RawTransaction": map[string]any{
+					"TransactionType": transaction.PaymentTx,
+					"Account":         transactiontypes.Address(account),
+					"Destination":     destination,
+					"Amount":          "1",
+					"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+					"Sequence":        uint32(2),
+				}},
+				{"RawTransaction": validPayment()},
+			},
+		}
+		cl, seen := setupRPCSubmitCapture(t)
+		require.NoError(t, cl.Autofill(&tx))
+		require.Empty(t, *seen)
+		inner0 := tx["RawTransactions"].([]map[string]any)[0]["RawTransaction"].(map[string]any)
+		require.Equal(t, account, inner0["Account"])
+	})
+
+	t.Run("rejects nested Batch on SubmitTx without autofill and on SubmitTxBlob", func(t *testing.T) {
+		w, err := wallet.FromSeed("sEdSuqBPSQaood2DmNYVkwWTn1oQTj2", "")
+		require.NoError(t, err)
+
+		nestedBatch := transaction.FlatTransaction{
+			"TransactionType":    71,
+			"Account":            w.ClassicAddress.String(),
+			"Flags":              uint32(transaction.TfAllOrNothing),
+			"Fee":                "40",
+			"Sequence":           uint32(1),
+			"LastLedgerSequence": uint32(100),
+			"RawTransactions": []any{
+				map[string]any{"RawTransaction": map[string]any{
+					"TransactionType": 71,
+					"Account":         w.ClassicAddress.String(),
+					"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+					"Fee":             "0",
+					"SigningPubKey":   "",
+					"Sequence":        uint32(2),
+				}},
+				map[string]any{"RawTransaction": map[string]any{
+					"TransactionType": "Payment",
+					"Account":         w.ClassicAddress.String(),
+					"Destination":     destination,
+					"Amount":          "1",
+					"Flags":           uint32(transactiontypes.TfInnerBatchTxn),
+					"Fee":             "0",
+					"SigningPubKey":   "",
+					"Sequence":        uint32(3),
+				}},
+			},
+		}
+
+		cl, seen := setupRPCSubmitCapture(t)
+		_, err = cl.SubmitTx(nestedBatch, &rpctypes.SubmitOptions{Autofill: false, Wallet: &w})
+		require.ErrorIs(t, err, transactiontypes.ErrBatchNestedTransaction)
+		require.Empty(t, *seen)
+
+		signedBlob, _, err := w.Sign(nestedBatch)
+		require.NoError(t, err)
+		_, err = cl.SubmitTxBlob(signedBlob, false)
+		require.ErrorIs(t, err, transactiontypes.ErrBatchNestedTransaction)
+		require.Empty(t, *seen)
 	})
 }
