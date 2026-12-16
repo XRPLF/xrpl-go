@@ -1,6 +1,9 @@
 package subscribe
 
 import (
+	"fmt"
+
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -8,9 +11,10 @@ import (
 
 // UnsubscribeOrderBook represents an order book subscription filter to stop receiving updates.
 type UnsubscribeOrderBook struct {
-	TakerGets types.IssuedCurrencyAmount `json:"taker_gets,omitzero"`
-	TakerPays types.IssuedCurrencyAmount `json:"taker_pays,omitzero"`
-	Both      bool                       `json:"both,omitempty"`
+	TakerGets ledger.Asset `json:"taker_gets"`
+	TakerPays ledger.Asset `json:"taker_pays"`
+	Both      bool         `json:"both,omitempty"`
+	Domain    *string      `json:"domain,omitempty"`
 }
 
 // ############################################################################
@@ -31,8 +35,13 @@ func (*UnsubscribeRequest) Method() string {
 	return "unsubscribe"
 }
 
-// Validate ensures the UnsubscribeRequest is valid.
-func (*UnsubscribeRequest) Validate() error {
+// Validate ensures the UnsubscribeRequest book asset selectors are well-formed.
+func (r *UnsubscribeRequest) Validate() error {
+	for i, book := range r.Books {
+		if err := common.ValidateBook(book.TakerGets, book.TakerPays); err != nil {
+			return fmt.Errorf("books[%d]: %w", i, err)
+		}
+	}
 	return nil
 }
 

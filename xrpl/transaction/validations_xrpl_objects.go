@@ -281,7 +281,7 @@ func IsPaths(pathsteps [][]PathStep) (bool, error) {
 func IsAsset(asset ledger.Asset) (bool, error) {
 	// MPT asset: only MPTIssuanceID should be set
 	if asset.MPTIssuanceID != "" {
-		if asset.Currency != "" || asset.Issuer != "" {
+		if asset.HasConflictingFields() {
 			return false, ErrInvalidMPTIssuanceIDAsset
 		}
 		if !typecheck.IsHex(asset.MPTIssuanceID) {

@@ -8,15 +8,18 @@ import (
 )
 
 func TestAccountObjectsRequest(t *testing.T) {
+	sponsored := false
 	s := ObjectsRequest{
 		Account:     "rsuHaTvJh1bDmDoxX9QcKP7HEBSBt4XsHx",
-		Type:        SignerListObject,
+		Type:        DelegateObject,
+		Sponsored:   &sponsored,
 		LedgerIndex: common.LedgerIndex(123),
 	}
 
 	j := `{
 	"account": "rsuHaTvJh1bDmDoxX9QcKP7HEBSBt4XsHx",
-	"type": "signer_list",
+	"type": "delegate",
+	"sponsored": false,
 	"ledger_index": 123
 }`
 	if err := testutil.Serialize(t, s, j); err != nil {

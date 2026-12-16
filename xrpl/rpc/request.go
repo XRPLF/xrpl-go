@@ -9,7 +9,6 @@ type Request struct {
 // APIVersionRequest defines the interface for requests that support API versioning.
 type APIVersionRequest interface {
 	APIVersion() int
-	SetAPIVersion(apiVersion int)
 }
 
 // XRPLRequest defines the interface for XRPL-specific requests that include API versioning, method, and validation.

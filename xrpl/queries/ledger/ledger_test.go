@@ -30,7 +30,7 @@ func TestLedgerRequest(t *testing.T) {
 
 func ledgerResponseFixture() (ledgerquery.Response, string) {
 	s := ledgerquery.Response{
-		Ledger: ledgertypes.BaseLedger{
+		Ledger: &ledgertypes.BaseLedger{
 			AccountHash:         "53BD4650A024E27DEB52DBB6A52EDB26528B987EC61C895C48D1EB44CEDD9AD3",
 			CloseTime:           638329241,
 			CloseTimeHuman:      "2020-Mar-24 01:40:41.000000000 UTC",
@@ -45,7 +45,7 @@ func ledgerResponseFixture() (ledgerquery.Response, string) {
 		},
 		LedgerHash:  "1723099E269C77C4BDE86C83FA6415D71CF20AA5CB4A94E5C388ED97123FB55B",
 		LedgerIndex: 54300932,
-		Validated:   true,
+		Validated:   new(true),
 	}
 	j := `{
 	"ledger": {
@@ -92,4 +92,151 @@ func TestLedgerResponseClientDecode(t *testing.T) {
 	var got ledgerquery.Response
 	require.NoError(t, clientinternal.DecodeResultInto(data, &got))
 	require.Equal(t, want, got)
+}
+
+func TestLedgerResponseVariants(t *testing.T) {
+	payload := `{
+  "ledger": {
+    "account_hash": "53BD4650A024E27DEB52DBB6A52EDB26528B987EC61C895C48D1EB44CEDD9AD3",
+    "accountState": [
+      "2B6AC232AA4C4BE41BF49D2459FA4A0347E1B543A4D92FCEE0821C0201E2E9A8",
+      {"LedgerEntryType": "AccountRoot", "Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"}
+    ],
+    "close_flags": 0,
+    "close_time": 638329241,
+    "close_time_estimated": true,
+    "close_time_human": "2020-Mar-24 01:40:41.000000000 UTC",
+    "close_time_iso": "2020-03-24T01:40:41Z",
+    "close_time_resolution": 10,
+    "closed": false,
+    "ledger_data": "DEADBEEF",
+    "ledger_hash": "",
+    "ledger_index": 54300933,
+    "parent_close_time": 638329240,
+    "parent_hash": "DF68B3BCABD31097634BABF0BDC87932D43D26E458BFEEFD36ADF2B3D94998C0",
+    "total_coins": "99999999999999997",
+    "transaction_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "ledger_current_index": 54300933,
+  "queue_data": [
+    {
+      "account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+      "hash": "E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F",
+      "tx_json": {"TransactionType": "OfferCreate", "Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"},
+      "owner_funds": "5000000",
+      "validated": false,
+      "retries_remaining": 10,
+      "preflight_result": "tesSUCCESS",
+      "LastLedgerSequence": 54300950
+    },
+    {
+      "account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+      "hash": "A08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F",
+      "tx_blob": "120000",
+      "retries_remaining": 9,
+      "preflight_result": "tesSUCCESS",
+      "LastLedgerSequence": 54300951
+    }
+  ]
+}`
+
+	var raw map[string]any
+	dec := json.NewDecoder(strings.NewReader(payload))
+	dec.UseNumber()
+	require.NoError(t, dec.Decode(&raw))
+
+	var got ledgerquery.Response
+	require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
+	require.Equal(t, common.LedgerIndex(54300933), got.LedgerCurrentIndex)
+	require.Equal(t, "2020-03-24T01:40:41Z", got.Ledger.CloseTimeISO)
+	require.True(t, got.Ledger.CloseTimeEstimated)
+	require.Equal(t, "DEADBEEF", got.Ledger.LedgerData)
+	require.Len(t, got.Ledger.AccountState, 2)
+	require.Equal(t, "2B6AC232AA4C4BE41BF49D2459FA4A0347E1B543A4D92FCEE0821C0201E2E9A8", got.Ledger.AccountState[0])
+	require.Len(t, got.QueueData, 2)
+	require.Equal(t, types.Hash256("E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F"), got.QueueData[0].Hash)
+	require.Equal(t, "OfferCreate", got.QueueData[0].TxJSON["TransactionType"])
+	require.Equal(t, "5000000", got.QueueData[0].OwnerFunds)
+	require.NotNil(t, got.QueueData[0].Validated)
+	require.False(t, *got.QueueData[0].Validated)
+	require.Empty(t, got.QueueData[0].TxBlob)
+	require.Equal(t, uint32(54300950), got.QueueData[0].LastLedgerSequence)
+	require.Equal(t, types.Hash256("A08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F"), got.QueueData[1].Hash)
+	require.Equal(t, "120000", got.QueueData[1].TxBlob)
+	require.Nil(t, got.QueueData[1].Validated)
+	require.Nil(t, got.QueueData[1].TxJSON)
+	require.Equal(t, uint32(54300951), got.QueueData[1].LastLedgerSequence)
+
+	encodedQueue, err := json.Marshal(got.QueueData)
+	require.NoError(t, err)
+	require.Contains(t, string(encodedQueue), `"validated":false`)
+}
+
+func TestLedgerResponsePairedOpenClosedAndHeaderShapes(t *testing.T) {
+	t.Run("paired open and closed without selector", func(t *testing.T) {
+		payload := `{
+  "closed": {
+    "ledger": {
+      "account_hash": "53BD4650A024E27DEB52DBB6A52EDB26528B987EC61C895C48D1EB44CEDD9AD3",
+      "close_flags": 0,
+      "close_time": 638329241,
+      "close_time_resolution": 10,
+      "closed": true,
+      "ledger_hash": "1723099E269C77C4BDE86C83FA6415D71CF20AA5CB4A94E5C388ED97123FB55B",
+      "ledger_index": 100,
+      "parent_close_time": 638329240,
+      "parent_hash": "DF68B3BCABD31097634BABF0BDC87932D43D26E458BFEEFD36ADF2B3D94998C0",
+      "total_coins": "1000000",
+      "transaction_hash": "50B3A8FE2C5620E43AA57564209AEDFEA3E868CFA2F6E4AB4B9E55A7A62AAF7B"
+    }
+  },
+  "open": {
+    "ledger": {
+      "closed": false,
+      "ledger_index": 101,
+      "parent_hash": "1723099E269C77C4BDE86C83FA6415D71CF20AA5CB4A94E5C388ED97123FB55B"
+    }
+  }
+}`
+		var raw map[string]any
+		dec := json.NewDecoder(strings.NewReader(payload))
+		dec.UseNumber()
+		require.NoError(t, dec.Decode(&raw))
+
+		var got ledgerquery.Response
+		require.NoError(t, clientinternal.DecodeResultInto(raw, &got))
+		require.Nil(t, got.Ledger)
+		require.Nil(t, got.Validated)
+		require.NotNil(t, got.Closed)
+		require.NotNil(t, got.Open)
+		require.Equal(t, common.LedgerIndex(100), got.Closed.Ledger.LedgerIndex)
+		require.True(t, got.Closed.Ledger.Closed)
+		require.Equal(t, common.LedgerIndex(101), got.Open.Ledger.LedgerIndex)
+		require.False(t, got.Open.Ledger.Closed)
+	})
+
+	t.Run("open binary header decodes cleanly", func(t *testing.T) {
+		payload := `{"ledger":{"closed":false,"transactions":[]},"ledger_current_index":101,"validated":false}`
+		var got ledgerquery.Response
+		require.NoError(t, json.Unmarshal([]byte(payload), &got))
+		require.NotNil(t, got.Ledger)
+		require.NotNil(t, got.Validated)
+		require.False(t, *got.Validated)
+		require.False(t, got.Ledger.Closed)
+		require.NotNil(t, got.Ledger.Transactions)
+		require.Empty(t, got.Ledger.Transactions)
+	})
+
+	t.Run("open ledger marshal preserves populated fields without hashes", func(t *testing.T) {
+		in := ledgertypes.BaseLedger{
+			LedgerIndex: 5,
+			CloseTime:   77,
+			TotalCoins:  types.XRPCurrencyAmount(100),
+		}
+		encoded, err := json.Marshal(in)
+		require.NoError(t, err)
+		var decoded ledgertypes.BaseLedger
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, in, decoded)
+	})
 }

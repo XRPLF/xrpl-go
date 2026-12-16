@@ -42,7 +42,8 @@ type FlatLedgerObject map[string]any
 
 // EntryType returns the LedgerEntryType string stored in this flat object.
 func (f FlatLedgerObject) EntryType() EntryType {
-	return EntryType(f["LedgerEntryType"].(string))
+	t, _ := f["LedgerEntryType"].(string)
+	return EntryType(t)
 }
 
 // Object represents a generic ledger entry object with an EntryType method.

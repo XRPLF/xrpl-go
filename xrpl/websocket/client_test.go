@@ -398,7 +398,6 @@ func TestClient_formatRequest(t *testing.T) {
 			marker: nil,
 			expected: `{
 				"id": 1,
-				"BaseRequest": {},
 				"account":"r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 				"api_version":2,
 				"command":"account_channels",
@@ -417,7 +416,6 @@ func TestClient_formatRequest(t *testing.T) {
 			marker: "hdsohdaoidhadasd",
 			expected: `{
 				"id": 1,
-				"BaseRequest": {},
 				"account":"r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
 				"api_version": 2,
 				"command":"account_channels",
@@ -449,6 +447,21 @@ func TestClient_formatRequest(t *testing.T) {
 				}
 			}`,
 		},
+		{
+			description: "object marker and large uint64 id preserve fidelity without BaseRequest",
+			req: &account.TransactionsRequest{
+				Account: "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+			},
+			id:     9007199254740993,
+			marker: map[string]any{"ledger": 123, "seq": 4},
+			expected: `{
+				"id": 9007199254740993,
+				"account": "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59",
+				"api_version": 2,
+				"command": "account_tx",
+				"marker": {"ledger": 123, "seq": 4}
+			}`,
+		},
 	}
 
 	for _, tc := range tt {
@@ -456,6 +469,44 @@ func TestClient_formatRequest(t *testing.T) {
 			a, err := ws.formatRequest(tc.req, tc.id, tc.marker)
 			require.NoError(t, err)
 			require.JSONEq(t, tc.expected, string(a))
+		})
+	}
+
+	t.Run("typed nil request returns ErrInvalidRequestPayload", func(t *testing.T) {
+		var nilReq *account.ChannelsRequest
+		_, err := ws.formatRequest(nilReq, 1, nil)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
+	})
+}
+
+type scalarWSRequest struct {
+	common.BaseRequest
+}
+
+func (scalarWSRequest) Method() string               { return "bad" }
+func (scalarWSRequest) Validate() error              { return nil }
+func (scalarWSRequest) MarshalJSON() ([]byte, error) { return []byte("42"), nil }
+
+func TestClient_RequestRejectsInvalidPayloads(t *testing.T) {
+	ws := NewClient(*NewClientConfig())
+	var typedNil *account.ChannelsRequest
+
+	tests := []struct {
+		name string
+		req  interfaces.Request
+	}{
+		{name: "nil interface", req: nil},
+		{name: "typed nil request", req: typedNil},
+		{name: "non-object JSON payload", req: &scalarWSRequest{}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := ws.Request(tc.req)
+			require.ErrorIs(t, err, ErrInvalidRequestPayload)
+
+			_, err = ws.RequestContext(context.Background(), tc.req)
+			require.ErrorIs(t, err, ErrInvalidRequestPayload)
 		})
 	}
 }

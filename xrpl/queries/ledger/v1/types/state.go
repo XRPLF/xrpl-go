@@ -1,12 +1,8 @@
 //revive:disable:var-naming
 package types
 
-import "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+import ledgertypes "github.com/XRPLF/xrpl-go/xrpl/queries/ledger/types"
 
-// State represents a state object returned by the ledger v1 query.
-type State struct {
-	Data            string                  `json:"data,omitempty"`
-	LedgerEntryType ledger.EntryType        `json:",omitempty"`
-	LedgerObject    ledger.FlatLedgerObject `json:"-"`
-	Index           string                  `json:"index"`
-}
+// State aliases xrpl/queries/ledger/types.State because v1 and v2 ledger_data
+// responses share the same state entry representation.
+type State = ledgertypes.State

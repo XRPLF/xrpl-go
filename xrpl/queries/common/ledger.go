@@ -4,6 +4,7 @@
 package common
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -15,14 +16,16 @@ type LedgerSpecifier interface {
 }
 
 // UnmarshalLedgerSpecifier parses JSON data into a LedgerSpecifier, handling both string and numeric forms.
+// Empty or null inputs return (nil, nil).
 func UnmarshalLedgerSpecifier(data []byte) (LedgerSpecifier, error) {
-	if len(data) == 0 {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 		return nil, nil
 	}
-	switch data[0] {
+	switch trimmed[0] {
 	case '"':
 		var s string
-		if err := json.Unmarshal(data, &s); err != nil {
+		if err := json.Unmarshal(trimmed, &s); err != nil {
 			return nil, err
 		}
 		switch s {
@@ -33,14 +36,68 @@ func UnmarshalLedgerSpecifier(data []byte) (LedgerSpecifier, error) {
 		case Closed.Ledger():
 			return Closed, nil
 		}
+		if idx, err := strconv.ParseUint(s, 10, 32); err == nil {
+			return LedgerIndex(idx), nil
+		}
 		return nil, fmt.Errorf("%w: %q", ErrInvalidLedgerSpecifier, s)
 	default:
 		var i LedgerIndex
-		if err := json.Unmarshal(data, &i); err != nil {
+		if err := json.Unmarshal(trimmed, &i); err != nil {
 			return nil, err
 		}
 		return i, nil
 	}
+}
+
+// ValidateClioLedgerSpecifier checks that a Clio-only ledger_index specifier is nil,
+// "validated", or a numeric ledger index (including decimal LedgerTitle strings).
+// Clio rejects "current" and "closed" on Clio-only handlers such as nft_history and nfts_by_issuer.
+func ValidateClioLedgerSpecifier(index LedgerSpecifier) error {
+	if index == nil {
+		return nil
+	}
+	var title string
+	switch v := index.(type) {
+	case LedgerIndex:
+		return nil
+	case *LedgerIndex:
+		if v == nil {
+			return fmt.Errorf("%w: nil", ErrUnsupportedClioLedgerSpecifier)
+		}
+		return nil
+	case LedgerTitle:
+		title = string(v)
+	case *LedgerTitle:
+		if v == nil {
+			return fmt.Errorf("%w: nil", ErrUnsupportedClioLedgerSpecifier)
+		}
+		title = string(*v)
+	default:
+		title = index.Ledger()
+	}
+	if title == Validated.Ledger() {
+		return nil
+	}
+	if _, err := strconv.ParseUint(title, 10, 32); err == nil {
+		return nil
+	}
+	return fmt.Errorf("%w: %q", ErrUnsupportedClioLedgerSpecifier, title)
+}
+
+// ValidateLedgerRange validates ledger_index_min / ledger_index_max ordering and optional
+// exclusivity with point ledger selectors (ledger_hash / ledger_index).
+// Negative bounds (such as -1) represent server defaults and are excluded from concrete order
+// and point+range conflict checks so Clio's -1 normalization is preserved.
+func ValidateLedgerRange(hash LedgerHash, index LedgerSpecifier, minIndex, maxIndex int, allowPointWithRange bool) error {
+	if minIndex > 0 && maxIndex > 0 && minIndex > maxIndex {
+		return ErrInvalidLedgerRange
+	}
+	hasPoint := hash != "" || index != nil
+	hasEffectiveRange := minIndex > 0 || maxIndex > 0
+	if !allowPointWithRange && hasPoint && hasEffectiveRange {
+		return ErrLedgerSelectorAndRange
+	}
+	return nil
 }
 
 // LedgerIndex represents a numeric index of a ledger.

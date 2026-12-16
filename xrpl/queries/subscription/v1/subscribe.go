@@ -2,8 +2,10 @@
 package v1
 
 import (
-	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"fmt"
+
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/v1/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -29,9 +31,13 @@ func (*Request) Method() string {
 	return "subscribe"
 }
 
-// Validate performs validation on Request.
-// TODO: implement V2.
-func (*Request) Validate() error {
+// Validate ensures the Request book asset selectors are well-formed.
+func (r *Request) Validate() error {
+	for i, book := range r.Books {
+		if err := common.ValidateBook(book.TakerGets, book.TakerPays); err != nil {
+			return fmt.Errorf("books[%d]: %w", i, err)
+		}
+	}
 	return nil
 }
 
@@ -46,17 +52,21 @@ func (*Request) APIVersion() int {
 
 // Response represents the response from the subscribe method, including server status and ledger information.
 type Response struct {
-	LoadBase         uint               `json:"load_base,omitempty"`
-	LoadFactor       uint               `json:"load_factor,omitempty"`
-	Random           string             `json:"random,omitempty"`
-	ServerStatus     string             `json:"server_status,omitempty"`
-	FeeBase          uint               `json:"fee_base,omitempty"`
-	FeeRef           uint               `json:"fee_ref,omitempty"`
-	LedgerHash       common.LedgerHash  `json:"ledger_hash,omitempty"`
-	LedgerIndex      common.LedgerIndex `json:"ledger_index,omitempty"`
-	LedgerTime       uint64             `json:"ledger_time,omitempty"`
-	ReserveBase      uint               `json:"reserve_base,omitempty"`
-	ReserveInc       uint               `json:"reserve_inc,omitempty"`
-	ValidatedLedgers string             `json:"validated_ledgers,omitempty"`
-	Offers           []ledger.Offer     `json:"offers,omitempty"`
+	LoadBase         uint                  `json:"load_base,omitempty"`
+	LoadFactor       uint                  `json:"load_factor,omitempty"`
+	Random           string                `json:"random,omitempty"`
+	ServerStatus     string                `json:"server_status,omitempty"`
+	HostID           string                `json:"hostid,omitempty"`
+	FeeBase          uint                  `json:"fee_base,omitempty"`
+	FeeRef           uint                  `json:"fee_ref,omitempty"`
+	LedgerHash       common.LedgerHash     `json:"ledger_hash,omitempty"`
+	LedgerIndex      common.LedgerIndex    `json:"ledger_index,omitempty"`
+	LedgerTime       uint64                `json:"ledger_time,omitempty"`
+	NetworkID        *uint32               `json:"network_id,omitempty"`
+	ReserveBase      uint                  `json:"reserve_base,omitempty"`
+	ReserveInc       uint                  `json:"reserve_inc,omitempty"`
+	ValidatedLedgers string                `json:"validated_ledgers,omitempty"`
+	Offers           []pathtypes.BookOffer `json:"offers,omitzero"`
+	Bids             []pathtypes.BookOffer `json:"bids,omitzero"`
+	Asks             []pathtypes.BookOffer `json:"asks,omitzero"`
 }
