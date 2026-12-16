@@ -1,5 +1,6 @@
-// Package types provides data structures for server query responses.
-// revive:disable:var-naming
+// Package types models server status, ledgers and amendment information.
+//
+//revive:disable:var-naming
 package types
 
 import (

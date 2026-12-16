@@ -32,8 +32,7 @@ func (*DataRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate checks the DataRequest fields for validity.
-// TODO implement V2
+// Validate returns nil. The client leaves field validation to the server.
 func (*DataRequest) Validate() error {
 	return nil
 }
@@ -42,7 +41,9 @@ func (*DataRequest) Validate() error {
 // Response
 // ############################################################################
 
-// DataResponse is the response returned by the ledger_data method, containing ledger state entries.
+// DataResponse contains one page of ledger_data. Read each State entry's
+// LedgerObject for JSON or Data for binary. Keep the ledger fixed when
+// using Marker to fetch the next page.
 type DataResponse struct {
 	LedgerIndex        common.LedgerIndex      `json:"ledger_index,omitempty"`
 	LedgerHash         common.LedgerHash       `json:"ledger_hash,omitempty"`

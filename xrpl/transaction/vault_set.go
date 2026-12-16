@@ -11,16 +11,12 @@ const (
 
 // VaultSet updates an existing Vault object.
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "VaultSet",
 //	  "Account": "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
 //	  "VaultID": "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 //	  "Data": "DEADBEEF"
 //	}
-//
-// ```
 type VaultSet struct {
 	BaseTx
 	// The ID of the Vault to be modified. Must be included when updating the Vault.

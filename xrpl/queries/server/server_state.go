@@ -29,8 +29,7 @@ func (*StateRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate verifies the StateRequest parameters.
-// TODO: implement V2 validation logic.
+// Validate returns nil. The client leaves field validation to the server.
 func (*StateRequest) Validate() error {
 	return nil
 }

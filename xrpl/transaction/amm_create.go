@@ -11,8 +11,6 @@ import (
 //
 // Example:
 //
-// ```json
-//
 //	{
 //	    "Account" : "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 //	    "Amount" : {
@@ -27,8 +25,6 @@ import (
 //	    "TradingFee" : 500,
 //	    "TransactionType" : "AMMCreate"
 //	}
-//
-// ```
 type AMMCreate struct {
 	BaseTx
 	// The first of the two assets to fund this AMM with. This must be a positive amount.

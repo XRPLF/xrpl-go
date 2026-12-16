@@ -2,7 +2,7 @@
 
 Install this optional module when you need confidential builders or cryptographic helpers. Normal wallet signing and confidential transaction models remain in [core](/docs/installation).
 
-The versioned commands below use core `v0.4.0` and confidential `v0.2.0`. Earlier releases use the previous `github.com/Peersyst/xrpl-go` module path. To work on an unreleased checkout, use the [development workspace](#development-workspace).
+The versioned commands below require the published core `v0.4.0` and confidential `v0.2.0` tags. Earlier releases use the previous `github.com/Peersyst/xrpl-go` module path. To work on an unreleased checkout, use the [development workspace](#development-workspace).
 
 ## Add confidential helpers
 
@@ -40,7 +40,7 @@ CGO_ENABLED=1 go build ./...
 
 The module includes headers and static libraries for all four supported targets. Users do not need Conan or a separate `mpt-crypto` installation. `go get` does not install a compiler. Cross-compilation requires a matching target toolchain.
 
-With cgo disabled, or on an unsupported target, the packages still build. Native cryptographic operations return `mptcrypto.ErrCgoRequired`. This fallback does not provide a pure-Go implementation of the cryptography.
+With cgo disabled, or on an unsupported target, the packages still build. Native cryptographic operations return `mptcrypto.ErrCgoRequired`. This fallback does not provide a pure-Go implementation of the cryptography. You can still recover an encryption keypair with `elgamal.DeriveKeypair(seed)` in pure Go. Use a dedicated family seed separate from the wallet signing seed.
 
 ### Troubleshoot the build
 
@@ -63,9 +63,9 @@ Confidential `v0.2.0` requires core `github.com/XRPLF/xrpl-go v0.4.0` or later. 
 | `github.com/Peersyst/xrpl-go`, any version | Does not upgrade it. Go adds `github.com/XRPLF/xrpl-go v0.4.0` as a separate module, and its types do not mix with the old module's. [Update the module path](../upgrading-from-v0.3.x-to-v0.4.0.md#update-the-module-path) first |
 | `github.com/XRPLF/xrpl-go v0.4.0` or newer | Keeps your version |
 
-A minimum dependency is not an exact version lock or a guarantee that every future version is compatible. Check the [core changelog](/changelog/v0.3.x/changelog) and [confidential changelog](/changelog/confidential/v0.1.x/changelog) before upgrading.
+A minimum dependency is not an exact version lock or a guarantee that every future version is compatible. Check the [core changelog](/changelog/unreleased/core) and [confidential changelog](/changelog/unreleased/confidential) before upgrading.
 
-Update the modules separately:
+Once both releases are available at the new paths, you can update them separately:
 
 ```bash
 go get github.com/XRPLF/xrpl-go@latest

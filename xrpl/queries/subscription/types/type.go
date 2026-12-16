@@ -1,5 +1,7 @@
-// Package types defines types for subscription streams in XRPL.
-// revive:disable:var-naming
+// Package types defines WebSocket notifications and order book subscriptions.
+// TransactionStream accepts both API v2 and v1 transaction events.
+//
+//revive:disable:var-naming
 package types
 
 // Type represents a subscription stream type for server events.

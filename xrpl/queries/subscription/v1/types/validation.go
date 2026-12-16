@@ -5,9 +5,8 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 )
 
-// The ValidationStream sends messages whenever it receives validation messages,
-// also called validation votes, regardless of whether or not the validation message
-// is from a trusted validator.
+// ValidationStream describes a validation vote received by the server.
+// The validations stream includes votes from both trusted and untrusted validators.
 type ValidationStream struct {
 	// The value validationReceived indicates this is from the validations stream.
 	Type Type `json:"type"`

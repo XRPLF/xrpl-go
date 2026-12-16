@@ -13,8 +13,6 @@ import (
 // account that provided the preauthorization. Preauthorizations are one-directional,
 // and have no effect on payments going the opposite direction.
 //
-// ```json
-//
 //	{
 //	  "LedgerEntryType": "DepositPreauth",
 //	  "Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
@@ -25,8 +23,6 @@ import (
 //	  "PreviousTxnLgrSeq": 7,
 //	  "index": "4A255038CC3ADCC1A9C91509279B59908251728D0DAADB248FFE297D0F7E068C"
 //	}
-//
-// ```
 type DepositPreauthObj struct {
 	// The unique ID for this ledger entry.
 	// In JSON, this field is represented with different names depending on the context and API method.

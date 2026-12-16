@@ -13,8 +13,6 @@ const (
 //
 // Example:
 //
-// ```json
-//
 //	{
 //	    "TransactionType": "TicketCreate",
 //	    "Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
@@ -22,8 +20,6 @@ const (
 //	    "Sequence": 381,
 //	    "TicketCount": 10
 //	}
-//
-// ```
 type TicketCreate struct {
 	// Base transaction fields
 	BaseTx

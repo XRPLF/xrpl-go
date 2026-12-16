@@ -84,18 +84,20 @@ func main() {
 	fmt.Println("✅ NFT minted successfully! - 🌎 Hash: ", responseMint.Hash)
 	fmt.Println()
 
-	// Step 3: Retrieve the token ID
-	fmt.Println("⏳ Retrieving NFT ID...")
-
-	metaMap := responseMint.Meta.AsNFTokenMintMetadata()
-
-	if metaMap.NFTokenID == nil {
-		fmt.Println("❌ nftoken_id not found or not a string")
+	// Step 3: Find the minted token in the affected NFT pages. This also
+	// works when the server omits the synthetic nftoken_id field.
+	meta := responseMint.Meta.AsTxObjMeta()
+	id, err := transaction.GetNFTokenID(&meta)
+	if err != nil {
+		fmt.Println("GetNFTokenID:", err)
 		return
 	}
-
-	fmt.Println("🌎 nftoken_id:", metaMap.NFTokenID.String())
-	fmt.Println()
+	info, err := transaction.ParseNFTokenID(id)
+	if err != nil {
+		fmt.Println("ParseNFTokenID:", err)
+		return
+	}
+	fmt.Printf("NFTokenID: %s, issuer: %s, taxon: %d\n", id, info.Issuer, info.Taxon)
 
 	// Step 4: Burn the NFT
 	fmt.Println("⏳ Burn the NFT...")
@@ -103,9 +105,9 @@ func main() {
 	nftBurn := transaction.NFTokenBurn{
 		BaseTx: transaction.BaseTx{
 			Account:         nftMinter.ClassicAddress,
-			TransactionType: transaction.NFTokenAcceptOfferTx,
+			TransactionType: transaction.NFTokenBurnTx,
 		},
-		NFTokenID: txnTypes.NFTokenID(metaMap.NFTokenID.String()),
+		NFTokenID: txnTypes.NFTokenID(id),
 	}
 
 	responseBurn, err := client.SubmitTxAndWait(nftBurn.Flatten(), &types.SubmitOptions{

@@ -6,15 +6,11 @@ package transaction
 // If this operation succeeds, the corresponding MPTokenIssuance is removed and the owner’s reserve requirement is reduced by one.
 // This operation must fail if there are any holders of the MPT in question.
 //
-// ```json
-//
 //	 {
 //	     "TransactionType": "MPTokenIssuanceDestroy",
 //	     "Fee": "10",
 //	     "MPTokenIssuanceID": "000004C463C52827307480341125DA0577DEFC38405B0E3E"
 //	}
-//
-// ```
 type MPTokenIssuanceDestroy struct {
 	BaseTx
 	// Identifies the MPTokenIssuance object to be removed by the transaction.

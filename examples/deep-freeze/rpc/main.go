@@ -98,7 +98,7 @@ func main() {
 // getRPCClient returns a new rpc client
 func getRPCClient() *rpc.Client {
 	cfg, err := rpc.NewClientConfig(
-		// DeepFreeze only available on Devnet as of February 2025, change to testnet/mainnet once the amendment passes.
+		// Use a network with the DeepFreeze amendment enabled.
 		"https://s.devnet.rippletest.net:51234",
 		rpc.WithFaucetProvider(faucet.NewDevnetFaucetProvider()),
 	)

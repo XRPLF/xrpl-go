@@ -3,7 +3,9 @@ package types
 
 import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
-// QueueData holds information about queued transactions and related metadata.
+// QueueData describes queued transactions for one account. SequenceCount
+// and TicketCount separate the nonce types. A nil AuthChangeQueued or
+// MaxSpendDropsTotal means the server omitted the field.
 type QueueData struct {
 	TxnCount           uint64                   `json:"txn_count"`
 	SequenceCount      uint32                   `json:"sequence_count,omitempty"`

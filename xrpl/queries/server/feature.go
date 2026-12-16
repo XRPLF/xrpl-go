@@ -36,8 +36,7 @@ func (*FeatureAllRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate verifies the FeatureAllRequest parameters.
-// TODO: implement V2 validation logic.
+// Validate returns nil. The client leaves field validation to the server.
 func (*FeatureAllRequest) Validate() error {
 	return nil
 }
@@ -76,8 +75,7 @@ func (*FeatureOneRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate verifies the FeatureOneRequest parameters.
-// TODO: implement V2 validation logic.
+// Validate returns nil. The client leaves field validation to the server.
 func (*FeatureOneRequest) Validate() error {
 	return nil
 }

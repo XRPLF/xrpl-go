@@ -41,8 +41,9 @@ type FormatField struct {
 	Optionality FieldOptionality `json:"optionality"`
 }
 
-// Definitions holds the binary serialization definitions for the XRP Ledger, loaded from the RFC JSON document.
-// The exported maps are treated as read-only after loadDefinitions populates derived lookup tables.
+// Definitions holds the XRPL field, type and format tables for a codec.
+// Treat the maps as read-only. [LoadDefinitions] builds reverse indexes
+// that do not track later changes to the maps.
 type Definitions struct {
 	Types                  map[string]int32
 	LedgerEntryTypes       map[string]int32
@@ -64,7 +65,7 @@ type Definitions struct {
 	ledgerEntryTypeNamesByCode map[int32]string
 }
 
-// Get returns the singleton instance of Definitions.
+// Get returns the shared, read-only definitions embedded in the SDK.
 func Get() *Definitions {
 	return definitions
 }

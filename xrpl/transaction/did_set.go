@@ -12,19 +12,15 @@ const (
 // DIDSet creates or updates a DID ledger entry, setting Data, DIDDocument, or URI. (Requires the DID amendment)
 //
 // Example:
-// ```json
 //
 //	{
 //	    "TransactionType": "DIDSet",
 //	    "Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 //	    "Fee": "10",
 //	    "Sequence": 391,
-//	    "URI": "697...",
-//	    "Data": "...",
-//	    "SigningPubKey": "0330..."
+//	    "URI": "6469645F6578616D706C65",
+//	    "Data": "617474657374"
 //	}
-//
-// ```
 type DIDSet struct {
 	BaseTx
 	// The public attestations of identity credentials associated with the DID.

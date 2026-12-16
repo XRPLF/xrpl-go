@@ -29,6 +29,8 @@ Use these helpers to recompute and verify closed ledger hashes offline from expa
 - `hash.LedgerHeader(header)` hashes a `LedgerHeaderData` header (`LWR\0`) without expanded trees. `LedgerIndex` unmarshals from either an API v2 integer or an API v1 decimal string. Compare the returned hash against a trusted ledger hash to verify authenticity.
 - `hash.Ledger(ledgerData)` recomputes both `TxTree` and `StateTree`, verifies them against `TransactionHash` and `AccountHash` in the header, and returns the ledger header hash (compare it against a trusted ledger hash to verify the ledger).
 
+Pass the JSON object inside the response's `ledger` field, without the response envelope. Use `json.Unmarshal(data, &header)` with `var header hash.LedgerHeaderData` for an unexpanded ledger. The full `hash.LedgerData` form needs both `transactions` and `accountState` as arrays of objects, even when empty. A page of entries or a list of IDs cannot reproduce the full state root.
+
 ## Derive a ledger-entry index
 
 This offline example derives an MPT issuance ID from an issuer and creation sequence, then derives the index of a holder's MPToken entry. The values are illustrative. Computing an index does not prove the entry exists.

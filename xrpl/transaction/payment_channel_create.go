@@ -10,8 +10,6 @@ import (
 //
 // Example:
 //
-// ```json
-//
 //	{
 //	    "Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 //	    "TransactionType": "PaymentChannelCreate",
@@ -23,8 +21,6 @@ import (
 //	    "DestinationTag": 23480,
 //	    "SourceTag": 11747
 //	}
-//
-// / ```
 type PaymentChannelCreate struct {
 	BaseTx
 	// Amount of XRP, in drops, to deduct from the sender's balance and set aside in this channel.

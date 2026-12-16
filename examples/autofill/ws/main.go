@@ -1,12 +1,10 @@
 package main
 
 import (
-	"encoding/hex"
 	"fmt"
 
 	transactions "github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
-	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 	"github.com/XRPLF/xrpl-go/xrpl/websocket"
 )
 
@@ -30,69 +28,34 @@ func main() {
 
 	fmt.Println("🌐 Connection:", wsClient.IsConnected())
 
-	// Example-only seed for testnet demos. Do not commit real seeds or use this in production.
-	w, err := wallet.FromSeed("sEdSMVV4dJ1JbdBxmakRR4Puu3XVZz2", "")
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
-
-	// Example-only seed for testnet demos. Do not commit real seeds or use this in production.
-	receiverWallet, err := wallet.FromSeed("sEd7d8Ci9nevdLCeUMctF3uGXp9WQqJ", "")
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
-
+	// Use a funded Testnet account to look up its sequence. No keys are needed.
+	// Replace this address if the network resets. This example never submits.
 	payment := transactions.Payment{
 		BaseTx: transactions.BaseTx{
-			Account: types.Address(w.GetAddress()),
-			Signers: []types.Signer{
-				{
-					SignerData: types.SignerData{
-						Account:       types.Address(w.GetAddress()),
-						SigningPubKey: w.PublicKey,
-						TxnSignature:  "",
-					},
-				},
-				{
-					SignerData: types.SignerData{
-						Account:       types.Address(w.GetAddress()),
-						SigningPubKey: w.PublicKey,
-						TxnSignature:  "",
-					},
-				},
-			},
-			Memos: []types.MemoWrapper{
-				{
-					Memo: types.Memo{
-						MemoData:   hex.EncodeToString([]byte("Hello, World!")),
-						MemoFormat: hex.EncodeToString([]byte("text/plain")),
-						MemoType:   hex.EncodeToString([]byte("message")),
-					},
-				},
-				{
-					Memo: types.Memo{
-						MemoData:   hex.EncodeToString([]byte("Hello, World 2!")),
-						MemoFormat: hex.EncodeToString([]byte("text/plain")),
-						MemoType:   hex.EncodeToString([]byte("message 2")),
-					},
-				},
-			},
+			Account:         "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+			TransactionType: transactions.PaymentTx,
 		},
-		Destination: types.Address(receiverWallet.GetAddress()),
-		Amount:      types.XRPCurrencyAmount(100000000),
+		Destination: "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
+		Amount:      types.XRPCurrencyAmount(1_000_000),
+	}
+	if _, err := payment.Validate(); err != nil {
+		fmt.Println(err)
+		return
 	}
 
 	tx := payment.Flatten()
-
-	fmt.Println("📄 Transaction before autofill:", tx)
-	fmt.Println("⏳ Autofilling transaction...")
-
-	err = wsClient.Autofill(&tx)
-	if err != nil {
-		panic(err)
+	fmt.Println("Before autofill:", tx)
+	if err := wsClient.Autofill(&tx); err != nil {
+		fmt.Println(err)
+		return
 	}
+	fmt.Println("After autofill:", tx)
 
-	fmt.Println("✅ Transaction after autofill:", tx)
+	// A supplied fee is preserved. Start with a fresh map to price two signers.
+	multi := payment.Flatten()
+	if err := wsClient.AutofillMultisigned(&multi, 2); err != nil {
+		fmt.Println(err)
+		return
+	}
+	fmt.Println("Fee for two multisigners (drops):", multi["Fee"])
 }

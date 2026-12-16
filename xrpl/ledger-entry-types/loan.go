@@ -17,8 +17,6 @@ const (
 // Loan represents a Loan ledger entry that captures various Loan terms on-chain.
 // It is an agreement between the Borrower and the loan issuer.
 //
-// ```json
-//
 //	{
 //	  "LedgerEntryType": "Loan",
 //	  "Flags": 0,
@@ -38,8 +36,6 @@ const (
 //	  "PreviousTxnID": "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
 //	  "PreviousTxnLgrSeq": 28991004
 //	}
-//
-// ```
 type Loan struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry

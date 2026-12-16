@@ -69,20 +69,16 @@ type MPTokenIssuanceCreateMetadata struct {
 //
 // Example:
 //
-// ```json
-//
 //	{
 //	   "TransactionType": "MPTokenIssuanceCreate",
 //	   "Account": "rajgkBmMxmz161r8bWYH7CQAFZP5bA9oSG",
 //	   "AssetScale": 2,
 //	   "TransferFee": 314,
 //	   "MaximumAmount": "50000000",
-//	   "Flags": 83659,
-//	   "MPTokenMetadata": "FOO",
+//	   "Flags": 34,
+//	   "MPTokenMetadata": "464F4F",
 //	   "Fee": "10"
 //	}
-//
-// ```
 type MPTokenIssuanceCreate struct {
 	BaseTx
 	// An asset scale is the difference, in orders of magnitude, between a standard unit and

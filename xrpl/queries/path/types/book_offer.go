@@ -10,7 +10,9 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
-// BookOffer represents an orderbook offer ledger entry, including metadata such as flags, owner, and amounts to get and pay.
+// BookOffer describes a single order book offer. TakerGets and TakerPays
+// are the remaining amounts. TakerGetsFunded and TakerPaysFunded are optional
+// amounts that the owner's available funds can cover.
 type BookOffer struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry

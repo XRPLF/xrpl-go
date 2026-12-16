@@ -23,14 +23,12 @@ const (
 
 // Book represents an offer book.
 //
-// ```json
-//
 //	{
-//	    "BookDirectory": "ACC27DE91DBA86FC509069EAF4BC511D73128B780F2E54BF5E07A369E2446000",
-//	    "BookNode": "0000000000000000"
+//	    "Book": {
+//	        "BookDirectory": "ACC27DE91DBA86FC509069EAF4BC511D73128B780F2E54BF5E07A369E2446000",
+//	        "BookNode": "0000000000000000"
+//	    }
 //	}
-//
-// ```
 type Book struct {
 	Book struct {
 		// The ID of the offer directory that links to this offer.
@@ -51,8 +49,6 @@ type Book struct {
 // unfunded Offers that those transactions come across. (Otherwise, unfunded Offers remain,
 // because only transactions can change the ledger state.)
 //
-// ```json
-//
 //	{
 //	    "Account": "rBqb89MRQJnMPq8wTwEbtz4kvxrEDfcYvt",
 //	    "BookDirectory": "ACC27DE91DBA86FC509069EAF4BC511D73128B780F2E54BF5E07A369E2446000",
@@ -71,8 +67,6 @@ type Book struct {
 //	    "TakerPays": "79550000000",
 //	    "index": "96F76F27D8A327FC48753167EC04A46AA0E382E6F57F32FD12274144D00F1797"
 //	}
-//
-// ```
 type Offer struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry

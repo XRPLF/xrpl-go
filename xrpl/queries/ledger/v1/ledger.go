@@ -46,8 +46,7 @@ func (*Request) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate checks that the Request parameters are valid.
-// TODO: implement V2 validation.
+// Validate returns nil. The client leaves field validation to the server.
 func (*Request) Validate() error {
 	return nil
 }
@@ -56,9 +55,10 @@ func (*Request) Validate() error {
 // Response
 // ############################################################################
 
-// Response is the response type for the ledger method.
-// When a ledger selector is provided, Ledger (and Validated) are populated.
-// When no selector is provided on xrpld, Closed and Open are populated instead.
+// Response holds a selected Ledger or, on xrpld without a selector,
+// separate Closed and Open snapshots. Check the pointers before use.
+// A nil Validated means the server omitted the field. Only a non-nil
+// pointer to true confirms validation.
 type Response struct {
 	Ledger             *ledgertypesv1.BaseLedger     `json:"ledger,omitempty"`
 	Closed             *ledgertypesv1.LedgerSnapshot `json:"closed,omitempty"`

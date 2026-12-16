@@ -57,7 +57,10 @@ func (t Transaction) MarshalJSON() ([]byte, error) {
 // Request
 // ############################################################################
 
-// TransactionsRequest retrieves a list of transactions involving the specified account.
+// TransactionsRequest retrieves one page of account history. Use Delegate
+// to filter by actor or authorizer. A non-nil Marker on the response can
+// be passed unchanged to request the next page.
+// API v1 gives a ledger range precedence over a point selector.
 type TransactionsRequest struct {
 	common.BaseRequest
 	Account        types.Address                `json:"account"`

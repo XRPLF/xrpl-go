@@ -12,16 +12,12 @@ import (
 // will perform a partial Clawback, up to the Vault.AssetsAvailable. The Clawback transaction must respect
 // any future fees or penalties.
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "VaultClawback",
 //	  "Account": "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
 //	  "VaultID": "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 //	  "Holder": "rwCNM7SeUHTajEBQDiNqxDG8p1Mreizw85"
 //	}
-//
-// ```
 type VaultClawback struct {
 	BaseTx
 	// The ID of the vault from which assets are withdrawn.

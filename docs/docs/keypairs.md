@@ -74,7 +74,14 @@ Use `crypto.ED25519()` to generate an Ed25519 seed instead. Protect both the see
 
 Do not use fixed sample entropy or passphrases for new funded wallets. The [v0.2 migration guide](/docs/upgrading-from-v0.1.x-to-v0.2.0#keypairs) documents legacy string-entropy recovery separately.
 
+## Derive an address
+
+`keypairs.DeriveClassicAddress(public)` returns a classic address. To include a destination tag, use `keypairs.DeriveXAddress(public, 123, true, true)` for tag `123` on a test network. Set the third argument to `false` to omit the tag. See [address formats](/docs/address-codec#convert-an-address).
+
 ## Key and signature checks
+
+- `IsValidPublicKey` checks the hex length and prefix only. It does not check curve membership or reject weak Ed25519 keys.
+- `Validate` rejects weak Ed25519 keys with `ErrInvalidPublicKeyFormat`.
 
 - Account public-key operations accept Ed25519 and compressed secp256k1 keys. `DeriveClassicAddress` returns `ErrInvalidPublicKeyFormat` for uncompressed secp256k1 keys and invalid compressed points. `Validate` returns it for uncompressed or malformed keys, and returns `false` with a nil error for a compressed key that is not on the curve.
 - secp256k1 signing accepts raw and `00`-prefixed private keys. Zero or out-of-range scalars return `crypto.ErrInvalidPrivateKey` from `pkg/crypto`.

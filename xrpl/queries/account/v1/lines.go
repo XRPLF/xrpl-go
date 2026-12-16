@@ -34,7 +34,7 @@ func (*LinesRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate checks the LinesRequest parameters for validity.
+// Validate returns nil. The client leaves field validation to the server.
 func (*LinesRequest) Validate() error {
 	return nil
 }

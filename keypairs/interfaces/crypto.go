@@ -1,3 +1,5 @@
+// Package interfaces defines contracts for key derivation, message signatures and entropy sources.
+//
 //revive:disable:var-naming
 package interfaces
 

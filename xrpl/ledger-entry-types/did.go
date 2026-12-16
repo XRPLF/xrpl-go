@@ -5,7 +5,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 // DID ledger entry holds references to, or data associated with, a single DID.
 // Requires the "did" amendment to be enabled.
 // Example:
-// ```json
 //
 //	{
 //	    "Account": "rpfqJrXg5uidNo2ZsRhRY6TiF1cvYmV9Fg",
@@ -19,8 +18,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 //	    "URI": "6469645F6578616D706C65",
 //	    "index": "46813BE38B798B3752CA590D44E7FEADB17485649074403AD1761A2835CE91FF"
 //	}
-//
-// ```
 type DID struct {
 	// The unique ID for this ledger entry.
 	// In JSON, this field is represented with different names depending on the context and API method.

@@ -34,7 +34,7 @@ func (*InfoRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate checks the InfoRequest parameters for validity.
+// Validate returns nil. The client leaves field validation to the server.
 func (*InfoRequest) Validate() error {
 	return nil
 }
@@ -43,7 +43,9 @@ func (*InfoRequest) Validate() error {
 // Response
 // ############################################################################
 
-// InfoResponse represents the expected response from the account_info method.
+// InfoResponse contains the account root returned by account_info.
+// Check AccountFlags, PseudoAccount and QueueData for nil before reading
+// server-specific or optional details.
 type InfoResponse struct {
 	AccountData        typesv1.AccountData         `json:"account_data"`
 	AccountFlags       *accounttypes.AccountFlags  `json:"account_flags,omitempty"`

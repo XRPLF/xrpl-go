@@ -1,4 +1,4 @@
-// Package types contains data structures for account query types.
+// Package types defines account query data, transaction filters and queue details.
 //
 //revive:disable:var-naming
 package types

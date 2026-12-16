@@ -6,16 +6,12 @@ import (
 
 // LoanBrokerCoverDeposit deposits First Loss Capital into the LoanBroker object.
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "LoanBrokerCoverDeposit",
 //	  "Account": "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
 //	  "LoanBrokerID": "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 //	  "Amount": "10000"
 //	}
-//
-// ```
 type LoanBrokerCoverDeposit struct {
 	BaseTx
 	// The Loan Broker ID to deposit First-Loss Capital.

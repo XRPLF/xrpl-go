@@ -18,7 +18,8 @@ const (
 	nftokenTaxonIncrement  = 2459
 )
 
-// NFTokenIDInfo contains the fields decoded from an XLS-20 NFTokenID.
+// NFTokenIDInfo contains the fields decoded by [ParseNFTokenID].
+// Taxon is the original taxon. ScrambledTaxon is its encoded value in the ID.
 type NFTokenIDInfo struct {
 	NFTokenID      string
 	Flags          uint16

@@ -17,15 +17,24 @@ Use `xrpl/wallet` to create or recover signing keys and sign transactions locall
 | BIP39 mnemonic | `wallet.FromMnemonic(mnemonic, nil)` |
 | Regular key for another account | `wallet.FromSeed(seed, masterAddress)` |
 
-Import `crypto` from `github.com/XRPLF/xrpl-go/pkg/crypto`. The SDK supports Ed25519 and secp256k1 seeds. `FromEntropy` defaults to `crypto.ED25519()` via `*EntropyOptions`. `FromSecretNumbers` and `FromSecretNumberBlocks` default to `crypto.SECP256K1()` via `*SecretNumbersOptions` to match Xaman (Xumm) and `xrpl.js` (`walletFromSecretNumbers`). Because `xrpl-py`, `@xrplf/secret-numbers`, and `FromEntropy` default to `crypto.ED25519()`, pass `&wallet.SecretNumbersOptions{Algorithm: crypto.ED25519()}` explicitly when recovering an Ed25519 secret-numbers wallet and verify the derived address before use. `FromMnemonic` accepts a BIP39 mnemonic and optional `*MnemonicOptions` (`DerivationPath`, defaulting to `m/44'/144'/0'/0/0`, and `MasterAddress`), derives a secp256k1 key, returns a `Wallet` value, and leaves `Seed` empty. It applies Unicode NFKD normalization first and then requires single ASCII spaces between words, with no leading or trailing whitespace. Use `wallet.IsValidSecret(secret)` to check whether a string is a valid XRPL family seed, and `w.GetXAddress(tag, isTestnet)` to encode the wallet's classic address as a Mainnet or Testnet X-address. Use the constructor that matches your credential format rather than treating a seed, mnemonic, and private key as interchangeable strings.
+Import `crypto` from `github.com/XRPLF/xrpl-go/pkg/crypto`. The constructors return a `wallet.Wallet` value and an error. Pass `&w` when a client needs a pointer, for example in `SubmitOptions.Wallet`.
 
-For regular-key signing, the account must authorize that key on the ledger. Setting `masterAddress` does not grant permission. See [regular key pairs](https://xrpl.org/docs/concepts/accounts/cryptographic-keys#regular-key-pair).
+- **Family seeds and entropy.** `wallet.IsValidSecret` checks a family seed. `FromEntropy` defaults to Ed25519. Use `EntropyOptions.Algorithm` to select secp256k1.
+- **Secret numbers.** Both constructors default to secp256k1. For an Ed25519 wallet, pass `&wallet.SecretNumbersOptions{Algorithm: crypto.ED25519()}`. Check the original address when moving between libraries with different defaults.
+- **Mnemonics.** `FromMnemonic` derives a secp256k1 key and leaves `Seed` empty. `MnemonicOptions.DerivationPath` defaults to `m/44'/144'/0'/0/0`. After Unicode NFKD normalization, use one ASCII space between words and no surrounding whitespace.
+- **Regular keys.** `MasterAddress` accepts a nonzero classic address or untagged X-address. The account must already [authorize the regular key](https://xrpl.org/docs/concepts/accounts/cryptographic-keys#regular-key-pair). The option only changes the account the wallet represents.
+
+**Upgrading from v0.3.1 or earlier?** The same mnemonic can derive a different address because normalization and BIP32 derivation changed. Compare the address with the one you funded before signing. See [mnemonic recovery](/docs/upgrading-from-v0.3.x-to-v0.4.0#wallet-mnemonics) for when to use `FromMnemonicLegacy`.
+
+Use `w.GetXAddress(nil, true)` for a test-network X-address without a tag. Pass `new(uint32(0))` as the first argument to include an explicit zero tag.
 
 :::warning
 
-Seeds, private keys, and mnemonics control the account. Never print, log, commit, or send them to telemetry. Store recovery material securely before funding a wallet. Signing functionality has not been independently audited.
+Seeds, private keys, and mnemonics control the account. Never print, log, commit, or send real credentials to telemetry. Store recovery material securely before funding a wallet. Signing functionality has not been independently audited.
 
 :::
+
+To compare the keys and addresses from a mnemonic and a family seed, run `GOWORK=off go run ./examples/wallet` from a checkout. The [wallet demo](https://github.com/XRPLF/xrpl-go/tree/main/examples/wallet) prints its credentials. Never fund those addresses. The random wallet and both copies recovered from its seed have the same address. The mnemonic wallet has an empty `Seed`.
 
 ## Sign offline
 
@@ -54,6 +63,7 @@ func main() {
 	payment := transaction.Payment{
 		BaseTx: transaction.BaseTx{
 			Account:            w.GetAddress(),
+			TransactionType:    transaction.PaymentTx,
 			Sequence:           1,
 			Fee:                types.XRPCurrencyAmount(12),
 			LastLedgerSequence: 100,
@@ -61,9 +71,19 @@ func main() {
 		Destination: "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
 		Amount:      types.XRPCurrencyAmount(1_000_000),
 	}
+	if _, err := payment.Validate(); err != nil {
+		log.Fatal(err)
+	}
 	blob, hash, err := w.Sign(payment.Flatten())
 	if err != nil {
 		log.Fatal(err)
+	}
+	valid, err := w.VerifyTransaction(blob)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if !valid {
+		log.Fatal("signature did not verify")
 	}
 	fmt.Println("Address:", w.GetAddress())
 	fmt.Println("Transaction hash:", hash)
@@ -72,6 +92,8 @@ func main() {
 ```
 
 `Sign` takes a flat map and returns the **signed transaction blob and transaction hash**, not a standalone signature. It signs an internal copy without changing the input map. A successful signature does not establish ledger authorization or transaction validity.
+
+`Sign` and `Multisign` reject nil maps, standalone inner Batch transactions and transactions with a nonempty `TxnSignature` or non-nil `Signers`, even an empty array. Start each signature from the same unsigned map. For a Payment, the wallet normalizes `DeliverMax` to `Amount` on its copy and rejects conflicting values. Remove RPC metadata before signing.
 
 To verify a single-signed transaction blob offline, use `wallet.VerifySignature(blob)` (against the embedded `SigningPubKey`) or `w.VerifyTransaction(blob)` (also requiring `SigningPubKey` to match `w.PublicKey`). A `true` result covers only the top-level account signature and does not verify ledger authorization or sponsor, counterparty, or Batch signatures.
 
@@ -83,10 +105,11 @@ Each signer calls `w.Multisign(flat)` on the same prepared transaction. When sig
 
 Configure the account's signer list and quorum on the ledger first. Autofill the fee for the planned signer count before collecting signatures. See the [complete Go multisigning example](https://github.com/XRPLF/xrpl-go/tree/main/examples/multisigning/rpc) and the [XRPL multisigning guide](https://xrpl.org/docs/concepts/accounts/multi-signing).
 
-## Sponsor and Batch signatures
+## Additional signatures
 
-- [Sponsorship](/docs/xrpl/sponsorship) documents co-signed and pre-funded flows. Sponsor fields must be prepared before account signing.
-- `wallet.SignMultiBatch` signs Batch authorization, not each inner transaction as an ordinary signed transaction. With one inner-account signer, submit the map that `SignMultiBatch` filled in. To merge several signers, use `wallet.CombineBatchSigners`. It takes `[]transaction.Batch`, not the flat maps that `SignMultiBatch` fills in, so convert each signed map to a `transaction.Batch` first. It returns an encoded blob with the combined `BatchSigners`, which the submitting account then signs. See the [Go API](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/wallet#SignMultiBatch), [Batch protocol](https://xrpl.org/docs/references/protocol/transactions/types/batch), and [confidential batch guide](/docs/confidential/batch).
+- [Sponsorship](/docs/xrpl/sponsorship) covers co-signed and pre-funded transactions. Prepare the sponsor fields before the account signs.
+- [Batch authorization](/docs/xrpl/transaction#build-a-batch) covers inner accounts and the outer submitter. `SignMultiBatch` adds a Batch signature to the prepared map. The submitter must still sign the outer transaction.
+- [LoanSet signing](/docs/xrpl/transaction#sign-a-loan-agreement) covers the first-party and counterparty signatures.
 
 ## Authorize a payment-channel claim
 

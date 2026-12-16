@@ -5,8 +5,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 // NFTokenOffer entry represents an offer to buy, sell or transfer an NFT.
 // (Added by the NonFungibleTokensV1_1 amendment.)
 //
-// ```json
-//
 //	{
 //	    "Amount": "1000000",
 //	    "Flags": 1,
@@ -19,8 +17,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 //	    "PreviousTxnLgrSeq": 75443565,
 //	    "index": "AEBABA4FAC212BF28E0F9A9C3788A47B085557EC5D1429E7A8266FB859C863B3"
 //	}
-//
-// ```
 type NFTokenOffer struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry
@@ -30,7 +26,7 @@ type NFTokenOffer struct {
 	Flags uint32
 	// The value 0x0037, mapped to the string NFTokenOffer, indicates that this is an offer to trade a NFToken.
 	LedgerEntryType EntryType
-	// Amount expected or offered for the NFToken. If the token has the LsfOnlyXRP flag set,
+	// Amount expected or offered for the NFToken. If the token has the tfOnlyXRP mint flag set,
 	// the amount must be specified in XRP. Sell offers that specify assets other than XRP
 	// must specify a non-zero amount. Sell offers that specify XRP can be 'free' (that is,
 	// the Amount field can be equal to "0").

@@ -1,5 +1,3 @@
-// Package types contains data structures for subscription stream types.
-//
 //revive:disable:var-naming
 package types
 
@@ -31,7 +29,7 @@ type TransactionStream struct {
 	EngineResultCode int `json:"engine_result_code"`
 	// Human-readable explanation for the transaction response.
 	EngineResultMessage string `json:"engine_result_message"`
-	// The unique has identifier of the transaction.
+	// The transaction hash.
 	Hash common.LedgerHash `json:"hash"`
 	// (May be omitted) The Concise Transaction Identifier (CTID) of the transaction.
 	CTID string `json:"ctid,omitempty"`
@@ -50,7 +48,7 @@ type TransactionStream struct {
 	// The definition of the transaction in JSON format.
 	Transaction transactions.FlatTransaction `json:"tx_json"`
 	// If true, this transaction is included in a validated ledger and its outcome is final.
-	// Responses from the transaction stream should always be validated.
+	// Proposed transactions can arrive before validation.
 	Validated bool `json:"validated"`
 	// (May be omitted) Warnings reported by the server alongside the notification.
 	Warnings []ResponseWarning `json:"warnings,omitempty"`

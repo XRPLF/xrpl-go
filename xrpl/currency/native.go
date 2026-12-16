@@ -1,4 +1,5 @@
-// Package currency provides utilities for working with XRP native currency conversions and calculations.
+// Package currency provides exact XRP and drops arithmetic, currency code
+// conversion, transfer rates and trust line quality calculations.
 package currency
 
 import (

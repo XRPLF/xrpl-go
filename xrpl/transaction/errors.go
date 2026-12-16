@@ -903,7 +903,7 @@ type ErrAMMTradingFeeTooHigh struct {
 	Limit uint64
 }
 
-// Error implements the error interface for ErrAMMTradingFeeToHigh
+// Error reports the supplied AMM trading fee and its limit.
 func (e ErrAMMTradingFeeTooHigh) Error() string {
 	return fmt.Sprintf("AMM trading fee exceeds maximum allowed: got %d, must be less or equal than %d", e.Value, e.Limit)
 }

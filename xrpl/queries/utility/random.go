@@ -26,7 +26,7 @@ func (*RandomRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate ensures the RandomRequest is valid.
+// Validate returns nil. The client leaves field validation to the server.
 func (*RandomRequest) Validate() error {
 	return nil
 }

@@ -15,7 +15,9 @@ var (
 	fundWalletPollInterval = 1 * time.Second
 )
 
-// FundWalletOptions configures wallet funding in FundWalletWithOptions.
+// FundWalletOptions configures [Client.FundWalletWithOptions]. Amount is in XRP.
+// FaucetHost is a host or host:port. The built-in faucet defaults to HTTPS
+// and the path /accounts.
 type FundWalletOptions = clientinternal.FundWalletOptions
 
 // FundWalletResult holds the funded wallet and its updated XRP balance.
@@ -24,10 +26,10 @@ type FundWalletResult struct {
 	Balance string
 }
 
-// FundWallet funds a wallet with the client's faucet provider and polls the
-// validated ledger until the account's balance increases. It returns
-// ErrFundWalletBalanceNotUpdated if the balance fails to update within the
-// poll window.
+// FundWallet uses the configured provider and waits for a validated balance
+// increase. It returns [ErrFaucetProviderRequired] without a provider and
+// [ErrFundWalletBalanceNotUpdated] if the polling window expires.
+// Use [Client.FundWalletWithOptions] for network-based faucet selection.
 func (c *Client) FundWallet(w *wallet.Wallet) error {
 	if w == nil || w.ClassicAddress == "" {
 		return ErrCannotFundWalletWithoutClassicAddress
@@ -42,7 +44,7 @@ func (c *Client) FundWallet(w *wallet.Wallet) error {
 	})
 }
 
-// FundWalletWithOptions funds an existing wallet (or generates a new ED25519 wallet
+// FundWalletWithOptions funds an existing wallet (or generates a new Ed25519 wallet
 // when w is nil), polls the validated ledger until the balance increases, and returns
 // the wallet alongside its updated XRP balance.
 //

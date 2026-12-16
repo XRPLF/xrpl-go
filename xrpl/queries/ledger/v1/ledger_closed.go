@@ -25,7 +25,7 @@ func (*ClosedRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate checks that the ClosedRequest parameters are valid. TODO: implement V2 validation.
+// Validate returns nil. The client leaves field validation to the server.
 func (*ClosedRequest) Validate() error {
 	return nil
 }

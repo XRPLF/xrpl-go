@@ -368,7 +368,7 @@ Errors that were created inline now have sentinels or error types. Several error
 
 #### examples
 
-- Removed the shared `examples/clients` package. The RPC and WebSocket examples now configure their own clients. The sponsor-signing example is split into `examples/sponsor-signing/rpc` and `examples/sponsor-signing/ws`. The `examples/queries/account-tx` and `examples/queries/vault-info` examples now create and fund accounts before making ledger writes.
+- Removed the shared `examples/clients` package. The RPC and WebSocket examples now configure their own clients. The sponsor-signing example is split into `examples/sponsor-signing/rpc` and `examples/sponsor-signing/ws`. The `examples/queries/account-tx` example now funds a new account so that its history query has a transaction to return. The `examples/queries/vault-info` example now funds a new account and creates the vault that it queries.
 
 #### pkg/hexutil
 
@@ -521,7 +521,7 @@ Errors that were created inline now have sentinels or error types. Several error
 
 #### xrpl/transaction
 
-- Fixed `GetBalanceChanges` to report exact balance deltas and return errors for malformed balance fields, values longer than 1024 characters, or issued-currency values with an exponent beyond ±256. Native `AccountRoot` balances use `DropsFromString`, which limits exponent magnitude to 17, requires whole non-negative drops no greater than `MaxNativeDrops`, and returns errors matching `currency.ErrInvalidNativeAmount`, `currency.ErrNegativeNativeAmount`, `currency.ErrFractionalDrops`, or `currency.ErrDropsToXrpExceedsMax`. Issued currency values use exponential notation below 1e-6 and from 1e21, matching xrpl.js.
+- Fixed `GetBalanceChanges` to report exact balance deltas and return errors for malformed balance fields, values longer than 1024 characters, or issued-currency values with an exponent beyond ±256. Native `AccountRoot` balances use `DropsFromString`, which limits exponent magnitude to 17, requires whole non-negative drops, and returns errors matching `currency.ErrInvalidNativeAmount`, `currency.ErrNegativeNativeAmount`, or `currency.ErrFractionalDrops`. `GetBalanceChanges` then checks `Drops.IsValid` and returns an error matching `currency.ErrDropsToXrpExceedsMax` for a balance above `MaxNativeDrops`. Issued currency values use exponential notation below 1e-6 and from 1e21, matching xrpl.js.
 - Fixed `Payment.Validate()` and `CheckCreate.Validate()` to reject malformed non-empty `InvoiceID` values with `ErrInvalidInvoiceID`.
 - `BaseTx.Validate()` caps `Fee` at the native XRP limit. `PaymentChannelClaim.Validate()` requires a non-zero 64-character hex `Channel`, rejects unsupported flags and conflicting `TfClose` and `TfRenew` flags, caps `Balance` and `Amount` at the native XRP limit, rejects `Balance` above a supplied `Amount`, requires `Balance` and `PublicKey` with `Signature`, and validates `PublicKey` on signed claims as a 33-byte Ed25519 or compressed secp256k1 public key. `PaymentChannelFund.Validate()` requires a non-zero 64-character hex `Channel` and a positive `Amount` within the native XRP limit. `PaymentChannelCreate.Validate()` requires a positive `Amount` within the native XRP limit, rejects `Destination` matching `Account`, and validates `PublicKey` as a 33-byte Ed25519 or compressed secp256k1 public key.
 - Fixed `Payment.Flatten()` path serialization so payments with non-empty `Paths` can be encoded and signed without an `invalid path set` error.

@@ -46,6 +46,8 @@ Encoded: 2400000001
 Sequence: 1
 ```
 
+Use `EncodeBytes` and `DecodeBytes` to work with raw bytes. The codec rejects unknown `STObject` fields at every depth, including objects inside arrays. Specialized values such as `Amount` read only their known JSON keys. Remove RPC metadata before encoding a transaction. See the [v0.4 migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#strict-binary-codec-encoding-and-decoding) for the changes to field, currency and enum handling.
+
 ## Next steps
 
 See the [binary codec guide](https://xrplf.github.io/xrpl-go/docs/binary-codec) for encoder selection, signing payloads versus submission blobs, and binary responses. Use the [API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/binary-codec) for complete signatures.
@@ -61,6 +63,8 @@ Encoding sorts fields by their protocol-defined order, adds field headers and le
 | [`types`](types) | Conversion between JSON values and individual XRPL binary types |
 
 The definitions include transaction types, result codes, ledger entry types, and delegation permissions. Field metadata determines whether a field is serialized, used for signing, or length-prefixed. The serializer and parser use this metadata to select the appropriate type implementation.
+
+For a separate snapshot, pass the full definitions JSON to `definitions.LoadDefinitions` and use `binarycodec.NewCodec(defs)`. Keep loaded maps read-only. This [local codec](https://xrplf.github.io/xrpl-go/docs/binary-codec#protocol-definitions) does not replace the package defaults.
 
 ## Update protocol definitions
 

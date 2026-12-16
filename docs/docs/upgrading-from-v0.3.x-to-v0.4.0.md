@@ -1,6 +1,10 @@
 # Upgrade from v0.3.x to v0.4.0
 
-This guide covers the source and behavior changes that are most likely to affect applications that upgrade from `v0.3.x` to `v0.4.0`. See the [changelog](https://github.com/XRPLF/xrpl-go/blob/main/CHANGELOG.md) for the complete list.
+Use **Go 1.26.12 or later**. This guide covers applications moving from `v0.3.x` to `v0.4.0`. See the [core changes](/changelog/unreleased/core) and [confidential changes](/changelog/unreleased/confidential) for the full list.
+
+**If you recover a wallet from a mnemonic, check its address before signing.** The same words can derive a different account. See [Wallet mnemonics](#wallet-mnemonics).
+
+The release commands below require the `v0.4.0` and, for confidential helpers, `confidential/v0.2.0` tags. Before publication, use the [core development version](/docs/installation#add-the-sdk) or the [two-module workspace](/docs/confidential/installation#development-workspace).
 
 ## Update the module path
 
@@ -22,6 +26,18 @@ go mod tidy
 If your application also uses a library that still imports `github.com/Peersyst/xrpl-go`, Go builds both modules. Their types are distinct, so you cannot pass a value from one module to a function of the other. Upgrade that library, or keep your own code on the old path until it moves. Because both modules share a single resolved version of `github.com/bsv-blockchain/go-sdk` (`v1.7.12`), calling `wallet.FromMnemonic` from `github.com/Peersyst/xrpl-go` in the same binary also uses the new NFKD and 32-byte BIP32 derivation. Do not use the old import in the same build to check legacy addresses; compare against the funded address independently and use `wallet.FromMnemonicLegacy` to recover.
 
 ## Update source code
+
+Use keyed fields in struct literals. Several transaction, ledger, query, codec and WebSocket types gained fields. A positional literal can now fail to compile or initialize the wrong field.
+
+### Amounts and transaction fields
+
+| v0.3.x usage | Change for v0.4.0 |
+| --- | --- |
+| `amount.IsZero()` on a `types.CurrencyAmount` | Call `IsZeroAmount()`. Update custom implementations too. The new name keeps the numeric test separate from Go's `omitzero` handling. |
+| `TrustSet.QualityIn` or `QualityOut` as `uint32` | Supply a pointer such as `new(uint32(100))`. Leave it nil for no change. Use `new(uint32(0))` to clear the quality. |
+| `AMMClawback.Asset2` as a currency amount | Supply a required `ledger.Asset`, for example `ledger.Asset{Currency: "XRP"}`. `Asset` remains a `types.IssuedCurrency`. |
+| `PathStep` with three positional fields | Use keyed fields. `MPTIssuanceID` now identifies an [MPT hop](/docs/xrpl/mpt#use-an-mpt-in-a-payment-path). |
+| `LoanBrokerSet` with positional fields | Use keyed fields. The optional `DomainID` is a `*string`. On creation it requires a private broker. |
 
 ### Ledger entry types
 
@@ -83,6 +99,10 @@ equal := reflect.DeepEqual(preauthA, preauthB)
 
 `definitions.Definitions.Fields` changed from the unexported `fieldInstanceMap` type to `map[string]*definitions.FieldInstance`, and the `github.com/ugorji/go/codec` dependency was removed. As a result, `&defs.Fields` no longer implements `codec.Selfer` (`CodecEncodeSelf`/`CodecDecodeSelf`). Decode full definitions JSON documents with `definitions.LoadDefinitions(jsonBytes)` and pass the result to `binarycodec.NewCodec(defs)` instead.
 
+Treat loaded definitions as read-only. Reverse lookups for transaction and ledger entry types use indexes built at load time. Load a fresh document for a different set of definitions.
+
+If you implement `binary-codec/types.SerializedType`, update the decoder method to `ToJSON(parser interfaces.BinaryParser, ctx types.DecodeContext) (any, error)`. For fixed-width values and root objects, pass `types.DecodeContext{}`. For a variable-length field, pass `Length: &n`. A pointer to zero describes an empty value. A nil pointer means no prefix was read. `Vector256` returns `ErrNoLengthPrefix` in that case, while `Currency` always reads 20 bytes. Use `FieldName` for field-specific `UInt64` output. See the [binary codec guide](/docs/binary-codec).
+
 ### RPC queries
 
 Several request and response models under `xrpl/queries` changed to match `xrpld` and Clio wire formats and preserve absent vs. zero values:
@@ -97,7 +117,18 @@ Several request and response models under `xrpl/queries` changed to match `xrpld
 - **`rpc.APIVersionRequest` / `rpc.XRPLRequest` no longer require `SetAPIVersion(int)`**: `rpc.Client` injects `api_version` during serialization without mutating the request, matching `websocket/interfaces.Request`. Concrete requests embedding `common.BaseRequest` keep `SetAPIVersion`, while code calling `SetAPIVersion` through `rpc.APIVersionRequest` or `rpc.XRPLRequest` interface values should remove those calls.
 - **Stateless `Validate()` rules**: `account.TransactionsRequest`, `clio.NFTHistoryRequest`, `clio.NFTsByIssuerRequest`, `oracle.GetAggregatePriceRequest`, `path.BookOffersRequest`, `path.DepositAuthorizedRequest`, `subscription.Request`, `subscription.UnsubscribeRequest`, and `transactions.TxRequest` now reject malformed selectors, invalid range bounds, invalid book pairs, invalid CTIDs/hashes, and out-of-range parameters before sending requests.
 
-Update callers as follows (importing `ledgerentry "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"` and `ledger "github.com/XRPLF/xrpl-go/xrpl/queries/ledger"`):
+### JSON responses and type switches
+
+- In `account_tx`, `nft_history` and `tx`, numbers in dynamic maps can be `json.Number`. WebSocket transaction streams still decode numbers as `float64`. Replace `tx["Sequence"].(float64)` with `seq, ok := typecheck.ToUint32(tx["Sequence"])` from `pkg/typecheck` and check `ok`.
+- In Clio v2 NFT history, read `TxJSON` instead of `Tx`. The v1 and v2 history bounds are now `int` so you can use `-1`. `NFTokenSequence` uses the JSON key `nft_serial`. For v1 `tx`, the CTID key is `ctid`. JSON transaction fields are at the response root. Binary `tx` and `meta` fields are strings.
+- In v2 `ledger_data`, `LedgerIndex` is a `common.LedgerIndex`. Inspect `State.LedgerObject` for JSON and `State.Data` for binary. See [ledger response shapes](/docs/xrpl/ledger-entry-types).
+- In `path_find`, set `FindCreateRequest.Paths` to `[][]transaction.PathStep`, one slice per path. Book offers use `types.CurrencyAmount` for amounts, including the funded amounts.
+- Remove duplicate type-switch cases for aliases. `RippleAlternative` aliases `Alternative`, v2 `OrderBookStream` aliases `TransactionStream`, v1 ledger `State` aliases v2 `State`, and both clients' warning types alias `common.ResponseWarning`.
+- `websocket.ClientResponse` now implements `json.Unmarshaler`. If a wrapper embeds it anonymously, the promoted method can skip the wrapper's other fields. Define `type Fields websocket.ClientResponse` and embed `Fields` to keep standard struct decoding. A type alias would keep the method.
+
+### Query examples
+
+The examples assume `issuer` is a string. Import `ledgerentry` from `xrpl/ledger-entry-types`, `ledger` from `xrpl/queries/ledger` and `types` from `xrpl/transaction/types`. The old book currency accepted a string. The new asset takes a `types.Address`.
 
 ```go
 // Before
@@ -108,7 +139,10 @@ aggReq := &oracle.GetAggregatePriceRequest{
 	TrimThreshold: 60,
 }
 
-ledgerResp, _ := client.GetLedger(&ledger.Request{LedgerIndex: common.Validated})
+ledgerResp, err := client.GetLedger(&ledger.Request{LedgerIndex: common.Validated})
+if err != nil {
+	return err
+}
 if ledgerResp.Validated {
 	fmt.Println(ledgerResp.Ledger.LedgerHash)
 }
@@ -128,10 +162,13 @@ aggReq := &oracle.GetAggregatePriceRequest{
 	BaseAsset:     "XRP",
 	QuoteAsset:    "USD",
 	Oracles:       []oracletypes.Oracle{{Account: oracleAddr, OracleDocumentID: uint32(1)}},
-	TimeThreshold: new(uint32(60)), // nil omits; new(uint32(0)) sends explicit 0 (Go 1.26 new(expr) syntax; on older Go, take the address of a uint32 variable)
+	TimeThreshold: new(uint32(60)), // nil omits this field. new(uint32(0)) sends zero.
 }
 
-ledgerResp, _ := client.GetLedger(&ledger.Request{LedgerIndex: common.Validated})
+ledgerResp, err := client.GetLedger(&ledger.Request{LedgerIndex: common.Validated})
+if err != nil {
+	return err
+}
 if ledgerResp.Validated != nil && *ledgerResp.Validated && ledgerResp.Ledger != nil {
 	fmt.Println(ledgerResp.Ledger.LedgerHash)
 }
@@ -146,7 +183,7 @@ status := featureResp.Features[amendmentID]
 
 bookReq := &path.BookOffersRequest{
 	TakerGets: ledgerentry.Asset{Currency: "XRP"},
-	TakerPays: ledgerentry.Asset{Currency: "USD", Issuer: issuer},
+	TakerPays: ledgerentry.Asset{Currency: "USD", Issuer: types.Address(issuer)},
 }
 ```
 
@@ -191,6 +228,9 @@ payment1 := &transaction.Payment{
 	Destination: receiver,
 }
 
+payment2 := *payment1
+payment2.Amount = types.XRPCurrencyAmount(2_000_000)
+
 batchTx := &transaction.Batch{
 	BaseTx: transaction.BaseTx{
 		Account:         sender,
@@ -199,12 +239,14 @@ batchTx := &transaction.Batch{
 	},
 	RawTransactions: []transaction.RawTransaction{
 		{RawTransaction: payment1},
-		{RawTransaction: payment2},
+		{RawTransaction: &payment2},
 	},
 }
 ```
 
 With concrete transaction pointers, `batchTx.Validate()` now runs both the inner Batch envelope and sponsorship rules and each inner transaction's own `Validate()` method, and rejects an omitted or mismatched `BaseTx.TransactionType` with `ErrInvalidTransactionType`. `transaction.FlatTransaction` also implements `FlattenableTx` as an escape hatch for pre-flattened or unmodeled transactions (or callers relying on `Flatten()` to supply `TransactionType`), where `Validate()` checks the inner Batch envelope, a valid non-zero `Account`, a recognized `TransactionType` (name or numeric code in `definitions.json`), and sponsorship rules only. `Batch.Flatten()` builds a new outer map for `Autofill` and submission; `Autofill` replaces `RawTransactions` with deep copies so neither concrete inner structs nor caller-held `FlatTransaction` maps are mutated by `Autofill` (though direct mutations to inner maps on the returned `FlatTransaction` alias caller-held `FlatTransaction` inners). When combining multi-account signatures with `wallet.CombineBatchSigners` after `Autofill` fills inner fields such as `Sequence`, build each `transaction.Batch` fragment from the exact autofilled inner `FlatTransaction` maps (or update the concrete inner structs with the same autofilled values) so the combined blob matches the signed inner payloads.
+
+See [Build a Batch](/docs/xrpl/transaction#build-a-batch) for the full preparation and signing order.
 
 ### Wallet mnemonics
 
@@ -268,18 +310,31 @@ In that program, call `wallet.FromMnemonic(string(original))` with the same exac
 - **Stricter issued currency codes**: `types.EncodeIssuedCurrencyCode`, `types.Currency.FromJSON`, and `PathSet` now accept only 3-character standard ASCII codes or 40-character hexadecimal codes. Legacy 42-character `0x`-prefixed currency codes and the all-zero 40-character XRP hex code (`0000000000000000000000000000000000000000`) in issued-currency positions now return `*types.InvalidCodeError` (wrapping `types.ErrInvalidCurrency`). Strip any leading `0x` prefix before encoding.
 - **Stricter binary decoding**: `binarycodec.Decode`, `DecodeBytes`, and `types.STObject.ToJSON` now reject duplicate fields within an object (`types.ErrDuplicateField`) and unexpected top-level `ObjectEndMarker` or `ArrayEndMarker` bytes (`types.ErrUnexpectedEndMarker`).
 
+For `TransactionType` and `LedgerEntryType` use a recognized name or numeric code from the corresponding definitions table. A name from the other table, an unknown code or a negative sentinel fails encoding. A cleared 16-byte `Hash128` such as `EmailHash` now decodes to `""`.
+
 ### Offline re-signing
 
 `Wallet.Sign` and `Wallet.Multisign` now reject transactions that already carry a non-empty `TxnSignature` or a non-nil `Signers` value (including a non-nil empty slice such as `[]any{}`), returning `wallet.ErrTransactionAlreadySigned` to match xrpl.js. Empty or nil `TxnSignature` and nil `Signers` (including typed nil slices) are stripped on the signing copy.
 
-If your application re-signs a previously signed transaction map after updating fields such as `Fee`, `Sequence`, or `LastLedgerSequence`, start from an unsigned map or delete `TxnSignature` and `Signers` before calling `Sign` or `Multisign`:
+To change the fee before submitting, start from the unsigned map. If you only have the locally signed `previousBlob`, decode it first. An RPC response such as `TxJSON` can include fields such as `ledger_index` that the codec rejects. Check [the original transaction's status](/docs/xrpl/submission#look-up-a-transaction) if it might already have been submitted.
+
+For an ordinary payment, import `binarycodec` from `github.com/XRPLF/xrpl-go/binary-codec` and supply `newFee` as a string in drops.
 
 ```go
+tx, err := binarycodec.Decode(previousBlob)
+if err != nil {
+	return err
+}
 delete(tx, "TxnSignature")
 delete(tx, "Signers")
 tx["Fee"] = newFee
 blob, hash, err := w.Sign(tx)
+if err != nil {
+	return err
+}
 ```
+
+Regenerate any other signatures that depend on the changed fields. For example, a standalone loan needs a new counterparty signature.
 
 ### Transaction validation errors
 
@@ -292,13 +347,25 @@ blob, hash, err := w.Sign(tx)
 | `AMMBid.AuthAccounts[].AuthAccount.Account` | `ErrAMMInvalidAuthAccount` |
 | `SignerListSet.SignerEntries[].SignerEntry.Account` | `ErrInvalidSignerAccount` |
 
+Additional changes to check before signing are listed below.
+
+| Input | Current validation |
+| --- | --- |
+| `OracleSet` | Use Unix seconds for `LastUpdateTime`, at least `946684800`. Replace `errors.As` checks for the removed `ErrOracleProviderLength` with `errors.Is(err, transaction.ErrOracleProviderInvalid)`. |
+| `AccountSet.Domain` and `DIDSet` data fields | Supply even-length hex for at most 256 bytes. A nonempty `EmailHash` needs 32 hex characters. A nonempty `MessageKey` needs a 33-byte hex public key. |
+| Credential lists | Use even-length credential hex and valid, nonzero issuers without tags. `DepositPreauth` accepts up to 8 entries, `PermissionedDomainSet` up to 10. |
+| Permissioned domains | Use a nonzero 64-character hexadecimal `DomainID` to update or delete a domain. |
+| AMM liquidity | Use positive issued amounts for supplied LP tokens. `AMMDeposit.TradingFee` cannot exceed 1000 and a nonzero fee requires `TfTwoAssetIfEmpty`. |
+| MPT amounts | `IsMPTCurrency` requires a 48-character hexadecimal issuance ID. It accepts a value or a non-nil pointer. |
+| Flat transaction types | `TxType()` resolves a recognized name or numeric code and returns `""` otherwise. `RequireTransactionType()` and autofill reject unknown types with `ErrTransactionTypeMissing`. |
+
 ### Batch transactions
 
 `rpc.ErrLastLedgerSequenceFieldMustBeAbsent` and `websocket.ErrLastLedgerSequenceFieldMustBeAbsent` have been removed because inner `Batch` transactions may now carry `LastLedgerSequence`, matching `xrpld`. Remove any `errors.Is` checks against those sentinels; callers checking for an invalid inner `LastLedgerSequence` (any value that is not a whole numeric value in the `uint32` range) should match `errors.Is(err, types.ErrBatchInnerTransactionInvalid)` (client autofill wraps it with the `RawTransactions[i]` index, and the same sentinel covers other invalid inner fields). Client `Autofill` and unsigned `SubmitTx` also enforce the stateless `Batch` inner rules before making network requests: 2 to 8 inner transactions, a recognized non-`Batch` inner `TransactionType`, `TfInnerBatchTxn`, valid inner `Fee` (absent or `"0"`), and inner `Payment` `DeliverMax` normalization.
 
 `wallet.SignMultiBatch` now matches `xrpld` by rejecting the outer `Batch` `Account` in every inner role (`Account`, `Delegate`, `Counterparty`, and `Sponsor`) with `wallet.ErrBatchOuterAccountSigner` (which wraps `wallet.ErrBatchAccountNotFound`). Do not call `SignMultiBatch` for the submitting outer account; sign the outer `Batch` transaction directly after combining the other `BatchSigners`. `SignMultiBatch` also rejects nil transactions, self-multisigned `BatchSigner` entries (`wallet.ErrBatchMultisignSelf`), missing `TfInnerBatchTxn` flags, invalid inner sponsor fields, and tagged or zero-account `BatchAccount`/`MultisignAccount` values.
 
-Pseudo-transactions (`EnableAmendment`, `SetFee`, `UNLModify`, by name or numeric code) inside `Batch.RawTransactions` now return `types.ErrBatchPseudoTransaction` (wrapping `types.ErrBatchInnerTransactionInvalid`) during `Batch.Validate` and `RawTransaction.Validate`, before account, transaction-type, and sponsorship checks. Previously, unsponsored pseudo-transaction inners passed validation, while sponsored pseudo inners failed with `ErrPseudoTransactionSponsorship`; match `types.ErrBatchPseudoTransaction` instead.
+Pseudo-transactions (`EnableAmendment`, `SetFee`, `UNLModify`, by name or numeric code) inside `Batch.RawTransactions` now return `types.ErrBatchPseudoTransaction` (wrapping `types.ErrBatchInnerTransactionInvalid`) during `Batch.Validate` and `RawTransaction.Validate`, before account, transaction-type, and sponsorship checks. In v0.3.1, an unsponsored pseudo-transaction could pass validation. For a sponsored pseudo-transaction identified by name, `Batch.Validate` returned `ErrPseudoTransactionSponsorship`. Match `types.ErrBatchPseudoTransaction` instead.
 
 ### Pseudo-transaction submission guard
 
@@ -309,6 +376,8 @@ Both `xrpl/rpc` and `xrpl/websocket` now reject consensus-generated pseudo-trans
 Field-aware `UInt8` encoding now resolves string enum values only for `TransactionResult` (against `TRANSACTION_RESULTS`). Passing a string to any other `UInt8` field (such as `TickSize` or `UNLModifyDisabling`) now returns an error wrapping `binary-codec/types.ErrInvalidUInt8Type`. Pass numeric values for non-enum `UInt8` fields.
 
 ### Lending, Vault, and `STNumber` runtime behavior
+
+See [Sign a loan agreement](/docs/xrpl/transaction#sign-a-loan-agreement) for the first-party and counterparty signing order.
 
 - **Uniform non-nil pointer semantics in `Flatten()` and `Validate()`**: `LoanSet`, `LoanBrokerSet`, `VaultCreate`, and `VaultSet` now follow one rule for optional string, number, and data pointers (`nil` omits the field; any non-nil pointer, including `""` and explicit `0`, is emitted by `Flatten()` and validated by `Validate()`, matching `json.Marshal` and `xrpld`). Leave pointer fields `nil` when you want to omit them, because emitted empty or zero values change the serialized and signed bytes. Explicit `""` is rejected on `LoanSet` fee fields, `LoanBrokerSet.LoanBrokerID`, `LoanBrokerSet.DebtMaximum`, `LoanBrokerSet.DomainID`, `LoanBrokerCoverClawback.LoanBrokerID`, `VaultCreate` (`Data`, `AssetsMaximum`, `MPTokenMetadata`, `DomainID`), and `VaultSet` (`Data`, `AssetsMaximum`, `DomainID`); `LoanSet.Data` still permits explicit `""` and `LoanBrokerSet.Data` still permits `""` to clear metadata on update. `VaultSet.Validate()` also now rejects all-zero `VaultID`, odd-length `Data`, and empty updates (`ErrVaultSetEmptyUpdate`).
 - **Standalone `LoanSet` submission guard and `fixCleanup3_5_0` checks**: `rpc` and `websocket` `SubmitTx`, `SubmitTxBlob`, `SubmitTxAndWait`, `SubmitTxBlobAndWait`, and `SubmitMultisigned` now reject a standalone `LoanSet` without a structurally complete `CounterpartySignature` locally with `ErrLoanSetMissingCounterpartySignature` (before network calls, autofill, signing, or encoding) instead of submitting and receiving `temBAD_SIGNER` from xrpld. Multisigned `CounterpartySignature` objects must omit `SigningPubKey` (rejecting `{"SigningPubKey": "", "Signers": [...]}` per `fixCleanup3_5_0`). If your transaction map contains an empty or partial simulation placeholder, delete it (`delete(tx, "CounterpartySignature")`) before calling `wallet.SignLoanSetByCounterparty`. Inner `Batch` `LoanSet` transactions remain exempt from requiring `CounterpartySignature` (and reject forbidden nested signature fields). Under `fixCleanup3_5_0`, `VaultCreate.Validate()` also rejects `AssetsMaximum` values outside the representable range of `Asset`, and `LoanSet.Validate()` rejects `OverpaymentInterestRate + OverpaymentFee >= 100000` when `TfLoanOverpayment` is set (`ErrLoanSetOverpaymentRateSumTooHigh`).

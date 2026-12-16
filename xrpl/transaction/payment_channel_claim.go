@@ -47,17 +47,15 @@ const (
 //
 // Example:
 //
-// ```json
-//
 //	{
+//		"TransactionType": "PaymentChannelClaim",
+//		"Account": "rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW",
 //		"Channel": "C1AE6DDDEEC05CF2978C0BAD6FE302948E9533691DC749DCDD3B9E5992CA6198",
 //		"Balance": "1000000",
 //		"Amount": "1000000",
 //		"Signature": "30440220718D264EF05CAED7C781FF6DE298DCAC68D002562C9BF3A07C1E721B420C0DAB02203A5A4779EF4D2CCC7BC3EF886676D803A9981B928D3B8ACA483B80ECA3CD7B9B",
 //		"PublicKey": "0330E7FC9D56BB25D6893BA3F317AE5BCF33B3291BD63DB32654A313222F7FD020"
 //	  }
-//
-// ```
 type PaymentChannelClaim struct {
 	BaseTx
 	// The unique ID of the channel, as a 64-character hexadecimal string.

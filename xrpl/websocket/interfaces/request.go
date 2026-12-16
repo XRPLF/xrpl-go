@@ -1,5 +1,6 @@
 // Package interfaces defines common interfaces for XRPL WebSocket.
-// revive:disable:var-naming
+//
+//revive:disable:var-naming
 package interfaces
 
 // Request represents a generic XRPL WebSocket request.

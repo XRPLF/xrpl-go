@@ -138,6 +138,7 @@ func main() {
 	fmt.Println()
 
 	fmt.Println("⏳ Submitting Partial Payment transaction...")
+	// Wallet 2 holds 50 FOO. Request up to 100 FOO and allow partial delivery.
 	pp := &transaction.Payment{
 		BaseTx: transaction.BaseTx{
 			Account: w2.GetAddress(),
@@ -145,7 +146,7 @@ func main() {
 		Amount: types.IssuedCurrencyAmount{
 			Currency: "FOO",
 			Issuer:   w1.GetAddress(),
-			Value:    "10",
+			Value:    "100",
 		},
 		Destination: w1.GetAddress(),
 	}
@@ -177,7 +178,9 @@ func main() {
 		return
 	}
 
-	fmt.Println("✅ Partial Payment transaction submitted!")
+	// Read the actual delivery from metadata, even when the transaction succeeds.
+	fmt.Println("Delivered amount:", res.Meta.DeliveredAmount)
+	fmt.Println("Partial delivery:", rpc.HasPartialPayment(res.TxJSON, res.Meta))
 	fmt.Printf("🌐 Hash: %s\n", res.Hash.String())
 	fmt.Printf("🌐 Validated: %t\n", res.Validated)
 	fmt.Println()

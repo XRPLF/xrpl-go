@@ -12,7 +12,7 @@ The `confidential/mptcrypto` package provides low-level Go bindings for the [XRP
 
 Most applications should start with the [builders](/docs/confidential/builders) and [higher-level helpers](/docs/confidential/primitives). Use `mptcrypto` when you need direct access to native operations and fixed-size byte types.
 
-Only this package imports `"C"`. The higher-level helpers handle hex encoding, address decoding, and domain-specific errors in Go, but their cryptographic operations still require this native backend.
+Only this package imports `"C"`. The higher-level helpers handle hex encoding, address decoding, and domain-specific errors in Go, and use the native backend for encryption, decryption, commitments and proofs. [`elgamal.DeriveKeypair`](/docs/confidential/primitives#confidentialelgamal) runs in pure Go.
 
 This guide documents input relationships and limits that matter when calling the native library. The function reference below lists each signature, and the Go API reference has the full godoc.
 

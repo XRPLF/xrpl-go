@@ -4,8 +4,6 @@ package transaction
 //
 // Example:
 //
-// ```json
-//
 //	{
 //	    "TransactionType": "OfferCancel",
 //	    "Account": "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
@@ -15,8 +13,6 @@ package transaction
 //	    "OfferSequence": 6,
 //	    "Sequence": 7
 //	}
-//
-// ```
 type OfferCancel struct {
 	BaseTx
 	// The sequence number (or Ticket number) of a previous OfferCreate transaction.

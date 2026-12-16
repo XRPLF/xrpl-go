@@ -16,7 +16,9 @@ import (
 // Request
 // ############################################################################
 
-// NFTHistoryRequest retrieves a list of transactions that involved the specified NFToken via the nft_history method.
+// NFTHistoryRequest retrieves transactions involving an NFT. Use -1 for
+// either end of the available ledger range. Clio accepts validated ledger
+// selectors and rejects "current" and "closed".
 type NFTHistoryRequest struct {
 	common.BaseRequest
 	NFTokenID      string                 `json:"nft_id"`
@@ -63,8 +65,9 @@ func (r *NFTHistoryRequest) Validate() error {
 // Response
 // ############################################################################
 
-// NFTHistoryTransactions represents a single transaction entry in the NFT history response.
-// In v1 binary mode, Clio returns a hex string in "meta", which is decoded into MetaBlob.
+// NFTHistoryTransactions represents one nft_history result. Read Tx and
+// Meta for JSON or TxBlob and MetaBlob for binary. Dynamic maps preserve
+// numbers as json.Number. In API v1, MetaBlob decodes the hex string in "meta".
 type NFTHistoryTransactions struct {
 	Date        uint                          `json:"date,omitempty"`
 	LedgerIndex uint                          `json:"ledger_index,omitempty"`

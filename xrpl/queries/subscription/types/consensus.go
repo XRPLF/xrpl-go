@@ -1,5 +1,4 @@
-// Package types contains data structures for subscription stream types.
-// revive:disable:var-naming
+//revive:disable:var-naming
 package types
 
 // ConsensusStream sends consensusPhase messages when the consensus process changes phase.

@@ -5,11 +5,9 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
-// EscrowFinish delivers XRP from a held payment to the recipient.
+// EscrowFinish delivers the escrowed funds to the recipient.
 //
 // Example:
-//
-// ```json
 //
 //	{
 //	    "Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
@@ -19,8 +17,6 @@ import (
 //	    "Condition": "A0258020E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855810100",
 //	    "Fulfillment": "A0028000"
 //	}
-//
-// ````
 type EscrowFinish struct {
 	BaseTx
 	// Set of Credentials to authorize a deposit made by this transaction.

@@ -6,16 +6,12 @@ import (
 
 // VaultDeposit deposits assets into an existing Vault.
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "VaultDeposit",
 //	  "Account": "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
 //	  "VaultID": "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 //	  "Amount": "1000000"
 //	}
-//
-// ```
 type VaultDeposit struct {
 	BaseTx
 	// The ID of the vault to which the assets are deposited.

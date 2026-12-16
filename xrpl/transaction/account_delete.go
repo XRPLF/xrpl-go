@@ -10,8 +10,6 @@ import (
 // sending the account's remaining XRP to a specified destination account. See Deleting Accounts for the requirements to delete an account.
 // Added by the DeletableAccounts amendment
 //
-// ```json
-//
 //	{
 //	    "TransactionType": "AccountDelete",
 //	    "Account": "rWYkbWkCeg8dP6rXALnjgZSjjLyih5NXm",
@@ -21,8 +19,6 @@ import (
 //	    "Sequence": 2470665,
 //	    "Flags": 2147483648
 //	}
-//
-// ```
 type AccountDelete struct {
 	BaseTx
 	// Set of Credentials to authorize a deposit made by this transaction.

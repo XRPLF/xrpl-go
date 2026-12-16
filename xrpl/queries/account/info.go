@@ -1,3 +1,5 @@
+// Package account defines API v2 requests and responses for accounts, trust lines,
+// offers, NFTs and transaction history. Use the v1 subpackage for API v1.
 package account
 
 import (
@@ -33,8 +35,7 @@ func (*InfoRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate performs validation on InfoRequest.
-// TODO: implement V2.
+// Validate returns nil. The client leaves field validation to the server.
 func (*InfoRequest) Validate() error {
 	return nil
 }
@@ -43,7 +44,9 @@ func (*InfoRequest) Validate() error {
 // Response
 // ############################################################################
 
-// InfoResponse represents the response from the account_info method.
+// InfoResponse contains the account root returned by account_info.
+// Check AccountFlags, PseudoAccount and QueueData for nil before reading
+// server-specific or optional details.
 type InfoResponse struct {
 	AccountData        ledger.AccountRoot          `json:"account_data"`
 	AccountFlags       *accounttypes.AccountFlags  `json:"account_flags,omitempty"`

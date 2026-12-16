@@ -16,7 +16,9 @@ import (
 // ResponseWarning aliases common.ResponseWarning for warnings returned in a WebSocket response.
 type ResponseWarning = common.ResponseWarning
 
-// ErrorWebsocketClientXrplResponse represents an error returned by the XRPL WebSocket client.
+// ErrorWebsocketClientXrplResponse describes a server error. Type is the
+// error token. ErrorCode, ErrorMessage and Request provide additional details
+// when the server includes them.
 type ErrorWebsocketClientXrplResponse struct {
 	Type         string
 	ErrorCode    int
@@ -36,7 +38,10 @@ func (e *ErrorWebsocketClientXrplResponse) Error() string {
 	return "error"
 }
 
-// ClientResponse represents a generic XRPL WebSocket client response, including status, result, and warnings.
+// ClientResponse holds a WebSocket response and its optional warnings.
+// Use [ClientResponse.CheckError] for server errors and [ClientResponse.GetResult]
+// to decode the result. *ClientResponse implements json.Unmarshaler. Embedding it
+// anonymously promotes that method and can skip other fields in the wrapper.
 type ClientResponse struct {
 	ID           uint64            `json:"id"`
 	Status       string            `json:"status"`

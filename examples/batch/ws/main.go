@@ -5,6 +5,7 @@ import (
 
 	"github.com/XRPLF/xrpl-go/pkg/crypto"
 	"github.com/XRPLF/xrpl-go/xrpl/faucet"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
 	txrequests "github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	txnTypes "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -70,39 +71,47 @@ func main() {
 		fmt.Println(err)
 		return
 	}
+	// A 5 XRP inner payment may be below the reserve needed to open an account.
+	if err := client.FundWallet(&receiverWallet); err != nil {
+		fmt.Println(err)
+		return
+	}
 	fmt.Println("💸 Wallets funded")
 
-	// Check initial balances
-	userBalance, err := client.GetXrpBalance(userWallet.ClassicAddress)
-	if err != nil {
-		userBalance = "0"
+	printBalances := func() error {
+		for _, account := range []struct {
+			name    string
+			address txnTypes.Address
+		}{
+			{"User", userWallet.GetAddress()},
+			{"User2", user2Wallet.GetAddress()},
+			{"Receiver", receiverWallet.GetAddress()},
+		} {
+			balance, err := client.GetXrpBalanceValidated(account.address)
+			if err != nil {
+				return err
+			}
+			fmt.Printf("💳 %s balance: %s XRP\n", account.name, balance)
+		}
+		return nil
 	}
-	user2Balance, err := client.GetXrpBalance(user2Wallet.ClassicAddress)
-	if err != nil {
-		user2Balance = "0"
+
+	fmt.Println("Initial balances")
+	if err := printBalances(); err != nil {
+		fmt.Println("Read balance:", err)
+		return
 	}
 
-	receiverBalance, err := client.GetXrpBalance(receiverWallet.ClassicAddress)
-	if err != nil {
-		receiverBalance = "0"
-	}
+	fmt.Println("Batch with one sender")
 
-	fmt.Printf("💳 User initial balance: %s XRP\n", userBalance)
-	fmt.Printf("💳 User2 initial balance: %s XRP\n", user2Balance)
-	fmt.Printf("💳 Receiver initial balance: %s XRP\n", receiverBalance)
-	fmt.Println()
-
-	fmt.Printf("Batch transaction test\n")
-
-	// Create test batch transaction
 	batchTx := &transaction.Batch{
 		BaseTx: transaction.BaseTx{
-			Account:         txnTypes.Address(userWallet.ClassicAddress),
+			Account:         userWallet.GetAddress(),
 			TransactionType: transaction.BatchTx,
 		},
 		RawTransactions: []transaction.RawTransaction{
-			{RawTransaction: createPaymentTx(&userWallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5000000))},
-			{RawTransaction: createPaymentTx(&userWallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5000000))},
+			{RawTransaction: createPaymentTx(&userWallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5_000_000))},
+			{RawTransaction: createPaymentTx(&userWallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5_000_000))},
 		},
 	}
 	batchTx.SetAllOrNothingFlag()
@@ -128,7 +137,7 @@ func main() {
 		return
 	}
 
-	if err := checkResult(response, transaction.TesSUCCESS); err != nil {
+	if err := checkPayments(client, response, receiverWallet.GetAddress(), len(batchTx.RawTransactions)); err != nil {
 		fmt.Println("❌", err)
 		return
 	}
@@ -138,61 +147,44 @@ func main() {
 	fmt.Printf("🌐 Validated: %t\n", response.Validated)
 	fmt.Println()
 
-	// Check final balances
-	finalUserBalance, err := client.GetXrpBalance(userWallet.ClassicAddress)
-	if err != nil {
-		finalUserBalance = "0"
-	}
-	finalReceiverBalance, err := client.GetXrpBalance(receiverWallet.ClassicAddress)
-	if err != nil {
-		finalReceiverBalance = "0"
+	if err := printBalances(); err != nil {
+		fmt.Println("Read balance:", err)
+		return
 	}
 
-	fmt.Printf("💳 User final balance: %s XRP\n", finalUserBalance)
+	fmt.Println("Batch with two senders")
 
-	fmt.Printf("💳 Receiver final balance: %s XRP\n", finalReceiverBalance)
-
-	fmt.Println()
-	fmt.Printf("Multisig Batch transaction test\n")
-
-	// Create test batch transaction
 	multiBatchTx := &transaction.Batch{
 		BaseTx: transaction.BaseTx{
-			Account:         txnTypes.Address(userWallet.ClassicAddress),
+			Account:         userWallet.GetAddress(),
 			TransactionType: transaction.BatchTx,
 		},
 		RawTransactions: []transaction.RawTransaction{
-			{RawTransaction: createPaymentTx(&userWallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5000000))},
-			{RawTransaction: createPaymentTx(&user2Wallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5000000))},
-		},
-		BatchSigners: []txnTypes.BatchSigner{
-			{
-				BatchSigner: txnTypes.BatchSignerData{
-					Account:       txnTypes.Address(user2Wallet.ClassicAddress),
-					SigningPubKey: user2Wallet.PublicKey,
-				},
-			},
+			{RawTransaction: createPaymentTx(&userWallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5_000_000))},
+			{RawTransaction: createPaymentTx(&user2Wallet, &receiverWallet, txnTypes.XRPCurrencyAmount(5_000_000))},
 		},
 	}
 	multiBatchTx.SetAllOrNothingFlag()
 	if valid, err := multiBatchTx.Validate(); err != nil || !valid {
-		fmt.Println("Multi-batch validation error:", err)
+		fmt.Println("Multi-account Batch validation error:", err)
 		return
 	}
 
 	flattenedMultiBatchTx := multiBatchTx.Flatten()
-	fmt.Println("⏳ Autofilling flattened multi batch transaction...")
+	fmt.Println("⏳ Autofilling flattened multi-account Batch transaction...")
+	// Only the second account needs a BatchSigner. The first signs the outer Batch.
 	if err := client.AutofillMultisigned(&flattenedMultiBatchTx, 1); err != nil {
 		fmt.Println("Autofill error:", err)
 		return
 	}
 
-	fmt.Println("⏳ Signing multi batch transaction...")
+	fmt.Println("⏳ Signing multi-account Batch transaction...")
 	if err := wallet.SignMultiBatch(user2Wallet, &flattenedMultiBatchTx, nil); err != nil {
 		fmt.Println("Signing error:", err)
 		return
 	}
 
+	// SubmitTxAndWait adds the outer signature without changing the prepared fields.
 	response, err = client.SubmitTxAndWait(flattenedMultiBatchTx, &types.SubmitOptions{
 		Autofill: false,
 		Wallet:   &userWallet,
@@ -202,37 +194,45 @@ func main() {
 		return
 	}
 
-	if err := checkResult(response, transaction.TesSUCCESS); err != nil {
+	if err := checkPayments(client, response, receiverWallet.GetAddress(), len(multiBatchTx.RawTransactions)); err != nil {
 		fmt.Println("❌", err)
 		return
 	}
 
-	fmt.Println("✅ Multisig Batch transaction submitted")
+	fmt.Println("✅ Multi-account Batch transaction submitted")
 	fmt.Printf("🌐 Hash: %s\n", response.Hash.String())
 	fmt.Printf("🌐 Validated: %t\n", response.Validated)
 	fmt.Println()
 
-	// Check final balances
-	finalUser2Balance, err := client.GetXrpBalance(user2Wallet.ClassicAddress)
-	if err != nil {
-		finalUser2Balance = "0"
+	if err := printBalances(); err != nil {
+		fmt.Println("Read balance:", err)
 	}
-	finalUserBalance, err = client.GetXrpBalance(userWallet.ClassicAddress)
-	if err != nil {
-		finalUserBalance = "0"
-	}
-	finalReceiverBalance, err = client.GetXrpBalance(receiverWallet.ClassicAddress)
-	if err != nil {
-		finalReceiverBalance = "0"
-	}
-	fmt.Printf("💳 User final balance: %s XRP\n", finalUserBalance)
-	fmt.Printf("💳 User2 final balance: %s XRP\n", finalUser2Balance)
-	fmt.Printf("💳 Receiver final balance: %s XRP\n", finalReceiverBalance)
 }
 
-func checkResult(response *txrequests.TxResponse, expected transaction.TxResult) error {
-	if !response.Validated || response.Meta.TransactionResult != expected.String() {
-		return fmt.Errorf("transaction failed: validated=%t, result=%s, expected=%s", response.Validated, response.Meta.TransactionResult, expected)
+// A validated outer Batch can succeed without applying its inner payments.
+// Check the receiver's history in the same ledger as the Batch.
+func checkPayments(client *websocket.Client, response *txrequests.TxResponse, receiver txnTypes.Address, expected int) error {
+	if !response.Validated || response.Meta.TransactionResult != transaction.TesSUCCESS.String() {
+		return fmt.Errorf("batch failed: validated=%t, result=%s", response.Validated, response.Meta.TransactionResult)
+	}
+	history, err := client.GetAccountTransactions(&account.TransactionsRequest{
+		Account:     receiver,
+		LedgerIndex: response.LedgerIndex,
+	})
+	if err != nil {
+		return err
+	}
+	applied := 0
+	for _, tx := range history.Transactions {
+		if tx.Meta.ParentBatchID == nil || tx.Meta.ParentBatchID.String() != response.Hash.String() {
+			continue
+		}
+		if tx.Validated && tx.Tx.TxType() == transaction.PaymentTx && tx.Meta.TransactionResult == transaction.TesSUCCESS.String() {
+			applied++
+		}
+	}
+	if applied != expected {
+		return fmt.Errorf("found %d of %d expected payments for Batch %s", applied, expected, response.Hash)
 	}
 	return nil
 }

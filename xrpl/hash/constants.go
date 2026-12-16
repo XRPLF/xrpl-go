@@ -1,4 +1,6 @@
-// Package hash provides constants for prefixes used in hashing XRPL objects.
+// Package hash computes transaction IDs, signing digests, ledger-entry indexes,
+// SHAMap roots and ledger hashes. [SignTx] and [SignTxBlob] compute hashes.
+// They do not create or verify signatures.
 package hash
 
 import binarycodec "github.com/XRPLF/xrpl-go/binary-codec"

@@ -56,8 +56,6 @@ var NonDelegatableTransactionsMap = map[string]uint8{
 //
 // Example:
 //
-// ```json
-//
 //	{
 //	    "Account": "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 //	    "TransactionType": "DelegateSet",
@@ -77,8 +75,6 @@ var NonDelegatableTransactionsMap = map[string]uint8{
 //	    "Fee": "12",
 //	    "Sequence": 1
 //	}
-//
-// ```
 type DelegateSet struct {
 	BaseTx
 	// The authorized account.

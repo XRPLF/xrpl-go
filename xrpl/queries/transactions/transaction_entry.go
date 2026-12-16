@@ -42,8 +42,8 @@ func (r *EntryRequest) Validate() error {
 // Response
 // ############################################################################
 
-// EntryResponse is the response type returned by the transaction_entry command.
-// It contains the ledger index, ledger hash, transaction metadata, and the transaction itself.
+// EntryResponse describes a transaction from one ledger. Read Tx for the
+// transaction and Meta for the result, affected nodes and optional synthetic IDs.
 type EntryResponse struct {
 	LedgerIndex  common.LedgerIndex            `json:"ledger_index"`
 	LedgerHash   common.LedgerHash             `json:"ledger_hash,omitempty"`

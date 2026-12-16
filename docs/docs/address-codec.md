@@ -46,14 +46,14 @@ func main() {
 
 The final line contains the original classic address, tag `123`, and two `true` values.
 
-The last two arguments to `ClassicAddressToXAddress` mean:
+The last two arguments to `ClassicAddressToXAddress` are booleans.
 
 | Argument | Meaning |
 | --- | --- |
-| `hasTag` | Whether the destination tag is present |
-| `isTestnet` | Whether to use the test-network address format |
+| `tagFlag` | Whether the destination tag is present |
+| `testnetFlag` | Whether to use the test-network address format |
 
-A tag of zero and an absent tag are different. Use `hasTag` to distinguish them. Pass tag `0` when `hasTag` is false. A non-zero tag with `hasTag` false encodes without error, but the resulting X-address fails decoding.
+The encoder ignores `tag` when `tagFlag` is false. For example, `(123, false, true)` encodes no tag and decodes to `tag = 0`, `hasTag = false`. With `(0, true, true)`, the tag is explicitly zero and `hasTag = true`.
 
 ## Choose a function
 
@@ -69,7 +69,7 @@ A tag of zero and an absent tag are different. Use `hasTag` to distinguish them.
 | Validate address encodings | `IsValidClassicAddress`, `IsValidXAddress`, `IsValidAddress` |
 | Decode either address format | `DecodeAddress` |
 
-`DecodeAddress` reports only whether a tag is present. Use `XAddressToClassicAddress` or `DecodeXAddress` when you need the tag value.
+`DecodeAddress` returns the account ID, classic address, tag presence and test-network flag. Compare `AccountID` to match two spellings of the same account. Use `XAddressToClassicAddress` or `DecodeXAddress` when you need the tag value.
 
 `EncodeSeed` takes the entropy and an algorithm from `pkg/crypto`, such as `crypto.ED25519()`. `DecodeSeed` returns the entropy, the detected algorithm, and an error.
 
@@ -90,6 +90,8 @@ Each encoding prepends a type prefix to its payload before adding the checksum.
 ## What validation tells you
 
 Validation checks the address encoding and checksum. It does not query the ledger or establish that an account exists, is funded, or belongs to the intended recipient. Use a [client query](/docs/xrpl/rpc) to inspect ledger state.
+
+Use the typed decoders for addresses, seeds and public keys. They reject Base58 input longer than 128 bytes before decoding. The low-level `DecodeBase58`, `Base58CheckDecode` and `Decode` functions leave length limits to the caller.
 
 Classic addresses represent 20-byte account IDs. Both address formats use Base58Check with the XRPL alphabet. See the [XRPL address documentation](https://xrpl.org/docs/concepts/accounts/addresses) for format details.
 

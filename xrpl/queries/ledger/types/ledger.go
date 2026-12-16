@@ -9,7 +9,10 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
-// BaseLedger represents the basic ledger data returned by ledger requests.
+// BaseLedger holds ledger header fields and any requested contents.
+// AccountState contains entry IDs by default, expanded objects with Expand or
+// Full, and objects with hash and tx_blob with Binary. Binary takes precedence.
+// CloseTime and ParentCloseTime are seconds since the Ripple Epoch.
 type BaseLedger struct {
 	AccountHash         string                  `json:"account_hash"`
 	AccountState        []any                   `json:"accountState,omitzero"`
@@ -36,7 +39,8 @@ type LedgerSnapshot struct {
 	Ledger BaseLedger `json:"ledger"`
 }
 
-// QueueData represents queued transaction details in ledger queue information.
+// QueueData describes a transaction in the open ledger's queue.
+// Read Hash, TxJSON or TxBlob according to the requested expansion and encoding.
 type QueueData struct {
 	Account            types.Address               `json:"account"`
 	Hash               types.Hash256               `json:"hash,omitempty"`

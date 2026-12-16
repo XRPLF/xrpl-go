@@ -18,7 +18,7 @@ import (
 const ledgerEntryNotFound = "entryNotFound"
 
 // LedgerQuerier is the minimal interface needed to query ledger state.
-// Both rpc.Client and websocket.Client satisfy this interface.
+// Both *rpc.Client and *websocket.Client implement this interface.
 //
 // Two separate trust decisions apply, and they are not the same one. Trusting the endpoint
 // is the caller's responsibility: a false encryption key can disclose a transfer amount

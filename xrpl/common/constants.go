@@ -1,10 +1,12 @@
+// Package common defines shared client defaults and faucet provider interfaces.
+//
 //revive:disable var-naming
 package common
 
 import "time"
 
 const (
-	// LedgerOffset is the number of ledgers to offset when querying ledger data.
+	// LedgerOffset is added to the validated ledger index when autofilling LastLedgerSequence.
 	LedgerOffset uint32 = 20
 
 	// DefaultHost is the default host for the XRPL server.
@@ -18,6 +20,6 @@ const (
 	// DefaultMaxFeeXRP is the default maximum fee in XRP.
 	DefaultMaxFeeXRP = "2"
 
-	// DefaultTimeout is the default timeout for RPC calls (5 seconds).
+	// DefaultTimeout bounds each HTTP attempt or WebSocket request.
 	DefaultTimeout = 5 * time.Second
 )

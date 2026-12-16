@@ -11,8 +11,6 @@ import (
 //
 // # Example
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "NFTokenModify",
 //	  "Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
@@ -22,8 +20,6 @@ import (
 //	  "NFTokenID": "0008C350C182B4F213B82CCFA4C6F59AD76F0AFCFBDF04D5A048C0A300000007",
 //	  "URI": "697066733A2F2F62616679626569636D6E73347A736F6C686C6976346C746D6E356B697062776373637134616C70736D6C6179696970666B73746B736D3472746B652F5665742E706E67"
 //	}
-//
-// ```
 type NFTokenModify struct {
 	BaseTx
 	// (Optional) Address of the owner of the NFT. If the Account and Owner are the same address, omit this field.

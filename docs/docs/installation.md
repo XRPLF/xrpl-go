@@ -8,14 +8,16 @@ Install [Go 1.26.12 or later](https://go.dev/doc/install). Core is pure Go and d
 
 ## Add the SDK
 
-Run these commands in a new application directory:
+Upgrading from an earlier version? See the [migration guide](/docs/upgrading-from-v0.3.x-to-v0.4.0).
+
+Run these commands in your application directory. Skip `go mod init` if you already have a Go module.
 
 ```bash
 go mod init example.com/my-xrpl-app
 go get github.com/XRPLF/xrpl-go@latest
 ```
 
-For an existing application, skip `go mod init`.
+Go records the version selected by `@latest` in `go.mod`. To update an existing installation, run the same `go get` command. Minor releases of a `v0` module can include breaking changes. Review the [core changelog](https://github.com/XRPLF/xrpl-go/blob/main/CHANGELOG.md) before upgrading.
 
 Import the packages your application uses, then run:
 
@@ -29,6 +31,8 @@ To check the selected version:
 ```bash
 go list -m github.com/XRPLF/xrpl-go
 ```
+
+For a local checkout, run `GOWORK=off go run ./examples/wallet` from the repository root. This offline demo prints example credentials, signs two transactions and verifies both signatures. Never fund those addresses or print real credentials.
 
 ## Optional confidential helpers
 

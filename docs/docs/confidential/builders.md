@@ -2,10 +2,12 @@
 
 The `confidential/builder` package is the high-level entry point for XLS-96 transaction construction. It is part of the [optional confidential module](/docs/confidential/installation), not the core module.
 
-Each operation comes in two forms:
+Each standalone operation comes in two forms:
 
 - `Build*`: queries live ledger state through a `LedgerQuerier`.
 - `Prepare*`: builds the same transaction from explicit inputs, which is useful for offline signing or test fixtures.
+
+For multiple operations in one transaction, [`BuildBatch`](/docs/confidential/batch) reads ledger state and prepares the operations in order. There is no offline `PrepareBatch`.
 
 ## Before you build
 
@@ -311,8 +313,7 @@ A merge carries no proof, so nothing of its own can go stale, but it bumps the v
 A ticketed merge can therefore land out of order and invalidate a pending send or convert-back on
 the same issuance, so land a merge and wait for validation before preparing either.
 
-A `Build*` helper reads the account sequence only when both are zero, so supplying either one keeps
-the build off the account query entirely:
+For a standalone operation, supplying either nonce skips the account sequence query. A [Batch](/docs/confidential/batch) can still need the sequences of the inner accounts. The outer Batch does not accept a `Delegate`.
 
 ```go
 tx, err := builder.BuildMergeInbox(client, builder.BuildMergeInboxParams{
@@ -335,8 +336,7 @@ names the transaction account itself, and the sentinels are the ones `BaseTx.Val
 `ConfidentialMPTConvert` is marked non-delegable by xrpld, so `BuildConvert` and `PrepareConvert`
 reject any delegate with `ErrDelegateNotAllowed`.
 
-Each `Prepare*Params` reads the options from its embedded `Build*Params`, so a composite literal
-sets them there:
+Each `Prepare*` function takes a parameter struct that embeds the corresponding `Build*Params`. For example, set the sequence in `BuildMergeInboxParams` before calling `PrepareMergeInbox`.
 
 ```go
 params := builder.MergeInboxParams{
@@ -450,7 +450,7 @@ The issuance capability checks mirror the conditions the network enforces:
 
 ## Custom ledger access
 
-The `LedgerQuerier` interface is intentionally small, and both `rpc.Client` and `websocket.Client` satisfy it:
+Both `*rpc.Client` and `*websocket.Client` implement `builder.LedgerQuerier`. Use a trusted endpoint. The builders use the encryption keys it returns. A custom client must honor the requested ledger index or hash and preserve server errors so builders can recognize `entryNotFound`. Proof inputs come from one validated ledger, so return validated data for requests on a validated ledger. The builders also read the open ledger (`current`) to check the account sequence and balance version, so pass those requests to the server too.
 
 ```go
 type LedgerQuerier interface {
