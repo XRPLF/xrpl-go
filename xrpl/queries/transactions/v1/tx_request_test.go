@@ -14,6 +14,7 @@ import (
 )
 
 func TestTxRequestV1ValidateAndMarshal(t *testing.T) {
+	t.Parallel()
 	const validHash = "E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F"
 	tests := []struct {
 		name     string
@@ -89,6 +90,7 @@ func TestTxRequestV1ValidateAndMarshal(t *testing.T) {
 }
 
 func TestTxResponseV1JSONAndBinaryDecode(t *testing.T) {
+	t.Parallel()
 	t.Run("v1 root-level JSON payload with RPC envelope keys", func(t *testing.T) {
 		payload := `{
   "Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",

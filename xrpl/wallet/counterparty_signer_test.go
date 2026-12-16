@@ -76,6 +76,17 @@ func TestSignLoanSetByCounterparty(t *testing.T) {
 		assert.False(t, hasSigners, "single-sign must not set Signers")
 	})
 
+	t.Run("pass - named and numeric LoanSet TransactionType", func(t *testing.T) {
+		for _, txType := range []any{transaction.LoanSetTx, 80} {
+			flat := buildBrokerSignedLoanSet(t)
+			flat["TransactionType"] = txType
+			blob, txHash, err := SignLoanSetByCounterparty(counterparty, &flat, nil)
+			require.NoError(t, err)
+			assert.NotEmpty(t, blob)
+			assert.NotEmpty(t, txHash)
+		}
+	})
+
 	t.Run("pass - multisign mode", func(t *testing.T) {
 		flat := buildBrokerSignedLoanSet(t)
 		blob, txHash, err := SignLoanSetByCounterparty(counterparty, &flat, &SignLoanSetByCounterpartyOptions{Multisign: true})

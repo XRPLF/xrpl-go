@@ -338,6 +338,9 @@ func (c *Client) autofill(ctx context.Context, tx *transaction.FlatTransaction, 
 	if err := clientinternal.NormalizePaymentDeliverMax(*tx); err != nil {
 		return err
 	}
+	if err := clientinternal.PrepareBatchRawTransactions(*tx); err != nil {
+		return err
+	}
 
 	identity, err := c.networkIdentity()
 	if err != nil {
@@ -764,7 +767,7 @@ func (c *Client) submitRequest(
 }
 
 func (c *Client) formatRequest(req interfaces.Request, id uint64, marker any) ([]byte, error) {
-	requestJSON, err := json.Marshal(req)
+	requestJSON, err := clientinternal.MarshalRequestObject(req)
 	if err != nil {
 		return nil, err
 	}
@@ -1188,6 +1191,9 @@ func (c *Client) getSignedTx(
 			return "", err
 		}
 	} else {
+		if err := clientinternal.PrepareBatchRawTransactions(working); err != nil {
+			return "", err
+		}
 		identity, err := c.networkIdentity()
 		if err != nil {
 			return "", err

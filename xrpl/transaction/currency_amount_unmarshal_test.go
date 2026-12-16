@@ -209,14 +209,6 @@ func TestTransactionCurrencyAmount_CoverageGuard(t *testing.T) {
 		&VaultClawback{},
 		&VaultDeposit{},
 		&VaultWithdraw{},
-		&XChainAccountCreateCommit{},
-		&XChainAddAccountCreateAttestation{},
-		&XChainAddClaimAttestation{},
-		&XChainClaim{},
-		&XChainCommit{},
-		&XChainCreateBridge{},
-		&XChainCreateClaimID{},
-		&XChainModifyBridge{},
 	}
 
 	discovered := discoverExportedCurrencyAmountStructs(t, ".")

@@ -16,6 +16,7 @@ import (
 var _ clientinternal.Request = (*txv1.EntryRequest)(nil)
 
 func TestEntryRequestV1Contract(t *testing.T) {
+	t.Parallel()
 	req := &txv1.EntryRequest{
 		LedgerIndex: common.Validated,
 		TxHash:      "E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F",
@@ -31,14 +32,13 @@ func TestEntryRequestV1Contract(t *testing.T) {
 	var nilReq *txv1.EntryRequest
 	require.ErrorIs(t, nilReq.Validate(), txv1.ErrNoTxHash)
 
-	var decoded txv1.EntryRequest
-	require.NoError(t, json.Unmarshal([]byte(`{"tx_hash":"ABC","ledger_index":42}`), &decoded))
-	require.Equal(t, common.LedgerIndex(42), decoded.LedgerIndex)
-	require.NoError(t, json.Unmarshal([]byte(`{"tx_hash":"ABC","ledger_index":"validated"}`), &decoded))
-	require.Equal(t, common.Validated, decoded.LedgerIndex)
+	encoded, err := json.Marshal(req)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"api_version":1,"ledger_index":"validated","tx_hash":"E08D6E9754025BA2534A7870EC605E0601F03ECE063687D1A1D7157B953C6E9F"}`, string(encoded))
 }
 
 func TestEntryResponseV1Decode(t *testing.T) {
+	t.Parallel()
 	payload := `{
   "ledger_hash": "842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8",
   "ledger_index": 54300932,

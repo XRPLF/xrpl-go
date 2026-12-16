@@ -46,24 +46,18 @@ func TestNFTHistoryRequest(t *testing.T) {
 	"ledger_index": "validated"
 }`
 		require.NoError(t, s.Validate())
-		require.NoError(t, testutil.SerializeAndDeserialize(t, s, j))
+		require.NoError(t, testutil.Serialize(t, s, j))
 	})
 
-	t.Run("numeric point selector, null, and invalid specifier", func(t *testing.T) {
-		var numeric NFTHistoryRequest
-		require.NoError(t, json.Unmarshal([]byte(`{"nft_id":"ABC","ledger_index":10}`), &numeric))
-		require.Equal(t, common.LedgerIndex(10), numeric.LedgerIndex)
-
-		existing := NFTHistoryRequest{NFTokenID: "KEEP", LedgerIndex: common.Closed}
-		require.NoError(t, json.Unmarshal([]byte(`null`), &existing))
-		require.Equal(t, NFTHistoryRequest{NFTokenID: "KEEP", LedgerIndex: common.Closed}, existing)
-
-		var bad NFTHistoryRequest
-		require.ErrorIs(t, json.Unmarshal([]byte(`{"nft_id":"ABC","ledger_index":"unknown"}`), &bad), common.ErrInvalidLedgerSpecifier)
-
-		var nilReq *NFTHistoryRequest
-		var inv *json.InvalidUnmarshalError
-		require.ErrorAs(t, nilReq.UnmarshalJSON([]byte(`{}`)), &inv)
+	t.Run("numeric point selector serializes", func(t *testing.T) {
+		req := NFTHistoryRequest{
+			NFTokenID:   "ABC",
+			LedgerIndex: common.LedgerIndex(10),
+		}
+		require.NoError(t, req.Validate())
+		encoded, err := json.Marshal(req)
+		require.NoError(t, err)
+		require.JSONEq(t, `{"nft_id":"ABC","ledger_index":10}`, string(encoded))
 	})
 }
 
@@ -73,7 +67,6 @@ func TestNFTHistoryRequestV1Validate(t *testing.T) {
 		req     *NFTHistoryRequest
 		wantErr error
 	}{
-		{name: "nil request", req: nil, wantErr: cliotypes.ErrInvalidNFTHistoryRequest},
 		{name: "point index only", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.LedgerIndex(10)}},
 		{name: "range only", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndexMin: 11, LedgerIndexMax: 20}},
 		{name: "validated with -1 default bounds", req: &NFTHistoryRequest{NFTokenID: "ABC", LedgerIndex: common.Validated, LedgerIndexMin: -1, LedgerIndexMax: -1}},

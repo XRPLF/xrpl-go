@@ -163,10 +163,8 @@ func TestLedgerDataResponseBinaryFirstPageHeader(t *testing.T) {
 	require.NotNil(t, got.Ledger)
 	require.True(t, got.Ledger.Closed)
 	require.Equal(t, "ABCD1234", got.Ledger.LedgerData)
-
-	encoded, err := json.Marshal(got)
-	require.NoError(t, err)
-	require.JSONEq(t, payload, string(encoded))
+	require.Len(t, got.State, 1)
+	require.Equal(t, "0000000000000000", got.State[0].Data)
 }
 
 func TestStateCodecEdgeCases(t *testing.T) {

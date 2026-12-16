@@ -80,11 +80,16 @@ func TestFlatTransaction_TxType(t *testing.T) {
 	}{
 		{name: "plain string", tx: FlatTransaction{"TransactionType": "Payment"}, expected: PaymentTx},
 		{name: "named string", tx: FlatTransaction{"TransactionType": AccountDeleteTx}, expected: AccountDeleteTx},
+		{name: "valid numeric code", tx: FlatTransaction{"TransactionType": 0}, expected: PaymentTx},
+		{name: "valid json number code", tx: FlatTransaction{"TransactionType": json.Number("35")}, expected: AMMCreateTx},
 		{name: "missing", tx: FlatTransaction{}, expected: TxType("")},
 		{name: "nil", tx: FlatTransaction{"TransactionType": nil}, expected: TxType("")},
 		{name: "slice", tx: FlatTransaction{"TransactionType": []string{"Payment"}}, expected: TxType("")},
 		{name: "map", tx: FlatTransaction{"TransactionType": map[string]any{"type": "Payment"}}, expected: TxType("")},
-		{name: "integer", tx: FlatTransaction{"TransactionType": 42}, expected: TxType("")},
+		{name: "unknown integer code", tx: FlatTransaction{"TransactionType": 42}, expected: TxType("")},
+		{name: "Invalid sentinel name", tx: FlatTransaction{"TransactionType": "Invalid"}, expected: TxType("")},
+		{name: "unknown string name", tx: FlatTransaction{"TransactionType": "UnknownTx"}, expected: TxType("")},
+		{name: "non-numeric json number", tx: FlatTransaction{"TransactionType": json.Number("Payment")}, expected: TxType("")},
 	}
 
 	for _, tt := range tests {
@@ -123,6 +128,16 @@ func TestFlatTransaction_RequireTransactionType(t *testing.T) {
 			wantErr: nil,
 		},
 		{
+			name:    "valid numeric code",
+			tx:      FlatTransaction{"TransactionType": 0},
+			wantErr: nil,
+		},
+		{
+			name:    "valid json number code",
+			tx:      FlatTransaction{"TransactionType": json.Number("35")},
+			wantErr: nil,
+		},
+		{
 			name:    "missing",
 			tx:      FlatTransaction{"Flags": uint32(1)},
 			wantErr: ErrTransactionTypeMissing,
@@ -143,8 +158,18 @@ func TestFlatTransaction_RequireTransactionType(t *testing.T) {
 			wantErr: ErrTransactionTypeMissing,
 		},
 		{
-			name:    "integer",
+			name:    "unknown integer code",
 			tx:      FlatTransaction{"TransactionType": 42},
+			wantErr: ErrTransactionTypeMissing,
+		},
+		{
+			name:    "Invalid sentinel name",
+			tx:      FlatTransaction{"TransactionType": "Invalid"},
+			wantErr: ErrTransactionTypeMissing,
+		},
+		{
+			name:    "non-numeric json number",
+			tx:      FlatTransaction{"TransactionType": json.Number("Payment")},
 			wantErr: ErrTransactionTypeMissing,
 		},
 	}

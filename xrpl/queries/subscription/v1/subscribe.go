@@ -6,7 +6,6 @@ import (
 
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
-	subtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/types"
 	streamtypes "github.com/XRPLF/xrpl-go/xrpl/queries/subscription/v1/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -32,11 +31,8 @@ func (*Request) Method() string {
 	return "subscribe"
 }
 
-// Validate ensures the Request is non-nil and its book asset selectors are well-formed.
+// Validate ensures the Request book asset selectors are well-formed.
 func (r *Request) Validate() error {
-	if r == nil {
-		return subtypes.ErrInvalidSubscribeRequest
-	}
 	for i, book := range r.Books {
 		if err := common.ValidateBook(book.TakerGets, book.TakerPays); err != nil {
 			return fmt.Errorf("books[%d]: %w", i, err)

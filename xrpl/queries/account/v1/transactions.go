@@ -84,9 +84,6 @@ func (*TransactionsRequest) APIVersion() int {
 
 // Validate checks the TransactionsRequest for valid parameters, preserving v1 range precedence.
 func (r *TransactionsRequest) Validate() error {
-	if r == nil {
-		return accounttypes.ErrInvalidTransactionsRequest
-	}
 	return accounttypes.ValidateTransactionsRequest(
 		r.Account, r.Delegate, r.LedgerHash, r.LedgerIndex, r.LedgerIndexMin, r.LedgerIndexMax, true,
 	)

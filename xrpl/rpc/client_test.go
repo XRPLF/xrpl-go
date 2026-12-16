@@ -466,7 +466,46 @@ func TestClient_Request(t *testing.T) {
 			t.Fatal("request did not return after cancellation")
 		}
 	})
+	t.Run("SendRequest - rejects nil, typed nil, and non-object requests before I/O", func(t *testing.T) {
+		mc := &testutil.JSONRPCMockClient{}
+		mc.DoFunc = func(*http.Request) (*http.Response, error) {
+			t.Fatal("unexpected HTTP call for invalid request payload")
+			return nil, nil
+		}
+
+		cfg, err := NewClientConfig("http://testnode/", WithHTTPClient(mc))
+		require.NoError(t, err)
+		jsonRpcClient := NewClient(cfg)
+
+		var typedNil *account.ChannelsRequest
+		tests := []struct {
+			name string
+			req  XRPLRequest
+		}{
+			{name: "nil interface", req: nil},
+			{name: "typed nil request", req: typedNil},
+			{name: "non-object JSON payload", req: &scalarJSONRequest{}},
+		}
+
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				_, err := jsonRpcClient.Request(tc.req)
+				require.ErrorIs(t, err, ErrInvalidRequestPayload)
+
+				_, err = jsonRpcClient.RequestContext(context.Background(), tc.req)
+				require.ErrorIs(t, err, ErrInvalidRequestPayload)
+			})
+		}
+	})
 }
+
+type scalarJSONRequest struct {
+	common.BaseRequest
+}
+
+func (scalarJSONRequest) Method() string               { return "bad" }
+func (scalarJSONRequest) Validate() error              { return nil }
+func (scalarJSONRequest) MarshalJSON() ([]byte, error) { return []byte("42"), nil }
 
 func TestClient_SubmitTxBlob(t *testing.T) {
 	// We'll run two sets of subtests: one for SubmitTxBlob and one for SubmitTx.
@@ -778,6 +817,28 @@ func TestClientCalculateFeeForNamedTransactionType(t *testing.T) {
 }
 
 func TestClient_autofillRawTransactions(t *testing.T) {
+	companionInner := func(networkID uint32) map[string]any {
+		inner := map[string]any{
+			"TransactionType": "Payment",
+			"Account":         "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
+			"Destination":     "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+			"Amount":          "1000000",
+			"Flags":           uint32(types.TfInnerBatchTxn),
+			"TicketSequence":  uint32(99),
+		}
+		if networkID > 1024 {
+			inner["NetworkID"] = networkID
+		}
+		return map[string]any{"RawTransaction": inner}
+	}
+	companionInnerAutofilled := func(networkID uint32) map[string]any {
+		wrapper := companionInner(networkID)
+		inner := wrapper["RawTransaction"].(map[string]any)
+		inner["Fee"] = "0"
+		inner["SigningPubKey"] = ""
+		return wrapper
+	}
+
 	tests := []struct {
 		name          string
 		tx            transaction.FlatTransaction
@@ -787,7 +848,7 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 		expectedErr   error
 	}{
 		{
-			name: "pass - valid single transaction autofill",
+			name: "pass - valid Batch autofill with ticketed companion",
 			tx: transaction.FlatTransaction{
 				"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 				"TransactionType": "Batch",
@@ -798,8 +859,10 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 							"Destination":     "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
 							"Amount":          "1000000",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 						},
 					},
+					companionInner(0),
 				},
 			},
 			mockResponses: []string{
@@ -822,11 +885,13 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 							"Destination":     "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
 							"Amount":          "1000000",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"Fee":             "0",
 							"SigningPubKey":   "",
 							"Sequence":        uint32(43), // 42 + 1 since same account
 						},
 					},
+					companionInnerAutofilled(0),
 				},
 			},
 			expectedErr: nil,
@@ -843,6 +908,7 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 							"Destination":     "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
 							"Amount":          "1000000",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 						},
 					},
 					{
@@ -851,6 +917,7 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 							"Account":         "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
 							"Destination":     "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 							"Amount":          "2000000",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 						},
 					},
 				},
@@ -882,6 +949,7 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 							"Destination":     "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
 							"Amount":          "1000000",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"Fee":             "0",
 							"SigningPubKey":   "",
 							"Sequence":        uint32(43), // 42 + 1 since same account
@@ -893,6 +961,7 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 							"Account":         "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
 							"Destination":     "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 							"Amount":          "2000000",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"Fee":             "0",
 							"SigningPubKey":   "",
 							"Sequence":        uint32(100), // Different account, use actual sequence
@@ -914,9 +983,11 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 							"Destination":     "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
 							"Amount":          "1000000",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"TicketSequence":  uint32(100),
 						},
 					},
+					companionInner(0),
 				},
 			},
 			mockResponses: []string{}, // No API calls needed
@@ -931,11 +1002,13 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 							"Destination":     "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
 							"Amount":          "1000000",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"TicketSequence":  uint32(100),
 							"Fee":             "0",
 							"SigningPubKey":   "",
 						},
 					},
+					companionInnerAutofilled(0),
 				},
 			},
 			expectedErr: nil,
@@ -954,10 +1027,12 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 							"Destination":     "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
 							"Amount":          "1000000",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"NetworkID":       uint32(2000),
 							"TicketSequence":  uint32(7),
 						},
 					},
+					companionInner(2000),
 				},
 			},
 			mockResponses: []string{
@@ -981,12 +1056,14 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 							"Destination":     "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
 							"Amount":          "1000000",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"NetworkID":       uint32(2000),
 							"TicketSequence":  uint32(7),
 							"Fee":             "0",
 							"SigningPubKey":   "",
 						},
 					},
+					companionInnerAutofilled(2000),
 				},
 			},
 			expectedErr: nil,
@@ -1215,9 +1292,11 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 							"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 							"Destination":        "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
 							"Amount":             "1000000",
+							"Flags":              uint32(types.TfInnerBatchTxn),
 							"LastLedgerSequence": uint32(1000),
 						},
 					},
+					companionInner(0),
 				},
 			},
 			mockResponses: []string{
@@ -1240,12 +1319,14 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 							"Account":            "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 							"Destination":        "rLNaPoKeeBjZe2qs6x52yVPZpZ8td4dc6w",
 							"Amount":             "1000000",
+							"Flags":              uint32(types.TfInnerBatchTxn),
 							"Fee":                "0",
 							"SigningPubKey":      "",
 							"Sequence":           uint32(43),
 							"LastLedgerSequence": uint32(1000),
 						},
 					},
+					companionInnerAutofilled(0),
 				},
 			},
 			expectedErr: nil,
@@ -1260,9 +1341,11 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 						"RawTransaction": map[string]any{
 							"TransactionType": "Payment",
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"Fee":             "10",
 						},
 					},
+					companionInner(0),
 				},
 			},
 			mockResponses: []string{},
@@ -1275,9 +1358,11 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 						"RawTransaction": map[string]any{
 							"TransactionType": "Payment",
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"Fee":             "10",
 						},
 					},
+					companionInner(0),
 				},
 			},
 			expectedErr: types.ErrBatchInnerTransactionInvalid,
@@ -1292,9 +1377,11 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 						"RawTransaction": map[string]any{
 							"TransactionType": "Payment",
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"SigningPubKey":   "03ABC123",
 						},
 					},
+					companionInner(0),
 				},
 			},
 			mockResponses: []string{},
@@ -1307,9 +1394,11 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 						"RawTransaction": map[string]any{
 							"TransactionType": "Payment",
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"SigningPubKey":   "03ABC123",
 						},
 					},
+					companionInner(0),
 				},
 			},
 			expectedErr: ErrSigningPubKeyFieldMustBeEmpty,
@@ -1324,9 +1413,11 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 						"RawTransaction": map[string]any{
 							"TransactionType": "Payment",
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"TxnSignature":    "304502",
 						},
 					},
+					companionInner(0),
 				},
 			},
 			mockResponses: []string{},
@@ -1339,9 +1430,11 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 						"RawTransaction": map[string]any{
 							"TransactionType": "Payment",
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"TxnSignature":    "304502",
 						},
 					},
+					companionInner(0),
 				},
 			},
 			expectedErr: ErrTxnSignatureFieldMustBeEmpty,
@@ -1356,9 +1449,11 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 						"RawTransaction": map[string]any{
 							"TransactionType": "Payment",
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"Signers":         []any{},
 						},
 					},
+					companionInner(0),
 				},
 			},
 			mockResponses: []string{},
@@ -1371,9 +1466,11 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 						"RawTransaction": map[string]any{
 							"TransactionType": "Payment",
 							"Account":         "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+							"Flags":           uint32(types.TfInnerBatchTxn),
 							"Signers":         []any{},
 						},
 					},
+					companionInner(0),
 				},
 			},
 			expectedErr: ErrSignersFieldMustBeEmpty,
@@ -1388,8 +1485,10 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 						"RawTransaction": map[string]any{
 							"TransactionType": "Payment",
 							"Account":         12345, // Invalid: not a string
+							"Flags":           uint32(types.TfInnerBatchTxn),
 						},
 					},
+					companionInner(0),
 				},
 			},
 			mockResponses: []string{},
@@ -1402,8 +1501,10 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 						"RawTransaction": map[string]any{
 							"TransactionType": "Payment",
 							"Account":         12345,
+							"Flags":           uint32(types.TfInnerBatchTxn),
 						},
 					},
+					companionInner(0),
 				},
 			},
 			expectedErr: ErrAccountFieldIsNotAString,
@@ -1436,7 +1537,7 @@ func TestClient_autofillRawTransactions(t *testing.T) {
 						t.Errorf("Expected ClientError, but got %T", err)
 					}
 				default:
-					require.Equal(t, tt.expectedErr.Error(), err.Error())
+					require.ErrorIs(t, err, tt.expectedErr)
 				}
 				require.Equal(t, tt.expectedTx, tt.tx)
 				return

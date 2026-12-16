@@ -32,11 +32,8 @@ func (*Request) Method() string {
 	return "subscribe"
 }
 
-// Validate ensures the Request is non-nil and its book asset selectors are well-formed.
+// Validate ensures the Request book asset selectors are well-formed.
 func (r *Request) Validate() error {
-	if r == nil {
-		return streamtypes.ErrInvalidSubscribeRequest
-	}
 	for i, book := range r.Books {
 		if err := common.ValidateBook(book.TakerGets, book.TakerPays); err != nil {
 			return fmt.Errorf("books[%d]: %w", i, err)

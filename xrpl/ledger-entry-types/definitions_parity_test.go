@@ -348,8 +348,6 @@ func assertWireTypeCompatible(t *testing.T, key, fieldName, wireType string, goT
 		ok = goType.Kind() == reflect.Slice
 	case "Issue":
 		ok = base == reflect.TypeFor[Asset]()
-	case "XChainBridge":
-		ok = base == reflect.TypeFor[types.XChainBridge]()
 	case "STObject":
 		ok = base.Kind() == reflect.Struct
 	case "Amount":

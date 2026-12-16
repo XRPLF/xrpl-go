@@ -42,7 +42,7 @@ func TestGetAggregatePriceRequest(t *testing.T) {
 	"ledger_index": "validated"
 }`
 	require.NoError(t, s.Validate())
-	if err := testutil.SerializeAndDeserialize(t, s, j); err != nil {
+	if err := testutil.Serialize(t, s, j); err != nil {
 		t.Error(err)
 	}
 
@@ -61,14 +61,13 @@ func TestGetAggregatePriceRequest(t *testing.T) {
 	})
 
 	t.Run("stateless validation bounds", func(t *testing.T) {
-		var nilReq *GetAggregatePriceRequest
-		require.ErrorIs(t, nilReq.Validate(), ErrInvalidGetAggregatePriceRequest)
 		require.ErrorIs(t, (&GetAggregatePriceRequest{QuoteAsset: "USD", Oracles: s.Oracles}).Validate(), ErrMissingBaseAsset)
 		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", Oracles: s.Oracles}).Validate(), ErrMissingQuoteAsset)
 		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD"}).Validate(), ErrInvalidOracleCount)
 		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: make([]types.Oracle, 201)}).Validate(), ErrInvalidOracleCount)
 		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{{}}}).Validate(), ErrInvalidOracle)
 		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{{Account: "rA", OracleDocumentID: -1}}}).Validate(), ErrInvalidOracle)
+		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{{Account: "rA", OracleDocumentID: json.Number("01")}}}).Validate(), ErrInvalidOracle)
 		type customDocID uint32
 		var nilDocID *uint32
 		require.NoError(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{
@@ -95,24 +94,26 @@ func TestGetAggregatePriceRequestLedgerSelectors(t *testing.T) {
 	require.NoError(t, err)
 	require.JSONEq(t, `{"base_asset":"XRP","quote_asset":"USD","oracles":[{"account":"rLHmBn4fT92w4F6ViyYbjoizLTo83tHTHu","oracle_document_id":"123"}],"ledger_hash":"842B57C1CC0613299A686D3E9F310EC0422C84D3911E5056389AA7E5808A93C8"}`, string(encoded))
 
-	var numeric GetAggregatePriceRequest
-	require.NoError(t, json.Unmarshal([]byte(`{"base_asset":"XRP","quote_asset":"USD","oracles":[],"ledger_index":54321}`), &numeric))
-	require.Equal(t, common.LedgerIndex(54321), numeric.LedgerIndex)
+	indexReq := GetAggregatePriceRequest{
+		BaseAsset:   "XRP",
+		QuoteAsset:  "USD",
+		Oracles:     []types.Oracle{{Account: "rLHmBn4fT92w4F6ViyYbjoizLTo83tHTHu", OracleDocumentID: uint32(123)}},
+		LedgerIndex: common.LedgerIndex(54321),
+	}
+	encoded, err = json.Marshal(indexReq)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"base_asset":"XRP","quote_asset":"USD","oracles":[{"account":"rLHmBn4fT92w4F6ViyYbjoizLTo83tHTHu","oracle_document_id":123}],"ledger_index":54321}`, string(encoded))
 
-	var named GetAggregatePriceRequest
-	require.NoError(t, json.Unmarshal([]byte(`{"base_asset":"XRP","quote_asset":"USD","oracles":[],"ledger_index":"validated"}`), &named))
-	require.Equal(t, common.Validated, named.LedgerIndex)
-
-	var invalid GetAggregatePriceRequest
-	require.ErrorIs(t, json.Unmarshal([]byte(`{"base_asset":"XRP","quote_asset":"USD","oracles":[],"ledger_index":"bogus"}`), &invalid), common.ErrInvalidLedgerSpecifier)
-
-	existing := GetAggregatePriceRequest{BaseAsset: "KEEP", LedgerIndex: common.Closed}
-	require.NoError(t, json.Unmarshal([]byte(`null`), &existing))
-	require.Equal(t, GetAggregatePriceRequest{BaseAsset: "KEEP", LedgerIndex: common.Closed}, existing)
-
-	var nilReq *GetAggregatePriceRequest
-	var inv *json.InvalidUnmarshalError
-	require.ErrorAs(t, nilReq.UnmarshalJSON([]byte(`{}`)), &inv)
+	namedReq := GetAggregatePriceRequest{
+		BaseAsset:   "XRP",
+		QuoteAsset:  "USD",
+		Oracles:     []types.Oracle{{Account: "rLHmBn4fT92w4F6ViyYbjoizLTo83tHTHu", OracleDocumentID: json.Number("7")}},
+		LedgerIndex: common.Validated,
+	}
+	require.NoError(t, namedReq.Validate())
+	encoded, err = json.Marshal(namedReq)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"base_asset":"XRP","quote_asset":"USD","oracles":[{"account":"rLHmBn4fT92w4F6ViyYbjoizLTo83tHTHu","oracle_document_id":7}],"ledger_index":"validated"}`, string(encoded))
 }
 
 func getAggregatePriceResponseFixture() (GetAggregatePriceResponse, string) {

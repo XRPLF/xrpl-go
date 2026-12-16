@@ -3,7 +3,6 @@ package clio
 import (
 	cliotypes "github.com/XRPLF/xrpl-go/xrpl/queries/clio/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
-	"github.com/XRPLF/xrpl-go/xrpl/queries/internal/queryjson"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
@@ -34,28 +33,9 @@ func (*NFTsByIssuerRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate checks that NFTsByIssuerRequest is non-nil and uses a Clio-compatible
-// ledger_index specifier.
+// Validate checks that NFTsByIssuerRequest uses a Clio-compatible ledger_index specifier.
 func (r *NFTsByIssuerRequest) Validate() error {
-	if r == nil {
-		return cliotypes.ErrInvalidNFTsByIssuerRequest
-	}
 	return common.ValidateClioLedgerSpecifier(r.LedgerIndex)
-}
-
-// UnmarshalJSON decodes NFTsByIssuerRequest, supporting numeric and named ledger_index specifiers.
-func (r *NFTsByIssuerRequest) UnmarshalJSON(data []byte) error {
-	type fields NFTsByIssuerRequest
-	var aux struct {
-		fields
-		LedgerIndex queryjson.OptionalLedgerSpecifier `json:"ledger_index"`
-	}
-	return queryjson.UnmarshalStruct(data, r, &aux, func() error {
-		decoded := NFTsByIssuerRequest(aux.fields)
-		decoded.LedgerIndex = aux.LedgerIndex.Value
-		*r = decoded
-		return nil
-	})
 }
 
 // ############################################################################

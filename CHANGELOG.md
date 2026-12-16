@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `types.SerializedType.ToJSON` now takes a `types.DecodeContext`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
 - `types.Hash128.ToJSON` now returns `""` instead of `"00000000000000000000000000000000"` when decoding 16 zero bytes (such as a cleared `EmailHash`), matching `xrpl.js` and `xrpl-py`.
+- Removed `types.XChainBridge` and all XChain protocol definitions (XChain ledger entry types, transaction types, fields, flags, and format entries) from `definitions.json` while keeping the `tecXCHAIN_*` and `temXCHAIN_*` result codes. Encoding or decoding XChain transactions or ledger entries (by name or numeric code) now returns an error. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#xchainbridge-removal).
+- Refreshed the embedded `definitions.json` snapshot to the post-`XChainBridge`-removal `xrpld` snapshot (`XRPLF/rippled#8255`, based on `xrpld 3.5.0` without XChain), adding the new protocol fields, ledger entry formats and flags, transaction types, and transaction result codes since `v0.3.x`.
+- `Encode` now validates `TransactionType` and `LedgerEntryType` against their respective tables in `definitions.json`, rejecting unknown numeric codes (including codes absent from the embedded snapshot), negative sentinel entries such as `"Invalid"`, cross-table enum names, and string values in ordinary `UInt16` fields. `definitions.GetTransactionTypeCodeByTransactionTypeName`, `GetLedgerEntryTypeCodeByLedgerEntryTypeName`, and their reverse lookup methods now return `NotFoundError` / `NotFoundErrorInt` for negative sentinel entries such as `"Invalid"` (previously `-1, nil` / `"Invalid", nil`). `types.UInt16.FromJSON` now accepts numeric values in `[0, 65535]` only; use `definitions.Get().ResolveTransactionType` or `ResolveLedgerEntryType` (or `binarycodec.Encode`) for enum names.
 
 #### dependencies
 
@@ -25,13 +28,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### xrpl/ledger-entry-types
 
-- Added fields to `AMM`, `Bridge`, `Delegate`, `DepositPreauthObj`, `DirectoryNode`, `Escrow`, `FeeSettings`, `LoanBroker`, `MPToken`, `MPTokenIssuance`, `Oracle`, `PayChannel`, `SignerList`, `XChainOwnedClaimID`, and `XChainOwnedCreateAccountClaimID`. Existing non-empty unkeyed struct literals for these types no longer compile. Use keyed literals instead.
+- Added fields to `AMM`, `Delegate`, `DepositPreauthObj`, `DirectoryNode`, `Escrow`, `FeeSettings`, `LoanBroker`, `MPToken`, `MPTokenIssuance`, `Oracle`, `PayChannel`, and `SignerList`. Existing non-empty unkeyed struct literals for these types no longer compile. Use keyed literals instead.
 - Added `AuthorizeCredentials` (`types.AuthorizeCredentialList`, a slice) to `DepositPreauthObj` and marked `Authorize` with `omitempty`; the new slice field makes `DepositPreauthObj` non-comparable in Go (`a == b` no longer compiles and `any(a) == any(b)` panics at runtime). Use `reflect.DeepEqual` or field-by-field comparison instead.
 - Changed `FeeSettings.ReferenceFeeUnits`, `FeeSettings.ReserveBase`, and `FeeSettings.ReserveIncrement` from `uint32` to `*uint32` with `omitempty` so absent post-`XRPFees` fields remain distinct from explicit `0`.
 - Moved `NFToken` from `xrpl/transaction/types` to `xrpl/ledger-entry-types`, changed `NFTokenPage.NFTokens` from `[]types.NFToken` to `[]NFTokenWrapper` to match the xrpld wire format `[{"NFToken": {"NFTokenID": ..., "URI": ...}}]`, and marked `NFToken.NFTokenURI` with `omitempty`.
 - Changed `Loan.OverpaymentFee` from `*types.XRPLNumber` to `*uint32` to match xrpld's `UInt32` JSON number encoding and `LoanSet.OverpaymentFee`.
 - Removed `PermissionedDomain.Fee`, which is a transaction-only field not present on the ledger entry.
-- Changed `AMM.LedgerEntryType` and `Bridge.LedgerEntryType` from `string` to `EntryType` to match all other ledger entry structs.
+- Changed `AMM.LedgerEntryType` from `string` to `EntryType` to match all other ledger entry structs.
+- Removed `Bridge`, `XChainOwnedClaimID`, `XChainOwnedCreateAccountClaimID`, their attestation and proof types (`XChainClaimProofSig`, `XChainClaimAttestation`, `XChainCreateAccountProofSig`, `XChainCreateAccountAttestation`), their `EntryType` constants (`BridgeEntry`, `XChainOwnedClaimIDEntry`, `XChainOwnedCreateAccountClaimIDEntry`), and their `EmptyLedgerObject` cases because `xrpld` removed `XChainBridge` (XRPLF/rippled#8255).
 
 #### xrpl/queries
 
@@ -42,8 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Changed `InfoResponse.QueueData` (v1 & v2) from `types.QueueData` to `*types.QueueData`, `QueueData.AuthChangeQueued` from `bool` to `*bool`, and `QueueData.MaxSpendDropsTotal` from `types.XRPCurrencyAmount` to `*types.XRPCurrencyAmount`, so absent fields remain distinct from zero/false and an empty `queue_data: {"txn_count": 0}` is preserved.
 - Changed `Transaction.Meta` (v1 & v2) from `transaction.TxObjMeta` to `transaction.TxMetadataBuilder` so expanded `account_tx` responses preserve synthetic fields (`NFTokenID`, `NFTokenIDs`, `OfferID`, `MPTIssuanceID`). Call `tx.Meta.AsTxObjMeta()` where a `transaction.TxObjMeta` or `transaction.TxMeta` is required.
-- `Transaction` (v2) now implements `json.Unmarshaler`, and `v1.Transaction` now implements `json.Unmarshaler` and `json.Marshaler`. Anonymously embedding them (or pointers to them) in a wrapper struct promotes these methods; embed a defined type to keep standard sibling field encoding/decoding.
-- `TransactionsRequest.Validate` (v1 & v2) now rejects nil receivers (`types.ErrInvalidTransactionsRequest`), empty `Account` (`ErrNoAccountID`, now aliased to `types.ErrNoAccountID`), reversed `LedgerIndexMin`/`LedgerIndexMax` bounds (`common.ErrInvalidLedgerRange`), conflicting point selector plus range on v2 (`common.ErrLedgerSelectorAndRange`), invalid `Delegate.DelegateFilter` values (`types.ErrInvalidDelegateFilter`), and malformed non-empty `Delegate.CounterParty` addresses (`types.ErrInvalidDelegateCounterParty`).
+- `Transaction` (v2) and `v1/types.AccountData` now implement `json.Unmarshaler`, and `v1.Transaction` now implements `json.Unmarshaler` and `json.Marshaler`. Anonymously embedding them (or pointers to them) in a wrapper struct promotes these methods; embed a defined type to keep standard sibling field encoding/decoding.
+- `TransactionsRequest.Validate` (v1 & v2) now rejects empty `Account` (`ErrNoAccountID`, now aliased to `types.ErrNoAccountID`), reversed `LedgerIndexMin`/`LedgerIndexMax` bounds (`common.ErrInvalidLedgerRange`), conflicting point selector plus range (including `-1` bounds) on v2 (`common.ErrLedgerSelectorAndRange`), invalid `Delegate.DelegateFilter` values (`types.ErrInvalidDelegateFilter`), and malformed non-empty `Delegate.CounterParty` addresses (`types.ErrInvalidDelegateCounterParty`).
 
 #### xrpl/queries/clio
 
@@ -51,31 +55,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changed `NFTHistoryRequest.LedgerIndexMin` and `LedgerIndexMax` (v1 & v2) from `uint` to `int` so Clio's `-1` open-bound sentinel can be represented.
 - Changed `NFTsByIssuerRequest.NftTaxon` and `NFTsByIssuerResponse.NFTokenTaxon` from `uint32` to `*uint32` so explicit taxon `0` is distinct from absent, and removed `omitempty` from `types.NFToken.URI`.
 - Changed the JSON tag on `NFTInfoResponse.NFTokenSequence` (v1 & v2) and `types.NFToken.NFTokenSequence` from `nft_sequence` to `nft_serial`.
-- `NFTHistoryRequest` (v1 & v2), `NFTsByIssuerRequest`, v2 `NFTHistoryTransactions`, and v1 `NFTHistoryTransactions` now implement `json.Unmarshaler` (and v1 `NFTHistoryTransactions` implements `json.Marshaler`). Anonymously embedding them promotes these methods; embed a defined type to keep standard sibling decoding.
-- `NFTHistoryRequest.Validate` (v1 & v2) now rejects nil receivers (`types.ErrInvalidNFTHistoryRequest`), unsupported Clio ledger names `current`/`closed` and typed nil ledger pointers (`common.ErrUnsupportedClioLedgerSpecifier`), bounds below `-1` or reversed bounds (`common.ErrInvalidLedgerRange`), and combining any point ledger selector (including `common.Validated`) with a concrete range (`types.ErrNFTHistoryLedgerAndRange`, wrapping `common.ErrLedgerSelectorAndRange`). `NFTsByIssuerRequest.Validate` now rejects nil receivers (`types.ErrInvalidNFTsByIssuerRequest`) and unsupported Clio ledger specifiers (`common.ErrUnsupportedClioLedgerSpecifier`).
+- `NFTHistoryTransactions` (v1 & v2) now implement `json.Unmarshaler` (and v1 `NFTHistoryTransactions` implements `json.Marshaler`). Anonymously embedding them promotes these methods; embed a defined type to keep standard sibling decoding.
+- `NFTHistoryRequest.Validate` (v1 & v2) now rejects unsupported Clio ledger names `current`/`closed` and typed nil ledger pointers (`common.ErrUnsupportedClioLedgerSpecifier`), bounds below `-1` or reversed bounds (`common.ErrInvalidLedgerRange`), and combining any point ledger selector (including `common.Validated`) with a concrete range (`types.ErrNFTHistoryLedgerAndRange`, wrapping `common.ErrLedgerSelectorAndRange`). `NFTsByIssuerRequest.Validate` now rejects unsupported Clio ledger specifiers (`common.ErrUnsupportedClioLedgerSpecifier`).
 
 #### xrpl/queries/ledger
 
+- Removed the `Bridge`, `BridgeAccount`, `XChainOwnedClaimID`, and `XChainOwnedCreateAccountClaimID` selectors from `EntryRequest`, their selector types (`BridgeSelector`, `XChainOwnedClaimIDSelector`, `XChainOwnedClaimIDSelectorFields`, `XChainOwnedCreateAccountClaimIDSelector`, `XChainOwnedCreateAccountClaimIDSelectorFields`), and `ErrInvalidBridgeSelector`.
 - Changed `Response.Ledger` (v1 & v2) from `BaseLedger` to `*BaseLedger` (omitted when the server returns a default `closed`/`open` pair instead of a selected ledger) and `Response.Validated` (v1 & v2) from `bool` to `*bool`.
 - Changed v2 `DataResponse.LedgerIndex` from `string` to `common.LedgerIndex` to match xrpld's numeric `ledger_index`.
 - Changed `BaseLedger.AccountState` (v1 & v2) from `[]ledger.FlatLedgerObject` to `[]any` and v1 `QueueData.Tx` from `transaction.FlatTransaction` to `any` so unexpanded string IDs and hashes decode without error, and removed v2 `QueueData.Tx` (API v2 emits item-level `hash`/`tx_json`/`tx_blob` instead).
 - `v1/types.State` is now a type alias for `types.State` (`type State = ledgertypes.State`). Remove duplicate cases from type switches that distinguish them.
-- `types.State` now implements `json.Unmarshaler` and `json.Marshaler` (rejecting empty string `"data": ""` with `types.ErrInvalidStateField`), and `BaseLedger` (v1 & v2) now implements `json.Marshaler` matching xrpld's four header shapes (closed binary, open binary `{"closed":false}`, open JSON, and full JSON). Anonymously embedding them promotes these methods; embed a defined type to keep standard sibling encoding/decoding.
+- `types.State` now implements `json.Unmarshaler` and `json.Marshaler` (rejecting empty string `"data": ""` with `types.ErrInvalidStateField`). Anonymously embedding `types.State` promotes these methods; embed a defined type to keep standard sibling encoding/decoding.
 
 #### xrpl/queries/oracle
 
 - Renamed `GetAggregatePriceRequest.TrimThreshold` (`json:"trim_threshold,omitempty"`) to `TimeThreshold` (`json:"time_threshold,omitempty"`) and changed its type from `uint32` to `*uint32` to match `xrpld` and XLS-47 while allowing explicit `0` to be sent (on Clio, `0` filters to the latest timestamp; on `xrpld`, `0` disables time filtering).
-- `GetAggregatePriceRequest` now implements `json.Unmarshaler` for numeric and named `ledger_index` specifiers, and `GetAggregatePriceRequest.Validate` now checks non-nil receiver, required `BaseAsset`/`QuoteAsset`, 1 to 200 valid `Oracles` entries (validating `OracleDocumentID` via JSON encoding as a `uint32` integer or decimal string), and `Trim <= 25`. Anonymously embedding it promotes `UnmarshalJSON`.
+- `GetAggregatePriceRequest.Validate` now checks required `BaseAsset`/`QuoteAsset`, 1 to 200 valid `Oracles` entries (validating `OracleDocumentID` as a `uint32` integer or decimal string), and `Trim <= 25`.
 
 #### xrpl/queries/path
 
 - Removed `types.BookOfferCurrency`; `BookOffersRequest.TakerGets` and `TakerPays` (v1 & v2) now use `ledger.Asset`.
 - Changed `BookOffersResponse.Validated` (v1 & v2) from `bool` to `*bool` with `omitempty` so omitted Clio fields remain distinct from explicit `false`.
 - Changed `types.BookOffer.TakerPays`, `TakerGets`, `TakerPaysFunded`, and `TakerGetsFunded` from `any` to `types.CurrencyAmount`, implemented `BookOffer.UnmarshalJSON`, and added `AdditionalBooks` (`[]ledger.Book`, making `BookOffer` non-comparable in Go).
-- Changed `BookOffersRequest.LedgerIndex` (v1 & v2) from `common.LedgerIndex` to `common.LedgerSpecifier` with `UnmarshalJSON` preserving numeric and named inputs, and updated `BookOffersRequest.Validate` to reject nil receivers (`types.ErrInvalidBookOffersRequest`), conflicting MPT and currency/issuer selectors (`common.ErrConflictingBookAsset`), invalid book assets (`common.ErrInvalidBookAsset`), and identical book sides (`common.ErrIdenticalBookAssets`).
+- Changed `BookOffersRequest.LedgerIndex` (v1 & v2) from `common.LedgerIndex` to `common.LedgerSpecifier`, and updated `BookOffersRequest.Validate` to reject conflicting MPT and currency/issuer selectors (`common.ErrConflictingBookAsset`), invalid book assets (`common.ErrInvalidBookAsset`), and identical book sides (`common.ErrIdenticalBookAssets`).
 - Changed `FindResponse.Status` (v1 & v2) from `bool` to `string` to match xrpld's `"status": "success"` result field.
 - Changed `types.RippleAlternative` to a type alias for `types.Alternative` (`type RippleAlternative = Alternative`) so convert-all `ripple_path_find` responses expose per-alternative `DestinationAmount`. Remove duplicate cases from type switches that distinguish them.
-- Changed `FindCreateRequest.Paths` (v1 & v2) from `[]transaction.PathStep` to `[][]transaction.PathStep` to match 2D `Path[]`, and added `Credentials` (`txtypes.CredentialIDs`, non-comparable slice) to `DepositAuthorizedRequest` and `DepositAuthorizedResponse` (v1 & v2) with stateless `Validate` checks (`types.ErrInvalidDepositAuthorizedRequest`, `types.ErrInvalidCredentials`).
+- Changed `FindCreateRequest.Paths` (v1 & v2) from `[]transaction.PathStep` to `[][]transaction.PathStep` to match 2D `Path[]`, and added `Credentials` (`txtypes.CredentialIDs`, non-comparable slice) to `DepositAuthorizedRequest` and `DepositAuthorizedResponse` (v1 & v2) with stateless `Validate` checks (`types.ErrInvalidCredentials`).
 
 #### xrpl/queries/server
 
@@ -87,18 +92,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `types.OrderBookStream` is now a type alias for `types.TransactionStream` (`type OrderBookStream = TransactionStream`). Remove duplicate `OrderBookStream` cases from type switches that already handle `TransactionStream`.
 - Changed `Meta` on `types.TransactionStream` (and its alias `types.OrderBookStream`), `v1/types.TransactionStream`, and `v1/types.OrderBookStream` from `transaction.TxObjMeta` to `transaction.TxMetadataBuilder` so stream notifications preserve synthetic metadata IDs.
 - `types.TransactionStream` (and its alias `types.OrderBookStream`) now implements `json.Unmarshaler`. Anonymously embedding `TransactionStream` or `OrderBookStream` (or pointers to them) in a wrapper struct promotes `UnmarshalJSON`, which prevents sibling fields from decoding and returns `*json.InvalidUnmarshalError` when an embedded pointer is `nil`. Embed a defined type (not a type alias), such as `type Fields types.TransactionStream`, to keep standard struct decoding for sibling fields.
-- Changed `OrderBook.TakerGets`/`TakerPays` and `UnsubscribeOrderBook.TakerGets`/`TakerPays` (v1 & v2) from `types.IssuedCurrencyAmount` to `ledger.Asset` to support MPT book selectors, marked `OrderBook.Taker` with `omitempty`, removed `omitzero` from `UnsubscribeOrderBook.TakerGets`/`TakerPays`, and updated `Request.Validate` and `UnsubscribeRequest.Validate` (v1 & v2) to validate every book pair (`types.ErrInvalidSubscribeRequest`/`types.ErrInvalidUnsubscribeRequest`, `common.ErrConflictingBookAsset`, `common.ErrInvalidBookAsset`, `common.ErrIdenticalBookAssets`) with `books[i]` and side context.
+- Changed `OrderBook.TakerGets`/`TakerPays` and `UnsubscribeOrderBook.TakerGets`/`TakerPays` (v1 & v2) from `types.IssuedCurrencyAmount` to `ledger.Asset` to support MPT book selectors, marked `OrderBook.Taker` with `omitempty`, removed `omitzero` from `UnsubscribeOrderBook.TakerGets`/`TakerPays`, and updated `Request.Validate` and `UnsubscribeRequest.Validate` (v1 & v2) to validate every book pair (`common.ErrConflictingBookAsset`, `common.ErrInvalidBookAsset`, `common.ErrIdenticalBookAssets`) with `books[i]` and side context.
 - Changed `Response.Offers` (v1 & v2) from `[]ledger.Offer` to `[]pathtypes.BookOffer` to preserve funded and owner-funds snapshot fields with typed `types.CurrencyAmount` values.
 
 #### xrpl/queries/transactions
 
 - Removed v2 `EntryResponse.Metadata` in favor of `Meta` (`transaction.TxMetadataBuilder`, `json:"meta,omitzero"`), matching xrpld and Clio API v2 responses and `TxResponse.Meta`, and changed v1 `EntryResponse.Metadata` from `transaction.TxObjMeta` to `transaction.TxMetadataBuilder` (keeping `json:"metadata"`).
-- Changed the JSON tag on v1 `TxResponse.CtID` from `ct_id` to `ctid`, implemented `UnmarshalJSON`/`MarshalJSON` on v1 `TxResponse` to place JSON transaction fields at the response root and binary payloads under string `"tx"`/`"meta"`, and implemented `UnmarshalJSON` on v2 `TxResponse` and `EntryRequest` (v1 & v2).
+- Changed the JSON tag on v1 `TxResponse.CtID` from `ct_id` to `ctid`, implemented `UnmarshalJSON`/`MarshalJSON` on v1 `TxResponse` to place JSON transaction fields at the response root and binary payloads under string `"tx"`/`"meta"`, and implemented `UnmarshalJSON` on v2 `TxResponse`.
 - `TxRequest.Validate` (v1 & v2) now requires a non-nil receiver, exactly one of `Transaction` or `CTID` (`ErrInvalidTxRequest`), a valid 64-hex or `"0"` hash (`common.ErrInvalidTxHash`), a valid 16-hex `C`-prefixed CTID (`common.ErrInvalidCTID`), and a valid ledger search range with `max_ledger - min_ledger <= 1000` (`common.ErrInvalidLedgerRange`, `common.ErrExcessiveTxLedgerRange`).
 
 #### xrpl/rpc, xrpl/websocket
 
-- Removed `ErrLastLedgerSequenceFieldMustBeAbsent` because inner `Batch` transactions may now include `LastLedgerSequence`, matching `xrpld`. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#batch-transactions).
+- Removed `ErrLastLedgerSequenceFieldMustBeAbsent` because inner `Batch` transactions may now include `LastLedgerSequence`, matching `xrpld`. Client `Autofill` and unsigned `SubmitTx` now enforce the same stateless `Batch` rules before issuing network requests (2 to 8 inner transactions, recognized non-`Batch` inner `TransactionType`, `TfInnerBatchTxn`, valid inner `Fee`/`SigningPubKey`/`LastLedgerSequence`, no `TxnSignature`/`Signers`, and inner `Payment` `DeliverMax` normalization), rejecting invalid batches before pricing or signing. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#batch-transactions).
 - `rpc.XRPLResponseWarning` and `websocket.ResponseWarning` are now type aliases for `xrpl/queries/common.ResponseWarning` (shared with `xrpl/queries/subscription/types.ResponseWarning`). Remove duplicate cases from type switches that distinguish them.
 
 #### xrpl/transaction
@@ -109,19 +114,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changed `TrustSet.QualityIn` and `TrustSet.QualityOut` from `uint32` to `*uint32` so callers can encode an explicit `0` to clear a quality on the ledger while `nil` omits the field. Update callers setting `QualityIn` or `QualityOut` to pass a `*uint32` pointer (for example, `new(uint32(100))`). If you migrate a `uint32` variable to a pointer, pass `nil` when the value is `0` and you want to leave the quality unchanged. A pointer to `0` clears it.
 - Removed `ErrOracleProviderLength`. `OracleSet.Validate()` now returns `ErrOracleProviderInvalid` for a `Provider` that is too long or not hex. Replace `errors.As` checks on `ErrOracleProviderLength` with `errors.Is(err, ErrOracleProviderInvalid)`.
 - `OracleSet.Validate()` now rejects a `LastUpdateTime` before the Ripple Epoch (`946684800` Unix seconds), including the zero value (`0`), with `ErrOracleLastUpdateTimeInvalid`. Callers and test fixtures that previously left `LastUpdateTime` unset must now set a Unix timestamp on or after `946684800`.
-- Validation of non-`Account` address fields no longer returns `ErrInvalidAccount`, which is now reserved for `BaseTx.Account`. Callers that match these cases with `errors.Is(err, ErrInvalidAccount)` must update to the field-specific error: `LoanSet.Counterparty` returns the new `ErrLoanSetCounterpartyInvalid`, `MPTokenAuthorize.Holder` and `MPTokenIssuanceSet.Holder` return `ErrInvalidHolder`, `AMMBid.AuthAccounts[].Account` returns the new `ErrAMMInvalidAuthAccount`, `SignerListSet.SignerEntries[].Account` returns the new `ErrInvalidSignerAccount`, `XChainAccountCreateCommit.Destination` returns `ErrInvalidDestination`, and `XChainCreateClaimID.OtherChainSource` returns `ErrInvalidOtherChainSource`.
+- Validation of non-`Account` address fields no longer returns `ErrInvalidAccount`, which is now reserved for `BaseTx.Account`. Callers that match these cases with `errors.Is(err, ErrInvalidAccount)` must update to the field-specific error: `LoanSet.Counterparty` returns the new `ErrLoanSetCounterpartyInvalid`, `MPTokenAuthorize.Holder` and `MPTokenIssuanceSet.Holder` return `ErrInvalidHolder`, `AMMBid.AuthAccounts[].Account` returns the new `ErrAMMInvalidAuthAccount`, and `SignerListSet.SignerEntries[].Account` returns the new `ErrInvalidSignerAccount`.
 - Changed the JSON tag on `Balance.Value` from `json:"amount"` to `json:"value"`, matching xrpl.js `getBalanceChanges` output.
-- Moved `RawTransaction` from `xrpl/transaction/types` to `xrpl/transaction` and changed `Batch.RawTransactions` from `[]types.RawTransaction` to `[]transaction.RawTransaction`, wrapping `FlattenableTx` instead of `map[string]any`. Pass concrete transaction pointers (such as `*transaction.Payment`, `*transaction.OfferCreate`, or `*transaction.LoanSet`) so `Batch.Validate` runs inner Batch envelope, sponsorship, and concrete type-specific validation (wrapping typed inner errors with `types.ErrBatchInnerTransactionInvalid` and the `RawTransactions[i]` index). `FlatTransaction` remains accepted for pre-flattened or unmodeled transactions, where `RawTransaction.Validate` now requires a non-empty `TransactionType` and a valid non-zero `Account`, accepts integral numeric `Flags` (including JSON-decoded floats), and checks inner Batch envelope and sponsorship rules. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#batch-rawtransactions).
+- Moved `RawTransaction` from `xrpl/transaction/types` to `xrpl/transaction` and changed `Batch.RawTransactions` from `[]types.RawTransaction` to `[]transaction.RawTransaction`, wrapping `FlattenableTx` instead of `map[string]any`. Pass concrete transaction pointers (such as `*transaction.Payment`, `*transaction.OfferCreate`, or `*transaction.LoanSet`) so `Batch.Validate` runs inner Batch envelope, sponsorship, and concrete type-specific validation (wrapping typed inner errors with `types.ErrBatchInnerTransactionInvalid` and the `RawTransactions[i]` index). `FlatTransaction` remains accepted for pre-flattened or unmodeled transactions, where `RawTransaction.Validate` now requires a recognized `TransactionType` (name or numeric code in `definitions.json`) and a valid non-zero `Account`, accepts integral numeric `Flags` (including JSON-decoded floats), and checks inner Batch envelope and sponsorship rules. See the [migration guide](docs/docs/upgrading-from-v0.3.x-to-v0.4.0.md#batch-rawtransactions).
 - `DIDSet.Validate()` now rejects non-hex, odd-length, or oversized (`> 256` bytes) `Data`, `DIDDocument`, and `URI` values.
 - `AccountSet.Validate()` now rejects non-hex, odd-length, or oversized (`> 256` bytes) `Domain`, non-empty `EmailHash` other than 32 hex chars, and non-empty `MessageKey` other than a 33-byte hex public key (`02`/`03`/`ED` prefix).
-- `XChainAddAccountCreateAttestation.Validate()` and `XChainAddClaimAttestation.Validate()` now reject non-hex or odd-length `PublicKey` and `Signature` values.
 - `PermissionedDomainDelete.Validate()` and `PermissionedDomainSet.Validate()` now reject invalid or all-zero 64-char hex `DomainID` values.
 - `AMMDeposit.Validate()` and `AMMWithdraw.Validate()` now reject non-issued, missing-field, zero, or negative `LPTokenOut`/`LPTokenIn` (with `LPTokenIn` required when `TfLPToken` or `TfOneAssetLPToken` is set); `AMMDeposit.Validate()` also rejects `TradingFee` above `1000` or nonzero without `TfTwoAssetIfEmpty`.
 - `DepositPreauth.Validate()`, `PermissionedDomainSet.Validate()`, and `CredentialType.IsValid()` (used by `CredentialCreate`, `CredentialAccept`, and `CredentialDelete`) now reject odd-length `CredentialType` values; `DepositPreauth.Validate()` and `PermissionedDomainSet.Validate()` also reject credential lists exceeding their limits (`> 8` / `> 10`), invalid, zero, or tagged X-address issuers, and canonical `(AccountID, CredentialType)` duplicates.
+- `FlatTransaction.TxType()` now resolves `TransactionType` against `definitions.json` (accepting valid numeric codes and returning `""` for unrecognized or retired names such as `"Invalid"` or removed XChain types). As a result, `FlatTransaction.RequireTransactionType()` and client `Autofill` reject unrecognized transaction type strings with `ErrTransactionTypeMissing`.
 
 #### xrpl/transaction/types
 
 - Renamed `CurrencyAmount.IsZero()` (and concrete `IssuedCurrencyAmount.IsZero()`, `XRPCurrencyAmount.IsZero()`, `MPTPlainAmount.IsZero()`, and `MPTCurrencyAmount.IsZero()`) to `IsZeroAmount()`. Go's `encoding/json` `omitzero` tag invokes any `IsZero() bool` method on a struct, which caused unset `IssuedCurrencyAmount{}` fields tagged `json:",omitzero"` (such as `AMMWithdraw.LPTokenIn` and `AMMClawback.Amount`) to serialize as `{}` while dropping explicit `"0"` amounts. Update callers and custom `CurrencyAmount` implementations from `IsZero()` to `IsZeroAmount()`.
+
+#### xrpl/transaction, xrpl/transaction/types
+
+- Removed the eight XChain transactions (`XChainAccountCreateCommit`, `XChainAddAccountCreateAttestation`, `XChainAddClaimAttestation`, `XChainClaim`, `XChainCommit`, `XChainCreateBridge`, `XChainCreateClaimID`, `XChainModifyBridge`), their `TxType` constants, `TfClearAccountCreateAmount`, `types.XChainBridge`, `types.FlatXChainBridge`, and the XChain-only validation error sentinels (`ErrMissingXChainClaimID`, `ErrInvalidXChainClaimID`, `ErrInvalidAttestationRewardAccount`, `ErrInvalidAttestationSignerAccount`, `ErrInvalidOtherChainSource`, `ErrInvalidPublicKey`, `ErrInvalidWasLockingChainSend`, `ErrInvalidXChainAccountCreateCount`, and `types.ErrInvalidIssuingChainDoorAddress`, `types.ErrInvalidIssuingChainIssueAddress`, `types.ErrInvalidLockingChainDoorAddress`, `types.ErrInvalidLockingChainIssueAddress`). `ErrInvalidDestinationAddress` remains because `AccountDelete` uses it.
 
 #### xrpl/wallet
 
@@ -148,6 +157,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### binary-codec
 
 - Added `definitions.FormatField`, `definitions.FieldOptionality` (`SOEInvalid`, `SOERequired`, `SOEOptional`, `SOEDefault`), and `definitions.Definitions.LedgerEntryFormats`, decoded from `LEDGER_ENTRY_FORMATS` in `definitions.json`.
+- Added `definitions.Definitions.ResolveTransactionType`, `TransactionTypeName`, `ResolveLedgerEntryType`, `LedgerEntryTypeName`, and `definitions.ErrInvalidEnumValue` to resolve JSON `TransactionType` and `LedgerEntryType` values (plain or named strings excluding `json.Number`, or `uint16` numeric codes) to their canonical names and wire codes.
 - Added `ErrInvalidSigningClaimAmount`, returned by `EncodeForSigningClaim` when `Amount` is not a non-negative 64-bit integer in drops.
 - Added MPT path hop support (`mpt_issuance_id`, type bit `0x40`) in `PathSet` encoding and decoding. On encode, hops that combine `currency` with `mpt_issuance_id` or specify an `issuer` that does not match the issuer embedded in `mpt_issuance_id` are rejected.
 - Added `types.ErrAccountIDNotString`, returned when an `AccountID` field receives a non-string JSON value.
@@ -188,20 +198,20 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### xrpl/ledger-entry-types
 
 - Added `BaseFeeDrops`, `ReserveBaseDrops`, and `ReserveIncrementDrops` to `FeeSettings` for the `XRPFees` amendment, and marked `BaseFee` with `omitempty`.
-- Added missing ledger entry fields and flags from xrpld: `AMM.OwnerNode`, `Bridge` (`OwnerNode`, `PreviousTxnID`, `PreviousTxnLgrSeq`), `Delegate.DestinationNode`, `DirectoryNode.Index` (`json:"index,omitempty"`), `Escrow.Sequence`, `LoanBroker.DomainID`, `LsfLoanBrokerPrivate` (`SetLsfLoanBrokerPrivate`), `MPToken` (`IssuerKeyMirrorEpoch`, `AuditorKeyMirrorEpoch`, `IssuerMirrorEncryptionKey`, `RecoveryKey`), `MPTokenIssuance` (`IssuerKeyEpoch`, `AuditorKeyEpoch`, `InitialIssuerEncryptionKey`), `Oracle.OracleDocumentID`, `PayChannel.Sequence`, `SignerList.Owner`, and `LedgerEntryType`/`Flags`/`OwnerNode`/`PreviousTxnID`/`PreviousTxnLgrSeq` on `XChainOwnedClaimID` and `XChainOwnedCreateAccountClaimID`.
+- Added missing ledger entry fields and flags from xrpld: `AMM.OwnerNode`, `Delegate.DestinationNode`, `DirectoryNode.Index` (`json:"index,omitempty"`), `Escrow.Sequence`, `LoanBroker.DomainID`, `LsfLoanBrokerPrivate` (`SetLsfLoanBrokerPrivate`), `MPToken` (`IssuerKeyMirrorEpoch`, `AuditorKeyMirrorEpoch`, `IssuerMirrorEncryptionKey`, `RecoveryKey`), `MPTokenIssuance` (`IssuerKeyEpoch`, `AuditorKeyEpoch`, `InitialIssuerEncryptionKey`), `Oracle.OracleDocumentID`, `PayChannel.Sequence`, and `SignerList.Owner`.
 - Added `Asset.HasConflictingFields`, reporting whether an `Asset` combines `MPTIssuanceID` with `Currency` or `Issuer`.
 
 #### xrpl/queries/account
 
 - Added `AccountFlags`, `PseudoAccount`, `LedgerHash`, and missing `QueueData` / `QueueTransaction` fields (`SequenceCount`, `TicketCount`, `LowestTicket`, `HighestTicket`, `Ticket`, `LastLedgerSequence`) to `account_info` (v1 & v2).
-- Added `*types.DelegateFilter` (`DelegateFilterActor`, `DelegateFilterAuthorizer`, `ErrInvalidDelegateFilter`, `ErrInvalidDelegateCounterParty`, `ErrInvalidTransactionsRequest`) on `TransactionsRequest.Delegate` (v1 & v2) with request validation, `Actor` and `Authorizer` on `Transaction` (v1 & v2), and `MetaBlob` on v2 `Transaction` (`account_tx`).
+- Added `*types.DelegateFilter` (`DelegateFilterActor`, `DelegateFilterAuthorizer`, `ErrInvalidDelegateFilter`, `ErrInvalidDelegateCounterParty`) on `TransactionsRequest.Delegate` (v1 & v2) with request validation, `Actor` and `Authorizer` on `Transaction` (v1 & v2), and `MetaBlob` on v2 `Transaction` (`account_tx`).
 - Added `Limit` and `Marker` pagination fields to `account_currencies` (`CurrenciesRequest`/`CurrenciesResponse`, v1 & v2) and `noripple_check` (`NoRippleCheckRequest`/`NoRippleCheckResponse`, v1 & v2).
 - Added `Sponsored` to v1 `ObjectsRequest` and added valid server `ObjectType` constants (`AccountObject`, `AMMObject`, `DelegateObject`, `NFTokenPageObject`, and v1 non-XChain object types).
 - Added `DeepFreeze`/`DeepFreezePeer` to `TrustLine` and `Validated` to `LinesResponse` (v1 & v2), plus optional response fields on `account_channels`, `account_currencies`, `account_offers`, `gateway_balances` (`FrozenBalances`, `Locked`, `Validated`), and `noripple_check`.
 
 #### xrpl/queries/clio
 
-- Added `LedgerHash` and `LedgerIndex` to `NFTHistoryRequest` (v1 & v2) and `NFTsByIssuerRequest`, plus `types.ErrInvalidNFTHistoryRequest`, `types.ErrNFTHistoryLedgerAndRange`, and `types.ErrInvalidNFTsByIssuerRequest`.
+- Added `LedgerHash` and `LedgerIndex` to `NFTHistoryRequest` (v1 & v2) and `NFTsByIssuerRequest`, plus `types.ErrNFTHistoryLedgerAndRange`.
 - Added `MetaBlob`, `Hash`, `LedgerHash`, `CloseTimeISO`, and `Date` to v2 `NFTHistoryTransactions`, `Date` and binary `MetaBlob` decoding to v1 `NFTHistoryTransactions`, `Validated` to `NFTInfoResponse` (v1 & v2), and `LedgerIndex`/`Validated` to `NFTsByIssuerResponse`.
 
 #### xrpl/queries/common
@@ -222,11 +232,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/queries/oracle
 
-- Added `LedgerHash` and `LedgerIndex` to `GetAggregatePriceRequest` and `GetAggregatePriceResponse`, plus validation sentinels `ErrInvalidGetAggregatePriceRequest`, `ErrMissingBaseAsset`, `ErrMissingQuoteAsset`, `ErrInvalidOracleCount`, `ErrInvalidOracle`, and `ErrInvalidTrim`.
+- Added `LedgerHash` and `LedgerIndex` to `GetAggregatePriceRequest` and `GetAggregatePriceResponse`, plus validation sentinels `ErrMissingBaseAsset`, `ErrMissingQuoteAsset`, `ErrInvalidOracleCount`, `ErrInvalidOracle`, and `ErrInvalidTrim`.
 
 #### xrpl/queries/path
 
-- Added `types.ErrInvalidBookOffersRequest`, `types.ErrInvalidDepositAuthorizedRequest`, `types.ErrInvalidCredentials`, `Domain` to v1 `BookOffersRequest`, `FindCreateRequest`, `FindResponse`, and `RipplePathFindRequest`, and `DomainID`/`AdditionalBooks` to `BookOffer`.
+- Added `types.ErrInvalidCredentials`, `Domain` to v1 `BookOffersRequest`, `FindCreateRequest`, `FindResponse`, and `RipplePathFindRequest`, and `DomainID`/`AdditionalBooks` to `BookOffer`.
 - Added `Credentials` to `DepositAuthorizedRequest` and `DepositAuthorizedResponse` (v1 & v2), `ID` to v2 `FindResponse`, `DestinationAmount`/`ID`/`LedgerHash`/`LedgerIndex` to v2 `RipplePathFindResponse`, and `LedgerHash`/`LedgerIndex` to v1 `RipplePathFindResponse`.
 
 #### xrpl/queries/server
@@ -237,7 +247,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/queries/subscription
 
-- Added `types.ErrInvalidSubscribeRequest`, `types.ErrInvalidUnsubscribeRequest`, `Domain` to v1 `OrderBook` and v1 & v2 `UnsubscribeOrderBook`, and `Bids`, `Asks`, `NetworkID`, and `HostID` to `Response` (v1 & v2).
+- Added `Domain` to v1 `OrderBook` and v1 & v2 `UnsubscribeOrderBook`, and `Bids`, `Asks`, `NetworkID`, and `HostID` to `Response` (v1 & v2).
 - Added `ManifestStream` (`manifestReceived`), `PathFindStream` (`path_find`), and `ServerStatusStream` (`serverStatus`) stream models and type constants in `xrpl/queries/subscription/types`.
 - Added `NetworkID` to `LedgerStream`, `Data`, `CloseTime`, and `NetworkID` to `ValidationStream`, and `Status`, `CTID`, `Warnings` (`ResponseWarning`), and API v1 `"transaction"` (including nested `"transaction.hash"`) decoding to `TransactionStream` and `OrderBookStream`.
 
@@ -257,8 +267,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/transaction
 
+- Added `ConfidentialMPTHolderKeyUpdateTx`, `TransactionProposalCancelTx`, and `TransactionProposalCreateTx` `TxType` constants for `xrpld 3.5.0`.
 - Added `DomainID`, `TfLoanBrokerPrivate`, and `SetLoanBrokerPrivateFlag()` to `LoanBrokerSet` for private loan brokers (`LendingProtocolV1_2`), along with preflight validation and `ErrLoanBrokerSetDomainIDInvalid` (wrapping `ErrInvalidDomainID`), `ErrLoanBrokerSetDomainIDRequiresPrivateFlag`, and `ErrLoanBrokerSetPrivateFlagImmutable` (wrapping `ErrInvalidFlags`).
 - Added `ErrAMMDuplicateAssets`, returned when `AMMBid`, `AMMVote`, `AMMDelete`, `AMMDeposit`, or `AMMWithdraw` specify two equivalent non-XRP assets.
+- Added `ErrDelegateSetInvalidPermissionValue`, returned by `DelegateSet.Validate` for an unrecognized or retired permission name.
 - Added the `FlattenableTx` interface (`Tx` plus `Flatten() FlatTransaction`), `FlatTransaction.Flatten()`, and `RawTransaction.Inner()`.
 - Added `ErrInvalidFee`, returned by `BaseTx.Validate()` when `Fee` exceeds `currency.MaxNativeDrops`.
 - Added `ErrPaymentChannelClaimConflictingFlags` (wrapping `ErrInvalidFlags`), `ErrPaymentChannelClaimInvalidBalance`, `ErrPaymentChannelClaimInvalidAmount`, `ErrPaymentChannelClaimBalanceExceedsAmount`, `ErrPaymentChannelClaimSignatureRequiresBalance`, `ErrPaymentChannelClaimSignatureRequiresPublicKey`, `ErrPaymentChannelCreateInvalidAmount`, and `ErrPaymentChannelFundInvalidAmount` for payment channel validation errors.
@@ -292,7 +304,6 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### binary-codec
 
-- Refreshed `binary-codec/definitions/definitions.json` from `xrpld 3.5.0`, adding new protocol fields, ledger entry formats and flags, transaction types, and transaction result codes.
 - `EncodeForSigningClaim` now returns `ErrInvalidSigningClaimAmount` for invalid `Amount` inputs instead of `types.Amount` parser errors.
 - A `PathSet` step that is not an object now returns an error wrapping `types.ErrInvalidPathSet`. Its text gains the `invalid path set: ` prefix.
 - A non-string `AccountID` value now returns `account ID must be a string: got <type>` instead of `expected a string but got <type>`.
@@ -302,6 +313,10 @@ Errors that were created inline now have sentinels or error types, so callers ca
 #### pkg/hexutil
 
 - `DecodeFixedHex` length errors now start with `invalid hex length: `.
+
+#### pkg/typecheck
+
+- `ToString` no longer treats `json.Number` as a string (returning `("", false)`), while `TransactionType` resolution across `definitions`, `FlatTransaction.TxType`, `xrpl/hash`, `xrpl/internal/client`, and `xrpl/wallet` now resolves valid numeric codes uniformly.
 
 #### xrpl/hash
 
@@ -321,6 +336,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 #### xrpl/transaction
 
+- `ErrInvalidDestinationAddress` now returns `invalid destination address` instead of `xchain claim: invalid destination address`.
 - `ErrInvalidTokenCurrency` now returns `invalid token currency: issued currency cannot be native XRP` instead of `invalid or missing token currency, it also cannot have a similar standard code as XRP`.
 - `ErrInvalidAssetIssuer` now returns `invalid asset issuer` instead of `issuer field must be a valid XRPL classic address`, and `IsAsset` wraps it with specific context for native XRP assets with an issuer vs. non-XRP assets with an invalid classic address.
 - `VaultCreate.Validate()` now includes the invalid numeric value in errors wrapping `ErrVaultCreateScaleInvalid`, `ErrVaultCreateKindInvalid`, and `ErrVaultCreateInvestmentPeriodInvalid`, while preserving `errors.Is` matching.
@@ -351,6 +367,8 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `EncodeForSigningClaim` to serialize claim amounts as raw 8-byte big-endian `uint64` drops (accepting `[0, 2^64-1]` as base-10 ASCII strings) instead of masking a native `Amount`, fixing corruption for amounts at or above 2^56 drops and rejecting non-string, non-integer, negative, overflowing, and non-XRP amount inputs.
 - Fixed `PathSet` decoding to reject missing `0x00` terminators, unknown path hop type bits, empty hop type bytes, empty paths after a separator, and hops that set both currency and MPT bits.
 - Fixed `types.Hash128.FromJSON` to accept `""` as 16 zero bytes (matching `xrpl.js` and `xrpl-py`), so clearing `EmailHash` via `AccountSet.Flatten()` or `json.Marshal` encodes cleanly.
+- Fixed `definitions.DelegatablePermissions` to skip negative sentinel transaction codes such as `"Invalid"` (`-1`), so `binary-codec` rejects `PermissionValue: "Invalid"` and does not decode `0` as `"Invalid"`.
+- Fixed `Encode` to recognize numeric `TransactionType` codes for `UNLModify`, applying the canonical empty-`Account` override and `ErrInvalidUNLModifyAccount` validation consistently with string names.
 
 #### dependencies
 
@@ -366,11 +384,15 @@ Errors that were created inline now have sentinels or error types, so callers ca
 
 - Fixed `ED25519CryptoAlgorithm.Validate` to reject weak Ed25519 public keys (small-order points and non-canonical y-coordinates), matching xrpld's `isWeakEd25519Key` check.
 
+#### xrpl/hash
+
+- Fixed `SignTx` to recognize numeric `TransactionType` codes for pseudo-transactions (`EnableAmendment`, `SetFee`, and `UNLModify`), matching `SignTxBlob`.
+
 #### xrpl/ledger-entry-types
 
 - Added `omitempty` to ledger entry fields that xrpld omits when 0 or absent so absent fields round-trip without re-emitting zero or empty values: `AMM.TradingFee`, `AuctionSlot.DiscountedFee`, `VoteEntry.TradingFee`, `Loan.TotalValueOutstanding`, `Loan.PrincipalOutstanding`, `Loan.GracePeriod`, `Loan.NextPaymentDueDate`, `Loan.PaymentRemaining`, `LoanBroker.DebtMaximum`, `Credential.SubjectNode`, `RippleState.LowNode`, and `RippleState.HighNode`. (Numeric fields omit `0`; string-backed `XRPLNumber` fields omit `""` rather than explicit `"0"`.)
 - Removed `omitempty` from required (`soeREQUIRED`) ledger entry fields so zero or empty values are always serialized: `AccountRoot.Balance`, `AMM.LedgerEntryType`, `Check.DestinationNode`, `NFTokenOffer.OwnerNode`, and `NFTokenOffer.NFTokenOfferNode`.
-- Added `UnmarshalJSON` decoding for `types.CurrencyAmount` fields on `AMM` (`LPTokenBalance`), `AuctionSlot` (`Price`), `Bridge` (`MinAccountCreateAmount`, `SignatureReward`), `XChainClaimProofSig` (`Amount`), `XChainCreateAccountProofSig` (`Amount`), and `XChainOwnedClaimID` (`SignatureReward`), and aligned `Check`, `Escrow`, `NFTokenOffer`, and `Offer` on consistent top-level `null` and field-prefixed error handling.
+- Added `UnmarshalJSON` decoding for `types.CurrencyAmount` fields on `AMM` (`LPTokenBalance`) and `AuctionSlot` (`Price`), and aligned `Check`, `Escrow`, `NFTokenOffer`, and `Offer` on consistent top-level `null` and field-prefixed error handling.
 - Fixed `FlatLedgerObject.EntryType` to return `""` instead of panicking when `LedgerEntryType` is absent or not a string.
 
 #### xrpl/queries/account
@@ -416,6 +438,7 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Unified WebSocket `formatRequest` to encode all requests via `encoding/json` with `UseNumber()`, preventing embedded Go struct fields (such as `BaseRequest`) from leaking onto the wire, and rejected nil or typed-nil requests in both RPC and WebSocket clients with `ErrInvalidRequestPayload`.
 - Allowed `LastLedgerSequence` on inner `Batch` transactions during autofill, preserving supplied values and not autofilling absent inner values, while rejecting values outside the whole `uint32` numeric range with an error wrapping `types.ErrBatchInnerTransactionInvalid`.
 - Fixed `Batch` autofill fee calculation to skip counterparty signer lookups on inner `LoanSet` transactions and to count `BatchSigners` entries already present when no explicit signer count is passed (single-signed entries with a non-empty `TxnSignature` and the full length of nested `Signers` arrays, such as `Autofill` after `SignMultiBatch` or multisigned simulation placeholders), without double-counting in `AutofillMultisigned`.
+- Fixed `Batch` client helpers (`Autofill`, `SubmitTx`, address normalization, `NetworkID` policy, and fee calculation) to accept JSON-shaped `[]any` `RawTransactions` slices alongside `[]map[string]any` and to reject typed-nil wrapper or inner `RawTransaction` maps instead of panicking on map writes.
 
 #### xrpl/transaction
 
@@ -423,10 +446,11 @@ Errors that were created inline now have sentinels or error types, so callers ca
 - Fixed `Payment.Validate()` and `CheckCreate.Validate()` to reject malformed non-empty `InvoiceID` values with `ErrInvalidInvoiceID`.
 - `BaseTx.Validate()` caps `Fee` at the native XRP limit. `PaymentChannelClaim.Validate()` requires a non-zero 64-character hex `Channel`, rejects unsupported flags and conflicting `TfClose` and `TfRenew` flags, caps `Balance` and `Amount` at the native XRP limit, rejects `Balance` above a supplied `Amount`, requires `Balance` and `PublicKey` with `Signature`, and validates `PublicKey` on signed claims as a 33-byte Ed25519 or compressed secp256k1 public key. `PaymentChannelFund.Validate()` requires a non-zero 64-character hex `Channel` and a positive `Amount` within the native XRP limit. `PaymentChannelCreate.Validate()` requires a positive `Amount` within the native XRP limit, rejects `Destination` matching `Account`, and validates `PublicKey` as a 33-byte Ed25519 or compressed secp256k1 public key.
 - Fixed `Payment.Flatten()` path serialization so payments with non-empty `Paths` can be encoded and signed without an `invalid path set` error.
-- Standardized concrete transaction `Flatten()` methods on `TxType().String()`, fixing `XChainClaim` to store `TransactionType` as a plain string.
+- Standardized concrete transaction `Flatten()` methods on `TxType().String()`.
+- Updated `NonDelegatableTransactionsMap` and `DelegateSet.Validate()` to reject `ConfidentialMPTHolderKeyUpdate`, `TransactionProposalCancel`, and `TransactionProposalCreate` per `xrpld 3.5.0`, and to reject unrecognized or retired permission names (including removed XChain permissions) with `ErrDelegateSetInvalidPermissionValue`.
 - Fixed `IsPath` to validate every step in a path instead of returning after the first valid step, to reject hops that combine `Account` with `Currency` and `Issuer`, and to reject MPT hops followed by bare `Account` or `Issuer` hops or with zero/non-classic/mismatched issuers.
 - Fixed native XRP currency detection in `IsAsset`, `IsIssuedCurrency`, `IsPath`, and AMM asset-pair validation (`AMMBid`, `AMMVote`, `AMMDelete`, `AMMDeposit`, `AMMWithdraw`) to recognize only exact `"XRP"` and the 40-zero hex currency code as native XRP, treating case variants such as `"XRp"`, `"xrP"`, and `"xrp"` as issued currencies, rejecting any non-empty issuer (including whitespace) on native XRP assets, and rejecting duplicate native XRP or non-XRP asset pairs across all five AMM transactions.
-- Added `UnmarshalJSON` decoding for `types.CurrencyAmount` fields on `AMMBid`, `AMMCreate`, `AMMDeposit`, `AMMWithdraw`, `CheckCash`, `CheckCreate`, `LoanBrokerCoverClawback`, `LoanBrokerCoverDeposit`, `LoanBrokerCoverWithdraw`, `LoanPay`, `NFTokenAcceptOffer`, `NFTokenCreateOffer`, `NFTokenMint`, `OfferCreate`, `Payment`, `TrustSet`, `VaultClawback`, `VaultDeposit`, `VaultWithdraw`, `XChainAccountCreateCommit`, `XChainAddAccountCreateAttestation`, `XChainAddClaimAttestation`, `XChainClaim`, `XChainCommit`, `XChainCreateBridge`, `XChainCreateClaimID`, and `XChainModifyBridge`, and aligned `Clawback` and `EscrowCreate` on the same top-level `null` and field-prefixed error handling. As with Go `json.Unmarshaler` implementations in general, decoding a JSON object replaces the whole receiver on success (rather than merging omitted fields), does not inherit `json.Decoder.DisallowUnknownFields`, and promotes `UnmarshalJSON` if embedded anonymously in a wrapper struct.
+- Added `UnmarshalJSON` decoding for `types.CurrencyAmount` fields on `AMMBid`, `AMMCreate`, `AMMDeposit`, `AMMWithdraw`, `CheckCash`, `CheckCreate`, `LoanBrokerCoverClawback`, `LoanBrokerCoverDeposit`, `LoanBrokerCoverWithdraw`, `LoanPay`, `NFTokenAcceptOffer`, `NFTokenCreateOffer`, `NFTokenMint`, `OfferCreate`, `Payment`, `TrustSet`, `VaultClawback`, `VaultDeposit`, and `VaultWithdraw`, and aligned `Clawback` and `EscrowCreate` on the same top-level `null` and field-prefixed error handling. As with Go `json.Unmarshaler` implementations in general, decoding a JSON object replaces the whole receiver on success (rather than merging omitted fields), does not inherit `json.Decoder.DisallowUnknownFields`, and promotes `UnmarshalJSON` if embedded anonymously in a wrapper struct.
 - Fixed `LoanSet.Validate()` to return `ErrInvalidCounterpartySignature` for a malformed `CounterpartySignature`: an unsupported `SigningPubKey`, a signature blob that is not whole-byte hex, a `TxnSignature` without `SigningPubKey`, `Signers` combined with a single-signature field, any signature field on an inner Batch transaction, or an invalid, duplicate, unsorted, or oversized `Signers` list. Unsigned and simulated placeholders are still allowed.
 - Fixed `LoanSet.Validate()` to return `ErrLoanSetPaymentTotalInvalid` for an explicit zero `PaymentTotal`. `LoanSet.Flatten()` now includes any non-nil `PaymentTotal`, instead of dropping zero so that the ledger default applied.
 - Fixed `OracleSet.Validate()` to reject a non-empty `Provider`, `URI`, or `AssetClass` that is not whole-byte hex of at most `OracleSetProviderMaxLength` (256), `OracleSetURIMaxLength` (256), or `OracleSetAssetClassMaxLength` (16) bytes, with `ErrOracleProviderInvalid`, `ErrOracleURIInvalid`, or `ErrOracleAssetClassInvalid`. `Provider` is now measured in decoded bytes, so a hex `Provider` of 129 to 256 bytes is valid. It also rejects a `LastUpdateTime` before the Ripple Epoch (946684800 Unix seconds), which xrpld always rejects with a fee-charging `tecINVALID_UPDATE_TIME`, with `ErrOracleLastUpdateTimeInvalid`.

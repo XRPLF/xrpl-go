@@ -715,7 +715,7 @@ func TestCalculateFeeBatch(t *testing.T) {
 			for _, rawTx := range rawTxs {
 				innerTx, ok := rawTx["RawTransaction"].(map[string]any)
 				require.True(t, ok)
-				require.Equal(t, "0", innerTx["Fee"])
+				require.NotContains(t, innerTx, "Fee", "CalculateFee must not mutate inner Fee fields")
 			}
 		})
 	}
@@ -1112,6 +1112,24 @@ func TestBatchFeesRejectsMalformedBatch(t *testing.T) {
 			name:        "missing RawTransaction wrapper",
 			tx:          transaction.FlatTransaction{"RawTransactions": []map[string]any{{}}},
 			expectedErr: ErrRawTransactionFieldMissing,
+		},
+		{
+			name:        "typed-nil inner RawTransaction",
+			tx:          transaction.FlatTransaction{"RawTransactions": []map[string]any{{"RawTransaction": map[string]any(nil)}}},
+			expectedErr: ErrRawTransactionFieldMissing,
+		},
+		{
+			name: "nested Batch in JSON []any shape",
+			tx: transaction.FlatTransaction{
+				"RawTransactions": []any{
+					map[string]any{
+						"RawTransaction": map[string]any{
+							"TransactionType": 71,
+						},
+					},
+				},
+			},
+			expectedErr: transactiontypes.ErrBatchNestedTransaction,
 		},
 		{
 			name: "nested Batch",

@@ -8,6 +8,7 @@ import (
 )
 
 func TestValidateBookAsset(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		asset   ledger.Asset
@@ -48,6 +49,7 @@ func TestValidateBookAsset(t *testing.T) {
 }
 
 func TestValidateBook(t *testing.T) {
+	t.Parallel()
 	usd := ledger.Asset{Currency: "USD", Issuer: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"}
 	usdLower := ledger.Asset{Currency: "usd", Issuer: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"}
 	usdHexCurrency := ledger.Asset{Currency: "0000000000000000000000005553440000000000", Issuer: "B5F762798A53D543A014CAF8B297CFF8F2F937E8"}

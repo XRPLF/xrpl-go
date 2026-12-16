@@ -99,12 +99,12 @@ type FeatureResponse struct {
 
 // UnmarshalJSON decodes a single-feature response, separating known envelope metadata
 // (majority, Clio ledger fields, and HTTP transport metadata) from 64-hex amendment entries.
+// Unknown non-amendment keys are ignored for forward compatibility with new server fields.
 func (r *FeatureResponse) UnmarshalJSON(data []byte) error {
 	if r == nil {
 		return &json.InvalidUnmarshalError{Type: reflect.TypeFor[*FeatureResponse]()}
 	}
 	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
-		*r = FeatureResponse{}
 		return nil
 	}
 
@@ -114,35 +114,31 @@ func (r *FeatureResponse) UnmarshalJSON(data []byte) error {
 	}
 
 	decoded := FeatureResponse{
-		Features: make(map[string]types.FeatureStatus),
+		Features: make(map[string]types.FeatureStatus, len(raw)),
 	}
 
 	for k, v := range raw {
 		switch k {
 		case "majority":
 			if err := json.Unmarshal(v, &decoded.Majority); err != nil {
-				return err
+				return fmt.Errorf("feature: %s: %w", k, err)
 			}
 		case "ledger_hash":
 			if err := json.Unmarshal(v, &decoded.LedgerHash); err != nil {
-				return err
+				return fmt.Errorf("feature: %s: %w", k, err)
 			}
 		case "ledger_index":
 			if err := json.Unmarshal(v, &decoded.LedgerIndex); err != nil {
-				return err
+				return fmt.Errorf("feature: %s: %w", k, err)
 			}
 		case "validated":
 			if err := json.Unmarshal(v, &decoded.Validated); err != nil {
-				return err
+				return fmt.Errorf("feature: %s: %w", k, err)
 			}
 		case "status", "api_version", "warning", "warnings", "forwarded":
 			continue
 		default:
 			if !isAmendmentID(k) {
-				trimmed := bytes.TrimSpace(v)
-				if len(trimmed) > 0 && trimmed[0] == '{' {
-					return fmt.Errorf("%w: unexpected object key %q", ErrInvalidFeatureResponse, k)
-				}
 				continue
 			}
 			trimmed := bytes.TrimSpace(v)

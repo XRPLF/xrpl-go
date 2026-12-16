@@ -15,7 +15,6 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
-	accounttypes "github.com/XRPLF/xrpl-go/xrpl/queries/account/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/clio"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
@@ -367,7 +366,7 @@ func TestClient_TypedNilRequests(t *testing.T) {
 	_, err = cl.GetTransactionEntry(nil)
 	require.ErrorIs(t, err, transactions.ErrNoTxHash)
 	_, err = cl.GetAccountTransactions(nil)
-	require.ErrorIs(t, err, accounttypes.ErrInvalidTransactionsRequest)
+	require.ErrorIs(t, err, ErrInvalidRequestPayload)
 }
 
 func TestClient_FundWalletWithOptions(t *testing.T) {

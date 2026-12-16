@@ -283,20 +283,28 @@ func TestFeatureOneResponseTopLevelMajorityDecode(t *testing.T) {
 		})
 	}
 
-	// Reject malformed 64-hex amendment value and unexpected object keys.
+	// Reject malformed 64-hex amendment values and include field names in envelope decode errors.
 	var bad server.FeatureResponse
 	err := json.Unmarshal([]byte(`{"`+testAmendmentID+`":false}`), &bad)
 	require.ErrorIs(t, err, server.ErrInvalidFeatureResponse)
 	require.Contains(t, err.Error(), testAmendmentID)
 
-	err = json.Unmarshal([]byte(`{"id":{"req":1}}`), &bad)
-	require.ErrorIs(t, err, server.ErrInvalidFeatureResponse)
+	err = json.Unmarshal([]byte(`{"majority":"bad"}`), &bad)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "majority")
+
+	// Ignore unknown non-amendment object keys for forward compatibility.
+	var withUnknown server.FeatureResponse
+	require.NoError(t, json.Unmarshal([]byte(`{"`+testAmendmentID+`":{"enabled":true,"supported":true},"future_metadata":{"nested":1}}`), &withUnknown))
+	require.Len(t, withUnknown.Features, 1)
+	require.True(t, withUnknown.Features[testAmendmentID].Enabled)
 
 	var nilResp *server.FeatureResponse
 	var inv *json.InvalidUnmarshalError
 	require.ErrorAs(t, nilResp.UnmarshalJSON([]byte(`{}`)), &inv)
 
+	// Top-level null leaves the receiver unchanged, matching encoding/json and UnmarshalStruct.
 	nonNil := server.FeatureResponse{Features: map[string]types.FeatureStatus{testAmendmentID: {Name: "keep"}}}
 	require.NoError(t, json.Unmarshal([]byte(`null`), &nonNil))
-	require.Empty(t, nonNil.Features)
+	require.Equal(t, "keep", nonNil.Features[testAmendmentID].Name)
 }

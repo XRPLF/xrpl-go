@@ -9,7 +9,6 @@ import (
 
 	ledgerentry "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
-	accounttypes "github.com/XRPLF/xrpl-go/xrpl/queries/account/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
@@ -268,7 +267,7 @@ func TestValidateRequest(t *testing.T) {
 		{name: "typed nil SimulateRequest preserves sentinel", req: nilSimulate, wantErr: transactions.ErrInvalidSimulateRequest},
 		{name: "typed nil TxRequest preserves sentinel", req: nilTx, wantErr: transactions.ErrInvalidTxRequest},
 		{name: "typed nil EntryRequest preserves sentinel", req: nilEntry, wantErr: transactions.ErrNoTxHash},
-		{name: "typed nil TransactionsRequest preserves sentinel", req: nilAccTx, wantErr: accounttypes.ErrInvalidTransactionsRequest},
+		{name: "typed nil TransactionsRequest returns ErrInvalidRequestPayload", req: nilAccTx, wantErr: ErrInvalidRequestPayload},
 		{name: "valid request succeeds", req: &account.LinesRequest{Account: "rAcc"}},
 	}
 

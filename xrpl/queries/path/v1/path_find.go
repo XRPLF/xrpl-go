@@ -76,7 +76,6 @@ func (*FindCloseRequest) APIVersion() int {
 }
 
 // Validate verifies the FindCloseRequest parameters.
-// TODO: implement V2.
 func (*FindCloseRequest) Validate() error {
 	return nil
 }
@@ -103,7 +102,6 @@ func (*FindStatusRequest) APIVersion() int {
 }
 
 // Validate verifies the FindStatusRequest parameters.
-// TODO: implement V2.
 func (*FindStatusRequest) Validate() error {
 	return nil
 }

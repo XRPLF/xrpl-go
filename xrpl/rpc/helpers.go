@@ -39,12 +39,11 @@ func createRequest(reqParams XRPLRequest) ([]byte, error) {
 // createRequestWithMarker formats a JSON-RPC request while overlaying api_version
 // and (when non-nil) marker on the serialized params without mutating reqParams.
 func createRequestWithMarker(reqParams XRPLRequest, marker any) ([]byte, error) {
-	if clientinternal.IsNilRequest(reqParams) {
-		return nil, ErrInvalidRequestPayload
-	}
-
-	rawParams, err := json.Marshal(reqParams)
+	rawParams, err := clientinternal.MarshalRequestObject(reqParams)
 	if err != nil {
+		if errors.Is(err, ErrInvalidRequestPayload) {
+			return nil, err
+		}
 		return nil, ErrFailedToMarshalJSONRPCRequest{
 			Method: reqParams.Method(),
 			Params: reqParams,
@@ -351,6 +350,9 @@ func (c *Client) getSignedTx(
 			return "", err
 		}
 	} else {
+		if err := clientinternal.PrepareBatchRawTransactions(working); err != nil {
+			return "", err
+		}
 		identity, err := c.ensureNetworkIdentity(ctx)
 		if err != nil {
 			return "", err

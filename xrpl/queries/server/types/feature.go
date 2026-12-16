@@ -4,13 +4,9 @@ package types
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"reflect"
 )
-
-// ErrInvalidFeatureVetoed is returned when a feature's vetoed field is neither a boolean nor a string.
-var ErrInvalidFeatureVetoed = errors.New("feature: vetoed must be a boolean or string")
 
 // FeatureVetoed represents xrpld's union "vetoed" field, which may be a boolean
 // (true/false) or a string status such as "Obsolete".

@@ -32,12 +32,8 @@ func (*DepositAuthorizedRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate verifies that DepositAuthorizedRequest is non-nil and its credentials
-// and ledger selector fields are valid.
+// Validate verifies that DepositAuthorizedRequest credentials are valid.
 func (r *DepositAuthorizedRequest) Validate() error {
-	if r == nil {
-		return pathtypes.ErrInvalidDepositAuthorizedRequest
-	}
 	return pathtypes.ValidateDepositAuthorized(r.Credentials)
 }
 

@@ -70,9 +70,6 @@ func TestAccountTransactionsRequest(t *testing.T) {
 		},
 	}
 	require.ErrorIs(t, badCounterParty.Validate(), accounttypes.ErrInvalidDelegateCounterParty)
-
-	var nilReq *TransactionsRequest
-	require.ErrorIs(t, nilReq.Validate(), accounttypes.ErrInvalidTransactionsRequest)
 }
 
 func TestAccountTransactionsV1BinaryMeta(t *testing.T) {

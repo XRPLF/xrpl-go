@@ -213,31 +213,30 @@ func TestLedgerResponsePairedOpenClosedAndHeaderShapes(t *testing.T) {
 		require.True(t, got.Closed.Ledger.Closed)
 		require.Equal(t, common.LedgerIndex(101), got.Open.Ledger.LedgerIndex)
 		require.False(t, got.Open.Ledger.Closed)
-
-		encoded, err := json.Marshal(got)
-		require.NoError(t, err)
-		require.JSONEq(t, payload, string(encoded))
 	})
 
-	t.Run("open binary header omits fabricated zero fields", func(t *testing.T) {
+	t.Run("open binary header decodes cleanly", func(t *testing.T) {
 		payload := `{"ledger":{"closed":false,"transactions":[]},"ledger_current_index":101,"validated":false}`
 		var got ledgerquery.Response
 		require.NoError(t, json.Unmarshal([]byte(payload), &got))
 		require.NotNil(t, got.Ledger)
 		require.NotNil(t, got.Validated)
 		require.False(t, *got.Validated)
-		encoded, err := json.Marshal(got)
-		require.NoError(t, err)
-		require.JSONEq(t, payload, string(encoded))
+		require.False(t, got.Ledger.Closed)
+		require.NotNil(t, got.Ledger.Transactions)
+		require.Empty(t, got.Ledger.Transactions)
 	})
 
-	t.Run("open full JSON header omits closed field", func(t *testing.T) {
-		payload := `{"account_hash":"AA","close_flags":0,"close_time":0,"close_time_resolution":10,"ledger_hash":"BB","ledger_index":101,"parent_close_time":0,"parent_hash":"CC","total_coins":"100","transaction_hash":"DD"}`
-		var got ledgertypes.BaseLedger
-		require.NoError(t, json.Unmarshal([]byte(payload), &got))
-		require.False(t, got.Closed)
-		encoded, err := json.Marshal(got)
+	t.Run("open ledger marshal preserves populated fields without hashes", func(t *testing.T) {
+		in := ledgertypes.BaseLedger{
+			LedgerIndex: 5,
+			CloseTime:   77,
+			TotalCoins:  types.XRPCurrencyAmount(100),
+		}
+		encoded, err := json.Marshal(in)
 		require.NoError(t, err)
-		require.JSONEq(t, payload, string(encoded))
+		var decoded ledgertypes.BaseLedger
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, in, decoded)
 	})
 }

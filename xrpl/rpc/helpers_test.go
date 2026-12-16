@@ -112,6 +112,25 @@ func TestCreateRequest(t *testing.T) {
 		var unsupportedErr *json.UnsupportedTypeError
 		require.ErrorAs(t, err, &unsupportedErr)
 	})
+
+	t.Run("Does not mutate caller BaseRequest.Version", func(t *testing.T) {
+		req := &amm.InfoRequest{
+			AMMAccount: "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+		}
+		got, err := createRequest(req)
+		require.NoError(t, err)
+		require.Equal(t, 0, req.Version)
+		require.JSONEq(t, `{"method":"amm_info","params":[{"api_version":2,"amm_account":"rE54zDvgnghAoPopCgvtiqWNq3dU5y836S"}]}`, string(got))
+
+		stale := &amm.InfoRequest{
+			AMMAccount: "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+		}
+		stale.SetAPIVersion(99)
+		got, err = createRequest(stale)
+		require.NoError(t, err)
+		require.Equal(t, 99, stale.Version)
+		require.JSONEq(t, `{"method":"amm_info","params":[{"api_version":2,"amm_account":"rE54zDvgnghAoPopCgvtiqWNq3dU5y836S"}]}`, string(got))
+	})
 }
 
 type whitespaceEmptyRequest struct {

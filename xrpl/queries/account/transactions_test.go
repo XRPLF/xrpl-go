@@ -50,12 +50,29 @@ func TestAccountTransactionsRequest(t *testing.T) {
 		LedgerIndex:    common.Validated,
 		LedgerIndexMin: 100,
 	}).Validate(), common.ErrLedgerSelectorAndRange)
-	require.NoError(t, (&account.TransactionsRequest{
+	// xrpld v2 rejects any present bound (including -1, which omitempty serializes)
+	// alongside a point ledger selector.
+	require.ErrorIs(t, (&account.TransactionsRequest{
 		Account:        "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 		LedgerIndex:    common.Validated,
 		LedgerIndexMin: -1,
 		LedgerIndexMax: -1,
-	}).Validate())
+	}).Validate(), common.ErrLedgerSelectorAndRange)
+	require.ErrorIs(t, (&account.TransactionsRequest{
+		Account:        "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+		LedgerHash:     "AABB",
+		LedgerIndexMax: -1,
+	}).Validate(), common.ErrLedgerSelectorAndRange)
+	// Without a point selector, -1 bounds remain valid and serialize on the wire.
+	defaultBounds := account.TransactionsRequest{
+		Account:        "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+		LedgerIndexMin: -1,
+		LedgerIndexMax: -1,
+	}
+	require.NoError(t, defaultBounds.Validate())
+	rawDefaultBounds, err := json.Marshal(defaultBounds)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"account":"rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh","ledger_index_min":-1,"ledger_index_max":-1}`, string(rawDefaultBounds))
 }
 
 func accountTransactionsResponseFixture() (account.TransactionsResponse, string) {
@@ -188,9 +205,6 @@ func TestAccountTransactionsRequestDelegateAndBinaryMetaBlob(t *testing.T) {
 		},
 	}
 	require.ErrorIs(t, badCounterPartyReq.Validate(), accounttypes.ErrInvalidDelegateCounterParty)
-
-	var nilReq *account.TransactionsRequest
-	require.ErrorIs(t, nilReq.Validate(), accounttypes.ErrInvalidTransactionsRequest)
 	require.NoError(t, (&account.TransactionsRequest{Account: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"}).Validate())
 
 	payload := `{
