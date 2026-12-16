@@ -2,6 +2,7 @@
 package path
 
 import (
+	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	pathtypes "github.com/XRPLF/xrpl-go/xrpl/queries/path/types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
@@ -15,13 +16,13 @@ import (
 // BookOffersRequest retrieves a list of offers (order book) between two currencies.
 type BookOffersRequest struct {
 	common.BaseRequest
-	TakerGets   pathtypes.BookOfferCurrency `json:"taker_gets"`
-	TakerPays   pathtypes.BookOfferCurrency `json:"taker_pays"`
-	Taker       types.Address               `json:"taker,omitempty"`
-	LedgerHash  common.LedgerHash           `json:"ledger_hash,omitempty"`
-	LedgerIndex common.LedgerIndex          `json:"ledger_index,omitempty"`
-	Limit       int                         `json:"limit,omitempty"`
-	Domain      *string                     `json:"domain,omitempty"`
+	TakerGets   ledger.Asset           `json:"taker_gets"`
+	TakerPays   ledger.Asset           `json:"taker_pays"`
+	Taker       types.Address          `json:"taker,omitempty"`
+	LedgerHash  common.LedgerHash      `json:"ledger_hash,omitempty"`
+	LedgerIndex common.LedgerSpecifier `json:"ledger_index,omitempty"`
+	Limit       int                    `json:"limit,omitempty"`
+	Domain      *string                `json:"domain,omitempty"`
 }
 
 // Method returns the JSON-RPC method name for the BookOffersRequest.
@@ -34,10 +35,9 @@ func (*BookOffersRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate checks that the BookOffersRequest is correctly formed.
-// TODO implement V2
-func (*BookOffersRequest) Validate() error {
-	return nil
+// Validate checks that the BookOffersRequest book asset selectors are well-formed.
+func (r *BookOffersRequest) Validate() error {
+	return common.ValidateBook(r.TakerGets, r.TakerPays)
 }
 
 // ############################################################################
@@ -50,5 +50,5 @@ type BookOffersResponse struct {
 	LedgerIndex        common.LedgerIndex    `json:"ledger_index,omitempty"`
 	LedgerHash         common.LedgerHash     `json:"ledger_hash,omitempty"`
 	Offers             []pathtypes.BookOffer `json:"offers"`
-	Validated          bool                  `json:"validated,omitempty"`
+	Validated          *bool                 `json:"validated,omitempty"`
 }

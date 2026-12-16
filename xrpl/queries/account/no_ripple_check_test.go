@@ -1,12 +1,14 @@
 package account
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/testutil"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNoRippleCheckRequest(t *testing.T) {
@@ -61,9 +63,19 @@ func TestNoRippleCheckResponse(t *testing.T) {
 			"Sequence": 1,
 			"TransactionType": "Payment"
 		}
-	]
+	],
+	"validated": false
 }`
 	if err := testutil.Serialize(t, s, j); err != nil {
 		t.Error(err)
 	}
+
+	// Omitted transactions stays omitted; explicit empty [] is preserved.
+	omitted, err := json.Marshal(NoRippleCheckResponse{Problems: []string{}})
+	require.NoError(t, err)
+	require.NotContains(t, string(omitted), `"transactions"`)
+
+	empty, err := json.Marshal(NoRippleCheckResponse{Problems: []string{}, Transactions: []transaction.FlatTransaction{}})
+	require.NoError(t, err)
+	require.Contains(t, string(empty), `"transactions":[]`)
 }

@@ -4,8 +4,6 @@ package amm
 //go:generate go run ../../internal/cmd/currencyamountgen -out=zz_currency_amount_unmarshal_gen.go
 
 import (
-	"encoding/json"
-
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/version"
@@ -31,35 +29,6 @@ type InfoRequest struct {
 	LedgerHash common.LedgerHash `json:"ledger_hash,omitempty"`
 	// (Optional) The ledger version to use.
 	LedgerIndex common.LedgerSpecifier `json:"ledger_index,omitempty"`
-}
-
-// MarshalJSON omits zero asset selectors for both the standard JSON encoder and
-// the jsoniter encoder used by the RPC transport.
-func (i InfoRequest) MarshalJSON() ([]byte, error) {
-	type infoRequestWire struct {
-		common.BaseRequest
-		Asset       *ledger.Asset          `json:"asset,omitempty"`
-		Asset2      *ledger.Asset          `json:"asset2,omitempty"`
-		AMMAccount  types.Address          `json:"amm_account,omitempty"`
-		Account     types.Address          `json:"account,omitempty"`
-		LedgerHash  common.LedgerHash      `json:"ledger_hash,omitempty"`
-		LedgerIndex common.LedgerSpecifier `json:"ledger_index,omitempty"`
-	}
-
-	wire := infoRequestWire{
-		BaseRequest: i.BaseRequest,
-		AMMAccount:  i.AMMAccount,
-		Account:     i.Account,
-		LedgerHash:  i.LedgerHash,
-		LedgerIndex: i.LedgerIndex,
-	}
-	if i.Asset != (ledger.Asset{}) {
-		wire.Asset = &i.Asset
-	}
-	if i.Asset2 != (ledger.Asset{}) {
-		wire.Asset2 = &i.Asset2
-	}
-	return json.Marshal(wire)
 }
 
 // Method returns the JSON-RPC method name for InfoRequest.
@@ -153,5 +122,5 @@ type InfoResponse struct {
 	// The ledger index of the ledger version used to generate this response.
 	LedgerIndex common.LedgerIndex `json:"ledger_index,omitempty"`
 	// If true, the information comes from a validated ledger version.
-	Validated bool `json:"validated,omitempty"`
+	Validated bool `json:"validated"`
 }

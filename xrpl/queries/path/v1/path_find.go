@@ -29,12 +29,13 @@ const (
 // It starts sending pathfinding information.
 type FindCreateRequest struct {
 	common.BaseRequest
-	Subcommand         SubCommand             `json:"subcommand"`
-	SourceAccount      types.Address          `json:"source_account,omitempty"`
-	DestinationAccount types.Address          `json:"destination_account,omitempty"`
-	DestinationAmount  types.CurrencyAmount   `json:"destination_amount,omitempty"`
-	SendMax            types.CurrencyAmount   `json:"send_max,omitempty"`
-	Paths              []transaction.PathStep `json:"paths,omitempty"`
+	Subcommand         SubCommand               `json:"subcommand"`
+	SourceAccount      types.Address            `json:"source_account,omitempty"`
+	DestinationAccount types.Address            `json:"destination_account,omitempty"`
+	DestinationAmount  types.CurrencyAmount     `json:"destination_amount,omitempty"`
+	SendMax            types.CurrencyAmount     `json:"send_max,omitempty"`
+	Paths              [][]transaction.PathStep `json:"paths,omitempty"`
+	Domain             *string                  `json:"domain,omitempty"`
 }
 
 // Method returns the JSON-RPC method name for the FindCreateRequest.
@@ -69,8 +70,12 @@ func (*FindCloseRequest) Method() string {
 	return "path_find"
 }
 
+// APIVersion returns the API version required by the FindCloseRequest.
+func (*FindCloseRequest) APIVersion() int {
+	return version.RippledAPIV1
+}
+
 // Validate verifies the FindCloseRequest parameters.
-// TODO: implement V2.
 func (*FindCloseRequest) Validate() error {
 	return nil
 }
@@ -91,8 +96,12 @@ func (*FindStatusRequest) Method() string {
 	return "path_find"
 }
 
+// APIVersion returns the API version required by the FindStatusRequest.
+func (*FindStatusRequest) APIVersion() int {
+	return version.RippledAPIV1
+}
+
 // Validate verifies the FindStatusRequest parameters.
-// TODO: implement V2.
 func (*FindStatusRequest) Validate() error {
 	return nil
 }
@@ -100,8 +109,6 @@ func (*FindStatusRequest) Validate() error {
 // ############################################################################
 // Response
 // ############################################################################
-
-// TODO: Add ID handling (v2)
 
 // FindResponse is the response type returned by the path_find command.
 // It includes payment path alternatives and session status.
@@ -113,5 +120,6 @@ type FindResponse struct {
 	SourceAccount      types.Address           `json:"source_account"`
 	FullReply          bool                    `json:"full_reply"`
 	Closed             bool                    `json:"closed,omitempty"`
-	Status             bool                    `json:"status,omitempty"`
+	Status             string                  `json:"status,omitempty"`
+	Domain             string                  `json:"domain,omitempty"`
 }

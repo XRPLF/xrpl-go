@@ -13,7 +13,6 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/queries/amm"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	utility "github.com/XRPLF/xrpl-go/xrpl/queries/utility"
-	jsoniter "github.com/json-iterator/go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -32,7 +31,8 @@ func TestCreateRequest(t *testing.T) {
 			Method: "account_channels",
 			Params: [1]any{req},
 		}
-		expectedRequestBytes, _ := jsoniter.Marshal(expetedBody)
+		expectedRequestBytes, err := json.Marshal(expetedBody)
+		require.NoError(t, err)
 
 		byteRequest, err := createRequest(req)
 
@@ -66,7 +66,8 @@ func TestCreateRequest(t *testing.T) {
 			Method: req.Method(),
 			Params: [1]any{req},
 		}
-		expectedRequestBytes, _ := jsoniter.Marshal(expetedBody)
+		expectedRequestBytes, err := json.Marshal(expetedBody)
+		require.NoError(t, err)
 
 		byteRequest, err := createRequest(req)
 
@@ -86,7 +87,8 @@ func TestCreateRequest(t *testing.T) {
 			Method: req.Method(),
 			Params: [1]any{req},
 		}
-		expectedRequestBytes, _ := jsoniter.Marshal(expetedBody)
+		expectedRequestBytes, err := json.Marshal(expetedBody)
+		require.NoError(t, err)
 
 		byteRequest, err := createRequest(req)
 
@@ -95,6 +97,34 @@ func TestCreateRequest(t *testing.T) {
 		assert.Equal(t, expectedRequestBytes, byteRequest)
 		// assert json equal
 		assert.Equal(t, string(expectedRequestBytes), string(byteRequest))
+	})
+
+	t.Run("Rejects nil and typed nil requests", func(t *testing.T) {
+		var nilPing *utility.PingRequest
+		_, err := createRequest(nilPing)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
+
+		_, err = createRequest(nil)
+		require.ErrorIs(t, err, ErrInvalidRequestPayload)
+	})
+
+	t.Run("Does not mutate caller BaseRequest.Version", func(t *testing.T) {
+		req := &amm.InfoRequest{
+			AMMAccount: "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+		}
+		got, err := createRequest(req)
+		require.NoError(t, err)
+		require.Equal(t, 0, req.Version)
+		require.JSONEq(t, `{"method":"amm_info","params":[{"api_version":2,"amm_account":"rE54zDvgnghAoPopCgvtiqWNq3dU5y836S"}]}`, string(got))
+
+		stale := &amm.InfoRequest{
+			AMMAccount: "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
+		}
+		stale.SetAPIVersion(99)
+		got, err = createRequest(stale)
+		require.NoError(t, err)
+		require.Equal(t, 99, stale.Version)
+		require.JSONEq(t, `{"method":"amm_info","params":[{"api_version":2,"amm_account":"rE54zDvgnghAoPopCgvtiqWNq3dU5y836S"}]}`, string(got))
 	})
 }
 

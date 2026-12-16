@@ -112,7 +112,8 @@ func TestAccountLinesResponse(t *testing.T) {
 	"ledger_index": 345,
 	"ledger_hash": "abc",
 	"marker": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh,5",
-	"limit": 10
+	"limit": 10,
+	"validated": false
 }`,
 		},
 		{
@@ -123,7 +124,8 @@ func TestAccountLinesResponse(t *testing.T) {
 			},
 			expected: `{
 	"account": "rLHmBn4fT92w4F6ViyYbjoizLTo83tHTHu",
-	"lines": []
+	"lines": [],
+	"validated": false
 }`,
 		},
 	}

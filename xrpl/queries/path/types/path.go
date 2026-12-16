@@ -16,9 +16,6 @@ type Alternative struct {
 	DestinationAmount any `json:"destination_amount,omitempty"`
 }
 
-// RippleAlternative represents an alternative payment path specifically for XRP, including computed path steps and source amount.
-type RippleAlternative struct {
-	PathsComputed [][]transaction.PathStep `json:"paths_computed"`
-	// SourceAmount  types.CurrencyAmount     `json:"source_amount"`
-	SourceAmount any `json:"source_amount"`
-}
+// RippleAlternative aliases Alternative for ripple_path_find responses, including
+// per-alternative destination_amount in convert-all ("-1") queries.
+type RippleAlternative = Alternative

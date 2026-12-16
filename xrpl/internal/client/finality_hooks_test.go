@@ -27,12 +27,20 @@ func TestTxFinalityHooksRequireValidatedLedgerResponse(t *testing.T) {
 			name: "validated ledger",
 			response: ledger.Response{
 				LedgerIndex: common.LedgerIndex(21),
-				Validated:   true,
+				Validated:   new(true),
 			},
 			wantIndex: 21,
 		},
 		{
-			name: "unvalidated ledger",
+			name: "unvalidated ledger (false)",
+			response: ledger.Response{
+				LedgerIndex: common.LedgerIndex(21),
+				Validated:   new(false),
+			},
+			wantError: ErrInvalidValidatedLedgerResponse,
+		},
+		{
+			name: "unvalidated ledger (nil)",
 			response: ledger.Response{
 				LedgerIndex: common.LedgerIndex(21),
 			},
@@ -40,7 +48,7 @@ func TestTxFinalityHooksRequireValidatedLedgerResponse(t *testing.T) {
 		},
 		{
 			name:      "missing ledger index",
-			response:  ledger.Response{Validated: true},
+			response:  ledger.Response{Validated: new(true)},
 			wantError: ErrInvalidValidatedLedgerResponse,
 		},
 	}
