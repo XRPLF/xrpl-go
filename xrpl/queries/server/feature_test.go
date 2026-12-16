@@ -290,7 +290,7 @@ func TestFeatureOneResponseTopLevelMajorityDecode(t *testing.T) {
 	require.Contains(t, err.Error(), testAmendmentID)
 
 	err = json.Unmarshal([]byte(`{"majority":"bad"}`), &bad)
-	require.Error(t, err)
+	require.ErrorIs(t, err, server.ErrInvalidFeatureResponse)
 	require.Contains(t, err.Error(), "majority")
 
 	// Ignore unknown non-amendment object keys for forward compatibility.

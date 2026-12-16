@@ -121,19 +121,19 @@ func (r *FeatureResponse) UnmarshalJSON(data []byte) error {
 		switch k {
 		case "majority":
 			if err := json.Unmarshal(v, &decoded.Majority); err != nil {
-				return fmt.Errorf("feature: %s: %w", k, err)
+				return fmt.Errorf("%w: %s: %w", ErrInvalidFeatureResponse, k, err)
 			}
 		case "ledger_hash":
 			if err := json.Unmarshal(v, &decoded.LedgerHash); err != nil {
-				return fmt.Errorf("feature: %s: %w", k, err)
+				return fmt.Errorf("%w: %s: %w", ErrInvalidFeatureResponse, k, err)
 			}
 		case "ledger_index":
 			if err := json.Unmarshal(v, &decoded.LedgerIndex); err != nil {
-				return fmt.Errorf("feature: %s: %w", k, err)
+				return fmt.Errorf("%w: %s: %w", ErrInvalidFeatureResponse, k, err)
 			}
 		case "validated":
 			if err := json.Unmarshal(v, &decoded.Validated); err != nil {
-				return fmt.Errorf("feature: %s: %w", k, err)
+				return fmt.Errorf("%w: %s: %w", ErrInvalidFeatureResponse, k, err)
 			}
 		case "status", "api_version", "warning", "warnings", "forwarded":
 			continue

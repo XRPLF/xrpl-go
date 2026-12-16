@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 
 	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/oracle/types"
@@ -100,8 +101,7 @@ func isValidOracleDocumentID(v any) bool {
 	case int64:
 		return x >= 0 && x <= math.MaxUint32
 	case string:
-		_, err := strconv.ParseUint(x, 10, 32)
-		return err == nil
+		return parseDocIDString(x)
 	case json.Number:
 		if len(x) > 1 && x[0] == '0' {
 			return false
@@ -123,10 +123,14 @@ func isValidOracleDocumentID(v any) bool {
 		if err := json.Unmarshal(trimmed, &s); err != nil {
 			return false
 		}
-		_, err := strconv.ParseUint(s, 10, 32)
-		return err == nil
+		return parseDocIDString(s)
 	}
 	_, err = strconv.ParseUint(string(trimmed), 10, 32)
+	return err == nil
+}
+
+func parseDocIDString(s string) bool {
+	_, err := strconv.ParseUint(strings.TrimPrefix(s, "+"), 10, 32)
 	return err == nil
 }
 

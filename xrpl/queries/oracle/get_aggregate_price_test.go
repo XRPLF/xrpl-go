@@ -68,13 +68,20 @@ func TestGetAggregatePriceRequest(t *testing.T) {
 		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{{}}}).Validate(), ErrInvalidOracle)
 		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{{Account: "rA", OracleDocumentID: -1}}}).Validate(), ErrInvalidOracle)
 		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{{Account: "rA", OracleDocumentID: json.Number("01")}}}).Validate(), ErrInvalidOracle)
+		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{{Account: "rA", OracleDocumentID: "+"}}}).Validate(), ErrInvalidOracle)
+		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{{Account: "rA", OracleDocumentID: "++7"}}}).Validate(), ErrInvalidOracle)
+		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{{Account: "rA", OracleDocumentID: "+-7"}}}).Validate(), ErrInvalidOracle)
+		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{{Account: "rA", OracleDocumentID: "-0"}}}).Validate(), ErrInvalidOracle)
 		type customDocID uint32
+		type customDocIDString string
 		var nilDocID *uint32
 		require.NoError(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{
 			{Account: "rA", OracleDocumentID: 0},
 			{Account: "rB", OracleDocumentID: float64(5)},
 			{Account: "rC", OracleDocumentID: new(uint32(4))},
 			{Account: "rD", OracleDocumentID: customDocID(7)},
+			{Account: "rE", OracleDocumentID: "+7"},
+			{Account: "rF", OracleDocumentID: customDocIDString("+7")},
 		}, Trim: 25}).Validate())
 		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: []types.Oracle{{Account: "rA", OracleDocumentID: nilDocID}}}).Validate(), ErrInvalidOracle)
 		require.ErrorIs(t, (&GetAggregatePriceRequest{BaseAsset: "XRP", QuoteAsset: "USD", Oracles: s.Oracles, Trim: 26}).Validate(), ErrInvalidTrim)
