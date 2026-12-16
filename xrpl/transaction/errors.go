@@ -814,6 +814,44 @@ var (
 	ErrConfidentialSendInvalidCommitment = errors.New("confidential MPT send: commitments must be valid 33-byte compressed secp256k1 points")
 	// ErrConfidentialSendInvalidProof is returned when ZKProof does not match the required send proof length.
 	ErrConfidentialSendInvalidProof = errors.New("confidential MPT send: ZKProof must be 1892 hex characters (946-byte proof bundle)")
+
+	// pseudo-transactions
+
+	// ErrPseudoTransactionNonZeroAccount is returned when a pseudo-transaction Account is not the canonical classic ACCOUNT_ZERO address (or empty for UNLModify).
+	// It wraps ErrInvalidAccount so callers can match either the field or the condition.
+	ErrPseudoTransactionNonZeroAccount = fmt.Errorf("%w: pseudo-transaction Account must be ACCOUNT_ZERO", ErrInvalidAccount)
+	// ErrPseudoTransactionNonZeroFee is returned when a pseudo-transaction has a non-zero Fee.
+	ErrPseudoTransactionNonZeroFee = errors.New("pseudo-transaction Fee must be 0")
+	// ErrPseudoTransactionNonZeroSequence is returned when a pseudo-transaction has a non-zero Sequence.
+	ErrPseudoTransactionNonZeroSequence = errors.New("pseudo-transaction Sequence must be 0")
+	// ErrPseudoTransactionPreviousTxnID is returned when a pseudo-transaction carries PreviousTxnID.
+	// It wraps ErrPseudoTransactionNonZeroSequence, matching xrpld's Change::preflight temBAD_SEQUENCE.
+	ErrPseudoTransactionPreviousTxnID = fmt.Errorf("%w: pseudo-transaction must not carry PreviousTxnID", ErrPseudoTransactionNonZeroSequence)
+	// ErrPseudoTransactionSigned is returned when a pseudo-transaction carries SigningPubKey, TxnSignature, or Signers.
+	ErrPseudoTransactionSigned = errors.New("pseudo-transaction must not carry signing fields")
+	// ErrInvalidAmendment is returned when Amendment is not a valid 64-character hexadecimal string.
+	ErrInvalidAmendment = errors.New("invalid Amendment, must be a valid 64-character hexadecimal string")
+	// ErrMissingLedgerSequence is returned when a required LedgerSequence field is zero.
+	ErrMissingLedgerSequence = errors.New("missing required field: LedgerSequence")
+	// ErrSetFeeLegacyFields is returned when a SetFee transaction includes retired pre-XRPFees fields.
+	ErrSetFeeLegacyFields = errors.New("set fee: legacy pre-XRPFees fields (BaseFee, ReferenceFeeUnits, ReserveBase, ReserveIncrement) are not allowed")
+	// ErrSetFeeMissingFields is returned when a SetFee transaction lacks any required XRPFees drops field.
+	ErrSetFeeMissingFields = errors.New("set fee: must set all XRPFees drops fields (BaseFeeDrops, ReserveBaseDrops, ReserveIncrementDrops)")
+	// ErrSetFeeMissingSmartEscrowFields is returned when a SetFee transaction sets only a subset of the SmartEscrow fee fields (GasLimit, BytecodeSizeLimit, GasPrice).
+	ErrSetFeeMissingSmartEscrowFields = errors.New("set fee: SmartEscrow fee fields (GasLimit, BytecodeSizeLimit, GasPrice) must either all be set or all be omitted")
+	// ErrSetFeeInvalidGasLimit is returned when GasLimit exceeds the protocol maximum (2000000).
+	ErrSetFeeInvalidGasLimit = errors.New("set fee: GasLimit exceeds maximum allowed (2000000)")
+	// ErrSetFeeInvalidBytecodeSizeLimit is returned when BytecodeSizeLimit exceeds the protocol maximum (200000).
+	ErrSetFeeInvalidBytecodeSizeLimit = errors.New("set fee: BytecodeSizeLimit exceeds maximum allowed (200000)")
+	// ErrSetFeeInvalidGasPrice is returned when GasPrice is below the protocol minimum (1).
+	ErrSetFeeInvalidGasPrice = errors.New("set fee: GasPrice must be at least 1")
+	// ErrSetFeeDropsExceedsMax is returned when a SetFee drops field exceeds the native XRP limit.
+	ErrSetFeeDropsExceedsMax = errors.New("set fee: drops field exceeds the native XRP limit")
+	// ErrInvalidUNLModifyDisabling is returned when UNLModifyDisabling is missing or neither 0 nor 1.
+	ErrInvalidUNLModifyDisabling = errors.New("unl modify: UNLModifyDisabling must be 0 or 1")
+	// ErrInvalidUNLModifyValidator is returned when UNLModifyValidator is not a valid 33-byte hex-encoded public key (02, 03, or ED prefix).
+	// It wraps ErrInvalidHexPublicKey so callers can match either the field or the shared key format condition.
+	ErrInvalidUNLModifyValidator = fmt.Errorf("unl modify: UNLModifyValidator: %w", ErrInvalidHexPublicKey)
 )
 
 // ErrAMMTradingFeeTooHigh is returned when the AMM trading fee exceeds the maximum allowed.

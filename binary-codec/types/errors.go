@@ -9,6 +9,12 @@ var (
 	// Invariant failures are not part of the caller's errors.Is contract.
 	// Export a sentinel when callers are expected to branch on it.
 	errUnknownFieldType = errors.New("unknown field type")
+	// errInvalidVLEncodedSTObject is returned when a variable-length STObject's declared
+	// byte length does not match its content boundary and trailing ObjectEndMarker.
+	errInvalidVLEncodedSTObject = errors.New("invalid variable-length STObject")
+	// ErrUnexpectedEnumValueType is returned when an enumerated field decodes to a value
+	// whose wire or Go type does not match the enum's wire representation (for example under custom definitions).
+	ErrUnexpectedEnumValueType = errors.New("unexpected enum value type")
 	// ErrMaxNestingDepth is returned when a serialized field exceeds the maximum nesting depth.
 	ErrMaxNestingDepth = errors.New("maximum nesting depth exceeded")
 	// ErrDuplicateXAddressTag is returned when an X-address contains a tag and the transaction also defines the matching tag field.
@@ -22,6 +28,8 @@ var (
 	ErrBlobNotString = errors.New("blob must be a string")
 	// ErrUInt8OutOfRange is returned when a value is outside the uint8 range (0-255).
 	ErrUInt8OutOfRange = errors.New("value out of uint8 range (0-255)")
+	// ErrInvalidUInt8Type is returned when a UInt8 field receives a value of an unsupported type (for example a string on a field other than TransactionResult).
+	ErrInvalidUInt8Type = errors.New("invalid uint8 value type")
 	// ErrUInt16OutOfRange is returned when a value is outside the uint16 range (0-65535).
 	ErrUInt16OutOfRange = errors.New("value out of uint16 range (0-65535)")
 	// ErrUInt32OutOfRange is returned when a value is outside the uint32 range (0-4294967295).

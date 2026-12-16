@@ -30,19 +30,54 @@ const (
 	xrplZeroAccount            = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
 )
 
+// Codec encodes and decodes XRPL binary payloads using a fixed Definitions instance.
+// A zero Codec or a Codec created with nil Definitions uses the default embedded definitions.
+// A Codec is safe for concurrent use by multiple goroutines provided its Definitions are not mutated.
+type Codec struct {
+	defs *definitions.Definitions
+}
+
+var defaultCodec = &Codec{}
+
+// NewCodec returns a Codec bound to defs.
+// If defs is nil, it uses the default embedded definitions.
+func NewCodec(defs *definitions.Definitions) *Codec {
+	if defs == nil {
+		defs = definitions.Get()
+	}
+	return &Codec{defs: defs}
+}
+
+func (c *Codec) definitions() *definitions.Definitions {
+	if c == nil || c.defs == nil {
+		return definitions.Get()
+	}
+	return c.defs
+}
+
+// Encode converts a JSON transaction object to a hex string in the canonical binary format
+// using the default embedded definitions.
+func Encode(json map[string]any) (string, error) {
+	return defaultCodec.Encode(json)
+}
+
 // Encode converts a JSON transaction object to a hex string in the canonical binary format.
 // The binary format is defined in XRPL's core codebase.
-func Encode(json map[string]any) (string, error) {
-	st := types.NewSTObject(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get())))
+func (c *Codec) Encode(json map[string]any) (string, error) {
+	defs := c.definitions()
+	st := types.NewSTObjectWithDefinitions(
+		serdes.NewBinarySerializer(serdes.NewFieldIDCodec(defs)),
+		defs,
+	)
 
 	filteredJSON := make(map[string]any, len(json))
 	for k, v := range json {
-		if definitions.Get().Fields[k] != nil {
+		if defs.Fields[k] != nil {
 			filteredJSON[k] = v
 		}
 	}
 
-	overrides, err := transactionRawFieldValueOverrides(filteredJSON)
+	overrides, err := transactionRawFieldValueOverrides(defs, filteredJSON)
 	if err != nil {
 		return "", err
 	}
@@ -55,8 +90,8 @@ func Encode(json map[string]any) (string, error) {
 	return hexutil.EncodeToUpperHex(b), nil
 }
 
-func transactionRawFieldValueOverrides(json map[string]any) (types.RawFieldValueOverrides, error) {
-	txType, ok := definitions.Get().TransactionTypeName(json["TransactionType"])
+func transactionRawFieldValueOverrides(defs *definitions.Definitions, json map[string]any) (types.RawFieldValueOverrides, error) {
+	txType, ok := defs.TransactionTypeName(json["TransactionType"])
 	if !ok || txType != unlModifyTransactionType {
 		return nil, nil
 	}
@@ -84,10 +119,15 @@ func transactionRawFieldValueOverrides(json map[string]any) (types.RawFieldValue
 // This function preserves SigningPubKey. For role-specific signatures, use
 // EncodeForMultisigningCounterparty or EncodeForMultisigningSponsor instead.
 func EncodeForMultisigning(json map[string]any, xrpAccountID string) (string, error) {
-	return encodeForMultisigning(json, xrpAccountID, txMultiSigPrefix)
+	return defaultCodec.EncodeForMultisigning(json, xrpAccountID)
 }
 
-func encodeForMultisigning(json map[string]any, xrpAccountID, prefix string) (string, error) {
+// EncodeForMultisigning encodes a transaction for multi-signing using the Codec's definitions.
+func (c *Codec) EncodeForMultisigning(json map[string]any, xrpAccountID string) (string, error) {
+	return c.encodeForMultisigning(json, xrpAccountID, txMultiSigPrefix)
+}
+
+func (c *Codec) encodeForMultisigning(json map[string]any, xrpAccountID, prefix string) (string, error) {
 	st := &types.AccountID{}
 
 	suffix, err := st.FromJSON(xrpAccountID)
@@ -95,7 +135,7 @@ func encodeForMultisigning(json map[string]any, xrpAccountID, prefix string) (st
 		return "", err
 	}
 
-	encoded, err := Encode(signingFieldsOnly(json))
+	encoded, err := c.Encode(signingFieldsOnly(json, c.definitions()))
 	if err != nil {
 		return "", err
 	}
@@ -105,35 +145,60 @@ func encodeForMultisigning(json map[string]any, xrpAccountID, prefix string) (st
 
 // EncodeForSigning encodes a transaction into binary format in preparation for signing.
 func EncodeForSigning(json map[string]any) (string, error) {
-	return encodeForSigning(json, txSigPrefix)
+	return defaultCodec.EncodeForSigning(json)
+}
+
+// EncodeForSigning encodes a transaction for signing using the Codec's definitions.
+func (c *Codec) EncodeForSigning(json map[string]any) (string, error) {
+	return c.encodeForSigning(json, txSigPrefix)
 }
 
 // EncodeForSigningCounterparty prepares a counterparty signature payload.
 // Requires fixCleanup3_4_0 on the target network.
 func EncodeForSigningCounterparty(json map[string]any) (string, error) {
-	return encodeForSigning(json, counterpartySigPrefix)
+	return defaultCodec.EncodeForSigningCounterparty(json)
+}
+
+// EncodeForSigningCounterparty prepares a counterparty signature payload using the Codec's definitions.
+func (c *Codec) EncodeForSigningCounterparty(json map[string]any) (string, error) {
+	return c.encodeForSigning(json, counterpartySigPrefix)
 }
 
 // EncodeForMultisigningCounterparty prepares a counterparty multisignature payload.
 // Requires fixCleanup3_4_0. The caller must preserve the broker's SigningPubKey.
 func EncodeForMultisigningCounterparty(json map[string]any, xrpAccountID string) (string, error) {
-	return encodeForMultisigning(json, xrpAccountID, counterpartyMultiSigPrefix)
+	return defaultCodec.EncodeForMultisigningCounterparty(json, xrpAccountID)
+}
+
+// EncodeForMultisigningCounterparty prepares a counterparty multisignature payload using the Codec's definitions.
+func (c *Codec) EncodeForMultisigningCounterparty(json map[string]any, xrpAccountID string) (string, error) {
+	return c.encodeForMultisigning(json, xrpAccountID, counterpartyMultiSigPrefix)
 }
 
 // EncodeForSigningSponsor prepares a sponsor signature payload.
 // Requires fixCleanup3_4_0 on the target network.
 func EncodeForSigningSponsor(json map[string]any) (string, error) {
-	return encodeForSigning(json, sponsorSigPrefix)
+	return defaultCodec.EncodeForSigningSponsor(json)
+}
+
+// EncodeForSigningSponsor prepares a sponsor signature payload using the Codec's definitions.
+func (c *Codec) EncodeForSigningSponsor(json map[string]any) (string, error) {
+	return c.encodeForSigning(json, sponsorSigPrefix)
 }
 
 // EncodeForMultisigningSponsor prepares a sponsor multisignature payload.
 // Requires fixCleanup3_4_0. The caller's SigningPubKey is preserved.
 func EncodeForMultisigningSponsor(json map[string]any, xrpAccountID string) (string, error) {
-	return encodeForMultisigning(json, xrpAccountID, sponsorMultiSigPrefix)
+	return defaultCodec.EncodeForMultisigningSponsor(json, xrpAccountID)
 }
 
-func encodeForSigning(json map[string]any, prefix string) (string, error) {
-	encoded, err := Encode(signingFieldsOnly(json))
+// EncodeForMultisigningSponsor prepares a sponsor multisignature payload using the Codec's definitions.
+func (c *Codec) EncodeForMultisigningSponsor(json map[string]any, xrpAccountID string) (string, error) {
+	return c.encodeForMultisigning(json, xrpAccountID, sponsorMultiSigPrefix)
+}
+
+func (c *Codec) encodeForSigning(json map[string]any, prefix string) (string, error) {
+	encoded, err := c.Encode(signingFieldsOnly(json, c.definitions()))
 	if err != nil {
 		return "", err
 	}
@@ -142,10 +207,10 @@ func encodeForSigning(json map[string]any, prefix string) (string, error) {
 }
 
 // signingFieldsOnly returns a new map containing only the fields from the JSON transaction that are signing fields.
-func signingFieldsOnly(json map[string]any) map[string]any {
+func signingFieldsOnly(json map[string]any, defs *definitions.Definitions) map[string]any {
 	signingFields := make(map[string]any, len(json))
 	for k, v := range json {
-		fi, _ := definitions.Get().GetFieldInstanceByFieldName(k)
+		fi, _ := defs.GetFieldInstanceByFieldName(k)
 		if fi != nil && fi.IsSigningField {
 			signingFields[k] = v
 		}
@@ -273,14 +338,22 @@ func EncodeForSigningBatch(json map[string]any) (string, error) {
 	return strings.ToUpper(result.String()), nil
 }
 
-// Decode decodes a hex string in the canonical binary format into a JSON transaction object.
+// Decode decodes a hex string in the canonical binary format into a JSON transaction object
+// using the default embedded definitions.
 func Decode(hexEncoded string) (map[string]any, error) {
+	return defaultCodec.Decode(hexEncoded)
+}
+
+// Decode decodes a hex string in the canonical binary format into a JSON transaction object
+// using the Codec's definitions.
+func (c *Codec) Decode(hexEncoded string) (map[string]any, error) {
 	b, err := hex.DecodeString(hexEncoded)
 	if err != nil {
 		return nil, err
 	}
-	p := serdes.NewBinaryParser(b, definitions.Get())
-	st := types.NewSTObject(serdes.NewBinarySerializer(serdes.NewFieldIDCodec(definitions.Get())))
+	defs := c.definitions()
+	p := serdes.NewBinaryParser(b, defs)
+	st := types.NewSTObjectWithDefinitions(nil, defs)
 	m, err := st.ToJSON(p, types.DecodeContext{})
 	if err != nil {
 		return nil, err

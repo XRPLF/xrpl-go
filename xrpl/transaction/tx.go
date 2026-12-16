@@ -312,32 +312,7 @@ func (tx *BaseTx) validateBase() ([]byte, bool, error) {
 		return nil, false, err
 	}
 
-	// Validate Delegate field.
-	if tx.Delegate != "" {
-		delegateID, hasTag, delegateErr := decodeAddressAccountID(tx.Delegate)
-		if delegateErr != nil {
-			return nil, false, ErrInvalidDelegate
-		}
-		if addresscodec.IsZeroAccountID(delegateID) {
-			return nil, false, ErrDelegateZero
-		}
-		// Delegate has no companion tag field, so a tagged X-address cannot be used.
-		if hasTag {
-			return nil, false, ErrDelegateTagNotAllowed
-		}
-		// Delegate and Account cannot be the same account, in any address form.
-		if bytes.Equal(delegateID, accountID) {
-			return nil, false, ErrDelegateAccountConflict
-		}
-	}
-
-	if err := validateSponsorFields(sponsorFieldsFromBaseTx(tx)); err != nil {
-		return nil, false, err
-	}
-
-	// memos
-	err = validateMemos(tx.Memos)
-	if err != nil {
+	if err := tx.validateCommonObjects(accountID); err != nil {
 		return nil, false, err
 	}
 
@@ -348,4 +323,31 @@ func (tx *BaseTx) validateBase() ([]byte, bool, error) {
 	}
 
 	return accountID, accountHasTag, nil
+}
+
+func (tx *BaseTx) validateCommonObjects(accountID []byte) error {
+	// Validate Delegate field.
+	if tx.Delegate != "" {
+		delegateID, hasTag, delegateErr := decodeAddressAccountID(tx.Delegate)
+		if delegateErr != nil {
+			return ErrInvalidDelegate
+		}
+		if addresscodec.IsZeroAccountID(delegateID) {
+			return ErrDelegateZero
+		}
+		// Delegate has no companion tag field, so a tagged X-address cannot be used.
+		if hasTag {
+			return ErrDelegateTagNotAllowed
+		}
+		// Delegate and Account cannot be the same account, in any address form.
+		if bytes.Equal(delegateID, accountID) {
+			return ErrDelegateAccountConflict
+		}
+	}
+
+	if err := validateSponsorFields(sponsorFieldsFromBaseTx(tx)); err != nil {
+		return err
+	}
+
+	return validateMemos(tx.Memos)
 }

@@ -79,6 +79,10 @@ loan := ledger.Loan{OverpaymentFee: &fee}
 equal := reflect.DeepEqual(preauthA, preauthB)
 ```
 
+### Binary codec definitions
+
+`definitions.Definitions.Fields` changed from the unexported `fieldInstanceMap` type to `map[string]*definitions.FieldInstance`, and the `github.com/ugorji/go/codec` dependency was removed. As a result, `&defs.Fields` no longer implements `codec.Selfer` (`CodecEncodeSelf`/`CodecDecodeSelf`). Decode full definitions JSON documents with `definitions.LoadDefinitions(jsonBytes)` and pass the result to `binarycodec.NewCodec(defs)` instead.
+
 ### RPC queries
 
 Several request and response models under `xrpl/queries` changed to match `xrpld` and Clio wire formats and preserve absent vs. zero values:
@@ -285,6 +289,16 @@ blob, hash, err := w.Sign(tx)
 `rpc.ErrLastLedgerSequenceFieldMustBeAbsent` and `websocket.ErrLastLedgerSequenceFieldMustBeAbsent` have been removed because inner `Batch` transactions may now carry `LastLedgerSequence`, matching `xrpld`. Remove any `errors.Is` checks against those sentinels; callers checking for an invalid inner `LastLedgerSequence` (any value that is not a whole numeric value in the `uint32` range) should match `errors.Is(err, types.ErrBatchInnerTransactionInvalid)` (client autofill wraps it with the `RawTransactions[i]` index, and the same sentinel covers other invalid inner fields). Client `Autofill` and unsigned `SubmitTx` also enforce the stateless `Batch` inner rules before making network requests: 2 to 8 inner transactions, a recognized non-`Batch` inner `TransactionType`, `TfInnerBatchTxn`, valid inner `Fee` (absent or `"0"`), and inner `Payment` `DeliverMax` normalization.
 
 `wallet.SignMultiBatch` now matches `xrpld` by rejecting the outer `Batch` `Account` in every inner role (`Account`, `Delegate`, `Counterparty`, and `Sponsor`) with `wallet.ErrBatchOuterAccountSigner` (which wraps `wallet.ErrBatchAccountNotFound`). Do not call `SignMultiBatch` for the submitting outer account; sign the outer `Batch` transaction directly after combining the other `BatchSigners`. `SignMultiBatch` also rejects nil transactions, self-multisigned `BatchSigner` entries (`wallet.ErrBatchMultisignSelf`), missing `TfInnerBatchTxn` flags, invalid inner sponsor fields, and tagged or zero-account `BatchAccount`/`MultisignAccount` values.
+
+Pseudo-transactions (`EnableAmendment`, `SetFee`, `UNLModify`, by name or numeric code) inside `Batch.RawTransactions` now return `types.ErrBatchPseudoTransaction` (wrapping `types.ErrBatchInnerTransactionInvalid`) during `Batch.Validate` and `RawTransaction.Validate`, before account, transaction-type, and sponsorship checks. Any `errors.Is` check expecting `ErrAccountZero`, `ErrInvalidTransactionType`, or `ErrPseudoTransactionSponsorship` for a pseudo-transaction inner must be updated to `types.ErrBatchPseudoTransaction`.
+
+### Pseudo-transaction submission guard
+
+Both `xrpl/rpc` and `xrpl/websocket` now reject consensus-generated pseudo-transactions (`EnableAmendment`, `SetFee`, `UNLModify`, by name or numeric code `100`/`101`/`102`, including inside `Batch` inner transactions) locally with `ErrPseudoTransactionNotSubmittable` across `SubmitTx`, `SubmitTxAndWait`, `SubmitTxBlob`, `SubmitTxBlobAndWait`, `SubmitMultisigned`, `Autofill`, and `AutofillMultisigned`. Binary decoding and hashing of historical pseudo-transactions are unaffected.
+
+### UInt8 string encoding
+
+Field-aware `UInt8` encoding now resolves string enum values only for `TransactionResult` (against `TRANSACTION_RESULTS`). Passing a string to any other `UInt8` field (such as `TickSize` or `UNLModifyDisabling`) now returns an error wrapping `binary-codec/types.ErrInvalidUInt8Type`. Pass numeric values for non-enum `UInt8` fields.
 
 ## XChainBridge removal
 

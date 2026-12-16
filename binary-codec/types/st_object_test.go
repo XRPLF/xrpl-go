@@ -124,7 +124,7 @@ func TestEncodeFieldValue(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			field := testutil.GetFieldInstance(t, tt.fieldName)
-			encoded, err := encodeFieldValue(field, tt.input, 1)
+			encoded, err := encodeFieldValue(field, tt.input, 1, definitions.Get())
 			require.NoError(t, err)
 			require.Equal(t, tt.expected, hex.EncodeToString(encoded))
 		})
@@ -173,7 +173,7 @@ func TestStObject_FromJSONWithRawFieldValueOverrides(t *testing.T) {
 func TestCreateFieldInstanceMapFromJsonXAddressZeroTag(t *testing.T) {
 	got, err := createFieldInstanceMapFromJson(map[string]any{
 		"Destination": "XV5sbjUmgPpvXv4ixFWZ5ptAYZ6PD2m4Er6SnvjVLpMWPjR",
-	})
+	}, definitions.Get())
 	require.NoError(t, err)
 	require.Equal(t, "rPEPPER7kfTD9w2To4CQk6UCfuHM9c6GDY", got[testutil.GetFieldInstance(t, "Destination")])
 	require.Equal(t, uint32(0), got[testutil.GetFieldInstance(t, "DestinationTag")])
@@ -207,7 +207,7 @@ func TestCreateFieldInstanceMapFromJsonXAddressDuplicateZeroTag(t *testing.T) {
 			_, err := createFieldInstanceMapFromJson(map[string]any{
 				"Destination":    "XV5sbjUmgPpvXv4ixFWZ5ptAYZ6PD2m4Er6SnvjVLpMWPjR",
 				"DestinationTag": tc.tag,
-			})
+			}, definitions.Get())
 			require.ErrorIs(t, err, ErrDuplicateXAddressTag)
 		})
 	}
@@ -217,7 +217,7 @@ func TestCreateFieldInstanceMapFromJsonXAddressNonZeroTag(t *testing.T) {
 	t.Run("Destination populates DestinationTag", func(t *testing.T) {
 		got, err := createFieldInstanceMapFromJson(map[string]any{
 			"Destination": "X7AcgcsBL6XDcUb289X4mJ8djcdyKaGxLBw6rACm2heBxVn",
-		})
+		}, definitions.Get())
 		require.NoError(t, err)
 		require.Equal(t, "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", got[testutil.GetFieldInstance(t, "Destination")])
 		require.Equal(t, uint32(22), got[testutil.GetFieldInstance(t, "DestinationTag")])
@@ -226,7 +226,7 @@ func TestCreateFieldInstanceMapFromJsonXAddressNonZeroTag(t *testing.T) {
 	t.Run("Account populates SourceTag", func(t *testing.T) {
 		got, err := createFieldInstanceMapFromJson(map[string]any{
 			"Account": "X7AcgcsBL6XDcUb289X4mJ8djcdyKaGxLBw6rACm2heBxVn",
-		})
+		}, definitions.Get())
 		require.NoError(t, err)
 		require.Equal(t, "r9cZA1mLK5R5Am25ArfXFmqgNwjZgnfk59", got[testutil.GetFieldInstance(t, "Account")])
 		require.Equal(t, uint32(22), got[testutil.GetFieldInstance(t, "SourceTag")])
@@ -265,7 +265,7 @@ func TestCreateFieldInstanceMapFromJsonXAddressTagNotAllowed(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := createFieldInstanceMapFromJson(map[string]any{
 				tc.fieldName: tc.xAddress,
-			})
+			}, definitions.Get())
 			require.ErrorIs(t, err, ErrAccountIDTagNotAllowed)
 		})
 	}
@@ -291,7 +291,7 @@ func TestCreateFieldInstanceMapFromJsonXAddressDuplicateNonZeroTag(t *testing.T)
 			_, err := createFieldInstanceMapFromJson(map[string]any{
 				"Destination":    "X7AcgcsBL6XDcUb289X4mJ8djcdyKaGxLBw6rACm2heBxVn",
 				"DestinationTag": tc.tag,
-			})
+			}, definitions.Get())
 			require.ErrorIs(t, err, ErrDuplicateXAddressTag)
 		})
 	}

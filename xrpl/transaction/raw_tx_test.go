@@ -328,10 +328,10 @@ func TestRawTransaction_Validate(t *testing.T) {
 				return m
 			}()},
 			expectedValid: false,
-			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrAccountZero},
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, types.ErrBatchPseudoTransaction},
 		},
 		{
-			name: "fail - sponsored flat pseudo-transaction with ACCOUNT_ZERO reports ErrPseudoTransactionSponsorship",
+			name: "fail - sponsored flat pseudo-transaction with ACCOUNT_ZERO",
 			rawTx: &RawTransaction{RawTransaction: func() FlatTransaction {
 				m := withField("TransactionType", "EnableAmendment")
 				m["Account"] = "rrrrrrrrrrrrrrrrrrrrrhoLvTp"
@@ -340,13 +340,49 @@ func TestRawTransaction_Validate(t *testing.T) {
 				return m
 			}()},
 			expectedValid: false,
-			expectedErrs:  []error{ErrPseudoTransactionSponsorship},
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, types.ErrBatchPseudoTransaction},
 		},
 		{
 			name:          "fail - unsponsored flat pseudo-transaction with nonzero Account",
 			rawTx:         &RawTransaction{RawTransaction: withField("TransactionType", "EnableAmendment")},
 			expectedValid: false,
-			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrInvalidTransactionType},
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, types.ErrBatchPseudoTransaction},
+		},
+		{
+			name:          "fail - pseudo-transaction SetFee by name",
+			rawTx:         &RawTransaction{RawTransaction: withField("TransactionType", "SetFee")},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, types.ErrBatchPseudoTransaction},
+		},
+		{
+			name:          "fail - pseudo-transaction UNLModify by name",
+			rawTx:         &RawTransaction{RawTransaction: withField("TransactionType", "UNLModify")},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, types.ErrBatchPseudoTransaction},
+		},
+		{
+			name:          "fail - pseudo-transaction 100 as int",
+			rawTx:         &RawTransaction{RawTransaction: withField("TransactionType", 100)},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, types.ErrBatchPseudoTransaction},
+		},
+		{
+			name:          "fail - pseudo-transaction 101 as uint16",
+			rawTx:         &RawTransaction{RawTransaction: withField("TransactionType", uint16(101))},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, types.ErrBatchPseudoTransaction},
+		},
+		{
+			name:          "fail - pseudo-transaction 102 as float64",
+			rawTx:         &RawTransaction{RawTransaction: withField("TransactionType", float64(102))},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, types.ErrBatchPseudoTransaction},
+		},
+		{
+			name:          "fail - pseudo-transaction 100 as json.Number",
+			rawTx:         &RawTransaction{RawTransaction: withField("TransactionType", json.Number("100"))},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, types.ErrBatchPseudoTransaction},
 		},
 		{
 			name: "fail - unsponsored BaseTx pseudo-transaction with ACCOUNT_ZERO",
@@ -356,7 +392,7 @@ func TestRawTransaction_Validate(t *testing.T) {
 				Flags:           types.TfInnerBatchTxn,
 			}},
 			expectedValid: false,
-			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrAccountZero},
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, types.ErrBatchPseudoTransaction},
 		},
 		{
 			name: "fail - unsponsored BaseTx pseudo-transaction with nonzero Account",
@@ -366,10 +402,10 @@ func TestRawTransaction_Validate(t *testing.T) {
 				Flags:           types.TfInnerBatchTxn,
 			}},
 			expectedValid: false,
-			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, ErrInvalidTransactionType},
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, types.ErrBatchPseudoTransaction},
 		},
 		{
-			name: "fail - sponsored BaseTx pseudo-transaction with ACCOUNT_ZERO reports ErrPseudoTransactionSponsorship",
+			name: "fail - sponsored BaseTx pseudo-transaction with ACCOUNT_ZERO",
 			rawTx: &RawTransaction{RawTransaction: &BaseTx{
 				Account:         "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
 				TransactionType: EnableAmendmentTx,
@@ -378,7 +414,19 @@ func TestRawTransaction_Validate(t *testing.T) {
 				SponsorFlags:    types.SpfSponsorReserve,
 			}},
 			expectedValid: false,
-			expectedErrs:  []error{ErrPseudoTransactionSponsorship},
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, types.ErrBatchPseudoTransaction},
+		},
+		{
+			name: "fail - typed EnableAmendment pseudo-transaction",
+			rawTx: &RawTransaction{RawTransaction: &EnableAmendment{
+				BaseTx: BaseTx{
+					Account:         "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+					TransactionType: EnableAmendmentTx,
+					Flags:           types.TfInnerBatchTxn,
+				},
+			}},
+			expectedValid: false,
+			expectedErrs:  []error{types.ErrBatchInnerTransactionInvalid, types.ErrBatchPseudoTransaction},
 		},
 		{
 			name: "fail - mismatched TxType and flattened TransactionType",

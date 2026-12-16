@@ -73,7 +73,7 @@ func (d *Definitions) GetFieldHeaderByFieldName(n string) (*FieldHeader, error) 
 
 // GetFieldNameByFieldHeader returns the field name associated with the given field header struct.
 func (d *Definitions) GetFieldNameByFieldHeader(fh FieldHeader) (string, error) {
-	fim, ok := definitions.FieldIDNameMap[fh]
+	fim, ok := d.FieldIDNameMap[fh]
 
 	if !ok {
 		return "", &NotFoundErrorFieldHeader{
@@ -124,14 +124,14 @@ func lookupUint16EnumCode(byName map[string]int32, instance, name string) (uint1
 }
 
 func lookupUint16EnumName(
-	useSingletonIndex bool,
+	useIndex bool,
 	index map[int32]string,
 	byName map[string]int32,
 	instance string,
 	code int32,
 ) (string, error) {
 	if isValidUint16Code(code) {
-		if useSingletonIndex {
+		if useIndex {
 			if name, ok := index[code]; ok {
 				return name, nil
 			}
@@ -160,7 +160,7 @@ func (d *Definitions) GetTransactionTypeCodeByTransactionTypeName(n string) (int
 
 // GetTransactionTypeNameByTransactionTypeCode returns the transaction type name associated with the transaction type code.
 func (d *Definitions) GetTransactionTypeNameByTransactionTypeCode(c int32) (string, error) {
-	return lookupUint16EnumName(d == definitions, transactionTypeNamesByCode, d.TransactionTypes, "TransactionTypeCode", c)
+	return lookupUint16EnumName(d == d.reverseIndexOwner && d.transactionTypeNamesByCode != nil, d.transactionTypeNamesByCode, d.TransactionTypes, "TransactionTypeCode", c)
 }
 
 func resolveUint16Enum(
@@ -245,7 +245,7 @@ func (d *Definitions) GetLedgerEntryTypeCodeByLedgerEntryTypeName(n string) (int
 
 // GetLedgerEntryTypeNameByLedgerEntryTypeCode returns the ledger entry type name associated with the ledger entry type code.
 func (d *Definitions) GetLedgerEntryTypeNameByLedgerEntryTypeCode(c int32) (string, error) {
-	return lookupUint16EnumName(d == definitions, ledgerEntryTypeNamesByCode, d.LedgerEntryTypes, "LedgerEntryTypeCode", c)
+	return lookupUint16EnumName(d == d.reverseIndexOwner && d.ledgerEntryTypeNamesByCode != nil, d.ledgerEntryTypeNamesByCode, d.LedgerEntryTypes, "LedgerEntryTypeCode", c)
 }
 
 // ResolveLedgerEntryType resolves a JSON LedgerEntryType value (a plain or

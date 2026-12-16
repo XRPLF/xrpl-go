@@ -12,7 +12,16 @@ import (
 )
 
 // UInt16 represents a 16-bit unsigned integer.
-type UInt16 struct{}
+type UInt16 struct {
+	definitions *definitions.Definitions
+}
+
+func (u *UInt16) defs() *definitions.Definitions {
+	if u == nil {
+		return definitions.Get()
+	}
+	return resolveDefinitions(u.definitions)
+}
 
 var _ fieldAwareEncoder = (*UInt16)(nil)
 
@@ -56,9 +65,9 @@ func (u *UInt16) FromJSON(value any) ([]byte, error) {
 func (u *UInt16) fromJSONForField(value any, fieldName string) ([]byte, error) {
 	switch fieldName {
 	case "TransactionType":
-		return encodeResolvedEnum(value, definitions.Get().ResolveTransactionType)
+		return encodeResolvedEnum(value, u.defs().ResolveTransactionType)
 	case "LedgerEntryType":
-		return encodeResolvedEnum(value, definitions.Get().ResolveLedgerEntryType)
+		return encodeResolvedEnum(value, u.defs().ResolveLedgerEntryType)
 	default:
 		return u.FromJSON(value)
 	}
