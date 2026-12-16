@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -147,9 +148,9 @@ func TxTree(transactions []map[string]any) (string, error) {
 	tree := newSHAMap(TransactionNodePrefix)
 
 	for i, txJSON := range transactions {
-		txBody := txJSON
-		if nested, ok := txJSON["tx_json"].(map[string]any); ok {
-			txBody = nested
+		txBody, err := extractTxBody(txJSON)
+		if err != nil {
+			return "", fmt.Errorf("transactions[%d]: %w", i, err)
 		}
 
 		txBytes, txID, err := encodeHashableTx(txBody)
@@ -242,7 +243,25 @@ func Ledger(ledger LedgerData) (string, error) {
 	return LedgerHeader(ledger.LedgerHeaderData)
 }
 
+func extractTxBody(txJSON map[string]any) (map[string]any, error) {
+	rawNested, hasTxJSON := txJSON["tx_json"]
+	if !hasTxJSON {
+		return txJSON, nil
+	}
+	nested, ok := rawNested.(map[string]any)
+	if !ok || nested == nil {
+		return nil, fmt.Errorf("%w: tx_json must be a JSON object", ErrInvalidTransactionEnvelope)
+	}
+	for _, key := range slices.Sorted(maps.Keys(txJSON)) {
+		if !isAllowedTxEnvelopeField(key) {
+			return nil, fmt.Errorf("%w: unexpected top-level field %q alongside tx_json", ErrInvalidTransactionEnvelope, key)
+		}
+	}
+	return nested, nil
+}
+
 func extractTxMetadata(txJSON map[string]any) (map[string]any, error) {
+	var found map[string]any
 	for _, key := range []string{"metaData", "meta"} {
 		raw, exists := txJSON[key]
 		if !exists || raw == nil {
@@ -255,7 +274,13 @@ func extractTxMetadata(txJSON map[string]any) (map[string]any, error) {
 		if metaMap == nil {
 			continue
 		}
-		return metaMap, nil
+		if found != nil {
+			return nil, fmt.Errorf("%w: conflicting metaData and meta fields", ErrInvalidTransactionMetadata)
+		}
+		found = metaMap
 	}
-	return nil, ErrMissingTransactionMetadata
+	if found == nil {
+		return nil, ErrMissingTransactionMetadata
+	}
+	return found, nil
 }

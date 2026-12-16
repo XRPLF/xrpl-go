@@ -231,9 +231,36 @@ func TestTxTree(t *testing.T) {
 	v2TxBody["DeliverMax"] = v2TxBody["Amount"]
 	delete(v2TxBody, "Amount")
 	v2DeliverMaxTx := map[string]any{
+		"tx_json":        v2TxBody,
+		"meta":           v2Meta,
+		"hash":           "3B1A4E1C9BB6A7208EB146BCDB86ECEA6068ED01466D933528CA2B4C64F753EF",
+		"ledger_hash":    "3401E5B2E5D3A53EB0891088A5F2D9364BBB6CE5B37A337D2C0660DAF9C4175E",
+		"ledger_index":   uint32(38129),
+		"validated":      true,
+		"close_time_iso": "2013-01-02T16:25:30Z",
+		"ctid":           "C00094F100000000",
+	}
+
+	v2ForgedTopLevelAmountTx := map[string]any{
 		"tx_json": v2TxBody,
 		"meta":    v2Meta,
+		"Amount":  "999999999999",
 	}
+
+	v2ForgedTopLevelOptionalFieldTx := map[string]any{
+		"tx_json":        v2TxBody,
+		"meta":           v2Meta,
+		"DestinationTag": uint32(42),
+	}
+
+	v2NonObjectTxJSON := map[string]any{
+		"tx_json": "not-an-object",
+		"meta":    v2Meta,
+	}
+
+	var conflictingMetaTx map[string]any
+	require.NoError(t, json.Unmarshal([]byte(ledger38129TxJSON), &conflictingMetaTx))
+	conflictingMetaTx["meta"] = map[string]any{"TransactionResult": "tecCLAIMED"}
 
 	var v2ConflictingDeliverMaxBody map[string]any
 	require.NoError(t, json.Unmarshal([]byte(ledger38129TxJSON), &v2ConflictingDeliverMaxBody))
@@ -320,6 +347,26 @@ func TestTxTree(t *testing.T) {
 			name:    "fail - API v2 Payment with conflicting Amount and DeliverMax",
 			txs:     []map[string]any{v2ConflictingDeliverMaxTx},
 			wantErr: ErrAmountAndDeliverMaxMustBeIdentical,
+		},
+		{
+			name:    "fail - API v2 tx_json with forged top-level Amount rejected",
+			txs:     []map[string]any{v2ForgedTopLevelAmountTx},
+			wantErr: ErrInvalidTransactionEnvelope,
+		},
+		{
+			name:    "fail - API v2 tx_json with forged optional top-level field not in tx_json rejected",
+			txs:     []map[string]any{v2ForgedTopLevelOptionalFieldTx},
+			wantErr: ErrInvalidTransactionEnvelope,
+		},
+		{
+			name:    "fail - non-object tx_json rejected",
+			txs:     []map[string]any{v2NonObjectTxJSON},
+			wantErr: ErrInvalidTransactionEnvelope,
+		},
+		{
+			name:    "fail - conflicting non-nil metaData and meta rejected",
+			txs:     []map[string]any{conflictingMetaTx},
+			wantErr: ErrInvalidTransactionMetadata,
 		},
 		{
 			name: "pass - synthetic RPC metadata fields are stripped without mutating input",

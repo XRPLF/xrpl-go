@@ -50,6 +50,9 @@ var (
 	ErrMissingTransactionMetadata = errors.New("transaction is missing metadata object")
 	// ErrInvalidTransactionMetadata is returned when transaction metadata is not a JSON object.
 	ErrInvalidTransactionMetadata = errors.New("transaction metadata must be a JSON object")
+	// ErrInvalidTransactionEnvelope is returned when a TxTree entry containing tx_json is malformed
+	// or carries unexpected top-level fields alongside tx_json.
+	ErrInvalidTransactionEnvelope = errors.New("invalid transaction envelope")
 	// ErrInvalidLedgerHeader is returned when a ledger header field cannot be encoded.
 	ErrInvalidLedgerHeader = errors.New("invalid ledger header field")
 	// ErrMissingTransactions is returned when Ledger is called with nil Transactions.

@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"maps"
+	"slices"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
@@ -41,6 +42,10 @@ func stripKeys(m map[string]any, keys []string) {
 	for _, k := range keys {
 		delete(m, k)
 	}
+}
+
+func isAllowedTxEnvelopeField(key string) bool {
+	return key == "tx_json" || key == "hash" || slices.Contains(rpcTxResponseFields, key)
 }
 
 // TxSigning computes the single-signing digest (SHA-512Half of 'STX\0' + signing fields)
