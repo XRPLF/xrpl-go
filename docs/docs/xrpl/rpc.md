@@ -45,7 +45,7 @@ func main() {
 
 Public test networks can reset. An account lookup can fail if the sample account does not exist. Substitute a funded Testnet address, or use the server-info query in [Getting started](/docs/intro), which does not depend on an account.
 
-The client decodes the response into Go types. You do not need to decode JSON manually. See [Request and response types](/docs/xrpl/queries) for ledger selection, pagination, and generic requests.
+Use `GetXrpDropsBalanceValidated` for an integer number of drops or `GetXrpBalanceValidated` for a decimal string in XRP. For XRP and trust lines together, see [GetBalances](/docs/xrpl/queries#read-balances-and-order-books). Use [RequestAll](/docs/xrpl/queries#read-multiple-pages) for paginated queries.
 
 ## Configure the client
 
@@ -63,7 +63,7 @@ Pass options to `NewClientConfig`, then pass the configuration to `NewClient`.
 
 For response limits, `0` disables the cap and a negative value restores the default. Do not disable the cap unless your application needs it.
 
-The client retries a request that receives HTTP 503 up to 3 times. The backoff starts at `WithRetryDelay` and doubles after each attempt. `WithMaxRetries` does not change this count, and `WithTimeout` bounds each attempt rather than the whole retry window. After the last 503, the request returns a `ClientError` reporting an overloaded server.
+The client retries a request that receives HTTP 503 up to 3 times. The backoff starts at `WithRetryDelay` and doubles after each attempt. `WithMaxRetries` does not change this count, and `WithTimeout` bounds each attempt rather than the whole retry window. After the last 503, the request returns a `ClientError` reporting an overloaded server. Use `RequestContext` to set a deadline for all attempts and backoff together.
 
 Fee calculation returns `ErrInvalidFeeValue` for a non-finite, negative, or malformed fee value, and `ErrFeeHasTooManyDecimals` when an XRP fee cannot be represented as whole drops.
 

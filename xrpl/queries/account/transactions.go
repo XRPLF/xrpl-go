@@ -10,7 +10,9 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
-// Transaction represents a transaction entry in an account transactions response.
+// Transaction represents an account_tx entry. For JSON responses, Tx holds
+// tx_json and Meta includes transaction-specific IDs. For binary responses,
+// read TxBlob and MetaBlob instead.
 type Transaction struct {
 	Actor        types.Address                 `json:"actor,omitempty"`
 	Authorizer   types.Address                 `json:"authorizer,omitempty"`
@@ -40,7 +42,10 @@ func (t *Transaction) UnmarshalJSON(data []byte) error {
 // Request
 // ############################################################################
 
-// TransactionsRequest retrieves a list of transactions that involved the specified account.
+// TransactionsRequest retrieves one page of account history. Use Delegate
+// to filter by actor or authorizer. A non-nil Marker on the response can
+// be passed unchanged to request the next page.
+// API v2 rejects a point selector combined with range bounds, including -1.
 type TransactionsRequest struct {
 	common.BaseRequest
 	Account        types.Address                `json:"account"`

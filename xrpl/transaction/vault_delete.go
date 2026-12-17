@@ -10,15 +10,11 @@ const VaultDeleteMaxMemoDataLength = 512
 
 // VaultDelete deletes an existing Vault object.
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "VaultDelete",
 //	  "Account": "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
 //	  "VaultID": "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"
 //	}
-//
-// ```
 type VaultDelete struct {
 	BaseTx
 	// The ID of the Vault to be deleted.

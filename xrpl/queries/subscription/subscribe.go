@@ -51,7 +51,9 @@ func (*Request) APIVersion() int {
 // Response
 // ############################################################################
 
-// Response is the expected response from the subscribe method.
+// Response acknowledges a subscription. An initial book snapshot can
+// include Offers or separate Bids and Asks. These are book offers with
+// optional funded amounts. Later updates arrive as stream notifications.
 type Response struct {
 	LoadBase         uint                  `json:"load_base,omitempty"`
 	LoadFactor       uint                  `json:"load_factor,omitempty"`

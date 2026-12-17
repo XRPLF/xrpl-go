@@ -2,9 +2,7 @@ package ledger
 
 import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
-// Escrow represents an escrow ledger entry that holds XRP until specified conditions are met. (Added by the Escrow amendment.)
-//
-// ```json
+// Escrow holds XRP, issued currency or multi-purpose tokens until the escrow finishes or is canceled.
 //
 //	{
 //	    "Account": "rf1BiGeXwwQoi8Z2ueFYTEXSwuJYfV2Jpn",
@@ -24,16 +22,10 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 //	    "index": "DC5F3851D8A1AB622F957761E5963BC5BD439D5C24AC6AD7AC4523F0640244AC"
 //	}
 //
-// ```
-//
 // A token escrow can also include an issuer-directory page hint. For example,
 // rippled returns the second page as a quoted hexadecimal UInt64:
 //
-// ```json
-//
 //	{"IssuerNode": "1"}
-//
-// ```
 type Escrow struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry
@@ -45,8 +37,7 @@ type Escrow struct {
 	Flags uint32
 	// The Sequence (or TicketSequence if created with a ticket) of the transaction that created this escrow. (Added by the fixIncludeKeyletFields amendment.)
 	Sequence uint32 `json:",omitempty"`
-	// The address of the owner (sender) of this escrow. This is the account that provided the XRP,
-	// and gets it back if the escrow is canceled.
+	// The sender provided the funds and gets them back if the escrow is canceled.
 	Account types.Address
 	// Amount of XRP or fungible tokens to deduct from the sender's balance and escrow.
 	// Once escrowed, the payment can either go to the Destination address (after the FinishAfter time) or be returned to the sender (after the CancelAfter time).
@@ -58,7 +49,7 @@ type Escrow struct {
 	// A PREIMAGE-SHA-256 crypto-condition, as hexadecimal. If present, the EscrowFinish transaction must
 	// contain a fulfillment that satisfies this condition.
 	Condition string `json:",omitempty"`
-	// The destination address where the XRP is paid if the escrow is successful.
+	// The account that receives the funds when the escrow finishes.
 	Destination types.Address
 	// A hint indicating which page of the destination's owner directory links to this object, in case the
 	// directory consists of multiple pages. Omitted on escrows created before enabling the fix1523 amendment.

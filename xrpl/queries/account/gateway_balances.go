@@ -38,7 +38,7 @@ func (r *GatewayBalancesRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate performs validation on GatewayBalancesRequest.
+// Validate returns nil. The client leaves field validation to the server.
 func (r *GatewayBalancesRequest) Validate() error {
 	return nil
 }

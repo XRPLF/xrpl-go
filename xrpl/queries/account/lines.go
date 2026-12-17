@@ -33,8 +33,7 @@ func (*LinesRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate performs validation on LinesRequest.
-// TODO: implement V2.
+// Validate returns nil. The client leaves field validation to the server.
 func (*LinesRequest) Validate() error {
 	return nil
 }

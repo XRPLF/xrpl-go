@@ -26,7 +26,7 @@ func (*PingRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate ensures the PingRequest is valid.
+// Validate returns nil. The client leaves field validation to the server.
 func (*PingRequest) Validate() error {
 	return nil
 }

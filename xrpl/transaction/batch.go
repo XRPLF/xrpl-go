@@ -20,11 +20,10 @@ const (
 	TfIndependent uint32 = 0x00080000
 )
 
-// Batch represents a Batch transaction that can execute multiple transactions atomically.
+// Batch groups two to eight inner transactions. Choose one execution mode,
+// for example TfAllOrNothing to apply all the transactions atomically.
 //
 // Example:
-//
-// ```json
 //
 //	{
 //	    "TransactionType": "Batch",
@@ -40,19 +39,30 @@ const (
 //	                "Amount": "1000000",
 //	                "Destination": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
 //	                "Flags": 1073741824,
+//	                "Sequence": 2,
+//	                "Fee": "0",
+//	                "SigningPubKey": ""
+//	            }
+//	        },
+//	        {
+//	            "RawTransaction": {
+//	                "TransactionType": "Payment",
+//	                "Account": "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+//	                "Amount": "2000000",
+//	                "Destination": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+//	                "Flags": 1073741824,
+//	                "Sequence": 3,
 //	                "Fee": "0",
 //	                "SigningPubKey": ""
 //	            }
 //	        }
 //	    ]
 //	}
-//
-// ```
 type Batch struct {
 	BaseTx
 	// Array of transactions to be executed as part of this batch.
 	RawTransactions []RawTransaction `json:"RawTransactions"`
-	// Optional array of batch signers for multi-signing the batch.
+	// Additional accounts that authorize the inner transactions. Exclude the outer Account.
 	BatchSigners []types.BatchSigner `json:"BatchSigners,omitempty"`
 }
 
@@ -125,7 +135,8 @@ func (b *Batch) Flatten() FlatTransaction {
 	return flattenedTx
 }
 
-// Validate validates the Batch transaction.
+// Validate checks the base fields, inner count, each [RawTransaction] and
+// any unsigned BatchSigner entries. Choose an execution mode before signing.
 func (b *Batch) Validate() (bool, error) {
 	if valid, err := b.BaseTx.Validate(); err != nil || !valid {
 		return false, err

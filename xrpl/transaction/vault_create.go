@@ -24,8 +24,6 @@ const (
 
 // VaultCreate creates a new Vault object.
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "VaultCreate",
 //	  "Account": "rNGHoQwNG753zyfDrib4qDvvswbrtmV8Es",
@@ -33,8 +31,6 @@ const (
 //	     "currency": "USD", "issuer": "rXJSJiZMxaLuH3kQBUV5DLipnYtrE6iVb"
 //	  }
 //	}
-//
-// ```
 type VaultCreate struct {
 	BaseTx
 	// The asset (XRP, IOU or MPT) of the Vault.

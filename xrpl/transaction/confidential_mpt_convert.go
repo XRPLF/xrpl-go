@@ -10,19 +10,18 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 // ZKProof must be present if and only if HolderEncryptionKey is present,
 // and must be absent when HolderEncryptionKey is absent.
 //
-// ```json
+// The example abbreviates the cryptographic fields. Use the confidential
+// module to construct a transaction with complete values.
 //
 //	{
 //	    "TransactionType": "ConfidentialMPTConvert",
-//	    "Account": "r...",
+//	    "Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 //	    "MPTokenIssuanceID": "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
 //	    "MPTAmount": "1000",
 //	    "HolderEncryptedAmount": "AABB...",
 //	    "IssuerEncryptedAmount": "CCDD...",
 //	    "BlindingFactor": "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
 //	}
-//
-// ```
 type ConfidentialMPTConvert struct {
 	BaseTx
 	// MPTokenIssuanceID identifies the MPTokenIssuance for which to convert balance.

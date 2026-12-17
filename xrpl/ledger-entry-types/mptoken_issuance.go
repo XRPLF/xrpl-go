@@ -45,7 +45,7 @@ const (
 	LsifMPTTransferFee uint32 = 0x00020000
 )
 
-// An MPTokenIssuance entry represents a single MPT issuance and holds data associated with the issuance itself.
+// MPTokenIssuance records the configuration and outstanding supply of an MPT.
 // You can create an MPTokenIssuance using an MPTokenIssuanceCreate transaction, and can delete it with an MPTokenIssuanceDestroy transaction.
 type MPTokenIssuance struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the

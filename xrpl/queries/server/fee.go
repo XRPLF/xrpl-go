@@ -27,8 +27,7 @@ func (*FeeRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate verifies the FeeRequest parameters.
-// TODO: implement V2 validation logic.
+// Validate returns nil. The client leaves field validation to the server.
 func (*FeeRequest) Validate() error {
 	return nil
 }

@@ -1,5 +1,4 @@
-// Package types defines helper types for transaction optional fields.
-// revive:disable:var-naming
+//revive:disable:var-naming
 package types
 
 // TickSize returns an optional tick size to use for offers involving a currency issued by this address.

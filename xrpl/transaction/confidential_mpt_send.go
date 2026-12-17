@@ -16,11 +16,12 @@ import (
 // an auditor. A zero-knowledge proof verifies that the sender has sufficient
 // balance and that all encrypted amounts are consistent.
 //
-// ```json
+// The example abbreviates the cryptographic fields. Use the confidential
+// module to construct a transaction with complete values.
 //
 //	{
 //	    "TransactionType": "ConfidentialMPTSend",
-//	    "Account": "r...",
+//	    "Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 //	    "MPTokenIssuanceID": "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
 //	    "Destination": "rDgHn3T2P7eNAaoHh43iRudhAUjAHmDgEP",
 //	    "SenderEncryptedAmount": "AABB...",
@@ -30,8 +31,6 @@ import (
 //	    "AmountCommitment": "3344...",
 //	    "BalanceCommitment": "5566..."
 //	}
-//
-// ```
 type ConfidentialMPTSend struct {
 	BaseTx
 	// MPTokenIssuanceID identifies the MPTokenIssuance being transferred.

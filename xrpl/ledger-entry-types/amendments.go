@@ -6,13 +6,11 @@ import (
 
 // Amendments ledger entry type contains a list of Amendments that are currently active.
 // Each ledger version contains at most one Amendments entry.
-// ```json
 //
 //	{
 //	    "Amendments": [
 //	        "42426C4D4F1009EE67080A9B7965B44656D7714D104A72F9B4369F97ABF044EE",
 //	        "4C97EBA926031A7CF7D7B36FDE3ED66DDA5421192D63DE53FFB46E43B9DC8373",
-//	        // (... Long list of enabled amendment IDs ...)
 //	        "03BDC0099C4E14163ADA272C1B6F6FABB448CC3E51F522F978041E4B57D9158C",
 //	        "35291ADD2D79EB6991343BDA0912269C817D0F094B02226C1C14AD2858962ED4"
 //	    ],
@@ -34,8 +32,6 @@ import (
 //	    ],
 //	    "index": "7DB0788C020F02780A673DC74757F23823FA3014C1866E72CC4CD8B226CD6EF4"
 //	}
-//
-// ```
 type Amendments struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry
@@ -67,7 +63,7 @@ type MajorityEntry struct {
 	Majority Majority
 }
 
-// A Majority object describes the status of a pending amendment that has majority support but is not yet enabled.
+// Majority records when a pending amendment gained majority support.
 type Majority struct {
 	// The Amendment ID of the pending amendment.
 	Amendment types.Hash256

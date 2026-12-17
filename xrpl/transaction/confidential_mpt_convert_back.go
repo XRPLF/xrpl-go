@@ -7,11 +7,12 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 // the holder has sufficient confidential balance without revealing the holder's current balance.
 // It requires the ConfidentialTransfer amendment.
 //
-// ```json
+// The example abbreviates the cryptographic fields. Use the confidential
+// module to construct a transaction with complete values.
 //
 //	{
 //	    "TransactionType": "ConfidentialMPTConvertBack",
-//	    "Account": "r...",
+//	    "Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 //	    "MPTokenIssuanceID": "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
 //	    "MPTAmount": "1000",
 //	    "HolderEncryptedAmount": "AABB...",
@@ -20,8 +21,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 //	    "BalanceCommitment": "EEFF...",
 //	    "ZKProof": "1122..."
 //	}
-//
-// ```
 type ConfidentialMPTConvertBack struct {
 	BaseTx
 	// MPTokenIssuanceID identifies the MPTokenIssuance for which to convert balance.

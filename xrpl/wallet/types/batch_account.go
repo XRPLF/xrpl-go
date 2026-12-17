@@ -1,4 +1,4 @@
-// Package types contains data structures for wallet operations and batch signing.
+// Package types defines Batch signing accounts and the payload used for Batch signatures.
 //
 //revive:disable:var-naming
 package types

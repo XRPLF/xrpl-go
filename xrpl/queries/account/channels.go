@@ -32,7 +32,7 @@ func (*ChannelsRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate method to be added to each request struct
+// Validate rejects a missing account.
 func (r *ChannelsRequest) Validate() error {
 	if r.Account == "" {
 		return ErrNoAccountID

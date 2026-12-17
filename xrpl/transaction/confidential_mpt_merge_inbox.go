@@ -11,15 +11,11 @@ package transaction
 // This transaction requires holder authorization but no cryptographic proof because
 // the holder is consolidating their own balances.
 //
-// ```json
-//
 //	{
 //	    "TransactionType": "ConfidentialMPTMergeInbox",
-//	    "Account": "r...",
+//	    "Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 //	    "MPTokenIssuanceID": "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8"
 //	}
-//
-// ```
 type ConfidentialMPTMergeInbox struct {
 	BaseTx
 	// MPTokenIssuanceID identifies the MPTokenIssuance for which to merge inbox balance.

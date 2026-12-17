@@ -22,15 +22,11 @@ const (
 
 // LoanBrokerSet creates a new LoanBroker object or updates an existing one.
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "LoanBrokerSet",
 //	  "Account": "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
 //	  "VaultID": "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"
 //	}
-//
-// ```
 type LoanBrokerSet struct {
 	BaseTx
 	// The Vault ID that the Lending Protocol will use to access liquidity (non-zero 64-character hex string).

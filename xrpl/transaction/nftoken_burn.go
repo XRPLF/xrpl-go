@@ -5,16 +5,12 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
-// The NFTokenBurn transaction is used to remove a NFToken object from the NFTokenPage in which it is being held, effectively removing the token from the ledger (burning it).
+// NFTokenBurn removes a token from its owner's NFTokenPage.
 //
-// The sender of this transaction must be the owner of the NFToken to burn; or, if the NFToken has the LsfBurnable flag enabled, can be the issuer or the issuer's authorized NFTokenMinter account instead.
-//
-// If this operation succeeds, the corresponding NFToken is removed.
-// If this operation empties the NFTokenPage holding the NFToken or results in consolidation, thus removing a NFTokenPage, the owner’s reserve requirement is reduced by one.
+// The owner can always burn the token. If the issuer set [TfBurnable],
+// the issuer or its authorized minter can also burn it.
 //
 // Example:
-//
-// ```json
 //
 //	{
 //		"TransactionType": "NFTokenBurn",
@@ -23,8 +19,6 @@ import (
 //		"Fee": "10",
 //		"NFTokenID": "000B013A95F14B0044F78A264E41713C64B5F89242540EE208C3098E00000D65"
 //	  }
-//
-// ```
 type NFTokenBurn struct {
 	BaseTx
 	// The NFToken to be removed by this transaction.

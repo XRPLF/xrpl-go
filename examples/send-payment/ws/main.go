@@ -46,22 +46,13 @@ func main() {
 	fmt.Println("✅ Connected to server")
 	fmt.Println()
 
-	balance, err := client.GetXrpBalance(w.GetAddress())
-
-	if err != nil || balance == "0" {
-		fmt.Println("⏳ Funding wallet...")
-		err = client.FundWallet(&w)
-		if err != nil {
+	// Fund the receiver too. A payment of 1 XRP may be below the account reserve.
+	for _, account := range []*wallet.Wallet{&w, &receiverWallet} {
+		if err := client.FundWallet(account); err != nil {
 			fmt.Println(err)
 			return
 		}
-		fmt.Println("💸 Wallet funded")
 	}
-
-	balance, _ = client.GetXrpBalance(w.GetAddress())
-
-	fmt.Printf("💸 Balance: %s\n", balance)
-	fmt.Println(w.GetAddress())
 
 	amount, err := currency.XrpToDrops("1")
 	if err != nil {
@@ -78,13 +69,17 @@ func main() {
 	fmt.Println("⏳ Sending payment...")
 	payment := transactions.Payment{
 		BaseTx: transactions.BaseTx{
-			Account: types.Address(w.GetAddress()),
+			Account:         w.GetAddress(),
+			TransactionType: transactions.PaymentTx,
 		},
-		Destination: types.Address(receiverWallet.GetAddress()),
+		Destination: receiverWallet.GetAddress(),
 		Amount:      types.XRPCurrencyAmount(amountUint),
-		DeliverMax:  types.XRPCurrencyAmount(amountUint),
 	}
 
+	if _, err := payment.Validate(); err != nil {
+		fmt.Println(err)
+		return
+	}
 	flatTx := payment.Flatten()
 
 	err = client.Autofill(&flatTx)

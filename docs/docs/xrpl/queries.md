@@ -1,6 +1,6 @@
 # Request and response types
 
-The Go package is named `xrpl/queries`, but it does not send network requests itself. It defines the types you pass to client methods and the responses those methods return.
+The packages under `xrpl/queries` define request and response types. Import the package for the method you need, such as `xrpl/queries/account`. Both clients accept the same request types for shared methods.
 
 ```text
 request struct -> client method -> XRPL server -> response struct
@@ -35,36 +35,64 @@ Ledger selectors vary by request type. See [ledger index](https://xrpl.org/docs/
 
 ## Read multiple pages
 
-A `Marker` is an opaque continuation value. Pass it back unchanged with the same query parameters. Stop when the response has no marker.
-
-This fragment reads trust lines through either client. It pins the ledger after the first response. Supply `address` as a `types.Address` and call it inside a function returning an error:
+Use `RequestAll` to collect pages without changing the request. This fragment prints trust lines. It assumes a `context.Context` named `ctx`, a `types.Address` named `address` and a function that returns an error. For WebSocket, use `websocket.RequestAllOptions` in place of `rpc.RequestAllOptions`.
 
 ```go
-request := account.LinesRequest{
+request := &account.LinesRequest{
 	Account:     address,
 	LedgerIndex: common.Validated,
+	Limit:       100,
 }
-for {
-	response, err := client.GetAccountLines(&request)
-	if err != nil {
+pages, err := client.RequestAll(ctx, request, &rpc.RequestAllOptions{MaxPages: 10})
+if err != nil {
+	return fmt.Errorf("read %d pages of trust lines: %w", len(pages), err)
+}
+for _, page := range pages {
+	var response account.LinesResponse
+	if err := page.GetResult(&response); err != nil {
 		return err
 	}
 	for _, line := range response.Lines {
 		fmt.Println(line.Currency, line.Balance)
 	}
-	if response.Marker == nil {
-		break
-	}
-	if response.LedgerHash == "" {
-		return fmt.Errorf("response omitted the ledger hash needed for pagination")
-	}
-	request.LedgerHash = response.LedgerHash
-	request.LedgerIndex = nil
-	request.Marker = response.Marker
 }
 ```
 
-The example follows [account_lines](https://xrpl.org/docs/references/http-websocket-apis/public-api-methods/account-methods/account_lines). Other methods can use different marker types or pagination rules. Do not decode or invent a marker.
+`Limit` applies to each request. `MaxPages` caps the number of pages. A nil options pointer or zero `MaxPages` leaves that count unlimited. If the server still returns a marker at the cap, `RequestAll` returns the pages already collected and `ErrMaxPagesExceeded`. A repeated marker returns `ErrPaginationLoop`. Check the error before treating any result as complete.
+
+When the first page includes a numeric `ledger_index`, `RequestAll` reuses it on later pages unless the request already specifies a ledger hash or numeric index. For large results, read one page with `RequestContext`, check `rpc.HasNextPage(page)` or `websocket.HasNextPage(page)` and call `client.RequestNextPage(ctx, request, page)`. This method copies the opaque marker only. Supply a fixed ledger yourself if you need a single snapshot. A missing marker returns `ErrNoNextPage`.
+
+In a v2 `account.TransactionsRequest`, use either a single ledger or a range. Even a bound of `-1` conflicts with a single ledger selector. To filter delegated transactions, set `Delegate` to a `*DelegateFilter` from `xrpl/queries/account/types`. Select `DelegateFilterActor` or `DelegateFilterAuthorizer` and optionally specify the other account in `CounterParty`.
+
+For account history, see the [RPC](https://github.com/XRPLF/xrpl-go/tree/main/examples/queries/account-tx/rpc) and [WebSocket](https://github.com/XRPLF/xrpl-go/tree/main/examples/queries/account-tx/ws) examples. They decode each page and read the [balance changes](/docs/xrpl/transaction#read-transaction-metadata) from each transaction's metadata.
+
+## Read balances and order books
+
+Use `GetBalances` when you need amounts without the full trust line records. It defaults to the validated ledger, includes a positive XRP balance in **XRP**, and follows `account_lines` markers. A `Peer` filter skips XRP. `Limit` caps the total number of balances. This helper does not query MPT holdings.
+
+```go
+balances, err := client.GetBalances(ctx, address, nil)
+if err != nil {
+	return err
+}
+for _, balance := range balances {
+	fmt.Println(balance.Currency, balance.Issuer, balance.Value)
+}
+```
+
+Use `GetOrderbook` for both sides of a market. Import `ledger` from `xrpl/ledger-entry-types` and supply the USD issuer as a `types.Address`. The following example requests up to 20 offers per side from the validated ledger by default.
+
+```go
+base := ledger.Asset{Currency: "XRP"}
+counter := ledger.Asset{Currency: "USD", Issuer: issuer}
+book, err := client.GetOrderbook(ctx, base, counter, nil)
+if err != nil {
+	return err
+}
+fmt.Println("Buying XRP:", len(book.Buy), "Selling XRP:", len(book.Sell))
+```
+
+`Buy` contains offers to buy the base asset. `Sell` contains offers to sell it. Both slices preserve the server's order. Use `GetBookOffers` for one side. For an MPT, set only `ledger.Asset.MPTIssuanceID`. The two assets must differ.
 
 ## Find request types
 
@@ -90,9 +118,15 @@ The links below lead to the Go API, not a second copy of the server method catal
 
 The main request packages use API v2. Some packages also provide explicit v1 types, such as `xrpl/queries/account/v1`. The `amm`, `oracle`, `server`, and `vault` packages have no v1 types. Some requests have no v1 type even in packages with a `v1` directory, such as `account.GatewayBalancesRequest`, `ledger.EntryRequest`, and `transactions.SimulateRequest`. A v1 Go type is not interchangeable with the v2 type accepted by `GetAccountInfo`.
 
-Use the client's lower-level `Request` method when you need an explicit version not exposed by its typed wrappers, or a request type without a typed wrapper, such as `transactions.TxRequest`. Its response form differs by transport. See the [RPC](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/rpc#Client.Request) or [WebSocket](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/websocket#Client.Request) API before decoding it. Use `RequestContext` for the same request with caller cancellation and deadlines.
+Use `GetTransaction` for a `transactions.TxRequest` and `GetTransactionEntry` for a transaction in a specific ledger. Both clients also expose `GetNoRippleCheck`, `GetNFTInfo`, `GetNFTHistory` and `GetNFTsByIssuer`. The last three require Clio. For sponsored ledger objects, use `GetAccountSponsoring` with a `clio.AccountSponsoringRequest` on a server that supports `account_sponsoring`. See [transaction lookup and partial payments](/docs/xrpl/submission#look-up-a-transaction).
+
+Use `Request` or `RequestContext` for a different API version or to read the response envelope. Both [RPC](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/rpc#Client.Request) and [WebSocket](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/websocket#Client.Request) set `api_version` from the request type. Call `response.GetResult(&result)` with the matching response type. Each request's `Validate` method determines which checks run locally. Some methods leave all field checks to the server.
+
+In expanded v2 results, read the transaction from `account.Transaction.Tx` for `account_tx` or `TxJSON` for `tx` and `nft_history`. Dynamic maps can contain `json.Number`. Use `seq, ok := typecheck.ToUint32(tx["Sequence"])` from `pkg/typecheck` and check `ok`. The `Meta` field preserves synthetic IDs such as `NFTokenID`. Call `Meta.AsTxObjMeta()` to pass the common fields to a function that expects `transaction.TxObjMeta`.
 
 SDK type availability, server API version support, and amendment activation are separate questions. A Go struct does not establish that a target network supports the operation.
+
+For `GetAccountInfo`, check optional pointers before reading `AccountFlags`, `PseudoAccount` or `QueueData`. In a queue, `SequenceCount` and `TicketCount` count the two kinds of transaction separately. A nil `MaxSpendDropsTotal` means the server omitted the total.
 
 ## Simulate before submitting
 
@@ -118,6 +152,10 @@ fmt.Println(response.EngineResult, response.EngineResultMessage)
 ```
 
 `SimulateRequest.ValidateNetworkID` is deprecated and only performs the same nil-request check as `Validate`. Clients do not strip signatures, so never send signed input to an untrusted simulation endpoint.
+
+## Check an amendment
+
+Use `client.GetAllFeatures(&server.FeatureAllRequest{})` to list the amendments the server knows. Select an amendment ID from the `Features` map and pass it to `client.GetFeature(&server.FeatureOneRequest{Feature: id})`. Look up the result by ID, even when querying by name. A transaction type name can differ from its amendment name. `Enabled` and `Supported` report activation and server support separately. For voting details, `Vetoed.Bool` holds a boolean when present and `Vetoed.Text` can hold a status such as `"Obsolete"`. A missing vote count differs from a count of zero.
 
 ## Cache server definitions
 

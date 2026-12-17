@@ -34,7 +34,7 @@ if response.Meta.TransactionResult != "tesSUCCESS" {
 }
 ```
 
-The request may have reached the server even if a timeout or connection failure prevents you from receiving a response. Keep the signed blob and its transaction hash. Check its status before deciding whether to submit again or build a replacement. The clients have no typed `tx` method, so send a `transactions.TxRequest` through a [generic request](/docs/xrpl/queries#api-versions-and-generic-requests). Do not assume cancellation undoes a submission.
+The request may have reached the server even if a timeout or connection failure prevents you from receiving a response. Keep the signed blob and its transaction hash. Check its status before deciding whether to submit again or build a replacement. Do not assume cancellation undoes a submission.
 
 | Outcome | Next action |
 | --- | --- |
@@ -45,13 +45,47 @@ The request may have reached the server even if a timeout or connection failure 
 
 Use `errors.Is` for SDK sentinel errors. The [XRPL reliable submission guide](https://xrpl.org/docs/concepts/transactions/reliable-transaction-submission) explains protocol finality and recovery. The sections below document this SDK's additional behavior.
 
+## Look up a transaction
+
+Use `GetTransaction` with either the transaction hash or a CTID (16 hex characters starting with `C`). When you supply both `MinLedger` and `MaxLedger`, their difference must be between 0 and 1000. This fragment uses the hash string returned by `Sign` and imports `transactions` from `xrpl/queries/transactions`. It works with both clients.
+
+```go
+tx, err := client.GetTransaction(&transactions.TxRequest{Transaction: hash})
+if err != nil {
+	return err
+}
+if !tx.Validated {
+	return fmt.Errorf("transaction %s is still pending", hash)
+}
+fmt.Println("Final result:", tx.Meta.TransactionResult)
+```
+
+An unvalidated result or `txnNotFound` alone cannot establish that the transaction expired. To query a known ledger, use `GetTransactionEntry`. For binary `tx` results, read `TxBlob` and `MetaBlob` instead of `TxJSON` and `Meta`.
+
+### Check the delivered amount
+
+For a validated, successful Payment, use `tx.Meta.DeliveredAmount` (`delivered_amount`) to determine what arrived. `Amount` or `DeliverMax` can exceed the amount received. If the delivered amount is missing or `"unavailable"`, do not infer it from the requested amount.
+
+`rpc.HasPartialPayment(tx.TxJSON, tx.Meta)` and `websocket.HasPartialPayment` flag a Payment with `tfPartialPayment` when the reported delivery differs from the requested amount, including `"unavailable"`. They do not check finality. A false result can also mean missing metadata.
+
+The [RPC](https://github.com/XRPLF/xrpl-go/tree/main/examples/partial-payment/rpc) and [WebSocket](https://github.com/XRPLF/xrpl-go/tree/main/examples/partial-payment/ws) examples request up to 100 FOO from a holder with 50 FOO. Both check that the transaction succeeded and print the amount actually delivered.
+
+For JSON `tx`, `account_tx` and `transaction_entry` queries, the clients add a warning to the raw response when they detect a partial payment. Typed query methods return only the result. To inspect warnings, use [a generic request](/docs/xrpl/queries#api-versions-and-generic-requests) and match both `PartialPaymentWarningID` and `PartialPaymentWarningMessage`. Clio also uses ID `2001`. The clients skip automatic detection for binary responses.
+
 ## SDK behavior
 
 ### Autofill missing fields
 
-The `Autofill` method fills missing fields in a flat transaction, such as `Sequence`, `LastLedgerSequence`, and `Fee`, and applies the network `NetworkID` policy. It checks selected input rules and returns errors from preparation or network requests. It does not perform full transaction validation. Call the typed transaction's `Validate()` method to check local field rules. Neither validation nor autofill guarantees that the transaction will succeed on the ledger. The `AutofillMultisigned` method provides the same behavior for multisigned transactions. Its `nSigners` argument is the number of signatures the transaction will carry, and the fee grows with it.
+The `Autofill` method fills missing fields in a flat transaction, such as `Sequence`, `LastLedgerSequence`, and `Fee`, and applies the network `NetworkID` policy. It checks selected input rules and returns errors from preparation or network requests. It does not perform full transaction validation. Call the typed transaction's `Validate()` method to check local field rules. Neither validation nor autofill guarantees that the transaction will succeed on the ledger.
 
-Both methods support `Batch` transactions and fill the inner `RawTransactions` and the outer `Batch` transaction. They convert X-addresses in `Account`, `Destination`, `Authorize`, `Unauthorize`, `Owner`, `RegularKey`, `Delegate`, `Sponsor`, `Sponsee`, `CounterpartySponsor`, `NFTokenMinter`, `Subject`, `Issuer`, and `Holder` to classic addresses. Embedded tags in `Account` and `Destination` populate `SourceTag` and `DestinationTag`. A conflicting explicit tag returns `ErrMismatchedTag`. A tagged X-address in any other listed field returns `ErrAccountIDTagNotAllowed`.
+Use `AutofillMultisigned(&flat, nSigners)` before collecting signatures. Count the following signatures together.
+
+- Each account multisigner and each entry in `SponsorSignature.Signers`. A single account signature or single outer sponsor signature adds zero.
+- Each single-signed `BatchSigner` and each nested signer of a multisigned `BatchSigner`, including sponsors of inner transactions.
+
+With a zero count, the client can count existing `BatchSigners`. For a standalone `LoanSet`, the client estimates the counterparty fee separately. It counts one signature per entry in the counterparty's signer list, or one signature if the counterparty has no signer list.
+
+Both methods support [Batch transactions](/docs/xrpl/transaction#build-a-batch) and fill the inner `RawTransactions` and the outer `Batch` transaction. They convert X-addresses in `Account`, `Destination`, `Authorize`, `Unauthorize`, `Owner`, `RegularKey`, `Delegate`, `Sponsor`, `Sponsee`, `CounterpartySponsor`, `NFTokenMinter`, `Subject`, `Issuer`, and `Holder` to classic addresses. Embedded tags in `Account` and `Destination` populate `SourceTag` and `DestinationTag`. A conflicting explicit tag returns `ErrMismatchedTag`. A tagged X-address in any other listed field returns `ErrAccountIDTagNotAllowed`.
 
 Autofill sets `Fee` only when the transaction has none. Special transaction costs are included automatically. A supplied fee is not overwritten and can underpay. See [confidential transaction costs](/docs/confidential#transaction-cost) for those transactions.
 
@@ -60,6 +94,8 @@ Autofill sets `Fee` only when the transaction has none. Special transaction cost
 The `SubmitTx` and `SubmitTxBlob` methods submit a transaction to the XRPL network. They return a `SubmitResponse` with the immediate submission result. `SubmitTxBlob` requires a signed transaction blob. `SubmitTx` accepts a signed flat transaction, or it can sign an unsigned transaction when `SubmitOptions.Wallet` is set. It enables autofill only when `SubmitOptions.Autofill` is true.
 
 The trailing `bool` of the blob methods and `SubmitOptions.FailHard` request `fail_hard` submission, which stops the server from retrying or relaying a transaction that fails when the server applies it locally. The clients' submit methods always send `AccountDelete` with `fail_hard`, whatever the caller passes.
+
+Autofill and submission helpers reject consensus-generated `EnableAmendment`, `SetFee` and `UNLModify` transactions with `ErrPseudoTransactionNotSubmittable`, including inside a Batch. You can still decode these types in ledger history.
 
 Submission rejects incomplete, empty, or mixed signing fields before it sends the request. `SubmitMultisigned` requires a structurally complete multisigned transaction blob.
 

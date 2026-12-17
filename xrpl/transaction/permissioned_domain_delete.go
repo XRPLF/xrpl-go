@@ -3,8 +3,6 @@ package transaction
 // PermissionedDomainDelete deletes a permissioned domain that you own.
 // (Requires the PermissionedDomains amendment)
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "PermissionedDomainDelete",
 //	  "Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
@@ -12,8 +10,6 @@ package transaction
 //	  "Sequence": 392,
 //	  "DomainID": "77D6234D074E505024D39C04C3F262997B773719AB29ACFA83119E4210328776"
 //	}
-//
-// ```
 type PermissionedDomainDelete struct {
 	BaseTx
 	// The ledger entry ID of the Permissioned Domain entry to delete.

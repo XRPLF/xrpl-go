@@ -29,7 +29,7 @@ func (*SubmitMultisignedRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate verifies the SubmitMultisignedRequest parameters.
+// Validate returns nil. The client leaves field validation to the server.
 func (*SubmitMultisignedRequest) Validate() error {
 	return nil
 }

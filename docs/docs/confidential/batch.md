@@ -4,11 +4,11 @@ Use ordered batches when several confidential operations must use the state prod
 
 ## Build a batch
 
-`BuildBatch` assembles several confidential operations into one XLS-56 `Batch` that the
-ledger applies in order. It exists because calling the standalone builders in a row cannot
-produce one: each of them reads the ledger, and inside a `Batch` the ledger does not yet show
-what an earlier inner leaves behind, so every proof after the first would bind a balance and
-a version the transaction will no longer find when it applies.
+`BuildBatch` assembles 2 to 8 operations into one all-or-nothing `transaction.Batch`. It predicts how each operation changes balances and versions for the next proof. Calling standalone builders in sequence would read the pre-Batch state each time.
+
+This example sends 30 units and merges the recipient's inbox. It assumes two opted-in holders, a configured RPC client and the sender's ElGamal keypair. Use the signing wallets' classic addresses as `senderAddress` and `receiverAddress`.
+
+The sender needs at least 30 spendable units. If the funds are still in the sender's inbox, merge it first. Adjust `BalanceRange` to include the sender's current spending balance.
 
 ```go
 batch, err := builder.BuildBatch(client, builder.BuildBatchParams{
@@ -29,21 +29,26 @@ batch, err := builder.BuildBatch(client, builder.BuildBatchParams{
 		}},
 	},
 })
+if err != nil {
+	return err
+}
 ```
 
 Each of the five confidential operations wraps the parameters of the standalone builder it
 mirrors, so an inner reads the same as the call it replaces: `ConvertOp`, `ConvertBackOp`,
-`SendOp`, `MergeInboxOp`, and `ClawbackOp`. `TransactionOp` carries a ready-made ordinary
-transaction, which the assembler shapes as an inner while preserving a caller-set
-`LastLedgerSequence`. Each operation can be passed as a
-value or as a non-nil pointer.
+`SendOp`, `MergeInboxOp`, and `ClawbackOp`. Use `builder.TransactionOp{Tx: &tx}` for a [supported ordinary transaction](#batch-limits).
+Supply an unsigned transaction that implements `FlattenableTx` and `Validate() (bool, error)`.
+If you specify `LastLedgerSequence` on an inner transaction, the builder preserves its value.
+Each operation can be a value or a non-nil pointer. The outer account cannot use a delegate.
 
-The assembler owns five things:
+The result uses `[]transaction.RawTransaction`. To inspect an entry, call `inner, err := batch.RawTransactions[i].Inner()` and check the error. The returned map may share data with the Batch. Do not edit fields that a proof already covers.
+
+The builder handles the following steps.
 
 - **Up-front validation.** Every operation's inputs are checked before the first ledger query,
   by the same validator and with the same sentinels as the standalone builder it mirrors,
-  including the `TxOptions` rules. An invalid later operation costs no ledger read and no
-  proof for the operations before it.
+  including the `TxOptions` rules. For a custom `TransactionOp`, both the typed transaction
+  and its flattened inner form must pass validation. An invalid inner envelope fails before any ledger read.
 - **One validated ledger.** Every `MPToken` and `MPTokenIssuance` the `Batch` touches is read
   from a single snapshot, pinned by hash after the first read, so no inner's proof mixes state
   from two ledgers.
@@ -67,13 +72,12 @@ The assembler owns five things:
 - **Inner shape.** Every inner carries `tfInnerBatchTxn`, a zero `Fee`, an empty
   `SigningPubKey`, and no signature of its own.
 
-`Fee` and `LastLedgerSequence` are left unset, so the returned `Batch` goes through the
-client's own autofill, which prices a `Batch` by summing its inners and charges each
+The builder leaves `Fee` and `LastLedgerSequence` unset on the outer `Batch`.
+The client's autofill prices a `Batch` by summing its inners and charges each
 confidential inner the multiplier the network applies. Autofill cannot disturb a proof: every
 nonce the proofs bind is already set, and autofill assigns only nonces that are missing.
-Signing stays with the caller. Each participating account other than the outer account signs with
-`wallet.SignMultiBatch`, several signatures are merged with `wallet.CombineBatchSigners`, and
-the outer account signs the `Batch` itself:
+The receiver authorizes the merge with `wallet.SignMultiBatch`. The sender signs the outer
+Batch when submitting it. For additional authorizers, follow the [multi-account signing steps](/docs/xrpl/transaction#authorize-other-accounts).
 
 ```go
 flat := batch.Flatten()
@@ -94,9 +98,11 @@ if response.Meta.TransactionResult != "tesSUCCESS" {
 
 This fragment uses `rpctypes` for `xrpl/rpc/types`. For WebSocket, use `xrpl/websocket/types` instead. `senderWallet` and `receiverWallet` are the account-signing wallets, not the encryption keypairs.
 
+Check the inner results as well. A validated outer `tesSUCCESS` alone does not confirm delivery. Look for the inner transactions with `ParentBatchID` equal to the returned hash, as in the [core example](https://github.com/XRPLF/xrpl-go/tree/main/examples/batch/rpc). After a successful merge, [read the recipient's spending balance](/docs/confidential/builders#reading-a-spending-balance). With an initial balance and inbox of zero, the example yields 30 spendable units.
+
 ## Batch limits
 
-The assembler refuses to emit a proof it can already tell the network will reject. Each
+The builder refuses to emit a proof it can already tell the network will reject. Each
 refusal has its own sentinel:
 
 - `ErrBatchOperationCount`: a `Batch` holds between two and eight inners. The check runs
@@ -106,24 +112,23 @@ refusal has its own sentinel:
   prediction after it would describe a ledger that never happened.
 - `ErrBatchMissingOperation`: an operation is nil, as an interface or as a pointer, or a
   `TransactionOp` carries no transaction.
-- `ErrBatchInnerNotSupported`: a `TransactionOp` of a type the assembler does not accept.
+- `ErrBatchInnerNotSupported`: a `TransactionOp` includes `TxnSignature` or `Signers`, or its type is unsupported.
   `IsSupportedInnerTransactionType` reports the allowlist: `AccountSet`, `SetRegularKey`,
   `SignerListSet`, `TicketCreate`, `TrustSet`, `DepositPreauth`, `DelegateSet`,
   `CredentialCreate`, `CredentialAccept`, and `CredentialDelete`. Anything that could change a
   confidential balance, an `MPToken`'s existence or authorization, or an issuance is kept out,
-  because the assembler would have to predict its effect to keep the later proofs valid:
+  because the builder would have to predict its effect to keep the later proofs valid:
   `MPTokenAuthorize` creates and deletes the `MPToken` the predictions are keyed by,
   `MPTokenIssuanceSet` can lock an issuance or change its keys, and `Payment` and `Clawback`
   can move the public MPT a convert is funded from. Submit those before or after the `Batch`.
-- `ErrBatchInnerSequenceSet`: a confidential operation set its own `Sequence`. The assembler
-  derives every inner sequence from the operation's position, so a caller-set one describes an
-  order it cannot honor. A `TicketSequence` is accepted, and the proof binds it in place of
-  the sequence.
+- `ErrBatchInnerSequenceSet`: you specified a `Sequence` for a confidential operation.
+  The builder derives the sequence from the operation's position in the `Batch`.
+  You can specify a `TicketSequence` instead. The proof then binds the Ticket number.
 - `ErrBatchInnerSequenceMismatch`: a `TransactionOp` carries a `Sequence` that is not the one
   its position in the `Batch` requires for its account, such as the outer `Batch`'s own
   sequence, one past an allocated inner, or one a `TicketCreate` earlier in the `Batch` turned
-  into a `Ticket`. This holds for every account, so a caller-set sequence of an account other
-  than the outer one is checked against that account's current sequence.
+  into a `Ticket`. If you specify a sequence for another account, the builder checks it
+  against the sequence expected for that account at that position.
 - `ErrConflictingNonce`: an inner, confidential or ready-made, sets both `Sequence` and
   `TicketSequence`. The network requires exactly one.
 - `ErrBatchDuplicateNonce`: two inners of one account spend the same sequence or `Ticket`, or

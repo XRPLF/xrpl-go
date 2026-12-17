@@ -17,7 +17,9 @@ const (
 	stepMPT
 )
 
-// PathStep represents a single step in a payment path, including optional account, currency, issuer, and MPT issuance ID.
+// PathStep represents a hop in a [Payment] path. For an MPT hop, specify
+// MPTIssuanceID alone or with its matching classic Issuer. A bare Account
+// or Issuer hop cannot follow an MPT hop.
 type PathStep struct {
 	Account       types.Address `json:"account,omitempty"`
 	Currency      string        `json:"currency,omitempty"`

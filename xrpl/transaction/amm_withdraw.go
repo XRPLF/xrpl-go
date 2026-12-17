@@ -9,8 +9,6 @@ import (
 //
 // # Example
 //
-// ```json
-//
 //	{
 //	    "Account" : "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 //	    "Amount" : {
@@ -31,8 +29,6 @@ import (
 //	    "Sequence" : 10,
 //	    "TransactionType" : "AMMWithdraw"
 //	}
-//
-// / ```
 type AMMWithdraw struct {
 	BaseTx
 	// The definition for one of the assets in the AMM's pool. In JSON, this is an object with currency and issuer fields (omit issuer for XRP).

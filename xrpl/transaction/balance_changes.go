@@ -76,7 +76,14 @@ func newNormalizedNode(node AffectedNode) *normalizedNode {
 	}
 }
 
-// GetBalanceChanges returns the balance changes for each account based on transaction metadata.
+// GetBalanceChanges computes exact XRP and trust line changes per account.
+// XRP changes are signed decimal strings in XRP. An AccountRoot Balance must
+// be a whole, non-negative number of drops within the XRP supply limit, even
+// when it is an object with a value field.
+// For trust lines, the parser rejects malformed decimals, strings longer than
+// 1024 bytes and exponents outside [-256, 256]. It does not enforce the
+// protocol's precision and exponent limits for issued amounts.
+// Pass a non-nil [TxObjMeta], for example from [TxMetadataBuilder.AsTxObjMeta].
 // Affected AccountRoot and RippleState nodes whose Balance did not change
 // are skipped. This includes nodes that do not surface a Balance field at
 // all, net-zero deltas, and newly-created entries with Balance=0.

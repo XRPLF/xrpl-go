@@ -19,8 +19,8 @@ func IsValidXAddress(xAddress string) bool {
 	return err == nil
 }
 
-// EncodeXAddress returns the x-address encoding of the accountId, tag, and testnet boolean.
-// If the accountId is not 20 bytes long, it returns an error.
+// EncodeXAddress encodes a 20-byte account ID for Mainnet or a test network.
+// If tagFlag is false, it ignores tag. A true tagFlag preserves even a zero tag.
 func EncodeXAddress(accountID []byte, tag uint32, tagFlag, testnetFlag bool) (string, error) {
 	if len(accountID) != AccountAddressLength {
 		return "", ErrInvalidAccountID
@@ -108,9 +108,8 @@ func XAddressToClassicAddress(xAddress string) (classicAddress string, tag uint3
 	return classicAddress, tag, hasTag, testnet, nil
 }
 
-// ClassicAddressToXAddress converts the classic address to an x-address.
-// It returns the x-address.
-// If the classic address is invalid, it returns an error.
+// ClassicAddressToXAddress converts a classic address to an X-address.
+// It uses the same tag and network flags as [EncodeXAddress].
 func ClassicAddressToXAddress(address string, tag uint32, tagFlag, testnetFlag bool) (string, error) {
 	_, accountID, err := DecodeClassicAddressToAccountID(address)
 	if err != nil {

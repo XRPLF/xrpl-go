@@ -1,3 +1,5 @@
+// Package types models individual offers in NFT buy and sell responses.
+//
 //revive:disable:var-naming
 package types
 

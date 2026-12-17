@@ -5,8 +5,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 // FeeSettings entry contains the current base transaction cost and reserve amounts as determined by fee voting.
 // Each ledger version contains at most one FeeSettings entry.
 //
-// ```json
-//
 //	{
 //	   "BaseFee": "000000000000000A",
 //	   "Flags": 0,
@@ -16,8 +14,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 //	   "ReserveIncrement": 5000000,
 //	   "index": "4BC50C9B0D8515D3EAAE1E74B29A95804346C491EE1A95BF25E4AAB854A6A651"
 //	}
-//
-// ```
 type FeeSettings struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry

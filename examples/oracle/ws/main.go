@@ -4,14 +4,16 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"time"
 
 	"github.com/XRPLF/xrpl-go/pkg/crypto"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/currency"
 	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	"github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
+	"github.com/XRPLF/xrpl-go/xrpl/queries/common"
+	qledger "github.com/XRPLF/xrpl-go/xrpl/queries/ledger"
 	txrequests "github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
+	xrpltime "github.com/XRPLF/xrpl-go/xrpl/time"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 	"github.com/XRPLF/xrpl-go/xrpl/websocket"
@@ -76,17 +78,28 @@ func main() {
 	//
 	fmt.Println("⏳ Creating oracle set transaction...")
 
-	// 1 minute ago
-	lastUpdatedTime, ok := typecheck.ToUint32(time.Now().Add(-time.Second).Unix())
+	// Use the last validated close time for this sample observation.
+	// OracleSet needs Unix seconds, while the ledger reports Ripple seconds.
+	current, err := client.GetLedger(&qledger.Request{LedgerIndex: common.Validated})
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	if current.Ledger == nil {
+		fmt.Println("Missing validated ledger")
+		return
+	}
+	lastUpdatedTime, ok := typecheck.ToUint32(xrpltime.RippleTimeToUnixSeconds(int64(current.Ledger.CloseTime)))
 	if !ok {
-		fmt.Println("❌ current timestamp is out of uint32 range")
+		fmt.Println("Oracle timestamp is out of uint32 range")
 		return
 	}
 	oracleDocumentID := uint32(1)
 
 	oracleSet := transaction.OracleSet{
 		BaseTx: transaction.BaseTx{
-			Account: oracleIssuer.ClassicAddress,
+			Account:         oracleIssuer.GetAddress(),
+			TransactionType: transaction.OracleSetTx,
 		},
 		OracleDocumentID: oracleDocumentID,
 		LastUpdateTime:   lastUpdatedTime,
@@ -105,6 +118,10 @@ func main() {
 		},
 	}
 
+	if _, err := oracleSet.Validate(); err != nil {
+		fmt.Println(err)
+		return
+	}
 	flatOracleSet := oracleSet.Flatten()
 
 	fmt.Println("📄 Oracle Set Transaction JSON:")
@@ -135,11 +152,16 @@ func main() {
 
 	oracleDelete := transaction.OracleDelete{
 		BaseTx: transaction.BaseTx{
-			Account: oracleIssuer.ClassicAddress,
+			Account:         oracleIssuer.GetAddress(),
+			TransactionType: transaction.OracleDeleteTx,
 		},
 		OracleDocumentID: oracleDocumentID,
 	}
 
+	if _, err := oracleDelete.Validate(); err != nil {
+		fmt.Println(err)
+		return
+	}
 	flatOracleDelete := oracleDelete.Flatten()
 
 	fmt.Println("📄 Oracle Delete Transaction JSON:")

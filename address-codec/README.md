@@ -40,7 +40,7 @@ func main() {
 }
 ```
 
-The final line contains the original classic address, tag `123`, and two `true` values. In `ClassicAddressToXAddress`, the last two arguments specify tag presence and the test-network flag. Tag presence is separate from the tag value, so a tag of zero is not the same as no tag.
+The final line contains the original classic address, tag `123`, and two `true` values. In `ClassicAddressToXAddress`, the last two arguments specify tag presence and the test-network flag. The encoder ignores the tag value when the presence flag is false. A present tag can be zero.
 
 ## Next steps
 

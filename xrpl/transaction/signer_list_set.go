@@ -21,8 +21,6 @@ const (
 //
 // Example:
 //
-// ```json
-//
 //	{
 //	    "Flags": 0,
 //	    "TransactionType": "SignerListSet",
@@ -50,8 +48,6 @@ const (
 //	        }
 //	    ]
 //	}
-//
-// `
 type SignerListSet struct {
 	BaseTx
 	// A target number for the signer weights. A multi-signature from this list is valid only if the sum weights of the signatures provided is greater than or equal to this value.

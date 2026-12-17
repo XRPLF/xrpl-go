@@ -13,8 +13,10 @@ import (
 // Request
 // ############################################################################
 
-// BookOffersRequest is the request type for the book_offers command.
-// It retrieves a list of order book offers between two currencies.
+// BookOffersRequest selects one side of an order book. TakerGets is the
+// asset the taker receives and TakerPays is the asset the taker provides.
+// Use MPTIssuanceID alone for an MPT, or Currency and Issuer for a trust
+// line token. XRP has no issuer.
 type BookOffersRequest struct {
 	common.BaseRequest
 	TakerGets   ledger.Asset           `json:"taker_gets"`
@@ -36,7 +38,8 @@ func (*BookOffersRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate checks that the BookOffersRequest book asset selectors are well-formed.
+// Validate checks both assets and rejects a pair that identifies the
+// same asset, even when the currency encodings differ.
 func (r *BookOffersRequest) Validate() error {
 	return common.ValidateBook(r.TakerGets, r.TakerPays)
 }
@@ -45,8 +48,8 @@ func (r *BookOffersRequest) Validate() error {
 // Response
 // ############################################################################
 
-// BookOffersResponse is the response type returned by the book_offers command.
-// It contains ledger details and a list of offers matched.
+// BookOffersResponse holds matching offers and the ledger used for the query.
+// A nil Validated means the server did not include a validation status.
 type BookOffersResponse struct {
 	LedgerCurrentIndex common.LedgerIndex    `json:"ledger_current_index,omitempty"`
 	LedgerIndex        common.LedgerIndex    `json:"ledger_index,omitempty"`

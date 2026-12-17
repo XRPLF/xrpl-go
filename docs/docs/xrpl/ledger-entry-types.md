@@ -68,6 +68,14 @@ func main() {
 
 The request selects an AccountRoot, so the example knows which struct to use. For an arbitrary index, inspect `LedgerEntryType` before choosing a struct. Do not decode every node into `AccountRoot`.
 
+## Read a ledger or a page of entries
+
+`GetLedger` with a selector such as `common.Validated` returns a `*BaseLedger` in `response.Ledger`. Without a selector, xrpld can return `Closed` and `Open` snapshots instead. Check `response.Ledger != nil` before reading it. `response.Validated` is a `*bool`, so a missing field differs from `false`. An unexpanded `AccountState` can contain string IDs.
+
+The [RPC](https://github.com/XRPLF/xrpl-go/tree/main/examples/ledger/rpc) and [WebSocket](https://github.com/XRPLF/xrpl-go/tree/main/examples/ledger/ws) examples query both forms and check the pointers before reading the ledger indexes.
+
+For [paginated](/docs/xrpl/queries#read-multiple-pages) state, use `GetLedgerData`. Each `State` entry carries an `Index` and either `LedgerObject` for JSON or `Data` for binary. Decode the latter with `binarycodec.Decode`.
+
 ## Select an entry
 
 `EntryRequest` requires exactly one top-level selector. Use `Index` for a known ledger-entry index or a supported typed selector such as `AccountRoot` or `MPToken`. Zero or multiple selectors and invalid object-selector forms fail validation.
@@ -82,6 +90,8 @@ Clio deleted-entry responses can also include `DeletedLedgerIndex` and `LedgerHa
 
 ## Field representation
 
+- `NFTokenPage.NFTokens` contains wrappers. Read `item.NFToken.NFTokenID` and `item.NFToken.NFTokenURI` for each item.
+- `FeeSettings.ReferenceFeeUnits`, `ReserveBase` and `ReserveIncrement` are pointers. A missing legacy field differs from an explicit zero.
 - MPT ledger amounts are quoted base-10 strings, and `OwnerNode` fields are hexadecimal strings. See [MPT ledger values](/docs/xrpl/mpt#ledger-values).
 - `PriceData.AssetPrice` is a pointer so absent and explicit zero prices remain distinct. Use `ledger.AssetPrice(value)` to construct it. Oracle `Scale` supports `0` through `20`. `Flatten` omits `Scale` when the price is absent, and `Validate` rejects a nonzero scale without a price.
 - `MPTokenIssuance` holds issuer/auditor encryption keys and `ConfidentialOutstandingAmount`. `MPToken` holds the holder key, spending/inbox ciphertexts, issuer/auditor mirror ciphertexts, and `ConfidentialBalanceVersion`. Use [confidential builders](/docs/confidential/builders) to work with this state.

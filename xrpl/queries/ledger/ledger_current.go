@@ -24,8 +24,7 @@ func (*CurrentRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate checks the CurrentRequest for valid parameters.
-// TODO implement V2
+// Validate returns nil. The client leaves field validation to the server.
 func (*CurrentRequest) Validate() error {
 	return nil
 }

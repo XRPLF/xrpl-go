@@ -40,7 +40,8 @@ func (r *EntryRequest) Validate() error {
 // Response
 // ############################################################################
 
-// EntryResponse represents the response from the transaction_entry method.
+// EntryResponse describes a transaction from one ledger. Read Tx for the
+// transaction and Metadata for the result, affected nodes and optional synthetic IDs.
 type EntryResponse struct {
 	LedgerIndex common.LedgerIndex            `json:"ledger_index"`
 	LedgerHash  common.LedgerHash             `json:"ledger_hash,omitempty"`

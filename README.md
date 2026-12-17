@@ -3,8 +3,9 @@
 A Go SDK for building applications on the [XRP Ledger](https://xrpl.org/). Query the ledger, manage wallets, and sign and submit transactions with typed Go models.
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/XRPLF/xrpl-go.svg)](https://pkg.go.dev/github.com/XRPLF/xrpl-go)
-[![Go Report Card](https://goreportcard.com/badge/github.com/XRPLF/xrpl-go)](https://goreportcard.com/report/github.com/XRPLF/xrpl-go)
-[![Core release](https://img.shields.io/github/v/release/XRPLF/xrpl-go)](https://github.com/XRPLF/xrpl-go/releases/latest)
+[![Core CI](https://github.com/XRPLF/xrpl-go/actions/workflows/ci-core.yml/badge.svg?branch=main&event=push)](https://github.com/XRPLF/xrpl-go/actions/workflows/ci-core.yml?query=branch%3Amain+event%3Apush)
+[![Core release](https://img.shields.io/github/v/release/XRPLF/xrpl-go?filter=v*&label=core)](https://github.com/XRPLF/xrpl-go/releases/latest)
+[![Confidential release](https://img.shields.io/github/v/release/XRPLF/xrpl-go?filter=confidential%2Fv*&label=release)](https://github.com/XRPLF/xrpl-go/releases?q=confidential%2F)
 
 [Documentation](https://xrplf.github.io/xrpl-go/docs/installation) · [API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go) · [Examples](examples) · [Contributing](CONTRIBUTING.md)
 
@@ -12,7 +13,9 @@ A Go SDK for building applications on the [XRP Ledger](https://xrpl.org/). Query
 
 Requires **Go 1.26.12 or later**. The core SDK is pure Go and does not require a C/C++ toolchain.
 
-From your application's Go module, install the SDK:
+Upgrading from an earlier version? See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0).
+
+From your application's Go module, install the latest SDK release.
 
 ```bash
 go get github.com/XRPLF/xrpl-go@latest
@@ -69,14 +72,15 @@ With network access, it prints the server's software version. To send your first
 
 The usual transaction flow is:
 
-1. Build a typed transaction and call `Flatten()`.
-2. Call `client.Autofill()` to set network fields such as the fee and sequence.
-3. Sign locally with `wallet.Sign()`.
-4. Submit with `client.SubmitTxBlobAndWait()`.
+1. Set the account and transaction type on the typed transaction. Call `Validate()` to check its fields, then `flat := tx.Flatten()`.
+2. Call `client.Autofill(&flat)` to fill missing network fields such as the fee and sequence.
+3. Sign locally with `w.Sign(flat)` and keep the returned hash.
+4. Submit the signed blob with `client.SubmitTxBlobAndWait(blob, false)`.
+5. Check the error and `response.Meta.TransactionResult`. A validated transaction can still fail.
 
 For the combined flow, use `client.SubmitTxAndWait()` with `SubmitOptions.Wallet` and explicit `Autofill: true` to autofill, sign, submit, and wait in one call. Autofill is disabled by default. For offline signing, keep autofill and signing separate: autofill needs network access, signing does not.
 
-See the [payment example](examples/send-xrp/rpc) for the complete flow and the [examples directory](examples) for more use cases.
+See [submission and finality](https://xrplf.github.io/xrpl-go/docs/xrpl/submission) for context deadlines and transaction lookup by hash. The examples cover [XRP payments](examples/send-xrp/rpc), [multi-account Batches](examples/batch/rpc), [sponsor signing](examples/sponsor-signing/rpc), and [partial payments](examples/partial-payment/rpc).
 
 ## Optional confidential helpers
 
@@ -84,9 +88,9 @@ Most applications only need the core SDK. For confidential MPT encryption, balan
 
 Core already includes the transaction models and ledger fields. It can encode, sign, and submit confidential transactions when your application supplies the ciphertexts and proofs. The optional module generates these fields and decrypts balances.
 
-The helpers require a native C/C++ toolchain and cgo for cryptographic operations on Linux or macOS with amd64 or arm64. Both modules require Go 1.26.12 or later. They are versioned independently, and core does not depend on the optional module.
+Native encryption and proof operations require cgo and a C/C++ toolchain on Linux or macOS with amd64 or arm64. Both modules require Go 1.26.12 or later. They are versioned independently, and core does not depend on the optional module.
 
-See the [confidential README](confidential/README.md) for release availability, installation, migration, and platform requirements, or start with the [confidential examples](confidential/examples).
+See the [confidential README](confidential/README.md) for installation and platform requirements, or start with the [confidential examples](confidential/examples).
 
 ## Documentation and support
 

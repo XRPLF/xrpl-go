@@ -7,8 +7,6 @@ import (
 
 // LoanBrokerCoverWithdraw withdraws the First-Loss Capital from the LoanBroker.
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "LoanBrokerCoverWithdraw",
 //	  "Account": "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
@@ -16,8 +14,6 @@ import (
 //	  "Amount": "10000",
 //	  "Destination": "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5"
 //	}
-//
-// ```
 type LoanBrokerCoverWithdraw struct {
 	BaseTx
 	// The Loan Broker ID from which to withdraw First-Loss Capital.

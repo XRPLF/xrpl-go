@@ -6,13 +6,17 @@ Build Go applications on the [XRP Ledger](https://xrpl.org/). Query the ledger, 
 
 Requires **Go 1.26.12 or later**. The core SDK is pure Go and does not require a C/C++ toolchain.
 
-From your application's Go module, install the SDK:
+Upgrading from an earlier version? See the [migration guide](/docs/upgrading-from-v0.3.x-to-v0.4.0).
+
+**Check the address of any wallet recovered from a mnemonic before signing.**
+
+For a new application, run `go mod init example.com/my-xrpl-app` first. Install the latest SDK release.
 
 ```bash
 go get github.com/XRPLF/xrpl-go@latest
 ```
 
-For a new application, run `go mod init example.com/my-xrpl-app` first. See [Installation](/docs/installation) for more setup details.
+See [Installation](/docs/installation) for more setup details.
 
 Save this as `main.go` to query a Testnet server. No wallet or funds are needed.
 
@@ -61,7 +65,7 @@ With network access, it prints the server's software version. You have now made 
 
 ## Optional confidential helpers
 
-Most applications only need core. Add the separate confidential module when you need confidential MPT builders, encryption, balance decryption, or proofs. Its cryptographic operations require cgo and a supported native toolchain. Start with the [confidential guide](/docs/confidential) and [installation requirements](/docs/confidential/installation).
+Most applications only need core. Add the separate confidential module when you need confidential MPT builders, encryption, balance decryption, or proofs. Encryption, decryption and proof operations require cgo and a supported native toolchain. Start with the [confidential guide](/docs/confidential) and [installation requirements](/docs/confidential/installation).
 
 ## Security
 

@@ -88,8 +88,15 @@ Register one handler per stream with the appropriate `OnXxx` method. A later reg
 | `peer_status` | `OnPeerStatusChange` |
 | `consensus` | `OnConsensusPhase` |
 | `book_changes` | `OnBookChanges` |
+| `manifests` | `OnManifestReceived` |
+| `server` | `OnServerStatus` |
+| `path_find` updates after `FindPathCreate` | `OnPathFind` |
 
-Order-book subscriptions arrive as transaction messages, so handle them with `OnTransactions`. The client does not call `OnOrderBook` for server messages. The `server` and `manifests` streams have no handler, and their messages reach `OnError` as `ErrUnknownStreamType`.
+Order-book subscriptions arrive as transaction messages, so use `OnTransactions`. The client does not call `OnOrderBook` for server messages. For path updates, call `FindPathCreate` on the connection and `FindPathClose` when finished. Do not add `path_find` to `Subscribe`.
+
+`OnTransactions` decodes both v2 `tx_json` and v1 `transaction` into `TransactionStream.Transaction`. Check `Validated` and `Meta.TransactionResult` before acting on an event. For Payments, check the [delivered amount](/docs/xrpl/submission#check-the-delivered-amount).
+
+A server error frame with a matching request ID completes the pending call with an error. For `type: "error"`, the client can also read the ID from the echoed request in `value`. Unmatched error frames go to `OnError`, except a late `type: "response"` error whose request ID is no longer pending. The client drops that frame. Unknown stream types reach that handler as `ErrUnknownStreamType`.
 
 A handler is serialized with itself, even across disconnect/reconnect lifecycles. Different handlers can run concurrently, so protect application state shared between them. Delivery is unbuffered within each stream and applies backpressure.
 

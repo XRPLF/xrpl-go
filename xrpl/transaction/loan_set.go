@@ -40,7 +40,7 @@ const (
 type CounterpartySignature struct {
 	// The Public Key to be used to verify the validity of the signature.
 	SigningPubKey string `json:",omitempty"`
-	// The signature of over all signing fields.
+	// The counterparty signature over the signing fields.
 	TxnSignature string `json:",omitempty"`
 	// An array of transaction signatures from the Counterparty signers to indicate their approval of this transaction.
 	Signers []types.Signer `json:",omitempty"`
@@ -71,16 +71,12 @@ func (cs *CounterpartySignature) Flatten() map[string]any {
 
 // LoanSet creates a new Loan object.
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "LoanSet",
 //	  "Account": "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
 //	  "LoanBrokerID": "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430",
 //	  "PrincipalRequested": "100000"
 //	}
-//
-// ```
 type LoanSet struct {
 	BaseTx
 	// The Loan Broker ID associated with the loan (non-zero 64-character hex string).

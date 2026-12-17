@@ -17,8 +17,10 @@ import (
 // Request
 // ############################################################################
 
-// TxRequest is the request type for the tx command.
-// It retrieves information on a single transaction by its identifying hash or CTID.
+// TxRequest looks up one transaction. Set either Transaction to a hash
+// or CTID to a 16-digit hexadecimal compact transaction ID starting with C.
+// When both ledger bounds are nonzero, MaxLedger must be at least MinLedger
+// and at most 1000 greater. Set Binary to request hex blobs.
 type TxRequest struct {
 	common.BaseRequest
 	Transaction string             `json:"transaction,omitempty"`

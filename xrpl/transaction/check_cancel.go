@@ -11,16 +11,12 @@ import (
 //
 // Example:
 //
-// ```json
-//
 //	{
 //		"Account": "rUn84CUYbNjRoTQ6mSW7BVJPSVJNLb1QLo",
 //		"TransactionType": "CheckCancel",
 //		"CheckID": "49647F0D748DC3FE26BDACBC57F251AADEFFF391403EC9BF87C97F67E9977FB0",
 //		"Fee": "12"
 //	}
-//
-// ```
 type CheckCancel struct {
 	BaseTx
 	// The ID of the Check ledger object to cancel, as a 64-character hexadecimal string.

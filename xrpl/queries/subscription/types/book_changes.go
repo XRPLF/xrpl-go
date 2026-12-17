@@ -1,11 +1,9 @@
-// Package types provides types for the subscription streams, including book changes events.
-//
 //revive:disable:var-naming
 package types
 
 import "github.com/XRPLF/xrpl-go/xrpl/queries/common"
 
-// A BookUpdate represents the changes to a single order book in a single ledger version.
+// BookUpdate summarizes the changes to one order book in a single ledger.
 type BookUpdate struct {
 	// An identifier for the first of the two currencies in the order book. For XRP, this is the
 	// string XRP_drops. For tokens, this is formatted as the address of the issuer in base58,

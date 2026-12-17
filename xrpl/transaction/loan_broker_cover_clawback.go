@@ -15,8 +15,6 @@ import (
 // The transaction can only be submitted by the Issuer of the Loan asset.
 // Furthermore, the transaction can only clawback funds up to the minimum cover required for the current loans.
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "LoanBrokerCoverClawback",
 //	  "Account": "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
@@ -27,8 +25,6 @@ import (
 //	    "value": "1000"
 //	  }
 //	}
-//
-// ```
 type LoanBrokerCoverClawback struct {
 	BaseTx
 	// The Loan Broker ID from which to withdraw First-Loss Capital.

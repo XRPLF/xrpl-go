@@ -66,8 +66,7 @@ func (*ObjectsRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate performs validation of the ObjectsRequest.
-// TODO: implement V2.
+// Validate returns nil. The client leaves field validation to the server.
 func (*ObjectsRequest) Validate() error {
 	return nil
 }

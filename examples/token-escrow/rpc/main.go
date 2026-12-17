@@ -14,7 +14,6 @@ import (
 	txrequests "github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
 	"github.com/XRPLF/xrpl-go/xrpl/rpc"
 	"github.com/XRPLF/xrpl-go/xrpl/rpc/types"
-	rippleTime "github.com/XRPLF/xrpl-go/xrpl/time"
 	transactions "github.com/XRPLF/xrpl-go/xrpl/transaction"
 	txnTypes "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/XRPLF/xrpl-go/xrpl/wallet"
@@ -236,11 +235,19 @@ func mintToken(client *rpc.Client, issuerWallet, holderWallet wallet.Wallet) err
 // createEscrow creates an escrow for the holder wallet.
 func createEscrow(client *rpc.Client, issuerWallet, holderWallet, holderWallet2 wallet.Wallet) (uint32, uint32, error) {
 	fmt.Println("⏳ Creating escrow...")
-	cancelAfter, ok := typecheck.ToUint32(rippleTime.UnixTimeToRippleTime(time.Now().Unix()) + 4000)
+	// The ledger close time can differ from the local clock.
+	response, err := client.GetLedger(&ledger.Request{LedgerIndex: common.Validated})
+	if err != nil {
+		return 0, 0, fmt.Errorf("get validated ledger: %w", err)
+	}
+	if response.Ledger == nil {
+		return 0, 0, fmt.Errorf("missing validated ledger")
+	}
+	cancelAfter, ok := typecheck.ToUint32(response.Ledger.CloseTime + 4000)
 	if !ok {
 		return 0, 0, fmt.Errorf("CancelAfter is out of uint32 range")
 	}
-	finishAfter, ok := typecheck.ToUint32(rippleTime.UnixTimeToRippleTime(time.Now().Unix() + 5))
+	finishAfter, ok := typecheck.ToUint32(response.Ledger.CloseTime + 20)
 	if !ok {
 		return 0, 0, fmt.Errorf("FinishAfter is out of uint32 range")
 	}
@@ -286,6 +293,9 @@ func finishEscrow(client *rpc.Client, holderWallet, holderWallet2 wallet.Wallet,
 		response, err := client.GetLedger(&ledger.Request{LedgerIndex: common.Validated})
 		if err != nil {
 			return fmt.Errorf("get validated ledger: %w", err)
+		}
+		if response.Ledger == nil {
+			return fmt.Errorf("missing validated ledger")
 		}
 		if int64(response.Ledger.CloseTime) > int64(finishAfter) {
 			break

@@ -12,8 +12,6 @@ import (
 //
 // Example:
 //
-// ```json
-//
 //	{
 //	    "Flags": 0,
 //	    "TransactionType": "SetRegularKey",
@@ -21,8 +19,6 @@ import (
 //	    "Fee": "12",
 //	    "RegularKey": "rAR8rR8sUkBoCZFawhkWzY4Y5YoyuznwD"
 //	}
-//
-// ```
 type SetRegularKey struct {
 	BaseTx
 	// (Optional) A base-58-encoded Address that indicates the regular key pair to be assigned to the account.

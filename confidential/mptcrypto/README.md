@@ -8,7 +8,7 @@ Low-level Go bindings for the [XRPLF/mpt-crypto](https://github.com/XRPLF/mpt-cr
 
 Most applications should use the [builders and higher-level helpers](../README.md#choose-a-package). Use `mptcrypto` when you need direct access to native operations and fixed-size byte types.
 
-Only this package imports `"C"`. The higher-level helpers handle hex encoding, address decoding, and domain-specific errors in Go, but their cryptographic operations still require this native backend.
+Only this package imports `"C"`. The higher-level helpers handle hex encoding, address decoding, and domain-specific errors in Go, and call this backend for encryption, decryption, commitments and proofs. The separate `elgamal.DeriveKeypair` function works in pure Go.
 
 ## Native requirements
 

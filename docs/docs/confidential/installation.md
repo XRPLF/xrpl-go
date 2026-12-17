@@ -40,7 +40,7 @@ CGO_ENABLED=1 go build ./...
 
 The module includes headers and static libraries for all four supported targets. Users do not need Conan or a separate `mpt-crypto` installation. `go get` does not install a compiler. Cross-compilation requires a matching target toolchain.
 
-With cgo disabled, or on an unsupported target, the packages still build. Native cryptographic operations return `mptcrypto.ErrCgoRequired`. This fallback does not provide a pure-Go implementation of the cryptography.
+With cgo disabled, or on an unsupported target, the packages still build. Native cryptographic operations return `mptcrypto.ErrCgoRequired`. This fallback does not provide a pure-Go implementation of the cryptography. You can still recover an encryption keypair with `elgamal.DeriveKeypair(seed)` in pure Go. Use a dedicated family seed separate from the wallet signing seed.
 
 ### Troubleshoot the build
 
@@ -55,47 +55,17 @@ With cgo disabled, or on an unsupported target, the packages still build. Native
 
 ## Versions and updates
 
-Confidential `v0.2.0` requires core `github.com/XRPLF/xrpl-go v0.4.0` or later. Go selects one version of each module for the application:
+Core and confidential have independent versions. Each confidential release specifies a minimum core version. Go adds core if it is missing, upgrades it if it is too old, and keeps a newer version if you already use one. Updating core does not automatically update confidential.
 
-| Existing core requirement | After adding confidential `v0.2.0` |
-| --- | --- |
-| None | Adds core `github.com/XRPLF/xrpl-go v0.4.0` |
-| `github.com/Peersyst/xrpl-go`, any version | Does not upgrade it. Go adds `github.com/XRPLF/xrpl-go v0.4.0` as a separate module, and its types do not mix with the old module's. [Update the module path](../upgrading-from-v0.3.x-to-v0.4.0.md#update-the-module-path) first |
-| `github.com/XRPLF/xrpl-go v0.4.0` or newer | Keeps your version |
-
-A minimum dependency is not an exact version lock or a guarantee that every future version is compatible. Check the [core changelog](/changelog/v0.3.x/changelog) and [confidential changelog](/changelog/confidential/v0.1.x/changelog) before upgrading.
-
-Update the modules separately:
+Minor releases of a `v0` module can include breaking changes. Review the [core changelog](https://github.com/XRPLF/xrpl-go/blob/main/CHANGELOG.md) and [confidential changelog](https://github.com/XRPLF/xrpl-go/blob/main/confidential/CHANGELOG.md) before upgrading. Run the command for the module you want to update.
 
 ```bash
 go get github.com/XRPLF/xrpl-go@latest
 go get github.com/XRPLF/xrpl-go/confidential@latest
 ```
 
-A confidential update upgrades core only when its dependency requirements need that upgrade. A core update does not automatically update confidential.
-
-The Go command uses a version without the directory prefix. The Git tag includes the prefix:
-
-| Module | `go get` version | Git tag |
-| --- | --- | --- |
-| Core | `@v0.4.0` | `v0.4.0` |
-| Confidential | `@v0.2.0` | `confidential/v0.2.0` |
-
-### Migration from the combined module
-
-Starting with core `v0.3.1`, the helpers are a separate module, initially versioned `v0.1.0`. Their versions and releases are independent. Core's Go module archive no longer includes native headers and libraries. A repository clone or GitHub source archive still contains both modules. Older downloads and caches are not changed by the split.
-
-Update applications that used confidential packages from `v0.3.1-mpt.0` to core `v0.3.1` and add the confidential module. These releases use the previous `github.com/Peersyst/xrpl-go` module path:
-
-```bash
-go get github.com/Peersyst/xrpl-go@v0.3.1 github.com/Peersyst/xrpl-go/confidential@v0.1.0
-go mod tidy
-```
-
-Keep the same imports. To move to the current module path afterwards, see [Update the module path](../upgrading-from-v0.3.x-to-v0.4.0.md#update-the-module-path). Adding the new confidential module also selects its minimum core dependency, so a separate core installation is not normally needed. The command above makes both sides of the migration explicit.
-
-Do not use a local `replace` directive to force an older combined core release. Both modules would then contain the same helper package paths, which can cause ambiguous-import errors.
+To select a specific confidential release, use the version from its Git tag without the `confidential/` prefix. For a tag of the form `confidential/vX.Y.Z`, use `@vX.Y.Z`.
 
 ## Development workspace
 
-For an unreleased repository checkout, use the [contributor guide](https://github.com/XRPLF/xrpl-go/blob/main/CONTRIBUTING.md#work-on-confidential-helpers). It covers `make workspace`, local dependency selection, tests, and examples. Published-module users do not need a workspace or a local `replace` directive.
+For a local checkout, use the [contributor guide](https://github.com/XRPLF/xrpl-go/blob/main/CONTRIBUTING.md#work-on-confidential-helpers). It covers `make workspace`, local dependency selection, tests, and examples. Published-module users do not need a workspace or a local `replace` directive.

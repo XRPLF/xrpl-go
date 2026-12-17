@@ -25,8 +25,9 @@ const (
 // Create Request
 // ############################################################################
 
-// FindCreateRequest is the request type for the path_find create subcommand.
-// It starts sending pathfinding information.
+// FindCreateRequest starts a path_find search. Set Subcommand to Create.
+// Each element of Paths is a complete path with one or more steps. The client
+// sends Paths, but xrpld ignores it when it starts the search.
 type FindCreateRequest struct {
 	common.BaseRequest
 	Subcommand         SubCommand               `json:"subcommand"`
@@ -48,8 +49,7 @@ func (*FindCreateRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate verifies the FindCreateRequest parameters.
-// TODO: implement V2.
+// Validate returns nil. The client leaves field validation to the server.
 func (*FindCreateRequest) Validate() error {
 	return nil
 }
@@ -75,7 +75,7 @@ func (*FindCloseRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate verifies the FindCloseRequest parameters.
+// Validate returns nil. The client leaves field validation to the server.
 func (*FindCloseRequest) Validate() error {
 	return nil
 }
@@ -101,7 +101,7 @@ func (*FindStatusRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate verifies the FindStatusRequest parameters.
+// Validate returns nil. The client leaves field validation to the server.
 func (*FindStatusRequest) Validate() error {
 	return nil
 }

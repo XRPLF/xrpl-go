@@ -23,7 +23,7 @@ type PriceDataWrapper struct {
 	PriceData PriceData
 }
 
-// A PriceData object represents the price information for a token pair.
+// PriceData gives the price of a base asset in units of the quote asset.
 type PriceData struct {
 	// The primary asset in a trading pair. Any valid identifier, such as a stock symbol,
 	// bond CUSIP, or currency code is allowed.
@@ -158,7 +158,6 @@ func (priceData *PriceData) UnmarshalJSON(data []byte) error {
 // Oracle ledger entry holds data associated with a single price oracle object.
 // Requires PriceOracle amendment.
 // Example:
-// ```json
 //
 //	{
 //	  "LedgerEntryType": "Oracle",
@@ -171,17 +170,15 @@ func (priceData *PriceData) UnmarshalJSON(data []byte) error {
 //	        "BaseAsset": "XRP",
 //	        "QuoteAsset": "USD",
 //	        "AssetPrice": "2e4",
-//	        "Scale": 3,
+//	        "Scale": 3
 //	      }
-//	    },
+//	    }
 //	  ],
 //	  "LastUpdateTime": 1724871860,
 //	  "OwnerNode": "0",
 //	  "PreviousTxnID": "C53ECF838647FA5A4C780377025FEC7999AB4182590510CA461444B207AB74A9",
 //	  "PreviousTxnLgrSeq": 3675418
 //	}
-//
-// ```
 type Oracle struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry

@@ -30,8 +30,7 @@ func (*VerifyRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate ensures the VerifyRequest is valid.
-// TODO implement v2
+// Validate returns nil. The client leaves field validation to the server.
 func (*VerifyRequest) Validate() error {
 	return nil
 }

@@ -63,7 +63,8 @@ func Decode(b58string string, typePrefix []byte) ([]byte, error) {
 	return result[prefixLength:], nil
 }
 
-// EncodeClassicAddressFromPublicKeyHex returns the classic address from a public key hex string.
+// EncodeClassicAddressFromPublicKeyHex hashes a 33-byte hex-encoded public key
+// into a classic address. It checks the length and hex encoding only.
 func EncodeClassicAddressFromPublicKeyHex(pubkeyhex string) (string, error) {
 	pubkey, err := hex.DecodeString(pubkeyhex)
 

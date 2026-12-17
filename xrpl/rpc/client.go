@@ -236,7 +236,8 @@ func (c *Client) submitTxBlob(
 
 // SubmitTxBlobAndWait submits a pre-signed transaction and waits for an
 // authoritative validated-ledger result. LastLedgerSequence is required and
-// expiry occurs only after the validated ledger passes it.
+// expiry occurs only after the validated ledger passes it. Check
+// Meta.TransactionResult even when the returned error is nil.
 func (c *Client) SubmitTxBlobAndWait(txBlob string, failHard bool) (*requests.TxResponse, error) {
 	return c.SubmitTxBlobAndWaitContext(context.Background(), txBlob, failHard)
 }
@@ -306,9 +307,10 @@ func (c *Client) submitTxBlobAndWait(
 	)
 }
 
-// SubmitTx signs the transaction (if necessary) and submits it to the server
-// via a submission request. It applies the provided submit options to decide whether
-// to autofill missing fields and enforce failHard mode during submission.
+// SubmitTx submits a flat transaction and returns the preliminary result.
+// To sign an unsigned transaction, supply a wallet in opts. Autofill is
+// disabled by default. AccountDelete always uses fail_hard.
+// Use [Client.SubmitTxAndWait] for a validated result.
 func (c *Client) SubmitTx(tx transaction.FlatTransaction, opts *rpctypes.SubmitOptions) (*requests.SubmitResponse, error) {
 	if opts == nil {
 		opts = &rpctypes.SubmitOptions{}
@@ -321,8 +323,9 @@ func (c *Client) SubmitTx(tx transaction.FlatTransaction, opts *rpctypes.SubmitO
 	return c.SubmitTxBlob(txBlob, opts.FailHard)
 }
 
-// SubmitTxAndWait prepares, submits, and monitors a transaction until its
-// validated-ledger outcome is authoritative.
+// SubmitTxAndWait prepares and submits a transaction, then waits for validation.
+// Supply LastLedgerSequence or enable autofill before signing. A nil error
+// can accompany a validated failure. Inspect Meta.TransactionResult.
 func (c *Client) SubmitTxAndWait(tx transaction.FlatTransaction, opts *rpctypes.SubmitOptions) (*requests.TxResponse, error) {
 	return c.SubmitTxAndWaitContext(context.Background(), tx, opts)
 }

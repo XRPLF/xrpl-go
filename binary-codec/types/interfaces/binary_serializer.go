@@ -1,5 +1,3 @@
-// Package interfaces defines the BinarySerializer interface for binary codec serialization operations.
-//
 //revive:disable:var-naming
 package interfaces
 

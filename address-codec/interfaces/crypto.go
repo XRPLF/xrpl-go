@@ -1,3 +1,5 @@
+// Package interfaces defines the algorithm contract used to encode and decode family seeds.
+//
 //revive:disable:var-naming
 package interfaces
 

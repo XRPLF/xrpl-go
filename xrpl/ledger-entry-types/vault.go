@@ -11,8 +11,6 @@ const (
 
 // Vault represents a Single Asset Vault instance.
 //
-// ```json
-//
 //	{
 //	  "LedgerEntryType": "Vault",
 //	  "Flags": 0,
@@ -29,8 +27,6 @@ const (
 //	  "PreviousTxnID": "C44F2EB84196B9AD820313DBEBA6316A15C9A2D35787579ED172B87A30131DA7",
 //	  "PreviousTxnLgrSeq": 28991004
 //	}
-//
-// ```
 type Vault struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry

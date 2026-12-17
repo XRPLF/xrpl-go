@@ -17,7 +17,7 @@ import (
 )
 
 func main() {
-	// As of February 2025, Credential is only available on Devnet.
+	// Use a network with the Credentials amendment enabled.
 	cfg, err := rpc.NewClientConfig(
 		"https://s.devnet.rippletest.net:51234",
 		rpc.WithFaucetProvider(faucet.NewDevnetFaucetProvider()),

@@ -35,8 +35,7 @@ func (*ManifestRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate verifies the ManifestRequest parameters.
-// TODO: implement V2.
+// Validate returns nil. The client leaves field validation to the server.
 func (*ManifestRequest) Validate() error {
 	return nil
 }

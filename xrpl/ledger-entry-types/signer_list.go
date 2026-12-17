@@ -14,8 +14,6 @@ const (
 //
 // Example:
 //
-// ```json
-//
 //	{
 //	    "Flags": 0,
 //	    "LedgerEntryType": "SignerList",
@@ -46,8 +44,6 @@ const (
 //	    "SignerQuorum": 3,
 //	    "index": "A9C28A28B85CD533217F5C0A0C7767666B093FA58A0F2D80026FCC4CD932DDC7"
 //	}
-//
-// ```
 type SignerList struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry

@@ -1,4 +1,3 @@
-// Package nft provides commands to query XRPL NFT-related methods.
 package nft
 
 import (
@@ -32,7 +31,7 @@ func (*NFTokenSellOffersRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate ensures the NFTokenSellOffersRequest is valid.
+// Validate returns nil. The client leaves field validation to the server.
 func (*NFTokenSellOffersRequest) Validate() error {
 	return nil
 }

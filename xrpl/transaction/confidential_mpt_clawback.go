@@ -12,18 +12,17 @@ import (
 // of the encrypted balance since balances are not visible. Account must be the issuer, but
 // an authorized Delegate can submit the transaction. The issuance must have LsfMPTCanClawback enabled.
 //
-// ```json
+// The example abbreviates the cryptographic fields. Use the confidential
+// module to construct a transaction with complete values.
 //
 //	{
 //	    "TransactionType": "ConfidentialMPTClawback",
-//	    "Account": "r...",
+//	    "Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
 //	    "Holder": "rDgHn3T2P7eNAaoHh43iRudhAUjAHmDgEP",
 //	    "MPTokenIssuanceID": "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
 //	    "MPTAmount": "1000",
 //	    "ZKProof": "AABB..."
 //	}
-//
-// ```
 type ConfidentialMPTClawback struct {
 	BaseTx
 	// MPTokenIssuanceID identifies the MPTokenIssuance from which to clawback.

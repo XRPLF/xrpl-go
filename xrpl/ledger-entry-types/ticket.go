@@ -6,8 +6,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 // You can create new tickets with a TicketCreate transaction.
 // Added by the TicketBatch amendment.
 //
-// ```json
-//
 //	{
 //	  "Account": "rEhxGqkqPPSxQ3P25J66ft5TwpzV14k2de",
 //	  "Flags": 0,
@@ -17,8 +15,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 //	  "PreviousTxnLgrSeq": 4,
 //	  "TicketSequence": 3
 //	}
-//
-// ```
 type Ticket struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry

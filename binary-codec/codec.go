@@ -1,4 +1,7 @@
-// Package binarycodec provides encoding and decoding functionality for XRPL binary format.
+// Package binarycodec serializes XRPL objects and prepares signing payloads.
+// [Encode] and [Decode] use hex strings. [EncodeBytes] and [DecodeBytes]
+// operate on raw bytes. Package functions use the embedded definitions.
+// Use [NewCodec] to work with a separate set of definitions.
 package binarycodec
 
 import (
@@ -57,15 +60,14 @@ func (c *Codec) definitions() *definitions.Definitions {
 	return c.defs
 }
 
-// Encode converts a JSON transaction object to a hex string in the canonical binary format
-// using the default embedded definitions.
+// Encode serializes an XRPL field map to canonical uppercase hex.
+// Unknown STObject fields return an error at every depth, including objects inside arrays.
+// Specialized values such as Amount read only their known JSON keys.
 func Encode(json map[string]any) (string, error) {
 	return defaultCodec.Encode(json)
 }
 
-// Encode converts a JSON transaction object to a hex string in the canonical binary format
-// using the Codec's definitions.
-// The binary format is defined in XRPL's core codebase.
+// Encode serializes an XRPL field map to uppercase hex using the Codec's definitions.
 func (c *Codec) Encode(json map[string]any) (string, error) {
 	b, err := c.EncodeBytes(json)
 	if err != nil {
@@ -432,14 +434,13 @@ func EncodeForSigningBatch(json map[string]any) (string, error) {
 	return strings.ToUpper(result.String()), nil
 }
 
-// Decode decodes a hex string in the canonical binary format into a JSON transaction object
-// using the default embedded definitions.
+// Decode parses a hex-encoded XRPL object into a field map. It rejects
+// duplicate fields and unexpected top-level object or array end markers.
 func Decode(hexEncoded string) (map[string]any, error) {
 	return defaultCodec.Decode(hexEncoded)
 }
 
-// Decode decodes a hex string in the canonical binary format into a JSON transaction object
-// using the Codec's definitions.
+// Decode parses a hex-encoded XRPL object using the Codec's definitions.
 func (c *Codec) Decode(hexEncoded string) (map[string]any, error) {
 	b, err := hex.DecodeString(hexEncoded)
 	if err != nil {

@@ -103,19 +103,31 @@ const config: Config = {
 							type: "docSidebar",
 							sidebarId: "changelogSidebar1",
 							docsPluginId: "changelogPlugin",
-							label: "Core v0.3.x",
+							label: "Core v0.4.x",
 						},
 						{
 							type: "docSidebar",
 							sidebarId: "changelogSidebar2",
 							docsPluginId: "changelogPlugin",
-							label: "Core v0.2.x",
+							label: "Core v0.3.x",
 						},
 						{
 							type: "docSidebar",
 							sidebarId: "changelogSidebar3",
 							docsPluginId: "changelogPlugin",
+							label: "Core v0.2.x",
+						},
+						{
+							type: "docSidebar",
+							sidebarId: "changelogSidebar4",
+							docsPluginId: "changelogPlugin",
 							label: "Core v0.1.x",
+						},
+						{
+							type: "docSidebar",
+							sidebarId: "confidentialChangelogSidebar2",
+							docsPluginId: "changelogPlugin",
+							label: "Confidential v0.2.x",
 						},
 						{
 							type: "docSidebar",
@@ -165,11 +177,11 @@ const config: Config = {
 						},
 						{
 							label: "Core changelog",
-							to: "/changelog/v0.3.x/changelog",
+							to: "/changelog/v0.4.x/changelog",
 						},
 						{
 							label: "Confidential changelog",
-							to: "/changelog/confidential/v0.1.x/changelog",
+							to: "/changelog/confidential/v0.2.x/changelog",
 						},
 					],
 				},

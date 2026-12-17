@@ -1,4 +1,4 @@
-// Package types contains data structures for CLIO server query types.
+// Package types defines response fields for Clio ledger, NFT and server queries.
 //
 //revive:disable:var-naming
 package types

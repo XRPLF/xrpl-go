@@ -31,8 +31,8 @@ READ: generic ledger entry query
     map -> JSON marshal/unmarshal -> ledger-entry-types struct
 
 WRITE: submit a transaction
-  transaction struct -> Flatten() -> client.Autofill()
-    -> wallet.Sign() [signing payload -> signature -> encoded blob]
+  transaction struct -> Validate() -> Flatten() -> client.Autofill()
+    -> w.Sign(flat) [signing payload -> signature -> encoded blob]
     -> client.SubmitTxBlobAndWait() -> validated result + metadata
     -> query the ledger again to read the resulting state
 ```
@@ -43,7 +43,9 @@ WRITE: submit a transaction
 
 Set the request's `LedgerIndex` to `common.Validated` when you need validated state.
 
-For writes, `wallet.Sign()` uses `EncodeForSigning()` to prepare the signing payload and `Encode()` to produce the signed blob. Check the transaction result, not just whether it was validated: a validated transaction can have failed.
+For paginated requests, use `RequestAll` with a context and a page limit. See [queries and pagination](https://xrplf.github.io/xrpl-go/docs/xrpl/queries) for examples and the rules for keeping pages on the same ledger.
+
+For writes, `w.Sign(flat)` returns the signed blob and transaction hash. Check `response.Meta.TransactionResult` after submission. A validated transaction can have failed. See [submission and finality](https://xrplf.github.io/xrpl-go/docs/xrpl/submission) for context deadlines and recovery by hash.
 
 ## Subscribe to ledger updates
 
@@ -116,9 +118,11 @@ Start with a complete payment example for [JSON-RPC](../examples/send-xrp/rpc) o
 
 ## Wallets and multisigning
 
-The [`wallet`](wallet) package creates wallets and derives them from seeds or mnemonics. Use the [wallet example](../examples/wallet) and [wallet guide](https://xrplf.github.io/xrpl-go/docs/xrpl/wallet) to get started.
+The [`wallet`](wallet) package creates wallets and derives them from seeds, entropy, XLS-12 secret numbers or BIP39 mnemonics. The [offline wallet example](../examples/wallet) prints demonstration keys and seeds so you can compare the constructors, then signs and verifies two payments. Never fund those addresses or log real credentials. See the [wallet guide](https://xrplf.github.io/xrpl-go/docs/xrpl/wallet) for derivation options and regular keys.
 
 For multisigning, each wallet produces a signed blob with `Multisign()`. The top-level `xrpl.Multisign()` function combines those blobs. See the complete [multisigning example](../examples/multisigning/rpc).
+
+[Multi-account Batches](../examples/batch/rpc), [sponsor signing](../examples/sponsor-signing/rpc) and [LoanSet counterparty signatures](https://xrplf.github.io/xrpl-go/docs/xrpl/transaction#sign-a-loan-agreement) have separate signing steps. Prepare the fee for the planned signatures before collecting them.
 
 **Protect wallet secrets.** Never print, log, or commit real seeds, private keys, or mnemonics. Test with non-production funds and read the [security and audit notice](../README.md#security-and-audits) before production use.
 
@@ -126,10 +130,11 @@ For multisigning, each wallet produces a signed blob with `Multisign()`. The top
 
 | Package | Purpose |
 | --- | --- |
-| [`queries`](queries) | Request and response types for ledger APIs |
+| [`queries` subpackages](queries) | Request and response types for ledger APIs, such as [`account`](queries/account) |
 | [`ledger-entry-types`](ledger-entry-types) | Typed ledger objects |
 | [`transaction/types`](transaction/types) | Amounts, addresses, and other transaction field types |
-| [`currency`](currency) | Convert XRP and drops |
+| [`currency`](currency) | Convert XRP and drops, calculate fees and handle decimal quantities |
+| [`flag`](flag) | Inspect transaction and ledger flags |
 | [`hash`](hash) | Compute XRPL hashes |
 | [`time`](time) | Convert XRPL timestamps |
 

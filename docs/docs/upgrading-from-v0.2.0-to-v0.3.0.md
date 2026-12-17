@@ -13,7 +13,7 @@ This guide covers the source and behavior changes that are most likely to affect
 | WebSocket lifecycle | Handle disconnects and explicitly resubscribe |
 | Batch and MPT | Review the changed payloads and types before reusing stored work |
 
-This is a historical migration guide. Its Go requirement and behavior descriptions refer to `v0.3.0`, not necessarily the latest release. Test upgrades with non-production funds before production deployment.
+This is a historical migration guide. Its Go requirement and behavior descriptions refer to `v0.3.0`, not necessarily the latest release. To continue upgrading, see the [v0.4 migration guide](/docs/upgrading-from-v0.3.x-to-v0.4.0). Test upgrades with non-production funds before production deployment.
 
 ## Update source code
 
