@@ -188,6 +188,35 @@ func TestSTArrayToJson(t *testing.T) {
 	}
 }
 
+func TestSTArray_ToJSON_StrictErrors(t *testing.T) {
+	defs := definitions.Get()
+	tests := []struct {
+		name    string
+		payload []byte
+		wantErr error
+	}{
+		{
+			name:    "fail - missing ArrayEndMarker after Memo",
+			payload: []byte{0xEA, 0x7D, 0x02, 0xAA, 0xBB, 0xE1},
+			wantErr: ErrMissingEndMarker,
+		},
+		{
+			name:    "fail - ObjectEndMarker as array element",
+			payload: []byte{0xE1, 0xF1},
+			wantErr: ErrUnexpectedEndMarker,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			parser := serdes.NewBinaryParser(tt.payload, defs)
+			got, err := (&STArray{}).ToJSON(parser, DecodeContext{})
+			require.ErrorIs(t, err, tt.wantErr)
+			require.Nil(t, got)
+		})
+	}
+}
+
 func TestSTArray_NilReceiver(t *testing.T) {
 	var arr *STArray
 	empty, err := arr.FromJSON([]any{})
@@ -256,6 +285,14 @@ func TestSTArray_VLEncodedElementRoundTrip(t *testing.T) {
 	decoded, err := NewSTObjectWithDefinitions(nil, customDefs).ToJSON(parser, DecodeContext{})
 	require.NoError(t, err)
 	require.Equal(t, input, decoded)
+
+	t.Run("missing ObjectEndMarker after payload", func(t *testing.T) {
+		p := serdes.NewBinaryParser(encoded[:len(encoded)-2], customDefs)
+		_, err := NewSTObjectWithDefinitions(nil, customDefs).ToJSON(p, DecodeContext{})
+		require.ErrorIs(t, err, errInvalidVLEncodedSTObject)
+		require.ErrorIs(t, err, serdes.ErrParserOutOfBound)
+		require.ErrorIs(t, err, ErrMissingEndMarker)
+	})
 
 	t.Run("rejects mismatched declared length", func(t *testing.T) {
 		badCases := []struct {

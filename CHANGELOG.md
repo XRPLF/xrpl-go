@@ -23,8 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The layout of `definitions.Definitions` changed with new exported and unexported fields, so existing non-empty unkeyed struct literals no longer compile; use keyed literals or `definitions.LoadDefinitions`. Loaded definitions are read-only for type-code reverse lookups: `GetTransactionTypeNameByTransactionTypeCode` and `GetLedgerEntryTypeNameByLedgerEntryTypeCode` use indexes built at load time, so mutating `TransactionTypes` or `LedgerEntryTypes` in place leaves those two lookups stale instead of rescanning as v0.3.1 did; a copied `Definitions` value falls back to scanning. Other lookups, such as transaction results, delegatable permissions, and field headers, still read their maps directly.
 - `types.SerializedType.ToJSON` and all concrete decoders now take a `types.DecodeContext` instead of `...int`. This also changes the promoted methods on `Hash160`, `Hash192` and `Hash256`. Pass `types.DecodeContext{}` for a root object or a fixed-width value, `types.DecodeContext{Length: &n}` for a length-prefixed value, or set `FieldName` for a field-specific UInt64 representation. Implementations of `SerializedType` must update their method signature. `Currency.ToJSON` now always reads 20 bytes and ignores `Length` (`types.ErrMissingCurrencyLengthOption` is deprecated), and `Vector256.ToJSON` returns `types.ErrNoLengthPrefix` instead of panicking when `Length` is nil.
 - `Encode`, `EncodeBytes`, `EncodeForSigning`, `EncodeForSigningBytes`, `EncodeForSigningCounterparty`, `EncodeForSigningSponsor`, `EncodeForMultisigning`, `EncodeForMultisigningCounterparty`, `EncodeForMultisigningSponsor`, and `STObject.FromJSON` reject unknown fields at the top level and in nested `STObject` and `STArray` values, matching `xrpld`'s `STParsedJSON`. In v0.3.1, `Encode` and the signing helpers silently dropped unknown top-level fields. `STObject.FromJSON` already rejected them. Signing helpers now also check skipped non-signing containers supplied as `map[string]any`, `[]any`, or `[]map[string]any`. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#strict-binary-codec-encoding-and-decoding).
+- `Decode`, `DecodeBytes`, and `STObject.ToJSON` now reject duplicate fields (`types.ErrDuplicateField`), top-level end markers and object end markers used as array elements (`types.ErrUnexpectedEndMarker`), and missing end markers in nested objects and arrays (`types.ErrMissingEndMarker`). Direct calls to `STArray.ToJSON` always require `ArrayEndMarker`. This is deliberately stricter than `xrpld`, which requires it only for nested arrays.
 - Currency encoding across `types.EncodeIssuedCurrencyCode`, `types.Currency.FromJSON`, and `PathSet` now accepts only 3-character standard ASCII codes or 40-character hex strings (matching `xrpld` and `xrpl.js`), rejecting legacy 42-character `0x`-prefixed currency codes with `*types.InvalidCodeError` (wrapping `types.ErrInvalidCurrency`). Issued currency encoding (`types.EncodeIssuedCurrencyCode` and issued `Amount`) also rejects the all-zero 40-character XRP hex code (`0000000000000000000000000000000000000000`), and `Currency.FromJSON` rejects the reserved ISO-encoded XRP code (`0000000000000000000000005852500000000000`), matching `xrpld`.
-- `Decode`, `DecodeBytes`, and `STObject.ToJSON` now reject duplicate fields (`types.ErrDuplicateField`) and top-level `ObjectEndMarker` or `ArrayEndMarker` (`types.ErrUnexpectedEndMarker`), matching `xrpld`.
 - `types.Hash128.ToJSON` now returns `""` instead of `"00000000000000000000000000000000"` when decoding 16 zero bytes (such as a cleared `EmailHash`), matching `xrpl.js` and `xrpl-py`.
 - Removed `types.XChainBridge` and all XChain protocol definitions (XChain ledger entry types, transaction types, fields, flags, and format entries) from `definitions.json` while keeping the `tecXCHAIN_*` and `temXCHAIN_*` result codes. Encoding or decoding XChain transactions or ledger entries (by name or numeric code) now returns an error. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#xchainbridge-removal).
 - `Encode` now validates `TransactionType` and `LedgerEntryType` against their respective tables in `definitions.json`, rejecting unknown numeric codes (including codes absent from the embedded snapshot), negative sentinel entries such as `"Invalid"`, cross-table enum names, and string values in ordinary `UInt16` fields. `definitions.GetTransactionTypeCodeByTransactionTypeName`, `GetLedgerEntryTypeCodeByLedgerEntryTypeName`, and their reverse lookup methods now return `NotFoundError` / `NotFoundErrorInt` for negative sentinel entries such as `"Invalid"` (previously `-1, nil` / `"Invalid", nil`). `types.UInt16.FromJSON` now accepts numeric values in `[0, 65535]` only; use `definitions.Get().ResolveTransactionType` or `ResolveLedgerEntryType` (or `binarycodec.Encode`) for enum names.
@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Moved `NFToken` from `xrpl/transaction/types` to `xrpl/ledger-entry-types`, changed `NFTokenPage.NFTokens` from `[]types.NFToken` to `[]NFTokenWrapper` to match the xrpld wire format `[{"NFToken": {"NFTokenID": ..., "URI": ...}}]`, and marked `NFToken.NFTokenURI` with `omitempty`.
 - Changed `Loan.OverpaymentFee` from `*types.XRPLNumber` to `*uint32` to match xrpld's `UInt32` JSON number encoding and `LoanSet.OverpaymentFee`.
 - Removed `PermissionedDomain.Fee`, which is a transaction-only field not present on the ledger entry.
+- Removed the unused `ErrUnsupportedLedgerObjectType` sentinel. No function returned it.
 - Changed `AMM.LedgerEntryType` from `string` to `EntryType` to match all other ledger entry structs.
 - Removed `Bridge`, `XChainOwnedClaimID`, `XChainOwnedCreateAccountClaimID`, their attestation and proof types (`XChainClaimProofSig`, `XChainClaimAttestation`, `XChainCreateAccountProofSig`, `XChainCreateAccountAttestation`), their `EntryType` constants (`BridgeEntry`, `XChainOwnedClaimIDEntry`, `XChainOwnedCreateAccountClaimIDEntry`), and their `EmptyLedgerObject` cases because `xrpld` removed `XChainBridge` (XRPLF/rippled#8255).
 
@@ -128,6 +129,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rpc.XRPLResponseWarning` and `websocket.ResponseWarning` are now type aliases for `xrpl/queries/common.ResponseWarning` (shared with `xrpl/queries/subscription/types.ResponseWarning`). Remove duplicate cases from type switches that distinguish them.
 - `SubmitTx`, `SubmitTxBlob`, `SubmitTxAndWait`, `SubmitTxBlobAndWait`, and `SubmitMultisigned` now reject a standalone `LoanSet` with a missing or structurally incomplete `CounterpartySignature` (`ErrLoanSetMissingCounterpartySignature`, including rejecting `SigningPubKey` alongside `Signers` under `fixCleanup3_5_0`) before network access, autofill, signing, or encoding, enforce canonical multisigner list rules (1..32 unique non-zero classic accounts in strict ascending `AccountID` order) on the transaction's top-level `Signers` and a standalone `LoanSet`'s `CounterpartySignature.Signers` (not `SponsorSignature.Signers` or `BatchSigners[].Signers`), and reject forbidden nested `CounterpartySignature`/`SponsorSignature` fields on inner `Batch` transactions.
 
+#### xrpl/testutil/integration
+
+- `DecodeLedgerObject[T]` now requires `*T` to implement `ledger.Object`. Use `DecodeLedgerObject[ledger.AccountRoot]` in place of `DecodeLedgerObject[*ledger.AccountRoot]`. The helper fails the test if `LedgerEntryType` is missing or does not match the model.
+
 #### xrpl/transaction
 
 - `AMMBid`, `AMMCreate`, `AMMDeposit`, `AMMWithdraw`, `CheckCash`, `CheckCreate`, `LoanBrokerCoverClawback`, `LoanBrokerCoverDeposit`, `LoanBrokerCoverWithdraw`, `LoanPay`, `NFTokenAcceptOffer`, `NFTokenCreateOffer`, `NFTokenMint`, `OfferCreate`, `Payment`, `TrustSet`, `VaultClawback`, `VaultDeposit`, and `VaultWithdraw` now implement `json.Unmarshaler` to decode `types.CurrencyAmount` fields. Decoding a JSON object replaces the whole transaction on success and ignores `json.Decoder.DisallowUnknownFields`. If you embed one of these types anonymously, its promoted `UnmarshalJSON` method skips sibling fields. Use a named field such as `Payment transaction.Payment` for nested JSON, or implement `UnmarshalJSON` on the wrapper for flat JSON.
@@ -164,9 +169,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `FromMnemonic` now uses 32-byte BIP32 hardened derivation via `github.com/bsv-blockchain/go-sdk` v1.7.12. If an intermediate hardened private key starts with a zero byte, a subsequent hardened derivation produces a different key than in v0.1.13 through v0.3.1; a normal (non-hardened) child derived after that key is unaffected. On the default path (`m/44'/144'/0'/0/0`), the affected intermediate steps are `m/44'` and `m/44'/144'`, so about 0.78% of mnemonics derive a different address.
 - `FromSeed` (and the new wallet constructors that accept a `MasterAddress` override) now validate `MasterAddress` with `addresscodec.DecodeAddress`, rejecting invalid addresses with `ErrInvalidMasterAddress` (wrapping `addresscodec.ErrInvalidAddressFormat`), tagged X-addresses with `ErrInvalidMasterAddress` wrapping `ErrAddressHasTag`, and `ACCOUNT_ZERO` with `ErrMasterAddressZero` (wrapping `ErrInvalidMasterAddress` and `transaction.ErrZeroAccountID`).
 - `SignMultiBatch` now matches `xrpld` by rejecting the outer `Batch` `Account` in every inner role (`Account`, `Delegate`, `Counterparty`, and `Sponsor`) with `ErrBatchOuterAccountSigner` (wrapping `ErrBatchAccountNotFound`), instead of producing a signer for `CombineBatchSigners` to discard. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#batch-transactions).
+- `Wallet.Sign` now requires `Account` and a valid wallet `ClassicAddress`. A present `Delegate` must be a non-empty string identifying a different account. The wallet must match `Delegate` when present or `Account` otherwise, or signing fails with `ErrSignerAccountMismatch`. For regular keys, pass the required account as the master address when creating the wallet.
 - `Wallet.Sign` and `Wallet.Multisign` now take `transaction.FlatTransaction` (matching `Wallet.MultisignAs` and `SignAsSponsor`), and reject transactions that already carry a non-empty `TxnSignature` or non-nil `Signers` with `ErrTransactionAlreadySigned`, matching xrpl.js. Empty or nil `TxnSignature` and nil `Signers` (including typed nil slices) are stripped on the signing copy. See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#offline-re-signing) for migration steps.
 - `CombineLoanSetCounterpartySigners` and `CombineLoanSetCounterpartySignersBlob` now require a structurally complete first-party signature (`ErrBrokerMustSignFirst`, a deliberate library policy matching `xrpl.js` and `xrpl-py` because top-level `SigningPubKey` is a signing field that would invalidate `CounterpartySignature` if filled later) and enforce canonical counterparty multisigner rules (1..32 unique non-zero classic accounts, no `TxnSignature`, no `SigningPubKey` alongside `Signers`, and no unexpected keys).
-- `Wallet.Sign` and `Wallet.Multisign` now return an error for unknown fields (including `DeliverMax` on non-`Payment` transactions) instead of silently dropping them before encoding, matching `xrpld`.
 
 #### xrpl/websocket
 
@@ -196,7 +201,7 @@ Errors that were created inline now have sentinels or error types. Several error
 - Added `types.MaxNestingDepth`, the maximum `STObject`/`STArray` nesting depth, and `types.ErrMaxNestingDepth`, returned when a serialized field exceeds that depth.
 - Added `types.ErrNumberUnderflow`, returned when a `Number` value is too small to represent.
 - Added `types.ParsedNumber` and `types.ParseNumber` to parse, validate, and compare XRPL `STNumber` values using `STNumber` grammar, exponent bounds, and lossless wire normalization rules.
-- Added `types.ErrDuplicateField` and `types.ErrUnexpectedEndMarker` for strict binary `STObject` decoding.
+- Added `types.ErrDuplicateField`, `types.ErrUnexpectedEndMarker`, and `types.ErrMissingEndMarker` for strict binary `STObject` and `STArray` decoding.
 - Added `EncodeBytes`, `EncodeForSigningBytes`, `DecodeBytes`, and `TxSigningPrefix` to serialize and deserialize canonical XRPL binary bytes directly.
 - Added `definitions.Definitions.TransactionFlags` and `definitions.Definitions.LedgerEntryFlags` loaded from `TRANSACTION_FLAGS` and `LEDGER_ENTRY_FLAGS` in `definitions.json`.
 - Added `serdes.EncodeVariableLength` to encode XRPL variable-length prefixes.
@@ -251,6 +256,7 @@ Errors that were created inline now have sentinels or error types. Several error
 - Added `BaseFeeDrops`, `ReserveBaseDrops`, and `ReserveIncrementDrops` to `FeeSettings` for the `XRPFees` amendment, and marked `BaseFee` with `omitempty`.
 - Added missing ledger entry fields and flags from xrpld: `AMM.OwnerNode`, `Delegate.DestinationNode`, `DirectoryNode.Index` (`json:"index,omitempty"`), `Escrow.Sequence`, `LoanBroker.DomainID`, `LsfLoanBrokerPrivate` (`SetLsfLoanBrokerPrivate`), `MPToken` (`IssuerKeyMirrorEpoch`, `AuditorKeyMirrorEpoch`, `IssuerMirrorEncryptionKey`, `RecoveryKey`), `MPTokenIssuance` (`IssuerKeyEpoch`, `AuditorKeyEpoch`, `InitialIssuerEncryptionKey`), `Oracle.OracleDocumentID`, `PayChannel.Sequence`, and `SignerList.Owner`.
 - Added `Asset.HasConflictingFields`, reporting whether an `Asset` combines `MPTIssuanceID` with `Currency` or `Issuer`.
+- Added `FlatLedgerObject.Decode()` and `FlatLedgerObject.DecodeInto(dst)` to decode a generic ledger object, such as a `ledger_entry` node or an `account_objects` entry, into the ledger entry model that its `LedgerEntryType` names. `Decode` returns the model as an `Object` and `ErrUnrecognizedLedgerObjectType` for a type without a model. `DecodeInto` returns `ErrEntryTypeMismatch` for a missing or different entry type and `ErrInvalidDecodeDestination` for a nil or non-pointer `dst`, and changes `dst` only on success.
 
 #### xrpl/queries/account
 
@@ -321,6 +327,7 @@ Errors that were created inline now have sentinels or error types. Several error
 
 #### xrpl/transaction
 
+- Added `DecodeDelegate` to validate `Account` and `Delegate` and return the decoded delegate address.
 - Added 64 missing `TxResult` constants matching `binary-codec/definitions/definitions.json`, while preserving and deprecating the four legacy Go-only constants (`TecAMM_UNFUNDED`, `TemBAD_AUTH_MASTER`, `TemREDUNDANT_SEND_MAX`, `TerSUBMITTED`) that are not `xrpld` result codes.
 - Added typed pseudo-transaction models `EnableAmendment` (including `TfGotMajority`/`TfLostMajority` and setters `SetGotMajorityFlag`/`SetLostMajorityFlag`), `SetFee` (decoding legacy pre-`XRPFees` fields for history while validating post-`XRPFees` drops and `SmartEscrow` fields against current `xrpld`), and `UNLModify` with canonical JSON round-trips, validation sentinel errors (`ErrPseudoTransactionNonZeroAccount`, `ErrPseudoTransactionNonZeroFee`, `ErrPseudoTransactionNonZeroSequence`, `ErrPseudoTransactionPreviousTxnID`, `ErrPseudoTransactionSigned`, `ErrInvalidAmendment`, `ErrMissingLedgerSequence`, `ErrSetFeeLegacyFields`, `ErrSetFeeMissingFields`, `ErrSetFeeMissingSmartEscrowFields`, `ErrSetFeeInvalidGasLimit`, `ErrSetFeeInvalidBytecodeSizeLimit`, `ErrSetFeeInvalidGasPrice`, `ErrSetFeeDropsExceedsMax`, `ErrInvalidUNLModifyDisabling`, and `ErrInvalidUNLModifyValidator`), and `types.ErrBatchPseudoTransaction` for pseudo-transactions inside `Batch.RawTransactions`.
 - Added `ConfidentialMPTHolderKeyUpdateTx`, `TransactionProposalCancelTx`, and `TransactionProposalCreateTx` `TxType` constants for `xrpld 3.5.0`.
@@ -349,6 +356,7 @@ Errors that were created inline now have sentinels or error types. Several error
 - Added `ErrIncompatibleBatchSigners` and `ErrInvalidBatchSignature`, returned by `CombineBatchSigners` when single-signed and multisigned `BatchSigner` entries are combined for the same `BatchSigner.Account` or when a non-submitter `BatchSigner` signature does not verify against the Batch signing payload.
 - Added `ErrBatchOuterAccountSigner` (wrapping `ErrBatchAccountNotFound`, for `SignMultiBatch`) and `ErrBatchMultisignSelf` (for `SignMultiBatch` and `CombineBatchSigners`).
 - Added `ErrInvalidSignedTransaction`, returned by `Wallet.Sign` and `Wallet.Multisign` before signing when a standalone inner Batch transaction carries `TfInnerBatchTxn`.
+- Added `ErrSignerAccountMismatch`, returned by `Wallet.Sign` when the wallet does not match `Delegate` when present or `Account` otherwise.
 - Added `VerifyPaymentChannelClaim` to verify payment channel claim signatures offline, along with `ErrInvalidPaymentChannelClaimAmount` and `ErrInvalidPaymentChannelClaimSignature`.
 - Added `ErrNonCanonicalMnemonic`, returned by `FromMnemonic` when the words are not separated by single ASCII spaces after NFKD normalization. It wraps `bip39.ErrInvalidMnemonic`.
 - Added `FromMnemonicLegacy(mnemonic)` for recovery of wallets created with v0.1.13 through v0.3.1. It returns `(Wallet, error)` using the original mnemonic bytes without NFKD normalization and the previous BIP32 derivation. This deprecated helper remains available throughout v0.4.x and may be removed in v0.5.0 or later.
@@ -399,6 +407,10 @@ Errors that were created inline now have sentinels or error types. Several error
 - `SignTxBlob` now returns an error wrapping `ErrInvalidHex` for an empty blob or malformed hexadecimal input.
 - `SignTx` and `SignTxBlob` now reject `Signers` lists with more than 32 entries, duplicate accounts, accounts out of ascending decoded `AccountID` order, zero or non-classic accounts, or unexpected signer fields. Use `errors.Is` to match `ErrInvalidSignedTransaction`. Wallet helpers that hash signed transactions inherit these checks.
 
+#### xrpl/ledger-entry-types
+
+- `ErrUnrecognizedLedgerObjectType` now reads `unrecognized Ledger Object type: the LedgerEntryType string is missing or empty` when the type is empty.
+
 #### xrpl/queries/common
 
 - `UnmarshalLedgerSpecifier` now returns `invalid ledger specifier: "<name>"` instead of `decoding LedgerTitle: invalid string <name>`.
@@ -430,6 +442,10 @@ Errors that were created inline now have sentinels or error types. Several error
 #### xrpl/transaction/types
 
 - Updated error text of `ErrInvalidCredentialIssuer` (`invalid credential issuer`) and `ErrInvalidCredentialCount` (`invalid credential count`, with `: at most <N> credentials are allowed` when exceeding the maximum).
+
+#### xrpl/wallet
+
+- `Wallet.Sign` and `Wallet.Multisign` now return an error for unknown fields (including `DeliverMax` on non-`Payment` transactions) instead of silently dropping them before encoding, matching `xrpld`.
 
 #### xrpl/websocket
 

@@ -68,7 +68,7 @@ Use the transaction's `Flatten()` result or a map containing only XRPL fields. E
 
 - Use a three-character standard currency code or 40 hexadecimal characters without `0x`. An issued amount cannot use the all-zero XRP code.
 - Use defined names or numeric codes for `TransactionType` and `LedgerEntryType`. Ordinary `UInt16` fields require numbers.
-- Object and array nesting is limited to 10 levels. Decoding also rejects duplicate fields and unexpected top-level end markers.
+- Object and array nesting is limited to 10 levels. Decoding also rejects duplicate fields, unexpected end markers, and nested objects or arrays that end before their end marker.
 
 See the [migration guide](/docs/upgrading-from-v0.3.x-to-v0.4.0#strict-binary-codec-encoding-and-decoding) for the corresponding errors.
 

@@ -2,6 +2,7 @@ package wallet
 
 import (
 	"encoding/hex"
+	"errors"
 	"fmt"
 
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
@@ -10,6 +11,7 @@ import (
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
+	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	wallettypes "github.com/XRPLF/xrpl-go/xrpl/wallet/types"
@@ -442,12 +444,12 @@ func batchRequiredSigners(tx transaction.FlatTransaction) (map[[addresscodec.Acc
 			return nil, addresscodec.DecodedAddress{}, fmt.Errorf("raw transaction %d: %w", i, sponsorErr)
 		}
 
-		authorizer, authorizerOK := typecheck.ToString(innerRawTx["Account"])
-		if !authorizerOK {
-			return nil, addresscodec.DecodedAddress{}, fmt.Errorf("raw transaction %d: %w", i, ErrBatchAccountNotFound)
+		_, authorizer, initiatorErr := clientinternal.Initiator(innerRawTx)
+		if errors.Is(initiatorErr, transaction.ErrInvalidAccount) {
+			initiatorErr = ErrBatchAccountNotFound
 		}
-		if delegate, delegateOK := typecheck.ToString(innerRawTx["Delegate"]); delegateOK {
-			authorizer = delegate
+		if initiatorErr != nil {
+			return nil, addresscodec.DecodedAddress{}, fmt.Errorf("raw transaction %d: %w", i, initiatorErr)
 		}
 		if addErr := addRequired(i, authorizer); addErr != nil {
 			return nil, addresscodec.DecodedAddress{}, addErr

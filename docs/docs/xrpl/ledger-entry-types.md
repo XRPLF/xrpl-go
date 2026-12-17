@@ -9,7 +9,7 @@ Ledger entries describe stored state. Transactions request changes to that state
 | Query | Result | What you do |
 | --- | --- | --- |
 | `GetAccountInfo` | `AccountData` is a `ledger.AccountRoot` | Access typed fields directly |
-| `GetLedgerEntry`, JSON | `Node` is a `FlatLedgerObject` map | Read the map, or decode it into the appropriate struct |
+| `GetLedgerEntry`, JSON | `Node` is a `FlatLedgerObject` map | Read the map or call `response.Node.DecodeInto(&entry)` |
 | `GetLedgerEntry`, binary | `NodeBinary` is a hex string | Call `binarycodec.Decode`, then use the resulting map |
 
 ```text
@@ -28,7 +28,6 @@ This complete Testnet example requests an AccountRoot and converts the generic r
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"log"
 
@@ -51,22 +50,19 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if response.Node == nil {
-		log.Fatal("response contains no JSON ledger entry")
-	}
-	data, err := json.Marshal(response.Node)
-	if err != nil {
-		log.Fatal(err)
-	}
 	var account ledger.AccountRoot
-	if err := json.Unmarshal(data, &account); err != nil {
+	if err := response.Node.DecodeInto(&account); err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println("Balance in drops:", account.Balance)
 }
 ```
 
-The request selects an AccountRoot, so the example knows which struct to use. For an arbitrary index, inspect `LedgerEntryType` before choosing a struct. Do not decode every node into `AccountRoot`.
+`DecodeInto` checks `LedgerEntryType` before decoding. It returns `ledger.ErrEntryTypeMismatch` for a missing or different type. A binary response has no `Node`, so it also returns this error.
+
+For an arbitrary index, call `response.Node.Decode()` and switch on the type of its result, for example `*ledger.AccountRoot`. It returns `ledger.ErrUnrecognizedLedgerObjectType` for a type that has no struct. In that case, read the map.
+
+Both methods work on every `FlatLedgerObject` that carries `LedgerEntryType`, for example the entries of `GetAccountObjects`. The `NewFields`, `FinalFields`, and `PreviousFields` maps of transaction metadata do not carry it.
 
 ## Read a ledger or a page of entries
 
@@ -84,7 +80,7 @@ See [ledger_entry](https://xrpl.org/docs/references/http-websocket-apis/public-a
 
 ## Binary and deleted entries
 
-With `Binary: true`, decode `response.NodeBinary` using `binarycodec.Decode`. Its returned map can be converted through JSON in the same way as `Node`. See [Binary codec](/docs/binary-codec).
+With `Binary: true`, decode `response.NodeBinary` using `binarycodec.Decode`. Convert its returned map with `ledger.FlatLedgerObject(decoded)` to call `DecodeInto`. The binary codec writes `UInt64` fields such as `OwnerNode` as 16 hexadecimal digits (`0000000000000000`), where the server's JSON uses the short form (`0`). See [Binary codec](/docs/binary-codec).
 
 Clio deleted-entry responses can also include `DeletedLedgerIndex` and `LedgerHash`. JSON and binary response forms remain separate. Do not treat the absence of `Node` alone as proof that an entry does not exist.
 
