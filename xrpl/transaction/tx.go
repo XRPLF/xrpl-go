@@ -11,15 +11,14 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
-// Tx defines the interface for all transaction types requiring a TxType method.
-// TODO: Refactor to use a single interface for all transaction types
+// Tx identifies a transaction or a reference to one by its type.
 type Tx interface {
 	TxType() TxType
 }
 
 // FlattenableTx defines the interface for transactions that can be flattened
-// into a JSON-RPC field map. All concrete transaction structs and
-// FlatTransaction implement it; hash and binary references (TxHash, Binary) do not.
+// into a field map. Use pointers to concrete transactions or a [FlatTransaction].
+// [TxHash] and [Binary] are references and do not implement this interface.
 type FlattenableTx interface {
 	Tx
 	Flatten() FlatTransaction

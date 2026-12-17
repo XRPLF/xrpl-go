@@ -38,16 +38,13 @@ const (
 
 // MPTokenIssuanceSet transaction is used to lock or unlock an MPT and to update Dynamic MPT properties.
 //
-// ```json
-//
 //	{
-//	      "TransactionType": "MPTokenIssuanceSet",
-//	      "Fee": "10",
-//	      "MPTokenIssuanceID": "000004C463C52827307480341125DA0577DEFC38405B0E3E",
-//	      "Flags": 1
+//	    "TransactionType": "MPTokenIssuanceSet",
+//	    "Account": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+//	    "Fee": "10",
+//	    "MPTokenIssuanceID": "00000001B5F762798A53D543A014CAF8B297CFF8F2F937E8",
+//	    "Flags": 1
 //	}
-//
-// ```
 type MPTokenIssuanceSet struct {
 	BaseTx
 	// The MPTokenIssuance identifier.

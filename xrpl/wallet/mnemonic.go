@@ -35,7 +35,9 @@ type MnemonicOptions struct {
 	DerivationPath string
 }
 
-// FromMnemonic derives a Wallet from a BIP39 mnemonic.
+// FromMnemonic derives a secp256k1 wallet from a BIP39 mnemonic. Seed is empty.
+// When upgrading, check the derived address against the funded account.
+// Normalization and BIP32 derivation changed in v0.4.0. See [FromMnemonicLegacy].
 // After NFKD normalization, words must be separated by single ASCII spaces.
 // When opts is nil, the default BIP32 derivation path ("m/44'/144'/0'/0/0") and derived classic address are used.
 func FromMnemonic(mnemonic string, opts *MnemonicOptions) (Wallet, error) {

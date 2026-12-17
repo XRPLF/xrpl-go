@@ -9,8 +9,6 @@ import (
 
 // DepositPreauth gives pre-approval for another account to deliver payments to the sender. (Requires the DepositPreauth amendment)
 //
-// ```json
-//
 //	{
 //	  "TransactionType" : "DepositPreauth",
 //	  "Account" : "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
@@ -19,8 +17,6 @@ import (
 //	  "Flags" : 2147483648,
 //	  "Sequence" : 2
 //	}
-//
-// ```
 type DepositPreauth struct {
 	BaseTx
 	// (Optional) The XRP Ledger address of the sender to preauthorize.

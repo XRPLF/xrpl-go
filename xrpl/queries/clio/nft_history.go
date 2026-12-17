@@ -1,4 +1,4 @@
-// Package clio provides types and requests for CLIO-specific XRPL queries.
+// Package clio defines requests and responses for Clio-specific XRPL methods.
 package clio
 
 import (
@@ -16,7 +16,9 @@ import (
 // Request
 // ############################################################################
 
-// NFTHistoryRequest retrieves a list of transactions that involved the specified NFToken.
+// NFTHistoryRequest retrieves transactions involving an NFT. Use -1 for
+// either end of the available ledger range. Clio accepts validated ledger
+// selectors and rejects "current" and "closed".
 type NFTHistoryRequest struct {
 	common.BaseRequest
 	NFTokenID      string                 `json:"nft_id"`
@@ -63,7 +65,9 @@ func (r *NFTHistoryRequest) Validate() error {
 // Response
 // ############################################################################
 
-// NFTHistoryTransactions represents a transaction record returned in NFTHistoryResponse.
+// NFTHistoryTransactions represents one nft_history result. Read TxJSON and
+// Meta for JSON or TxBlob and MetaBlob for binary. Dynamic maps preserve
+// numbers as json.Number.
 type NFTHistoryTransactions struct {
 	CloseTimeISO string                        `json:"close_time_iso,omitempty"`
 	Date         uint                          `json:"date,omitempty"`

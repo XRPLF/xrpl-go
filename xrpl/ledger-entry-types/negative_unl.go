@@ -8,8 +8,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 // Each ledger version contains at most one NegativeUNL entry. If no validators are
 // currently disabled or scheduled to be disabled, there is no NegativeUNL entry.
 //
-// ```json
-//
 //	{
 //	    "DisabledValidators": [
 //	      {
@@ -25,8 +23,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 //	    "PreviousTxnLgrSeq": 91442944,
 //	    "index": "2E8A59AA9D3B5B186B0B9E0F62E6C02587CA74A4D778938E957B6357D364B244"
 //	}
-//
-// ```
 type NegativeUNL struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry

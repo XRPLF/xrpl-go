@@ -22,6 +22,19 @@ yarn build
 
 `yarn build` checks internal page links and generates `build/`. Preview it with `yarn serve`. A successful site build does not validate Go examples.
 
+## Check Go examples
+
+From the repository root, compile the [core examples](../examples) and run the GoDoc examples with expected output.
+
+```bash
+GOWORK=off go build ./examples/...
+GOWORK=off go test -run '^Example' ./xrpl/wallet ./xrpl/transaction
+```
+
+Run the offline wallet demo with `GOWORK=off go run ./examples/wallet`. It prints example credentials, so use only the demo inputs. For the separate confidential module, follow the [workspace instructions](../CONTRIBUTING.md#work-on-confidential-helpers), then run `go build ./confidential/examples/...` and `go run ./confidential/examples/offline` with cgo enabled.
+
+Also compile changed guide snippets in a Go module. Supply the inputs described above each fragment. Check the target network before running a program. Many examples fund accounts and submit transactions.
+
 ## Content ownership
 
 - `docs/`: application guides and migration instructions.

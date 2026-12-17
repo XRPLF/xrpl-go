@@ -9,8 +9,6 @@ import (
 //
 // Example:
 //
-// ```json
-//
 //	{
 //	    "TransactionType": "OfferCreate",
 //	    "Account": "rU6K7V3Po4snVhBBaU29sesqs2qTQJWDw1",
@@ -25,8 +23,6 @@ import (
 //	      "value": "2"
 //	    }
 //	}
-//
-// ```
 type OfferCreate struct {
 	BaseTx
 	// (Optional) Time after which the Offer is no longer active, in seconds since the Ripple Epoch.

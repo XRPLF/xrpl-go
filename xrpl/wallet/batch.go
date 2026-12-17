@@ -15,13 +15,14 @@ import (
 	wallettypes "github.com/XRPLF/xrpl-go/xrpl/wallet/types"
 )
 
-// SignMultiBatchOptions is a set of options for signing a multi-account Batch transaction.
-// BatchAccount is the account that will be used to sign the batch transaction.
-// Multisign is a boolean that indicates if the wallet should be used as a multisign account.
-// MultisignAccount is the account that will be used to sign the batch transaction.
+// SignMultiBatchOptions selects the account and signing mode for one Batch authorization.
 type SignMultiBatchOptions struct {
-	BatchAccount     *wallettypes.BatchAccount
-	Multisign        bool
+	// BatchAccount identifies the required authorizer. It defaults to the wallet address.
+	BatchAccount *wallettypes.BatchAccount
+	// Multisign signs for BatchAccount as a member of its signer list.
+	Multisign bool
+	// MultisignAccount overrides the signer address and enables multisigning.
+	// Use it when the wallet holds a regular key for a signer.
 	MultisignAccount string
 }
 
@@ -31,6 +32,9 @@ type SignMultiBatchOptions struct {
 // The outer Batch Account signs the Batch transaction itself and is rejected with
 // ErrBatchOuterAccountSigner. Multisigned BatchSigners cannot use the batch
 // account itself as a signer (ErrBatchMultisignSelf).
+//
+// On success, SignMultiBatch replaces BatchSigners in the caller's map with
+// one entry. Sign separate copies and use [CombineBatchSigners] to merge them.
 func SignMultiBatch(wallet Wallet, tx *transaction.FlatTransaction, opts *SignMultiBatchOptions) error {
 	if tx == nil || *tx == nil {
 		return ErrNilTransaction

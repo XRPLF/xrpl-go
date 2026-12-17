@@ -27,8 +27,6 @@ const (
 // - Offer directories list the offers available in the decentralized exchange. A single Offer directory contains all the offers that have the same exchange rate for the same token (currency code and issuer).
 // - NFT Offer directories list buy and sell offers for NFTs. Each NFT has up to two directories, one for buy offers, the other for sell offers.
 //
-// ```json
-//
 //	{
 //	    "ExchangeRate": "4e133c40576f7c00",
 //	    "Flags": 0,
@@ -42,10 +40,8 @@ const (
 //	    "TakerGetsCurrency": "0000000000000000000000000000000000000000",
 //	    "TakerGetsIssuer": "0000000000000000000000000000000000000000",
 //	    "TakerPaysCurrency": "0000000000000000000000005553440000000000",
-//	    "TakerPaysIssuer": "2ADB0B3959D60A6E6991F729E1918B7163925230",
+//	    "TakerPaysIssuer": "2ADB0B3959D60A6E6991F729E1918B7163925230"
 //	}
-//
-// ```
 type DirectoryNode struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry

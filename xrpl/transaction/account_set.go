@@ -94,18 +94,18 @@ const (
 	reservedAccountSetFlagHooks uint32 = 11
 )
 
-// An AccountSet transaction modifies the properties of an account in the XRP
-// Ledger.
+// AccountSet changes the settings of an XRP Ledger account.
 type AccountSet struct {
 	BaseTx
-	// ClearFlag: AsfRequireDestTag, AsfOptionalDestTag, AsfRequireAuth, AsfOptionalAuth, AsfDisallowXRP, AsfAllowXRP
+	// ClearFlag disables one account setting, for example [AsfRequireDest].
+	// It cannot specify the same nonzero setting as SetFlag.
 	ClearFlag uint32 `json:",omitempty"`
-	// The domain that owns this account, as a string of hex representing the.
-	// ASCII for the domain in lowercase.
+	// Domain is a hex-encoded domain name of at most 256 bytes.
 	Domain *string `json:",omitempty"`
-	// An arbitrary 128-bit value. Conventionally, clients treat this as the md5 hash of an email address to use for displaying a Gravatar image.
+	// EmailHash is a 16-byte hex value. Use an empty string to clear it.
 	EmailHash *types.Hash128 `json:",omitempty"`
-	// Public key for sending encrypted messages to this account.
+	// MessageKey is a 33-byte hex public key with a 02, 03 or ED prefix.
+	// Use an empty string to clear it.
 	MessageKey *string `json:",omitempty"`
 	// Sets an alternate account that is allowed to mint NFTokens on this
 	// account's behalf using NFTokenMint's `Issuer` field.
@@ -366,7 +366,7 @@ func (s *AccountSet) ClearAsfAllowTrustLineLocking() {
 	s.ClearFlag = AsfAllowTrustLineLocking
 }
 
-// Validate the AccountSet transaction fields.
+// Validate checks the account settings, flag combinations and encoded field lengths.
 func (s *AccountSet) Validate() (bool, error) {
 	flatten := s.Flatten()
 

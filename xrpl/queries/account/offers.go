@@ -32,8 +32,7 @@ func (*OffersRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate checks the OffersRequest for correctness.
-// TODO: Implement (V2)
+// Validate returns nil. The client leaves field validation to the server.
 func (*OffersRequest) Validate() error {
 	return nil
 }

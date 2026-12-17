@@ -52,15 +52,25 @@ Sequence: 1
 
 | Task | Function |
 | --- | --- |
-| Serialize a full object or transaction | `Encode` |
-| Decode a serialized object | `Decode` |
-| Prepare a single-signing payload | `EncodeForSigning` |
+| Serialize a full object or transaction | `Encode` (hex), `EncodeBytes` (raw bytes) |
+| Decode a serialized object | `Decode` (hex), `DecodeBytes` (raw bytes) |
+| Prepare a single-signing payload | `EncodeForSigning` (hex), `EncodeForSigningBytes` (raw bytes) |
 | Prepare a multisigning payload | `EncodeForMultisigning` |
 | Prepare a payment-channel claim payload | `EncodeForSigningClaim` |
 | Convert offer-quality values | `EncodeQuality`, `DecodeQuality` |
 | Decode a binary ledger header | `DecodeLedgerData` |
 
 See the [API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/binary-codec) for all encoders, including sponsor, counterparty, and batch signing.
+
+## Prepare the field map
+
+Use the transaction's `Flatten()` result or a map containing only XRPL fields. Encoding and signing reject unknown `STObject` field names at every depth, including objects inside arrays. Specialized values such as `Amount` read only their known JSON keys. Remove response fields such as `validated` and `meta` before encoding. For API v2 Payments, use the wire field `Amount` in place of `DeliverMax`.
+
+- Use a three-character standard currency code or 40 hexadecimal characters without `0x`. An issued amount cannot use the all-zero XRP code.
+- Use defined names or numeric codes for `TransactionType` and `LedgerEntryType`. Ordinary `UInt16` fields require numbers.
+- Object and array nesting is limited to 10 levels. Decoding also rejects duplicate fields and unexpected top-level end markers.
+
+See the [migration guide](/docs/upgrading-from-v0.3.x-to-v0.4.0#strict-binary-codec-encoding-and-decoding) for the corresponding errors.
 
 ## Signing payloads and submission blobs
 
@@ -85,6 +95,29 @@ Normal JSON responses do not need binary decoding. If you request a binary ledge
 
 The codec uses embedded definitions to order fields, select types, and decide which fields belong in a signing payload. Encoding adds field headers and length prefixes where needed. Decoding reverses that process.
 
-Definitions describe what a node build can parse, not which amendments its network has activated. A field appearing in the definitions does not establish that it can be used on Mainnet.
+To use a different snapshot, import `github.com/XRPLF/xrpl-go/binary-codec/definitions`. This fragment assumes a full definitions document in `data` (`[]byte`), a field map named `object` and a function that returns an error.
+
+```go
+defs, err := definitions.LoadDefinitions(data)
+if err != nil {
+	return err
+}
+codec := binarycodec.NewCodec(defs)
+raw, err := codec.EncodeBytes(object)
+if err != nil {
+	return err
+}
+decoded, err := codec.DecodeBytes(raw)
+if err != nil {
+	return err
+}
+fmt.Println(decoded)
+```
+
+For an offline example, use `definitions.DefaultDefinitionsJSON()` as `data`. For [server definitions](/docs/xrpl/queries#cache-server-definitions), use the full JSON result without the RPC envelope. A hash-only result cannot replace the cached document.
+
+Treat loaded maps as read-only. `NewCodec` keeps a reference to them, and reverse indexes are built at load time. Package functions and wallet signing still use the embedded definitions. The definitions alone do not tell you which amendments a network has enabled.
+
+When implementing a field decoder directly, pass `types.DecodeContext{}` for a root object or fixed-width value, `Length: &n` for a length-prefixed field and `FieldName` for field-specific representations. A zero length differs from an absent length.
 
 See the [serialization specification](https://xrpl.org/serialization.html) for format details. Maintainers can follow the [definition update instructions](https://github.com/XRPLF/xrpl-go/blob/main/binary-codec/README.md#update-protocol-definitions).

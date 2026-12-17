@@ -6,8 +6,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 // An account can have multiple NFTokenPage entries, which form a doubly linked list.
 // (Added by the NonFungibleTokensV1_1 amendment.)
 //
-// ```json
-//
 //	{
 //	  "LedgerEntryType": "NFTokenPage",
 //	  "PreviousPageMin":
@@ -25,12 +23,9 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 //	          "000B013A95F14B0044F78A264E41713C64B5F89242540EE208C3098E00000D65",
 //	        "URI": "697066733A2F2F62616679626569676479727A74357366703775646D37687537367568377932366E6634646675796C71616266336F636C67747179353566627A6469"
 //	      }
-//	    },
-//	    /* potentially more objects */
+//	    }
 //	  ]
 //	}
-//
-// ```
 type NFTokenPage struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry

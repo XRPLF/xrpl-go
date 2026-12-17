@@ -30,8 +30,6 @@ type NFTokenCreateOfferMetadata struct {
 //
 // Example:
 //
-// ```json
-//
 //	{
 //		"TransactionType": "NFTokenCreateOffer",
 //		"Account": "rs8jBmmfpwgmrSPgwMsh7CvKRmRt1JTVSX",
@@ -39,8 +37,6 @@ type NFTokenCreateOfferMetadata struct {
 //		"Amount": "1000000",
 //		"Flags": 1
 //	}
-//
-// ```
 type NFTokenCreateOffer struct {
 	BaseTx
 	// (Optional) Who owns the corresponding NFToken.

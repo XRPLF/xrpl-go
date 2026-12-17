@@ -24,12 +24,8 @@ func (f FlatTransaction) Flatten() FlatTransaction {
 // point representation (including json.Number), provided the exact value fits
 // in the [0, 4294967295] range. ErrInvalidFlagsValue is returned otherwise.
 //
-// TODO: Add support for converting named boolean flag maps (e.g.
-// {"tfPartialPayment": true}) into a numeric bitmask for transactions that
-// carry tf flags (AccountSet, AMMClawback, AMMDeposit, AMMWithdraw, Batch,
-// LoanManage, LoanPay, LoanSet, MPTokenAuthorize, MPTokenIssuanceCreate,
-// MPTokenIssuanceSet, NFTokenCreateOffer, NFTokenMint, OfferCreate, Payment,
-// PaymentChannelClaim, TrustSet, VaultCreate).
+// Named flag maps are not accepted. Use [ParseTransactionFlags] to inspect
+// an existing numeric bitmask.
 func (f FlatTransaction) NormalizeFlags() error {
 	raw, present := f["Flags"]
 	if !present {

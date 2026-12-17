@@ -55,6 +55,8 @@ func (l *LedgerIndex) UnmarshalJSON(data []byte) error {
 }
 
 // LedgerHeaderData holds the header fields needed to compute a ledger hash.
+// TotalCoins is a decimal string in drops. ParentCloseTime and CloseTime
+// are seconds since the Ripple Epoch. The three hashes are 32-byte hex strings.
 type LedgerHeaderData struct {
 	LedgerIndex         LedgerIndex `json:"ledger_index"`
 	TotalCoins          string      `json:"total_coins"`

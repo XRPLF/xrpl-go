@@ -1,5 +1,6 @@
-// Package types contains data structures for v1 subscription stream types.
-// revive:disable:var-naming
+// Package types defines API v1 WebSocket subscription data and notifications.
+//
+//revive:disable:var-naming
 package types
 
 // Type represents a v1 subscription stream type.

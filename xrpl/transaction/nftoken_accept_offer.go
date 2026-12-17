@@ -21,8 +21,6 @@ type NFTokenAcceptOfferMetadata struct {
 //
 // Example:
 //
-// ```json
-//
 //	{
 //		"Account": "r9spUPhPBfB6kQeF6vPhwmtFwRhBh2JUCG",
 //		"Fee": "12",
@@ -38,8 +36,6 @@ type NFTokenAcceptOfferMetadata struct {
 //		"Sequence": 68549302,
 //		"TransactionType": "NFTokenAcceptOffer"
 //	  }
-//
-// / ```
 type NFTokenAcceptOffer struct {
 	BaseTx
 	// (Optional) Identifies the NFTokenOffer that offers to sell the NFToken.

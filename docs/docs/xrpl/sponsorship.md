@@ -54,7 +54,9 @@ Both require `SponsorSignature`. Use co-signed sponsorship for these cases.
 
 For fee sponsorship, if the matching `Sponsorship` object exists, xrpld deducts the fee from its `FeeAmount` pool even when `SponsorSignature` is present. A sponsor signature does not bypass the pool or its `MaxFee` limit. Co-signed fee sponsorship uses the sponsor's account balance only when no matching object exists.
 
-Pass the **combined planned account and sponsor multisigner count** to the existing RPC or WebSocket `AutofillMultisigned` before account signing. A single sponsor signature adds no surcharge. A single account signature also adds no multisigner count. Leave Fee absent so autofill can calculate it. A supplied Fee is not overwritten.
+Before account signing, call `AutofillMultisigned` with the [planned signature count](/docs/xrpl/submission#autofill-missing-fields). Leave `Fee` absent so the client can calculate it. A supplied fee is preserved.
+
+An inner [Batch transaction](/docs/xrpl/transaction#authorize-other-accounts) can use reserve sponsorship. The outer transaction pays the fee. For a co-signing inner sponsor, include an empty `SponsorSignature` placeholder on the inner transaction and collect the sponsor's authorization on the outer Batch. Count those signatures in `BatchSigners`.
 
 Sponsor signing requires `Sponsor` and `fixCleanup3_4_0` on the target network. These helpers always use sponsor prefixes `0x53504E00` and `0x53504D00`. They do not silently fall back to ordinary signing prefixes. Pre-funded use requires the `Sponsor` amendment but no sponsor signature prefix.
 

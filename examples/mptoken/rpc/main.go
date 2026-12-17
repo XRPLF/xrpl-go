@@ -22,7 +22,7 @@ func main() {
 	}
 	client := rpc.NewClient(cfg)
 
-	fmt.Println("⏳ Funding wallets...")
+	fmt.Println("⏳ Funding issuer...")
 	// Create and fund the cold wallet (issuer)
 	issuerWallet, err := wallet.New(crypto.ED25519())
 	if err != nil {
@@ -35,45 +35,27 @@ func main() {
 	}
 	fmt.Println("💸 Cold wallet funded!")
 
-	// Create and fund the hot wallet (holder)
-	hotWallet, err := wallet.New(crypto.ED25519())
-	if err != nil {
-		fmt.Println("❌ Error creating hot wallet:", err)
-		return
-	}
-	if err := client.FundWallet(&hotWallet); err != nil {
-		fmt.Println("❌ Error funding hot wallet:", err)
-		return
-	}
-	fmt.Println("💸 Hot wallet funded!")
-
-	// Create and fund a customer wallet
-	customerWallet, err := wallet.New(crypto.ED25519())
-	if err != nil {
-		fmt.Println("❌ Error creating customer wallet:", err)
-		return
-	}
-	if err := client.FundWallet(&customerWallet); err != nil {
-		fmt.Println("❌ Error funding customer wallet:", err)
-		return
-	}
-	fmt.Println("💸 Customer wallet funded!")
-
 	amount := types.MPTAmount(10000)
 
-	fmt.Println("⏳ Issuing MPToken...")
+	fmt.Println("⏳ Creating an MPT issuance...")
 	// Create the MPTokenIssuanceCreate transaction.
 	issuanceTx := &transactions.MPTokenIssuanceCreate{
 		BaseTx: transactions.BaseTx{
-			Account: types.Address(issuerWallet.ClassicAddress),
+			Account:         issuerWallet.GetAddress(),
+			TransactionType: transactions.MPTokenIssuanceCreateTx,
 		},
 		AssetScale:      types.AssetScale(2),
 		TransferFee:     types.TransferFee(314),
 		MaximumAmount:   &amount,
 		MPTokenMetadata: types.MPTokenMetadata("464F4F"), // "FOO" in hex
 	}
-	// Since TransferFee is provided, enable the TfMPTCanTransfer flag.
+	// A nonzero TransferFee requires TfMPTCanTransfer.
 	issuanceTx.SetMPTCanTransferFlag()
+
+	if _, err := issuanceTx.Validate(); err != nil {
+		fmt.Println("Invalid issuance:", err)
+		return
+	}
 
 	// Flatten, autofill, sign, and submit the transaction.
 	flattenedTx := issuanceTx.Flatten()
@@ -101,4 +83,7 @@ func main() {
 
 	fmt.Println("✅ MPToken Issuance Create transaction validated!")
 	fmt.Println("🌐 Transaction Hash:", response.Hash.String())
+	if id := response.Meta.MPTIssuanceID; id != nil {
+		fmt.Println("MPT issuance ID:", id.String())
+	}
 }

@@ -36,7 +36,7 @@ func (*NoRippleCheckRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate checks the NoRippleCheckRequest for valid parameters.
+// Validate returns nil. The client leaves field validation to the server.
 func (*NoRippleCheckRequest) Validate() error {
 	return nil
 }

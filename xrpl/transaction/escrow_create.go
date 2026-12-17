@@ -5,11 +5,9 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
-// EscrowCreate sequesters XRP until the escrow process either finishes or is canceled.
+// EscrowCreate holds XRP, issued currency or multi-purpose tokens until the escrow finishes or is canceled.
 //
 // Example:
-//
-// ```json
 //
 //	{
 //	    "Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
@@ -22,20 +20,18 @@ import (
 //	    "DestinationTag": 23480,
 //	    "SourceTag": 11747
 //	}
-//
-// ```
 type EscrowCreate struct {
 	BaseTx
 	// Amount of XRP or fungible tokens to deduct from the sender's balance and escrow.
 	// Once escrowed, the payment can either go to the Destination address (after the FinishAfter time) or be returned to the sender (after the CancelAfter time).
 	Amount types.CurrencyAmount
-	// Address to receive escrowed XRP.
+	// Address to receive the escrowed funds.
 	Destination types.Address
 	// (Optional) The time, in seconds since the Ripple Epoch, when this escrow expires. This value is immutable; the funds can only be returned to the sender after this time.
 	CancelAfter uint32 `json:",omitempty"`
-	// (Optional) The time, in seconds since the Ripple Epoch, when the escrowed XRP can be released to the recipient. This value is immutable, and the funds can't be accessed until this time.
+	// (Optional) The time, in seconds since the Ripple Epoch, when the escrowed funds can be released to the recipient. This value is immutable, and the funds can't be accessed until this time.
 	FinishAfter uint32 `json:",omitempty"`
-	// (Optional) Hex value representing a PREIMAGE-SHA-256 crypto-condition. The funds can only be delivered to the recipient if this condition is fulfilled. If the condition is not fulfilled before the expiration time specified in the CancelAfter field, the XRP can only revert to the sender.
+	// (Optional) Hex value representing a PREIMAGE-SHA-256 crypto-condition. The funds can only be delivered to the recipient if this condition is fulfilled. If the condition is not fulfilled before the expiration time specified in the CancelAfter field, the funds can only revert to the sender.
 	Condition string `json:",omitempty"`
 	// (Optional) Arbitrary tag to further specify the destination for this escrowed payment, such as a hosted recipient at the destination address.
 	DestinationTag *uint32 `json:",omitempty"`

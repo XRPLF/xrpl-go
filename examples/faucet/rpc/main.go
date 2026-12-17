@@ -1,55 +1,35 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"time"
 
-	"github.com/XRPLF/xrpl-go/pkg/crypto"
-	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	"github.com/XRPLF/xrpl-go/xrpl/rpc"
-	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 )
 
 func main() {
 	fmt.Println("⏳ Funding wallet on testnet...")
 
-	// For devnet, use https://s.devnet.rippletest.net:51234/ and
-	// faucet.NewDevnetFaucetProvider() instead.
-	cfg, err := rpc.NewClientConfig(
-		"https://s.altnet.rippletest.net:51234/",
-		rpc.WithFaucetProvider(faucet.NewTestnetFaucetProvider()),
-	)
+	// For Devnet, use https://s.devnet.rippletest.net:51234/ instead.
+	cfg, err := rpc.NewClientConfig("https://s.altnet.rippletest.net:51234/")
 	if err != nil {
 		panic(err)
 	}
 
 	client := rpc.NewClient(cfg)
 
-	wallet, err := wallet.New(crypto.ED25519())
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	// A nil wallet creates a new Ed25519 wallet. The network ID selects the faucet.
+	result, err := client.FundWalletWithOptions(ctx, nil, &rpc.FundWalletOptions{
+		UsageContext: "xrpl-go example",
+	})
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
-
-	balance, err := client.GetXrpBalance(wallet.ClassicAddress)
-	if err != nil {
-		balance = "0"
-	}
-
-	fmt.Println("💳 Balance", balance)
-	fmt.Println()
-
-	fmt.Println("⏳ Funding wallet...")
-	err = client.FundWallet(&wallet)
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
-
-	balance, err = client.GetXrpBalance(wallet.ClassicAddress)
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
-	fmt.Println("💳 Balance", balance)
-	fmt.Println()
+	fmt.Println("Funded address:", result.Wallet.GetAddress())
+	fmt.Println("Validated balance:", result.Balance, "XRP")
 }

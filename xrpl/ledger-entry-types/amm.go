@@ -4,12 +4,13 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
-// An AMM ledger entry describes a single Automated Market Maker (AMM) instance.
+// AMM describes an Automated Market Maker instance.
 // This is always paired with a special AccountRoot entry. https://xrpl.org/docs/references/protocol/ledger-data/ledger-entry-types/amm#amm
 //
 // Example:
 //
 //	{
+//	    "LedgerEntryType" : "AMM",
 //	    "Account" : "rE54zDvgnghAoPopCgvtiqWNq3dU5y836S",
 //	    "Asset" : {
 //	      "currency" : "XRP"

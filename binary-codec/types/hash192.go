@@ -1,6 +1,7 @@
-// Package types contains data structures for binary codec operations.
+// Package types encodes and decodes individual XRPL fields, objects and arrays.
+// Use DecodeContext to pass a field name or a variable-length prefix to a decoder.
 //
-// revive:disable:var-naming
+//revive:disable:var-naming
 package types
 
 // Hash192 struct represents a 192-bit hash.

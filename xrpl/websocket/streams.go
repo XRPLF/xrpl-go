@@ -163,8 +163,10 @@ func (c *Client) reportError(ctx context.Context, err error) {
 	c.errorStream.Report(ctx, err)
 }
 
-// OnError handles asynchronous client errors. It follows the handler contract
-// documented on [Client].
+// OnError handles asynchronous client errors, including server error frames
+// that cannot be matched to a pending request. Matched errors go to the
+// caller. A late error with type "response" and a request ID that is no longer
+// pending is dropped. The handler follows the concurrency contract documented on [Client].
 func (c *Client) OnError(errHandler func(err error)) {
 	registerLifecycleHandler(c, &c.errorStream, errHandler)
 }

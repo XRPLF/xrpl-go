@@ -5,8 +5,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 // PermissionedDomain represents a ledger entry that describes a single permissioned domain instance.
 // You can create a permissioned domain by sending a PermissionedDomainSet transaction.
 //
-// ```json
-//
 //	{
 //		"LedgerEntryType": "PermissionedDomain",
 //		"Flags": 0,
@@ -25,8 +23,6 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 //		"PreviousTxnLgrSeq": 8734523,
 //		"index": "3DFA1DDEA27AF7E466DE395CCB16158E07ECA6BC4EB5580F75EBD39DE833645F"
 //	  }
-//
-// ```
 type PermissionedDomain struct {
 	// The unique ID for this ledger entry.
 	// In JSON, this field is represented with different names depending on the context and API method.

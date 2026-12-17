@@ -24,8 +24,6 @@ type NFTokenMintMetadata struct {
 //
 // Example:
 //
-// ```json
-//
 //	{
 //		"TransactionType": "NFTokenMint",
 //		"Account": "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
@@ -44,8 +42,6 @@ type NFTokenMintMetadata struct {
 //			  }
 //		  ]
 //	  }
-//
-// ```
 type NFTokenMint struct {
 	BaseTx
 	// An arbitrary taxon, or shared identifier, for a series or collection of related NFTs. To mint a series of NFTs, give them all the same taxon.

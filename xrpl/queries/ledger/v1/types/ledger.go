@@ -1,10 +1,15 @@
+// Package types models API v1 ledger snapshots, queued transactions and ledger state.
+//
 //revive:disable:var-naming
 package types
 
 import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 
-// BaseLedger represents the core fields of a closed or validated ledger,
-// including metadata such as hashes, timestamps, transaction lists, and totals.
+// BaseLedger holds ledger header fields and any requested contents.
+// AccountState requires Accounts or Full. It contains entry IDs by default
+// and expanded objects with Expand or Full. Binary takes precedence and
+// returns objects with hash and tx_blob.
+// CloseTime and ParentCloseTime are seconds since the Ripple Epoch.
 type BaseLedger struct {
 	AccountHash         string                  `json:"account_hash"`
 	AccountState        []any                   `json:"accountState,omitzero"`
@@ -31,8 +36,8 @@ type LedgerSnapshot struct {
 	Ledger BaseLedger `json:"ledger"`
 }
 
-// QueueData contains information about transactions queued in the ledger,
-// including retry counts, preflight and last results, and optional fee details.
+// QueueData describes a transaction in the open ledger's queue.
+// Tx can hold a hash, an expanded transaction or binary data.
 type QueueData struct {
 	Account            types.Address           `json:"account"`
 	Tx                 any                     `json:"tx,omitempty"`

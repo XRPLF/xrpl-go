@@ -13,7 +13,7 @@ func checksum(input []byte) (cksum [4]byte) {
 	return cksum
 }
 
-// Base58CheckEncode prepends a version byte, appends a four-byte checksum, and returns
+// Base58CheckEncode prepends the prefix bytes, appends a four-byte checksum, and returns
 // the Base58Check encoding of the input byte slice.
 func Base58CheckEncode(input []byte, prefix ...byte) string {
 	b := make([]byte, 0, 1+len(input)+4)

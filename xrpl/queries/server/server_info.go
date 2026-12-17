@@ -25,8 +25,7 @@ func (*InfoRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate checks that the InfoRequest is correctly formed.
-// // TODO implement V2
+// Validate returns nil. The client leaves field validation to the server.
 func (*InfoRequest) Validate() error {
 	return nil
 }

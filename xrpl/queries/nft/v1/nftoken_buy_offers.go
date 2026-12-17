@@ -1,4 +1,4 @@
-// Package v1 provides version 1 types and methods for NFT buy offers queries.
+// Package v1 defines API v1 queries for NFT buy and sell offers.
 package v1
 
 import (
@@ -33,8 +33,7 @@ func (*NFTokenBuyOffersRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate checks that the NFTokenBuyOffersRequest is correctly formed.
-// TODO implement V2
+// Validate returns nil. The client leaves field validation to the server.
 func (*NFTokenBuyOffersRequest) Validate() error {
 	return nil
 }

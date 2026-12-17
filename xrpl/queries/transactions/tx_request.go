@@ -12,8 +12,10 @@ import (
 // Request
 // ############################################################################
 
-// TxRequest is the request type for the tx command.
-// It retrieves information on a single transaction by its identifying hash or CTID.
+// TxRequest looks up one transaction. Set either Transaction to a hash
+// or CTID to a 16-digit hexadecimal compact transaction ID starting with C.
+// When both ledger bounds are nonzero, MaxLedger must be at least MinLedger
+// and at most 1000 greater. Set Binary to request hex blobs.
 type TxRequest struct {
 	common.BaseRequest
 	Transaction string             `json:"transaction,omitempty"`
@@ -46,10 +48,12 @@ func (r *TxRequest) Validate() error {
 // Response
 // ############################################################################
 
-// TxResponse is the response type returned by the tx command.
-// It includes transaction details, metadata, and validation status.
-// Note: when a bounded lookup fails with txnNotFound, xrpld returns searched_all
-// on the error response rather than on a successful TxResponse.
+// TxResponse holds an API v2 tx result. For JSON read TxJSON and Meta.
+// For binary read TxBlob and MetaBlob. A validated transaction can still
+// have failed. Check Meta.TransactionResult on the validated JSON response.
+//
+// When a bounded lookup fails with txnNotFound, xrpld returns searched_all
+// on the error response.
 type TxResponse struct {
 	Date         uint                          `json:"date,omitempty"`
 	Hash         types.Hash256                 `json:"hash"`

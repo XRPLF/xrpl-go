@@ -80,8 +80,15 @@ func main() {
 	fmt.Println("✅ Vault info retrieved:")
 	fmt.Printf("  Owner: %s\n", res.Vault.Owner)
 	fmt.Printf("  Account: %s\n", res.Vault.Account)
-	fmt.Printf("  AssetsTotal: %s\n", res.Vault.AssetsTotal)
-	fmt.Printf("  AssetsAvailable: %s\n", res.Vault.AssetsAvailable)
-	fmt.Printf("🌐 Validated: %t\n", res.Validated)
+	// An empty vault can omit the asset totals. Don't treat an omitted value as a number.
+	if res.Vault.AssetsTotal != "" {
+		fmt.Printf("  AssetsTotal: %s\n", res.Vault.AssetsTotal)
+	}
+	if res.Vault.AssetsAvailable != "" {
+		fmt.Printf("  AssetsAvailable: %s\n", res.Vault.AssetsAvailable)
+	}
+	if !res.Validated {
+		fmt.Println("This snapshot is provisional. Query the validated ledger before using it as final.")
+	}
 	fmt.Println()
 }

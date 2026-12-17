@@ -6,20 +6,19 @@ import "github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 // This allows one account to authorize another account to perform specific transactions on its behalf.
 // (Requires the AccountPermissionDelegation amendment)
 //
-// ```json
-//
 //	{
 //	  "LedgerEntryType": "Delegate",
 //	  "Account": "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
 //	  "Authorize": "rGWrZyQqhTp9Xu7G5Pkayo7bXjH4k4QYpf",
-//	  "Permissions": ["Payment", "TrustlineAuthorize"],
+//	  "Permissions": [
+//	    {"Permission": {"PermissionValue": "Payment"}},
+//	    {"Permission": {"PermissionValue": "TrustlineAuthorize"}}
+//	  ],
 //	  "OwnerNode": "0000000000000000",
 //	  "Flags": 0,
 //	  "PreviousTxnID": "F19AD4577212D3BEACA0F75FE1BA1644F2E854D46E8D62E9C95D18E9708CBFB1",
 //	  "PreviousTxnLgrSeq": 4
 //	}
-//
-// ```
 type Delegate struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry

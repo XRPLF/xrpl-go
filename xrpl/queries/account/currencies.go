@@ -31,8 +31,7 @@ func (*CurrenciesRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate checks the CurrenciesRequest for correctness.
-// TODO: Implement V2
+// Validate returns nil. The client leaves field validation to the server.
 func (*CurrenciesRequest) Validate() error {
 	return nil
 }

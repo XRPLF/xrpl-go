@@ -1,4 +1,5 @@
-// Package common provides shared types for XRPL ledger specifiers and parsing utilities.
+// Package common defines ledger selectors, request fields, warnings and validation
+// shared by XRPL queries.
 //
 //revive:disable:var-naming
 package common

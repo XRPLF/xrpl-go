@@ -7,8 +7,6 @@ import (
 // PermissionedDomainSet creates a permissioned domain, or modifies one that you own.
 // (Requires the PermissionedDomains amendment)
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "PermissionedDomainSet",
 //	  "Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
@@ -23,8 +21,6 @@ import (
 //	    }
 //	  ]
 //	}
-//
-// ```
 type PermissionedDomainSet struct {
 	BaseTx
 	// DomainID is the ledger entry ID of an existing permissioned domain to modify.

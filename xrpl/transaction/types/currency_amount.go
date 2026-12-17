@@ -19,7 +19,7 @@ const (
 	XRP CurrencyKind = iota
 	// ISSUED is a non-native currency amount issued by an account.
 	ISSUED
-	// MPT is a multi-party token currency amount.
+	// MPT is a multi-purpose token currency amount.
 	MPT
 )
 
@@ -28,14 +28,16 @@ type CurrencyAmount interface {
 	Kind() CurrencyKind
 	Flatten() any
 	// IsZeroAmount reports whether the amount's numeric value is zero. For IOU
-	// amounts, the check operates on the textual XLS-33 decimal so values
+	// amounts, the check operates on the decimal string so values
 	// that underflow IEEE-754 are not falsely classified as zero.
 	// Named IsZeroAmount (not IsZero) so Go's encoding/json omitzero tag uses
 	// structural zero-value checks on amount structs rather than numeric zero.
 	IsZeroAmount() bool
 }
 
-// UnmarshalCurrencyAmount parses JSON data into the appropriate CurrencyAmount implementation.
+// UnmarshalCurrencyAmount decodes XRP drops, an issued currency or an MPT.
+// Empty input and JSON null return nil. Mixing mpt_issuance_id with currency
+// or issuer returns [ErrMixedCurrencyAmountFields].
 func UnmarshalCurrencyAmount(data []byte) (CurrencyAmount, error) {
 	data = bytes.Trim(data, " \t\r\n")
 	if len(data) == 0 || bytes.Equal(data, []byte("null")) {
@@ -127,6 +129,7 @@ func (a XRPCurrencyAmount) Uint64() uint64 {
 	return uint64(a)
 }
 
+// String returns the amount in drops as a base-10 string.
 func (a XRPCurrencyAmount) String() string {
 	return strconv.FormatUint(uint64(a), 10)
 }
@@ -192,6 +195,7 @@ func (a MPTPlainAmount) Uint64() uint64 {
 	return uint64(a)
 }
 
+// String returns the raw MPT amount as a base-10 string.
 func (a MPTPlainAmount) String() string {
 	return strconv.FormatUint(uint64(a), 10)
 }
@@ -233,7 +237,7 @@ func (a *MPTPlainAmount) UnmarshalText(data []byte) error {
 	return nil
 }
 
-// MPTCurrencyAmount represents a multi-party token currency amount with issuance ID and value.
+// MPTCurrencyAmount identifies a multi-purpose token issuance and its quantity.
 type MPTCurrencyAmount struct {
 	MPTIssuanceID string `json:"mpt_issuance_id"`
 	Value         string `json:"value"`

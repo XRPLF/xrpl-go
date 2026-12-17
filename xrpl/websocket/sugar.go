@@ -23,13 +23,17 @@ const (
 	DefaultOrderbookLimit = clientinternal.DefaultOrderbookLimit
 )
 
-// RequestAllOptions configures multi-page collection in Client.RequestAll.
+// RequestAllOptions bounds [Client.RequestAll]. A zero MaxPages means no cap.
+// A negative value returns [ErrInvalidMaxPages]. If more pages remain at
+// the cap, the client returns the pages collected and [ErrMaxPagesExceeded].
 type RequestAllOptions = clientinternal.RequestAllOptions
 
 // Balance represents an XRP or issued currency balance returned by Client.GetBalances.
 type Balance = clientinternal.Balance
 
-// GetBalancesOptions configures account balance retrieval in Client.GetBalances.
+// GetBalancesOptions selects a ledger, optional trust line Peer and total
+// Limit for [Client.GetBalances]. Zero means no limit. A negative Limit
+// returns [ErrInvalidLimit].
 type GetBalancesOptions = clientinternal.GetBalancesOptions
 
 // GetOrderbookOptions configures orderbook retrieval in Client.GetOrderbook.
@@ -84,8 +88,9 @@ func (c *Client) RequestAll(
 	)
 }
 
-// GetBalances fetches an account's XRP balance (unless opts.Peer is set) and paginates
-// all issued currency trustlines via account_lines.
+// GetBalances returns positive XRP holdings in XRP units followed by trust
+// line balances. A Peer filter excludes XRP. MPT balances are not included.
+// With nil options it reads the validated ledger and follows all pages.
 func (c *Client) GetBalances(
 	ctx context.Context,
 	address types.Address,
@@ -109,8 +114,10 @@ func (c *Client) GetOrderbook(
 	return clientinternal.GetOrderbook(ctx, c.requestResultFunc(), base, counter, opts)
 }
 
-// HasPartialPayment reports whether tx and meta represent a succeeded partial payment
-// whose delivered_amount differs from the transaction's DeliverMax/Amount.
+// HasPartialPayment reports whether a Payment sets tfPartialPayment and its
+// delivered amount differs from DeliverMax or Amount, including "unavailable".
+// It ignores failed transactions and missing delivery data. Check validation
+// and TransactionResult separately before using the delivered amount.
 func HasPartialPayment(tx transaction.FlatTransaction, meta any) bool {
 	return clientinternal.HasPartialPayment(tx, meta)
 }

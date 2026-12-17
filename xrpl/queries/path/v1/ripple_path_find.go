@@ -36,8 +36,7 @@ func (*RipplePathFindRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate verifies the RipplePathFindRequest parameters.
-// TODO: implement V2.
+// Validate returns nil. The client leaves field validation to the server.
 func (*RipplePathFindRequest) Validate() error {
 	return nil
 }

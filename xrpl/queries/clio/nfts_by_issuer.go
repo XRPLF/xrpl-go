@@ -11,8 +11,9 @@ import (
 // Request
 // ############################################################################
 
-// NFTsByIssuerRequest returns a list of NFToken objects issued by the specified account.
-// The order of the NFTs is not associated with their mint date.
+// NFTsByIssuerRequest lists NFTs from an issuer. A nil NftTaxon selects
+// all taxons. A pointer to zero selects taxon zero. The order does not
+// indicate the mint date.
 type NFTsByIssuerRequest struct {
 	common.BaseRequest
 	Issuer      types.Address          `json:"issuer"`

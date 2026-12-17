@@ -2,11 +2,9 @@ package main
 
 import (
 	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/XRPLF/xrpl-go/pkg/crypto"
-	"github.com/XRPLF/xrpl-go/xrpl/currency"
 	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	txrequests "github.com/XRPLF/xrpl-go/xrpl/queries/transactions"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction"
@@ -49,40 +47,33 @@ func main() {
 		return
 	}
 
-	fmt.Println("⏳ Funding wallet...")
-	if err := client.FundWallet(&w); err != nil {
-		fmt.Println(err)
-		return
-	}
-
-	fmt.Println("💸 Wallet funded")
-	fmt.Println()
-
-	xrpAmount, err := currency.XrpToDrops("1")
+	receiver, err := wallet.New(crypto.ED25519())
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
 
-	xrpAmountInt, err := strconv.ParseInt(xrpAmount, 10, 64)
-	if err != nil {
-		fmt.Println(err)
-		return
+	// Fund both wallets so the first payment does not have to open an account.
+	for _, account := range []*wallet.Wallet{&w, &receiver} {
+		if err := client.FundWallet(account); err != nil {
+			fmt.Println(err)
+			return
+		}
 	}
 
-	if xrpAmountInt < 0 {
-		fmt.Printf("❌ XRP amount %d cannot be negative\n", xrpAmountInt)
-		return
-	}
-
-	fmt.Println("⏳ Sending 1 XRP to rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe...")
+	// Send two separate payments of 1 XRP each. Sign the first one explicitly.
+	fmt.Println("Sending 1 XRP to", receiver.GetAddress())
 	p := &transaction.Payment{
 		BaseTx: transaction.BaseTx{
-			Account: w.GetAddress(),
+			Account:         w.GetAddress(),
+			TransactionType: transaction.PaymentTx,
 		},
-		Destination: "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
-		Amount:      types.XRPCurrencyAmount(xrpAmountInt),
-		DeliverMax:  types.XRPCurrencyAmount(xrpAmountInt),
+		Destination: receiver.GetAddress(),
+		Amount:      types.XRPCurrencyAmount(1_000_000),
+	}
+	if _, err := p.Validate(); err != nil {
+		fmt.Println(err)
+		return
 	}
 
 	flattenedTx := p.Flatten()
@@ -122,6 +113,7 @@ func main() {
 	fmt.Println("⏳ Using SubmitTxAndWait with wallet")
 	fmt.Println()
 
+	// Start from a fresh map so the client can fill a new sequence for the second payment.
 	flattenedTx2 := p.Flatten()
 	start = time.Now()
 	resp, err := client.SubmitTxAndWait(flattenedTx2, &wstypes.SubmitOptions{

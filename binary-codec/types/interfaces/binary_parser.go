@@ -1,4 +1,4 @@
-// Package interfaces defines the BinaryParser interface for binary codec parsing operations.
+// Package interfaces defines the binary parser and serializer used by XRPL field codecs.
 //
 //revive:disable:var-naming
 package interfaces

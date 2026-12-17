@@ -2,7 +2,7 @@
 
 Build confidential MPT transactions, generate encrypted fields and proofs, and decrypt balances. These helpers are part of the optional `github.com/XRPLF/xrpl-go/confidential` module for XLS-96.
 
-[Installation](#installation) · [Offline example](#run-an-offline-example) · [API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go/confidential) · [Changelog](CHANGELOG.md)
+[Installation](#installation) · [Offline example](#run-an-offline-example) · [Builder API](https://pkg.go.dev/github.com/XRPLF/xrpl-go/confidential/builder) · [Changelog](CHANGELOG.md)
 
 ## Do you need this module?
 
@@ -35,7 +35,7 @@ CGO_ENABLED=1 go build ./...
 
 Headers and static libraries for all four supported targets are included in [`deps/`](deps/). You do not need Conan or a separate `mpt-crypto` installation to use the module. Cross-compilation requires a toolchain for the target platform.
 
-**There is no pure-Go cryptographic fallback.** Unsupported targets and builds with `CGO_ENABLED=0` compile, but native operations return `mptcrypto.ErrCgoRequired`.
+**There is no pure-Go cryptographic fallback.** Unsupported targets and builds with `CGO_ENABLED=0` compile, but native operations return `mptcrypto.ErrCgoRequired`. You can still recover an encryption keypair with `elgamal.DeriveKeypair(seed)` in pure Go. Use a dedicated family seed separate from the wallet signing seed.
 
 See the [installation guide](https://xrplf.github.io/xrpl-go/docs/confidential/installation) for version selection and updates.
 
@@ -65,17 +65,6 @@ The [`rpc`](examples/rpc/) and [`ws`](examples/ws/) examples fund test wallets a
 
 Builders return core transaction types. Flatten the result, autofill the remaining network fields, sign with a core wallet, and submit through a client. **Do not change a prepared sequence or Ticket before submission.** Proofs bind the transaction nonce. See the [builder guide](https://xrplf.github.io/xrpl-go/docs/confidential/builders) for the complete flow.
 
-## Migration from the combined module
-
-If you used confidential packages from `v0.3.1-mpt.0`, update core and add the new module. These releases use the previous `github.com/Peersyst/xrpl-go` module path, so keep the existing imports:
-
-```bash
-go get github.com/Peersyst/xrpl-go@v0.3.1 github.com/Peersyst/xrpl-go/confidential@v0.1.0
-go mod tidy
-```
-
-Do not force an older combined core release with `replace`. It can provide the same package paths as the new module and cause ambiguous-import errors.
-
 ## Development
 
 From the repository root:
@@ -87,13 +76,13 @@ make test-confidential-nocgo
 make lint-confidential
 ```
 
-The ignored workspace links both checked-out modules and replaces the required core version locally. This supports development before the core release is published. Keep replacements out of published `go.mod` files.
+The ignored workspace links both checked-out modules and replaces the required core version locally. Keep replacements out of published `go.mod` files.
 
 Root `go test ./...` skips this module. To run package-level commands, first enter `confidential/`. Keep confidential examples and integration tests in [`examples/`](examples/) and [`integration/`](integration/). Integration tests need a compatible ledger. See [CONTRIBUTING.md](../CONTRIBUTING.md) for network-specific test commands and the [confidential contributor notes](CONTRIBUTING.md) for the native package layout and cgo boundary.
 
 ## Versions and releases
 
-Core and confidential are versioned independently. This module uses tags such as `confidential/v0.1.0`, but `go get` takes `@v0.1.0`, without the directory prefix.
+Core and confidential are versioned independently. This module uses tags of the form `confidential/vX.Y.Z`. Pass `@vX.Y.Z` to `go get` without the directory prefix.
 
 A confidential release needs a new core release only when it uses a new core API. Releases are checked against published dependencies with `GOWORK=off`. See [RELEASING.md](../RELEASING.md) for release order and the module picker. Conan is needed only when maintaining native bundles, not when using them.
 

@@ -1,3 +1,5 @@
+// Package interfaces defines the cryptographic operations used by XRPL wallets.
+//
 //revive:disable:var-naming
 package interfaces
 

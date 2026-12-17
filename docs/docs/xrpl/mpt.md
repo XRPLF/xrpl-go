@@ -8,7 +8,7 @@ Use `ImmutableFlags` to make issuance capabilities or fields permanently immutab
 
 ### Create an issuance
 
-`MaximumAmount` is a quoted base-10 `types.MPTAmount` from `1` through `2^63-1`.
+Use a `*types.MPTAmount` for `MaximumAmount`. Supply a value from `1` through `2^63-1`. The wire format is a quoted base-10 string.
 
 ```go
 maximumAmount := types.MPTAmount(1000000)
@@ -29,7 +29,9 @@ create := transaction.MPTokenIssuanceCreate{
 create.SetMPTCanLockFlag()
 ```
 
-`TfMPTCanHoldConfidentialBalance` enables confidential balances. A non-zero transfer fee cannot be combined with that capability. See the [confidential guide](/docs/confidential) for the XLS-96 workflow this capability unlocks.
+Set `TfMPTCanTransfer` before supplying a non-zero `TransferFee`. A zero `TransferFee` does not need it. `TfMPTCanHoldConfidentialBalance` enables confidential balances. A non-zero transfer fee cannot be combined with that capability. See the [confidential guide](/docs/confidential) for the XLS-96 workflow this capability unlocks.
+
+On a successful creation, `response.Meta.MPTIssuanceID` can contain the new issuance ID. Check this pointer before using it. See the [RPC example](https://github.com/XRPLF/xrpl-go/tree/main/examples/mptoken/rpc).
 
 ### Update an issuance
 
@@ -87,6 +89,17 @@ clawback := transaction.Clawback{
 
 The `Holder` must be omitted for an issued-currency clawback. Tagged holder X-addresses are rejected.
 
+## Use an MPT in a payment path
+
+A `transaction.PathStep` identifies the issuance by its 48-character hexadecimal ID. The embedded issuer must be nonzero. If you also supply `Issuer`, use the matching classic address. Leave `Account` and `Currency` empty. A bare account or issuer step cannot immediately follow this hop.
+
+```go
+step := transaction.PathStep{MPTIssuanceID: issuanceID}
+payment.Paths = [][]transaction.PathStep{{step}}
+```
+
+This fragment sets one explicit path on a cross-currency `transaction.Payment`. The client does not find paths during autofill. When specifying a book or an AMM asset with `ledger.Asset`, use `MPTIssuanceID` alone, without `Issuer` or `Currency`.
+
 ## Ledger values
 
 MPT ledger amount fields use quoted base-10 strings. This includes `MPToken.MPTAmount`, `MPToken.LockedAmount`, and the `MaximumAmount`, `OutstandingAmount`, and `LockedAmount` fields on `MPTokenIssuance`. `OwnerNode` fields are hexadecimal strings.
@@ -94,7 +107,8 @@ MPT ledger amount fields use quoted base-10 strings. This includes `MPToken.MPTA
 `MPTokenIssuance.ImmutableFlags` contains permanent restrictions and uses the `LsifMPT*` constants.
 
 ```go
-if issuance.ImmutableFlags&ledger.LsifMPTMetadata != 0 {
+immutable := ledger.ParseMPTokenIssuanceImmutableFlags(issuance.ImmutableFlags)
+if immutable.LsifMPTMetadata {
 	// Metadata can no longer change.
 }
 ```
@@ -139,9 +153,13 @@ func main() {
 	}
 	create := transaction.MPTokenIssuanceCreate{
 		BaseTx: transaction.BaseTx{
-			Account: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+			Account:         "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+			TransactionType: transaction.MPTokenIssuanceCreateTx,
 		},
 		MPTokenMetadata: types.MPTokenMetadata(encoded),
+	}
+	if _, err := create.Validate(); err != nil {
+		log.Fatal(err)
 	}
 	fmt.Println("Ticker:", decoded.Ticker)
 	fmt.Println("Transaction type:", create.TxType())

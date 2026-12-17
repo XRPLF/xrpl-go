@@ -28,7 +28,7 @@ func (*NFTInfoRequest) APIVersion() int {
 	return version.RippledAPIV2
 }
 
-// Validate checks the NFTInfoRequest parameters for validity.
+// Validate returns nil. The client leaves field validation to the server.
 func (*NFTInfoRequest) Validate() error {
 	return nil
 }

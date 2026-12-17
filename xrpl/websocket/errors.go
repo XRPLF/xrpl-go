@@ -166,7 +166,8 @@ var (
 	ErrCannotFundWalletWithoutClassicAddress = clientinternal.ErrCannotFundWalletWithoutClassicAddress
 	// ErrFundWalletBalanceNotUpdated is returned when the wallet balance does not update on the validated ledger after polling.
 	ErrFundWalletBalanceNotUpdated = clientinternal.ErrFundWalletBalanceNotUpdated
-	// ErrFaucetProviderRequired is returned when FundWalletWithOptions has neither a faucet provider, a faucet host, nor a known faucet network ID.
+	// ErrFaucetProviderRequired is returned when FundWallet lacks a provider
+	// or FundWalletWithOptions cannot select a faucet.
 	ErrFaucetProviderRequired = clientinternal.ErrFaucetProviderRequired
 	// ErrUnsupportedFaucetOptions is returned when FundWalletWithOptions receives custom faucet options
 	// while using a legacy FaucetProvider that does not implement FaucetProviderWithOptions.

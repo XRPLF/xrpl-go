@@ -1,3 +1,5 @@
+// Package types models API v1 account data with embedded signer lists.
+//
 //revive:disable:var-naming
 package types
 

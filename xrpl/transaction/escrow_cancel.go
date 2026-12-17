@@ -5,20 +5,16 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
 
-// EscrowCancel returns escrowed XRP to the sender.
+// EscrowCancel returns the escrowed funds to the sender.
 //
 // Example:
-//
-// ```json
 //
 //	{
 //	    "Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 //	    "TransactionType": "EscrowCancel",
 //	    "Owner": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-//	    "OfferSequence": 7,
+//	    "OfferSequence": 7
 //	}
-//
-// ```
 type EscrowCancel struct {
 	BaseTx
 	// Address of the source account that funded the escrow payment.

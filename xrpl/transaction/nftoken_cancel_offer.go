@@ -13,11 +13,9 @@ type NFTokenCancelOfferMetadata struct {
 	NFTokenIDs []types.NFTokenID `json:"nftoken_ids,omitempty"`
 }
 
-// The NFTokenCancelOffer transaction can be used to cancel existing token offers created using NFTokenCreateOffer.
+// NFTokenCancelOffer cancels one or more outstanding NFT offers.
 //
 // Example:
-//
-// ```json
 //
 //	{
 //		"TransactionType": "NFTokenCancelOffer",
@@ -26,8 +24,6 @@ type NFTokenCancelOfferMetadata struct {
 //			"9C92E061381C1EF37A8CDE0E8FC35188BFC30B1883825042A64309AC09F4C36D"
 //		]
 //	}
-//
-// ```
 type NFTokenCancelOffer struct {
 	BaseTx
 	// An array of IDs of the NFTokenOffer objects to cancel (not the IDs of NFToken objects, but the IDs of the NFTokenOffer objects).

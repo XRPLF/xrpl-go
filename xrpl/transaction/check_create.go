@@ -9,21 +9,15 @@ import (
 // The sender of this transaction is the sender of the Check.
 //
 // Example:
-// ```json
 //
 //	{
 //	    "Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
-//	    "TransactionType": "EscrowCreate",
-//	    "Amount": "10000",
+//	    "TransactionType": "CheckCreate",
+//	    "SendMax": "10000",
 //	    "Destination": "rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW",
-//	    "CancelAfter": 533257958,
-//	    "FinishAfter": 533171558,
-//	    "Condition": "A0258020E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855810100",
 //	    "DestinationTag": 23480,
 //	    "SourceTag": 11747
 //	}
-//
-// ```
 type CheckCreate struct {
 	BaseTx
 	// The unique address of the account that can cash the Check.

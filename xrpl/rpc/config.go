@@ -76,7 +76,8 @@ func WithMaxRetries(maxRetries int) ConfigOpt {
 	}
 }
 
-// WithRetryDelay sets the delay between reliable-submission polling rounds.
+// WithRetryDelay sets the finality polling interval and the initial backoff
+// for HTTP 503 retries. It does not change the number of HTTP attempts.
 func WithRetryDelay(retryDelay time.Duration) ConfigOpt {
 	return func(c *Config) {
 		c.retryDelay = retryDelay
@@ -110,7 +111,8 @@ func WithFeeCushion(feeCushion float64) ConfigOpt {
 	}
 }
 
-// WithFaucetProvider returns a ConfigOpt that sets the faucet provider.
+// WithFaucetProvider sets the provider for [Client.FundWallet] and
+// [Client.FundWalletWithOptions]. No provider is configured by default.
 func WithFaucetProvider(fp common.FaucetProvider) ConfigOpt {
 	return func(c *Config) {
 		c.faucetProvider = fp
@@ -127,7 +129,9 @@ func WithNetworkIdentity(networkID uint32, buildVersion string) ConfigOpt {
 	}
 }
 
-// WithTimeout returns a ConfigOpt that sets the request timeout for the HTTP client.
+// WithTimeout bounds each HTTP attempt, including the response body read.
+// A later [WithHTTPClient] with a nonzero *http.Client timeout takes precedence.
+// Use [Client.RequestContext] to bound all attempts and backoff together.
 func WithTimeout(timeout time.Duration) ConfigOpt {
 	return func(c *Config) {
 		c.timeout = timeout

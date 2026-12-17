@@ -31,8 +31,7 @@ func (*NFTokenSellOffersRequest) APIVersion() int {
 	return version.RippledAPIV1
 }
 
-// Validate checks that the NFTokenSellOffersRequest is correctly formed.
-// TODO implement V2
+// Validate returns nil. The client leaves field validation to the server.
 func (*NFTokenSellOffersRequest) Validate() error {
 	return nil
 }

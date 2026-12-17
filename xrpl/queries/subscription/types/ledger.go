@@ -1,13 +1,9 @@
-// Package types contains data structures for subscription stream types.
-//
 //revive:disable:var-naming
 package types
 
 import "github.com/XRPLF/xrpl-go/xrpl/queries/common"
 
-// The LedgerStream only sends ledgerClosed messages when the consensus process declares
-// a new validated ledger. The message identifies the ledger and provides some information
-// about its contents.
+// LedgerStream describes a ledgerClosed notification for a newly validated ledger.
 type LedgerStream struct {
 	// `ledgerClosed` indicates this is from the ledger stream
 	Type Type `json:"type"`

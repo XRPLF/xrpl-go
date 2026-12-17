@@ -2,49 +2,50 @@
 
 A faucet provides test XRP on Testnet or Devnet. Choose the provider for the same network as your client. Test XRP has no monetary value, and faucets do not fund Mainnet accounts.
 
-## Fund your own test wallet
+## Create and fund a test wallet
 
-This complete example creates a temporary wallet and funds it on Testnet. It needs network access and faucet availability. It prints only the public address, not credentials. Do not use the temporary wallet for funds you need to keep.
+This example creates a temporary Ed25519 wallet and waits for its Testnet balance to increase. It prints only the public address and the balance in XRP. It needs network access and a working faucet. Do not use the wallet for funds you need to keep.
 
 ```go
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
+	"time"
 
-	"github.com/XRPLF/xrpl-go/pkg/crypto"
-	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	"github.com/XRPLF/xrpl-go/xrpl/rpc"
-	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 )
 
 func main() {
-	cfg, err := rpc.NewClientConfig(
-		"https://s.altnet.rippletest.net:51234/",
-		rpc.WithFaucetProvider(faucet.NewTestnetFaucetProvider()),
-	)
+	cfg, err := rpc.NewClientConfig("https://s.altnet.rippletest.net:51234/")
 	if err != nil {
 		log.Fatal(err)
 	}
 	client := rpc.NewClient(cfg)
-	w, err := wallet.New(crypto.ED25519())
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	result, err := client.FundWalletWithOptions(ctx, nil, nil)
 	if err != nil {
-		log.Fatal(err)
+		log.Print(err)
+		return
 	}
-	if err := client.FundWallet(&w); err != nil {
-		log.Fatal(err)
-	}
-	fmt.Println("Funded Testnet address:", w.GetAddress())
+	fmt.Println(result.Wallet.GetAddress(), result.Balance, "XRP")
 }
 ```
 
-For Devnet, use `https://s.devnet.rippletest.net:51234/` and `faucet.NewDevnetFaucetProvider()`. The WebSocket configuration also accepts `WithFaucetProvider`. `FundWallet` on a client requires this option. Without a provider the call panics instead of returning an error. After requesting funds, `FundWallet` blocks while it polls the validated ledger for a balance increase. If the balance does not update in time, it returns `ErrFundWalletBalanceNotUpdated`.
+Pass `&w` instead of the first `nil` to fund an existing wallet. With no provider or `FaucetHost`, `FundWalletWithOptions` selects the faucet from the network ID for Testnet (1) or Devnet (2). RPC discovers the ID on demand. WebSocket uses the identity from `Connect` and returns `ErrNotConnected` if disconnected. Other networks need an explicit provider or host.
 
-Faucets are external services and can be unavailable or rate-limited. Handle errors rather than assuming every new wallet is funded. Public test networks can reset their state.
+Both clients poll the validated ledger for a balance increase. If the polling window ends without one, they return `ErrFundWalletBalanceNotUpdated`. A faucet can rate-limit a request, and public test networks can reset.
 
-## Custom providers
+## Choose a provider
 
-Implement `common.FaucetProvider` for a custom test network. You can also call a provider's `FundWallet(address)` directly. The client helper additionally handles account availability checks.
+- `client.FundWallet(&w)` requires `WithFaucetProvider`. Use `faucet.NewTestnetFaucetProvider()` or `faucet.NewDevnetFaucetProvider()` for the corresponding network. A missing provider returns `ErrFaucetProviderRequired`.
+- `client.FundWalletWithOptions` accepts `*rpc.FundWalletOptions` or `*websocket.FundWalletOptions`. Set `Amount` in XRP, `UsageContext` or a custom `HTTPClient` as needed. For a custom endpoint, specify a bare `FaucetHost` such as `"localhost:8000"`. `FaucetProtocol` defaults to `"https"` and `FaucetPath` to `"/accounts"`.
+- A configured provider takes precedence. Implement `FaucetProviderWithOptions` from [xrpl/common](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/common) to support cancellation and overrides. A provider with only `FundWallet` cannot cancel a request in progress and returns `ErrUnsupportedFaucetOptions` for custom options.
+
+Direct calls to `faucet.Fund` or a provider send the funding request without polling the ledger.
 
 See the [Go faucet API](https://pkg.go.dev/github.com/XRPLF/xrpl-go/xrpl/faucet), [XRPL test networks](https://xrpl.org/resources/dev-tools/xrp-faucets), and [Transactions](/docs/xrpl/transaction) for the next step.

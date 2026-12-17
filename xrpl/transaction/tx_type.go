@@ -86,6 +86,7 @@ const (
 	VaultClawbackTx                  TxType = "VaultClawback"
 )
 
+// String returns the transaction type name.
 func (t TxType) String() string {
 	return string(t)
 }

@@ -47,8 +47,8 @@ func GenerateSeed(entropy []byte, alg interfaces.KeypairCryptoAlg, r interfaces.
 	return encoded, nil
 }
 
-// DeriveKeypair derives a key pair from a given seed. Returns a tuple of private key and public key.
-// The seed has to be encoded using the addresscodec package. Otherwise, it returns an error.
+// DeriveKeypair returns the private and public keys as hex strings, in that
+// order, for an XRPL family seed. Both algorithms require validator to be false.
 func DeriveKeypair(seed string, validator bool) (private, public string, err error) {
 	ds, alg, err := addresscodec.DecodeSeed(seed)
 	if err != nil {
@@ -118,10 +118,8 @@ func DeriveNodeAddress(pubKey string, alg interfaces.NodeDerivationCryptoAlg) (s
 	return addresscodec.EncodeAccountIDToClassicAddress(accountID)
 }
 
-// Sign signs a message with a given private key.
-// The private key needs to satisfy a crypto algorithm implementation. Otherwise, it returns an error.
-// Currently, only ED25519 and SECP256K1 are supported.
-// If the message is empty, it returns an error.
+// Sign signs the raw bytes of msg with a hex-encoded private key and returns
+// a hex signature. The secp256k1 algorithm rejects empty messages.
 func Sign(msg, privKey string) (string, error) {
 	alg, _, err := getCryptoImplementationFromKey(privKey, privateKeyType)
 	if err != nil {
@@ -130,10 +128,9 @@ func Sign(msg, privKey string) (string, error) {
 	return alg.Sign(msg, privKey)
 }
 
-// Validate validates a signature of a message with a given public key.
-// The public key needs to satisfy a crypto algorithm implementation. Otherwise, it returns an error.
-// Currently, only ED25519 and SECP256K1 are supported.
-// Weak Ed25519 public keys (small-order points and non-canonical y-coordinates) return ErrInvalidPublicKeyFormat.
+// Validate verifies a hex signature over the raw bytes of msg with a hex
+// public key. An invalid signature can return false with a nil error.
+// Weak Ed25519 keys return [ErrInvalidPublicKeyFormat].
 func Validate(msg, pubKey, sig string) (bool, error) {
 	alg, decoded, err := getCryptoImplementationFromKey(pubKey, publicKeyType)
 	if err != nil {
@@ -147,7 +144,7 @@ func Validate(msg, pubKey, sig string) (bool, error) {
 
 // IsValidPublicKey reports whether key is a hex-encoded 33-byte Ed25519 (0xED)
 // or compressed secp256k1 (0x02 or 0x03) public key. It checks key format only
-// and does not verify that a secp256k1 key lies on the curve.
+// and accepts weak Ed25519 keys and off-curve compressed secp256k1 keys.
 func IsValidPublicKey(key string) bool {
 	if len(key) != publicKeyHexLength {
 		return false

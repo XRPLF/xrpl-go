@@ -35,8 +35,6 @@ const (
 // is a single shared value. A trust line that is entirely in its default state
 // is considered the same as a trust line that does not exist and is automatically deleted.
 //
-// ```json
-//
 //	{
 //	    "Balance": {
 //	        "currency": "USD",
@@ -61,8 +59,6 @@ const (
 //	    "PreviousTxnLgrSeq": 14090896,
 //	    "index": "9CA88CDEDFF9252B3DE183CE35B038F57282BC9503CDFA1923EF9A95DF0D6F7B"
 //	}
-//
-//	{
 type RippleState struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry

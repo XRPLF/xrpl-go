@@ -30,13 +30,13 @@ type PaymentMetadata struct {
 	TxObjMeta
 }
 
-// A Payment transaction represents a transfer of value from one account to another.
+// Payment transfers XRP, issued currency or multi-purpose tokens.
+// Use the validated transaction metadata to determine the delivered amount.
 type Payment struct {
 	BaseTx
-	// API v1: Only available in API v1.
-	// The maximum amount of currency to deliver.
-	// For non-XRP amounts, the nested field names MUST be lower-case.
-	// If the TfPartialPayment flag is set, deliver up to this amount instead.
+	// Amount is the wire field required by Validate. For partial payments
+	// it sets an upper bound. Read delivered_amount in validated metadata
+	// to determine how much the destination received.
 	Amount types.CurrencyAmount
 
 	// Set of Credentials to authorize a deposit made by this transaction.
@@ -44,10 +44,8 @@ type Payment struct {
 	// For details see https://xrpl.org/docs/references/protocol/transactions/types/payment#credential-ids
 	CredentialIDs types.CredentialIDs `json:",omitempty"`
 
-	// API v2: Only available in API v2.
-	// The maximum amount of currency to deliver.
-	// For non-XRP amounts, the nested field names MUST be lower-case.
-	// If the TfPartialPayment flag is set, deliver up to this amount instead.
+	// DeliverMax is the API v2 name for Amount. Wallet signing normalizes
+	// it to Amount and rejects conflicting values. Flatten preserves both.
 	DeliverMax types.CurrencyAmount `json:",omitempty"`
 
 	// (Optional) Minimum amount of destination currency this transaction should deliver.
@@ -64,7 +62,7 @@ type Payment struct {
 	// (Optional) Arbitrary 256-bit hash representing a specific reason or identifier for this payment
 	InvoiceID types.Hash256 `json:",omitempty"`
 
-	// (Optional, auto-fillable) Array of payment paths to be used for this transaction.
+	// Optional payment paths. Supply paths explicitly or use a path query.
 	// Must be omitted for XRP-to-XRP transactions.
 	Paths [][]PathStep `json:",omitempty"`
 
@@ -187,7 +185,8 @@ func (p *Payment) SetSponsorCreatedAccountFlag() {
 	p.Flags |= TfSponsorCreatedAccount
 }
 
-// Validate validates the Payment struct and make sure all the fields are correct.
+// Validate checks the base fields, required Amount and Destination, optional
+// payment fields and flag combinations. It does not resolve payment paths.
 func (p *Payment) Validate() (bool, error) {
 	// Validate the base transaction
 	_, err := p.BaseTx.Validate()

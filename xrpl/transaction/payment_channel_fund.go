@@ -8,8 +8,6 @@ import (
 //
 // Example:
 //
-// ```json
-//
 //	{
 //		"Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 //		"TransactionType": "PaymentChannelFund",
@@ -17,8 +15,6 @@ import (
 //		"Amount": "200000",
 //		"Expiration": 543171558
 //	}
-//
-// ```
 type PaymentChannelFund struct {
 	BaseTx
 	// The unique ID of the channel to fund, as a 64-character hexadecimal string.

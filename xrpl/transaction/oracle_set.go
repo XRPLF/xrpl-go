@@ -23,8 +23,6 @@ const (
 // 2. Publish the XRPL account public key, so it can be used for verification by dApps.
 // 3. Publish a registry of available price oracles with their unique OracleDocumentID.
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "OracleSet",
 //	  "Account": "rNZ9m6AP9K7z3EVg6GhPMx36V4QmZKeWds",
@@ -43,8 +41,6 @@ const (
 //	    }
 //	  ]
 //	}
-//
-// ```
 type OracleSet struct {
 	BaseTx
 	// A unique identifier of the price oracle for the Account. It is 0 by default.

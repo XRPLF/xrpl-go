@@ -19,7 +19,7 @@ type SignLoanSetByCounterpartyOptions struct {
 	MultisignAccount string
 }
 
-// SignLoanSetByCounterparty signs a LoanSet transaction as the counterparty/borrower.
+// SignLoanSetByCounterparty adds the other party's signature to a standalone LoanSet.
 // The transaction must already carry a structurally complete first-party signature
 // (single-signed or multisigned); cryptographic validity and ledger authorization
 // remain enforced by rippled.

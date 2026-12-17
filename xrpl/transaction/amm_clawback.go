@@ -18,8 +18,6 @@ const (
 // To enable clawback, send an AccountSet transaction to allow trust line clawback. This setting
 // cannot be reverted once the owner directory has any entries. (Added by the AMMClawback amendment)
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "AMMClawback",
 //	  "Account": "rPdYxU9dNkbzC5Y2h4jLbVJ3rMRrk7WVRL",
@@ -38,8 +36,6 @@ const (
 //	      "value" : "1000"
 //	  }
 //	}
-//
-// ```
 type AMMClawback struct {
 	BaseTx
 	// The account holding the asset to be clawed back.

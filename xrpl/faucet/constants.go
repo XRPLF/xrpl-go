@@ -1,4 +1,5 @@
-// Package faucet provides utilities to interact with an XRP testnet faucet.
+// Package faucet requests test XRP from a Testnet, Devnet or custom faucet.
+// The client funding methods also wait for a validated balance increase.
 package faucet
 
 const (

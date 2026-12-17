@@ -50,7 +50,8 @@ The address changes on each run. The example discards the credentials when it ex
 | --- | --- |
 | Generate a seed | `GenerateSeed` |
 | Derive private and public keys from a seed | `DeriveKeypair` |
-| Derive a classic address from a public key | `DeriveClassicAddress` |
+| Derive a classic address or X-address from a public key | `DeriveClassicAddress`, `DeriveXAddress` |
+| Check the hex format and prefix of a public key | `IsValidPublicKey` |
 | Derive the classic address for a node public key | `DeriveNodeAddress` |
 | Sign a message | `Sign` |
 | Verify a signature | `Validate` |
@@ -66,7 +67,7 @@ Choose `crypto.ED25519()` or `crypto.SECP256K1()` when generating a seed. `Deriv
 | Ed25519 | `ED` + 32 bytes | `ED` + 32 bytes |
 | secp256k1 | 33 bytes starting `02` or `03` | 32 raw bytes, or `00` + 32 bytes |
 
-For transactions, use the wallet signing methods rather than signing arbitrary JSON or a submission blob.
+`IsValidPublicKey` checks the key format only. `Validate` also rejects weak Ed25519 keys. Pass the original message bytes as a Go string to both `Sign` and `Validate`. For transactions, use the wallet signing methods.
 
 ## Supply your own entropy
 

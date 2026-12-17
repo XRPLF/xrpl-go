@@ -85,8 +85,8 @@ func (wc ClientConfig) WithMaxFeeXRP(maxFeeXRP string) ClientConfig {
 	return wc
 }
 
-// WithFaucetProvider sets the faucet provider of the websocket client.
-// Default: faucet.NewLocalFaucetProvider()
+// WithFaucetProvider sets the provider for [Client.FundWallet] and
+// [Client.FundWalletWithOptions]. No provider is configured by default.
 func (wc ClientConfig) WithFaucetProvider(fp common.FaucetProvider) ClientConfig {
 	wc.faucetProvider = fp
 	return wc
@@ -101,7 +101,7 @@ func (wc ClientConfig) WithMaxRetries(maxRetries int) ClientConfig {
 	return wc
 }
 
-// WithMaxReconnects sets the maximum number of reconnects for a transaction.
+// WithMaxReconnects limits reconnection attempts after a read failure.
 // Default: 3
 func (wc ClientConfig) WithMaxReconnects(maxReconnects int) ClientConfig {
 	wc.maxReconnects = maxReconnects
@@ -125,7 +125,7 @@ func (wc ClientConfig) WithNetworkIdentity(networkID uint32, buildVersion string
 }
 
 // WithTimeout sets the timeout for a request.
-// Default: 10 seconds
+// Default: 5 seconds
 func (wc ClientConfig) WithTimeout(timeout time.Duration) ClientConfig {
 	wc.timeout = timeout
 	return wc

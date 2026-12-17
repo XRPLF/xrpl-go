@@ -40,8 +40,8 @@ Core has no dependency on confidential. A core release does not need a matching 
 
 | Module line | Snapshot branch | Release tags |
 | --- | --- | --- |
-| Core 0.3 | `v0.3.x` | `v0.3.0`, `v0.3.1`, etc. |
-| Confidential 0.1 | `confidential/v0.1.x` | `confidential/v0.1.0`, `confidential/v0.1.1`, etc. |
+| Core 0.4 | `v0.4.x` | `v0.4.0`, `v0.4.1`, etc. |
+| Confidential 0.2 | `confidential/v0.2.x` | `confidential/v0.2.0`, `confidential/v0.2.1`, etc. |
 
 Before publishing, advance the matching branch to the prepared commit on `main`. Create the branch at that commit if this is its first release. Use a fast-forward update so the snapshot points to the same commit, without a branch-only merge commit.
 
@@ -70,11 +70,11 @@ The following procedure is for normal releases. For an older line, use the [back
 
 1. **Prepare everything on `main`.** Merge the intended code, dependency updates, and release notes. Put the selected module's notes under the expected `## [vX.Y.Z]` heading in its changelog. Keep `[Unreleased]` only for changes intended for a later release.
 2. **Verify the release commit.** Complete the [pre-release checks](#before-publishing) and record the prepared `main` commit. Confirm that its changes are compatible with the intended release line.
-3. **Update the snapshot.** Advance `v0.3.x` or `confidential/v0.1.x`, as appropriate, to that exact commit. Do not make further edits on the release branch. If preparation needs a correction, land it on `main` first and update the snapshot again.
-4. **Open the Action.** Go to **Actions -> Release -> Run workflow** in GitHub. Select the snapshot branch, not `main`, choose **core** or **confidential**, and enter the version, such as `v0.3.1` or `v0.1.0-rc1`.
+3. **Update the snapshot.** Create or fast-forward the [snapshot branch](#release-snapshots) for the selected module and release line to that exact commit. Do not make further edits on the release branch. If preparation needs a correction, land it on `main` first and update the snapshot again.
+4. **Open the Action.** Go to **Actions -> Release -> Run workflow** in GitHub. Switch from `main` to the snapshot branch, choose **core** or **confidential**, and enter the version, such as `v0.4.0` or `v0.2.0-rc1`.
 5. **Publish and confirm.** Run the workflow. It validates module metadata, tests the selected module, and creates the release. Confirm that the tag and snapshot branch point to the prepared commit. Leave the branch there until the next release for that line.
 
-**Enter `v0.1.0`, not `confidential/v0.1.0`.** The workflow adds the prefix. Prerelease suffixes produce GitHub prereleases. Existing tags are rejected, not moved.
+**Enter `v0.2.0` for `confidential/v0.2.0`.** The workflow adds the prefix. Prerelease suffixes produce GitHub prereleases. Existing tags are rejected, not moved.
 
 The workflow checks published dependencies with `GOWORK=off`. A local workspace cannot satisfy a missing core release.
 

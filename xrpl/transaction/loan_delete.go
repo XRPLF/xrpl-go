@@ -2,15 +2,11 @@ package transaction
 
 // LoanDelete deletes an existing Loan object.
 //
-// ```json
-//
 //	{
 //	  "TransactionType": "LoanDelete",
 //	  "Account": "rHLLL3Z7uBLK49yZcMaj8FAP7DU12Nw5A5",
 //	  "LoanID": "B91CD2033E73E0DD17AF043FBD458CE7D996850A83DCED23FB122A3BFAA7F430"
 //	}
-//
-// ```
 type LoanDelete struct {
 	BaseTx
 	// The ID of the Loan object to be deleted.

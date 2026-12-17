@@ -40,8 +40,6 @@ const (
 
 // AccountRoot ledger entry type describes a single account, its settings, and XRP balance.
 //
-// ```json
-//
 //	{
 //	    "Account": "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD",
 //	    "AccountTxnID": "0D5FB50FA65C9FE1538FD7E398FFFE9D1908DFA4576D8D7A020040686F93C77D",
@@ -58,8 +56,6 @@ const (
 //	    "TransferRate": 1004999999,
 //	    "index": "13F1A95D7AAB7108D5CE7EEAF504B2894B8C674E6D68499076441C4837282BF8"
 //	}
-//
-// ```
 type AccountRoot struct {
 	// The unique ID for this ledger entry. In JSON, this field is represented with different names depending on the
 	// context and API method. (Note, even though this is specified as "optional" in the code, every ledger entry

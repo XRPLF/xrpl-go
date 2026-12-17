@@ -25,9 +25,9 @@ type EntropyOptions struct {
 	MasterAddress string
 }
 
-// Wallet is a utility for deriving a wallet composed of a keypair (publicKey/privateKey).
-// It can be derived from a seed, mnemonic, entropy, or XLS-12 secret numbers,
-// and supports offline signing and verification.
+// Wallet holds the signing keys and the classic address they represent.
+// A regular-key wallet can represent a different account. Never log a real
+// wallet, its seed or its private key. [FromMnemonic] leaves Seed empty.
 type Wallet struct {
 	PublicKey      string
 	PrivateKey     string
@@ -35,7 +35,7 @@ type Wallet struct {
 	Seed           string
 }
 
-// New creates a new random Wallet. In order to make this a valid account on ledger, you must send XRP to it.
+// New generates a random wallet locally. It does not create an account on the ledger.
 func New(alg interfaces.CryptoImplementation) (Wallet, error) {
 	seed, err := keypairs.GenerateSeed(nil, alg, random.NewRandomizer())
 	if err != nil {
