@@ -1,6 +1,6 @@
 # Upgrade from v0.3.x to v0.4.0
 
-This guide compares **v0.3.1** with **v0.4.0** of the core Go module. If you use v0.3.0, also review the [v0.3.1 changes](/changelog/v0.3.x/v0_3_1). The [core v0.4.0 changelog](/changelog/v0.4.x/v0_4_0) lists the API changes by package. The [confidential module](/changelog/unreleased/confidential) has a separate version.
+This guide compares **v0.3.1** with **v0.4.0** of the core Go module. If you use v0.3.0, also review the [v0.3.1 changes](/changelog/v0.3.x/v0_3_1). The [core v0.4.0 changelog](/changelog/v0.4.x/v0_4_0) lists the API changes by package. The [confidential module](/changelog/confidential/v0.2.x/v0_2_0) has a separate version.
 
 **Check the derived wallet address before signing.** The same mnemonic can now select a different account. Keep the original bytes and a trusted record of the expected address. Follow [Wallet mnemonics](#wallet-mnemonics) if they differ.
 

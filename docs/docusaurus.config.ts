@@ -125,9 +125,9 @@ const config: Config = {
 						},
 						{
 							type: "docSidebar",
-							sidebarId: "unreleasedSidebar",
+							sidebarId: "confidentialChangelogSidebar2",
 							docsPluginId: "changelogPlugin",
-							label: "Confidential (unreleased)",
+							label: "Confidential v0.2.x",
 						},
 						{
 							type: "docSidebar",
@@ -181,7 +181,7 @@ const config: Config = {
 						},
 						{
 							label: "Confidential changelog",
-							to: "/changelog/unreleased/confidential",
+							to: "/changelog/confidential/v0.2.x/changelog",
 						},
 					],
 				},

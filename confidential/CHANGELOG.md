@@ -6,13 +6,13 @@ Core transaction models, codecs, clients, and wallet signing are covered in the 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this module follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v0.2.0]
 
 ### BREAKING CHANGES
 
 #### module path
 
-- The module path changed from `github.com/Peersyst/xrpl-go/confidential` to `github.com/XRPLF/xrpl-go/confidential`. The module now requires core `github.com/XRPLF/xrpl-go v0.4.0`. Once `confidential/v0.2.0` is published, update the imports for both modules and run `go get github.com/XRPLF/xrpl-go/confidential@v0.2.0` followed by `go mod tidy`. See the [core migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#update-the-module-path).
+- The module path changed from `github.com/Peersyst/xrpl-go/confidential` to `github.com/XRPLF/xrpl-go/confidential`. The module now requires core `github.com/XRPLF/xrpl-go v0.4.0`. To migrate to `v0.2.0`, update the imports for both modules and run `go get github.com/XRPLF/xrpl-go/confidential@v0.2.0` followed by `go mod tidy`. See the [core migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#update-the-module-path).
 
 #### builder
 

@@ -3,8 +3,9 @@
 A Go SDK for building applications on the [XRP Ledger](https://xrpl.org/). Query the ledger, manage wallets, and sign and submit transactions with typed Go models.
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/XRPLF/xrpl-go.svg)](https://pkg.go.dev/github.com/XRPLF/xrpl-go)
-[![Go Report Card](https://goreportcard.com/badge/github.com/XRPLF/xrpl-go)](https://goreportcard.com/report/github.com/XRPLF/xrpl-go)
-[![Core release](https://img.shields.io/github/v/release/XRPLF/xrpl-go)](https://github.com/XRPLF/xrpl-go/releases/latest)
+[![Core CI](https://github.com/XRPLF/xrpl-go/actions/workflows/ci-core.yml/badge.svg?branch=main&event=push)](https://github.com/XRPLF/xrpl-go/actions/workflows/ci-core.yml?query=branch%3Amain+event%3Apush)
+[![Core release](https://img.shields.io/github/v/release/XRPLF/xrpl-go?filter=v*&label=core)](https://github.com/XRPLF/xrpl-go/releases/latest)
+[![Confidential release](https://img.shields.io/github/v/release/XRPLF/xrpl-go?filter=confidential%2Fv*&label=release)](https://github.com/XRPLF/xrpl-go/releases?q=confidential%2F)
 
 [Documentation](https://xrplf.github.io/xrpl-go/docs/installation) · [API reference](https://pkg.go.dev/github.com/XRPLF/xrpl-go) · [Examples](examples) · [Contributing](CONTRIBUTING.md)
 
