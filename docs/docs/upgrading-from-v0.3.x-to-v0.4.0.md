@@ -4,24 +4,14 @@ This guide compares **v0.3.1** with **v0.4.0** of the core Go module. If you use
 
 **Check the derived wallet address before signing.** The same mnemonic can now select a different account. Keep the original bytes and a trusted record of the expected address. Follow [Wallet mnemonics](#wallet-mnemonics) if they differ.
 
-## Quick prompt for a coding assistant
+## Migration checklist
 
-Give the assistant this Markdown file and the application module to update. Keep real keys, seeds, mnemonics and production payloads out of the conversation.
-
-```text
-Migrate this Go module from xrpl-go v0.3.1 to v0.4.0 using the attached guide.
-First run the offline tests and inventory affected imports, symbols, wrappers,
-mocks and saved JSON. Apply the Before/After pairs only at matching call sites.
-Keep unrelated changes and nested modules intact. Preserve absent vs zero,
-numeric precision, account identity and the meaning of signed fields.
-Check reused JSON targets with a full object, a partial object, {} and null.
-Distinguish snapshots from patches. Test two save/read cycles and keep
-application fields out of transaction maps.
-Stop and ask on ambiguous conversions, unsupported features or address
-mismatches. Never read credentials, sign with real keys or send transactions.
-Build, run the offline tests again and compare old and new fixtures.
-Report the changed files, behavior differences, checks and unresolved cases.
-```
+1. Upgrade to Go 1.26.12 or later.
+2. [Update module paths and dependencies](#update-the-module-path).
+3. [Replace removed APIs and update affected types](#update-source-code).
+4. Review changes to [JSON serialization](#json-responses-and-type-switches) and [transaction validation](#transaction-validation-errors).
+5. [Verify wallet addresses and signing behavior](#wallet-constructors-and-signing-signatures).
+6. [Run the offline migration checks](#verify-the-migration).
 
 | Search the application for | Start here |
 | --- | --- |
@@ -39,6 +29,31 @@ Report the changed files, behavior differences, checks and unresolved cases.
 | `Validate`, `errors.Is`, `errors.As`, `CounterpartySignature` | [Validation](#transaction-validation-errors) |
 | `XChain`, `Bridge`, archived blobs | [Removed features](#xchainbridge-removal) |
 | `go build`, `go vet`, `go test` and fixture checks | [Verify the migration](#verify-the-migration) |
+
+<details>
+<summary>Quick prompt for a coding assistant</summary>
+
+Open the Go module you want to update in your coding assistant and paste the prompt below. Keep real keys, seeds, mnemonics and production payloads out of the conversation.
+
+```text
+Migrate this Go module from xrpl-go v0.3.1 to v0.4.0.
+Follow the official migration guide:
+https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0
+
+First run the offline tests and inventory affected imports, symbols, wrappers,
+mocks and saved JSON. Apply the Before/After pairs only at matching call sites.
+Keep unrelated changes and nested modules intact. Preserve absent vs zero,
+numeric precision, account identity and the meaning of signed fields.
+Check reused JSON targets with a full object, a partial object, {} and null.
+Distinguish snapshots from patches. Test two save/read cycles and keep
+application fields out of transaction maps.
+Stop and ask on ambiguous conversions, unsupported features or address
+mismatches. Never read credentials, sign with real keys or send transactions.
+Build, run the offline tests again and compare old and new fixtures.
+Report the changed files, behavior differences, checks and unresolved cases.
+```
+
+</details>
 
 **Decisions to leave to the application owner.** Does zero clear a field or leave it unchanged? Does a group of hops represent one route or several? Does a stored response need a compatibility reader? Is a time filter intended? Which funded address and signer roles must stay the same? Stop if code and fixtures do not answer these questions.
 
@@ -70,37 +85,43 @@ go get github.com/XRPLF/xrpl-go@v0.4.0 &&
 
 For optional confidential helpers, change `github.com/Peersyst/xrpl-go/confidential` to `github.com/XRPLF/xrpl-go/confidential`. Include `github.com/XRPLF/xrpl-go/confidential@v0.2.0` as a second argument to the same `go get`. Follow the [native build instructions](/docs/confidential/installation).
 
-Go treats the paths as separate modules. `go get -u` cannot move you between them. Check `go mod why -m github.com/Peersyst/xrpl-go` if both remain. Types from the two paths cannot cross a shared API. Upgrade that dependency too, or defer the migration at that boundary. Go selects a single version of `github.com/bsv-blockchain/go-sdk` for the build. Core requires at least v1.7.12. **An old import in the same binary is not an independent check of legacy mnemonic derivation.**
+Go treats the paths as separate modules. `go get -u` cannot move you between them. Check `go mod why -m github.com/Peersyst/xrpl-go` if both remain.
+
+Go treats named SDK types from the two module paths as distinct, even when their definitions are identical. If a dependency exposes those types in its public API, upgrade it alongside your application or defer the migration at that boundary.
+
+Go selects a single version of `github.com/bsv-blockchain/go-sdk` for the build. Core requires at least v1.7.12. **An old import in the same binary is not an independent check of legacy mnemonic derivation.**
 
 ### Migration from the combined module
 
 Starting with core `v0.3.1`, the helpers are a separate module, initially versioned `v0.1.0`. Their versions and releases are independent. Core's Go module archive no longer includes native headers and libraries. A repository clone or GitHub source archive still contains both modules.
 
-If you use `v0.3.1-mpt.0`, follow the [module path instructions](#update-the-module-path) for both modules to switch to XRPLF. If you need to stay on the Peersyst path, keep your imports and install the two modules separately.
-
-```bash
-go get github.com/Peersyst/xrpl-go@v0.3.1 github.com/Peersyst/xrpl-go/confidential@v0.1.0
-go mod tidy
-```
+If you use `v0.3.1-mpt.0`, follow the [module path instructions](#update-the-module-path) for both modules to switch to XRPLF.
 
 Do not use a local `replace` directive to force an older combined core release. Both modules would then contain the same helper package paths, which can cause ambiguous-import errors.
 
 ### Reading the examples
 
-Each Go block contains declarations for one version. Copy the relevant function or expression and only its required imports. The examples share these aliases. In the **Before** blocks replace the common SDK prefix `github.com/XRPLF/xrpl-go` with `github.com/Peersyst/xrpl-go`. A `v1` path denotes the server API version, independent of the Go release.
+Compare the **Before** examples with your existing code. Copy the relevant function or expression from the **After** examples and only the imports it needs. A `v1` path denotes the server API version, independent of the Go release.
 
 <details>
-<summary>Import paths for the examples</summary>
+<summary>Imports for the v0.4.0 examples</summary>
 
-```go title="Both versions"
+```go title="v0.4.0"
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
+	"reflect"
+	"strconv"
 
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/binary-codec/definitions"
 	codec "github.com/XRPLF/xrpl-go/binary-codec/types"
 	"github.com/XRPLF/xrpl-go/binary-codec/types/interfaces"
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 	ledgerentry "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/account"
 	"github.com/XRPLF/xrpl-go/xrpl/queries/amm"
@@ -124,28 +145,6 @@ import (
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/XRPLF/xrpl-go/xrpl/wallet"
 	"github.com/XRPLF/xrpl-go/xrpl/websocket"
-)
-```
-
-The remaining imports depend on the version.
-
-```go title="Before (v0.3.1)"
-import (
-	"github.com/Peersyst/xrpl-go/examples/clients"
-	ugorji "github.com/ugorji/go/codec"
-)
-```
-
-```go title="After (v0.4.0)"
-import (
-	"encoding/hex"
-	"fmt"
-	"maps"
-	"reflect"
-	"strconv"
-
-	"github.com/XRPLF/xrpl-go/pkg/typecheck"
-	"github.com/XRPLF/xrpl-go/xrpl/faucet"
 )
 ```
 
@@ -337,7 +336,11 @@ func tokenID(id types.NFTokenID, uri types.NFTokenURI) types.NFTokenID {
 }
 ```
 
-For persisted application JSON the element changes from `{"NFTokenID":"id","URI":""}` to `{"NFToken":{"NFTokenID":"id"}}`. Detect the old shape before decoding. A missing wrapper can otherwise produce an empty token. For a known legacy page, decode the array into `[]ledgerentry.NFToken` and append `ledgerentry.NFTokenWrapper{NFToken: token}` for each element. Reject a missing token ID.
+If your application stores NFT data as JSON, check which format it uses before decoding. The new format wraps each token in an `NFToken` object. Decoding the old format without accounting for that wrapper can produce an empty token.
+
+For example, `{"NFTokenID":"id","URI":""}` becomes `{"NFToken":{"NFTokenID":"id"}}`.
+
+For a page in the old format, decode the array into `[]ledgerentry.NFToken` and append `ledgerentry.NFTokenWrapper{NFToken: token}` for each element. Reject a missing token ID.
 
 `FeeSettings` separates absent legacy fields from explicit zero. `Loan.OverpaymentFee` uses a JSON integer. `AMM.LedgerEntryType` now has the named type `ledgerentry.EntryType`. Read a fee from the corresponding transaction if you need it. `PermissionedDomain` no longer has a `Fee` field.
 
@@ -368,7 +371,9 @@ func ammEntry(kind string) ledgerentry.AMM {
 func domainFee(tx transaction.PermissionedDomainSet) types.XRPCurrencyAmount { return tx.Fee }
 ```
 
-Convert `AMM.LedgerEntryType` back with `string(a.LedgerEntryType)` for a string consumer. Only convert a present fee. Keep a missing fee nil. Reject fractions, negatives and overflow. With `XRPFees`, use `BaseFeeDrops`, `ReserveBaseDrops` and `ReserveIncrementDrops` when supplied. Check `fees.ReserveBase != nil` before reading `*fees.ReserveBase`. For example, `ReserveBase: new(uint32(0))` emits `"ReserveBase":0`. Nil omits it. An empty `BaseFee` is now omitted too.
+- If your code expects a string for `AMM.LedgerEntryType`, use `string(a.LedgerEntryType)`.
+- Convert `Loan.OverpaymentFee` to `uint32` only if the fee is present. Otherwise, leave it as `nil`. Reject fractional values, negative values and values that exceed the `uint32` range.
+- For `FeeSettings` with `XRPFees`, use `BaseFeeDrops`, `ReserveBaseDrops` and `ReserveIncrementDrops` when supplied. Check `fees.ReserveBase != nil` before reading `*fees.ReserveBase`. For example, `ReserveBase: new(uint32(0))` emits `"ReserveBase":0`. The SDK omits `ReserveBase` from the JSON output when it is `nil`. It also omits `BaseFee` when it is empty.
 
 ### Equality and map keys
 
@@ -415,7 +420,17 @@ The examples use the default v2 packages. For v1, keep the `/v1` imports and app
 
 #### Queues and selected ledgers
 
-In v1 and v2 check `InfoResponse.QueueData` before its nested pointers. A present queue with `txn_count: 0` is different from a missing queue. For both `ledger.Response` and `path.BookOffersResponse`, a missing `Validated` gives no confirmation. An explicit false is a known value. For `selected` the second return value means the ledger is confirmed. Use `confirmed` to retain the separate unknown state on a book response.
+In both API versions, check that `InfoResponse.QueueData` is non-nil before accessing its fields. A `txn_count` of `0` means the queue is empty. If the server omits `QueueData`, the queue status is unknown.
+
+For `ledger.Response` and `path.BookOffersResponse`, `Validated` has three possible states.
+
+| `Validated` | Meaning |
+| --- | --- |
+| `true` | The server reports that the ledger is validated. |
+| `false` | The server reports that the ledger is unvalidated. |
+| `nil` | The server omitted the validation status. |
+
+For `selected` the second return value means the ledger is confirmed. Use `confirmed` to retain the separate unknown state on a book response.
 
 ```go title="Before (v0.3.1)"
 func confirmed(r path.BookOffersResponse) bool { return r.Validated }
@@ -597,7 +612,10 @@ func funded(o pathtypes.BookOffer) (types.CurrencyAmount, bool) {
 }
 ```
 
-Both API versions return `[]pathtypes.BookOffer` for `subscription.Response.Offers`. `AdditionalBooks` now stores other directories in `[]ledgerentry.Book`. Check `TakerPays`, `TakerGets`, `TakerPaysFunded` and `TakerGetsFunded` before using `Kind()` or a type switch. `OwnerFunds` remains a string. An omitted `Offers` is different from an empty snapshot `[]`. Empty `OrderBook.Taker` is omitted. Both unsubscribe assets are emitted. Validate subscriptions before sending them. Check for `common.ErrConflictingBookAsset`, `common.ErrInvalidBookAsset` and `common.ErrIdenticalBookAssets`. Errors include the book index.
+- **Response types.** Both API versions return `[]pathtypes.BookOffer` for `subscription.Response.Offers`. `AdditionalBooks` now stores other directories in `[]ledgerentry.Book`. `OwnerFunds` remains a string.
+- **Optional fields.** In a fresh response, `Offers` stays `nil` if the server omits `offers`. An empty array (`[]`) represents an empty snapshot. Check `TakerPays`, `TakerGets`, `TakerPaysFunded` and `TakerGetsFunded` for `nil` before using `Kind()` or a type switch.
+- **Serialization.** The SDK omits `OrderBook.Taker` when it is empty. It always includes both `taker_gets` and `taker_pays` for each book in an unsubscribe request.
+- **Subscription validation.** Validate subscribe and unsubscribe requests before sending them. Check for `common.ErrConflictingBookAsset`, `common.ErrInvalidBookAsset` and `common.ErrIdenticalBookAssets`. Errors include the book index.
 
 ### Paths and deposit authorization
 
@@ -1087,7 +1105,9 @@ func lastAmount(messages [][]byte) (types.CurrencyAmount, error) {
 
 #### Apply partial AMM updates
 
-This example updates only `account`, `amount` and `amount2`. It ignores other keys. An absent key keeps its value. A null amount clears it. A null account leaves the account unchanged. The SDK still decodes concrete amounts. For complete `amm_info` snapshots, decode into a fresh `amm.Info` and skip the merge.
+The example updates only `account`, `amount` and `amount2`. It preserves existing values for omitted fields. Setting `amount` or `amount2` to `null` clears that amount. Setting `account` to `null` leaves the account unchanged.
+
+The SDK still decodes concrete amounts. For complete `amm_info` snapshots, decode into a fresh `amm.Info` and skip the merge.
 
 ```go title="Before (v0.3.1)"
 func updatePool(pool *amm.Info, raw []byte) error {

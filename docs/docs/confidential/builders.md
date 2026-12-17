@@ -313,7 +313,7 @@ A merge carries no proof, so nothing of its own can go stale, but it bumps the v
 A ticketed merge can therefore land out of order and invalidate a pending send or convert-back on
 the same issuance, so land a merge and wait for validation before preparing either.
 
-For a standalone operation, supplying either nonce skips the account sequence query. A [Batch](/docs/confidential/batch) can still need the sequences of the inner accounts. The outer Batch does not accept a `Delegate`.
+For a standalone operation, supplying either nonce skips the account sequence query. A [Batch](/docs/confidential/batch) may still require the sequence numbers of the accounts involved in its inner transactions. The outer Batch does not accept a `Delegate`.
 
 ```go
 tx, err := builder.BuildMergeInbox(client, builder.BuildMergeInboxParams{

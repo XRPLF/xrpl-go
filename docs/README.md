@@ -31,8 +31,6 @@ GOWORK=off go build ./examples/...
 GOWORK=off go test -run '^Example' ./xrpl/wallet ./xrpl/transaction
 ```
 
-Run `bash docs/scripts/check-migration.sh` from the repository root with the local `v0.3.1` tag and Go 1.26.12 or later. It compiles the [v0.4.0 migration guide](docs/upgrading-from-v0.3.x-to-v0.4.0.md) in two temporary consumer modules. The Before blocks use the tag. The After blocks use the current checkout. The script does not execute the examples. Keep the Go block titles and shared imports in sync when editing the guide.
-
 Run the offline wallet demo with `GOWORK=off go run ./examples/wallet`. It prints example credentials, so use only the demo inputs. For the separate confidential module, follow the [workspace instructions](../CONTRIBUTING.md#work-on-confidential-helpers), then run `go build ./confidential/examples/...` and `go run ./confidential/examples/offline` with cgo enabled.
 
 Also compile changed guide snippets in a Go module. Supply the inputs described above each fragment. Check the target network before running a program. Many examples fund accounts and submit transactions.
