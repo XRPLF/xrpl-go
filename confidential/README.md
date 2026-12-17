@@ -19,10 +19,10 @@ Both modules require **Go 1.26.12 or later**. Native cryptographic operations al
 - A C/C++ compiler and linker. Use `build-essential` on Ubuntu or the Xcode command-line tools on macOS.
 - The zlib development library on Linux, such as `zlib1g-dev` on Ubuntu.
 
-Confidential `v0.2.0` requires core `github.com/XRPLF/xrpl-go v0.4.0` or later. Earlier releases, starting with `v0.1.0`, use the previous `github.com/Peersyst/xrpl-go/confidential` module path.
+Upgrading from an earlier version? See the [migration guide](https://xrplf.github.io/xrpl-go/docs/upgrading-from-v0.3.x-to-v0.4.0#update-the-module-path).
 
 ```bash
-go get github.com/XRPLF/xrpl-go/confidential@v0.2.0
+go get github.com/XRPLF/xrpl-go/confidential@latest
 ```
 
 Go selects the required core dependency automatically. Import packages such as `github.com/XRPLF/xrpl-go/confidential/builder`, then run `go mod tidy`.
@@ -37,7 +37,7 @@ Headers and static libraries for all four supported targets are included in [`de
 
 **There is no pure-Go cryptographic fallback.** Unsupported targets and builds with `CGO_ENABLED=0` compile, but native operations return `mptcrypto.ErrCgoRequired`. You can still recover an encryption keypair with `elgamal.DeriveKeypair(seed)` in pure Go. Use a dedicated family seed separate from the wallet signing seed.
 
-For an unreleased checkout, use the [development workspace](#development). See the [installation guide](https://xrplf.github.io/xrpl-go/docs/confidential/installation) for version selection and updates.
+See the [installation guide](https://xrplf.github.io/xrpl-go/docs/confidential/installation) for version selection and updates.
 
 ## Run an offline example
 
