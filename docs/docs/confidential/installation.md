@@ -2,12 +2,12 @@
 
 Install this optional module when you need confidential builders or cryptographic helpers. Normal wallet signing and confidential transaction models remain in [core](/docs/installation).
 
-The versioned commands below use core `v0.4.0` and confidential `v0.2.0`. Earlier releases use the previous `github.com/Peersyst/xrpl-go` module path. To work on an unreleased checkout, use the [development workspace](#development-workspace).
+Upgrading from an earlier version? See the [migration guide](/docs/upgrading-from-v0.3.x-to-v0.4.0#update-the-module-path).
 
 ## Add confidential helpers
 
 ```bash
-go get github.com/XRPLF/xrpl-go/confidential@v0.2.0
+go get github.com/XRPLF/xrpl-go/confidential@latest
 ```
 
 Go also selects the required core module. You do not need a separate core installation command.
