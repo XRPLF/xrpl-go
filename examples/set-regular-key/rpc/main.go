@@ -119,7 +119,14 @@ func main() {
 		return
 	}
 
-	blob, _, err = regularKeyWallet.Sign(flatP)
+	// Sign requires the wallet to match Account, so the regular key signs as w1.
+	regularKeySigner, err := wallet.FromSeed(regularKeyWallet.Seed, w1.ClassicAddress.String())
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+
+	blob, _, err = regularKeySigner.Sign(flatP)
 	if err != nil {
 		fmt.Println(err)
 		return

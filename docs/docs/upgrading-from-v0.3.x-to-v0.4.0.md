@@ -375,6 +375,12 @@ func domainFee(tx transaction.PermissionedDomainSet) types.XRPCurrencyAmount { r
 - Convert `Loan.OverpaymentFee` to `uint32` only if the fee is present. Otherwise, leave it as `nil`. Reject fractional values, negative values and values that exceed the `uint32` range.
 - For `FeeSettings` with `XRPFees`, use `BaseFeeDrops`, `ReserveBaseDrops` and `ReserveIncrementDrops` when supplied. Check `fees.ReserveBase != nil` before reading `*fees.ReserveBase`. For example, `ReserveBase: new(uint32(0))` emits `"ReserveBase":0`. The SDK omits `ReserveBase` from the JSON output when it is `nil`. It also omits `BaseFee` when it is empty.
 
+### Decode ledger objects in integration tests
+
+The `xrpl/testutil/integration` helper `DecodeLedgerObject[T]` now requires `*T` to implement `ledger.Object`. It calls `FlatLedgerObject.DecodeInto`, so each test fixture must include the matching `LedgerEntryType`.
+
+Replace `integration.DecodeLedgerObject[*ledger.AccountRoot](t, node)` with `integration.DecodeLedgerObject[ledger.AccountRoot](t, node)`. If you store the result in `account`, pass `&account` to functions that expect a pointer.
+
 ### Equality and map keys
 
 Slices make `ledgerentry.DepositPreauthObj` (new `AuthorizeCredentials` of type `types.AuthorizeCredentialList` and an omitted empty `Authorize`), `pathtypes.BookOffer` and both v1 and v2 `path.DepositAuthorizedRequest` and `path.DepositAuthorizedResponse` non-comparable. Direct `==` and use as map keys fail to compile. Comparing two interface values that hold the same non-comparable type can panic.
@@ -1430,7 +1436,7 @@ func encodeTransaction(tx map[string]any) (string, error) {
 }
 ```
 
-The copy above is shallow. Check nested objects separately. See the [binary codec guide](/docs/binary-codec). `Decode`, `DecodeBytes` and `STObject.ToJSON` reject duplicate fields and top-level object or array end markers. Match `codec.ErrDuplicateField` and `codec.ErrUnexpectedEndMarker` with `errors.Is`. Encoding and decoding reject nesting beyond 10 levels. Keep the original archived blobs. Never edit signed bytes to make a decoder accept them.
+The copy above is shallow. Check nested objects separately. See the [binary codec guide](/docs/binary-codec). `Decode`, `DecodeBytes` and `STObject.ToJSON` reject duplicate fields, top-level object or array end markers, an object end marker used as an array element, and a nested object or array that ends before its end marker. A direct `STArray.ToJSON` call applies the same array rules and always requires `ArrayEndMarker`. Match `codec.ErrDuplicateField`, `codec.ErrUnexpectedEndMarker` and `codec.ErrMissingEndMarker` with `errors.Is`. Encoding and decoding reject nesting beyond 10 levels. Keep the original archived blobs. Never edit signed bytes to make a decoder accept them.
 
 A decoder for stored data can separate structural errors from other failures and stop before using the result.
 
@@ -1441,7 +1447,7 @@ func readBlob(blob string) (map[string]any, error) { return binarycodec.Decode(b
 ```go title="After (v0.4.0)"
 func readBlob(blob string) (map[string]any, error) {
 	obj, err := binarycodec.Decode(blob)
-	if errors.Is(err, codec.ErrDuplicateField) || errors.Is(err, codec.ErrUnexpectedEndMarker) {
+	if errors.Is(err, codec.ErrDuplicateField) || errors.Is(err, codec.ErrUnexpectedEndMarker) || errors.Is(err, codec.ErrMissingEndMarker) {
 		return nil, fmt.Errorf("invalid stored object: %w", err)
 	}
 	return obj, err
@@ -1662,6 +1668,18 @@ func resignPayment(w *wallet.Wallet, previousBlob, fee string) (string, string, 
 ```
 
 For a multisigned payment, start again with the unsigned payment and collect all required signatures. Regenerate every other signature that depends on the changed fields. Review the signing order for the transaction type before you submit it.
+
+### Signing wallet check
+
+`Wallet.Sign` now requires `Account` even when you set `Delegate`. A missing `Account` returns `transaction.ErrInvalidAccount`. If both addresses identify the same account, including a classic address and its X-address, signing returns `transaction.ErrDelegateAccountConflict`.
+
+`Wallet.Sign` ignores a null `Delegate`. The wallet must match `Delegate` when present or `Account` otherwise. A mismatch now returns `wallet.ErrSignerAccountMismatch` before signing. `Wallet.Multisign` is unchanged.
+
+If you sign with a regular key, create the wallet with the account's address as `masterAddress`:
+
+```go
+regularKey, err := wallet.FromSeed(regularKeySeed, accountAddress)
+```
 
 ## Batch RawTransactions
 

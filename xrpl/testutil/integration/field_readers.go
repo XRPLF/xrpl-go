@@ -9,14 +9,14 @@ import (
 )
 
 // DecodeLedgerObject converts a raw ledger response into its typed ledger-entry model.
-func DecodeLedgerObject[T any](t *testing.T, object ledger.FlatLedgerObject) T {
+func DecodeLedgerObject[T any, P interface {
+	*T
+	ledger.Object
+}](t *testing.T, object ledger.FlatLedgerObject) T {
 	t.Helper()
 
-	encoded, err := json.Marshal(object)
-	require.NoError(t, err)
-
 	var decoded T
-	require.NoError(t, json.Unmarshal(encoded, &decoded))
+	require.NoError(t, object.DecodeInto(P(&decoded)))
 	return decoded
 }
 

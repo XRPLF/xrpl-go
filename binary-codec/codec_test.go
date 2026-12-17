@@ -1824,6 +1824,26 @@ func TestDecodeRejectsDuplicateFieldsAndEndMarkers(t *testing.T) {
 			blob:    "031000F1",
 			wantErr: types.ErrUnexpectedEndMarker,
 		},
+		{
+			name:    "fail - missing ArrayEndMarker after Memo",
+			blob:    "F9EA7D02AABBE1",
+			wantErr: types.ErrMissingEndMarker,
+		},
+		{
+			name:    "fail - missing ObjectEndMarker in nested object",
+			blob:    "EAEA7D02AABBE1",
+			wantErr: types.ErrMissingEndMarker,
+		},
+		{
+			name:    "fail - missing ObjectEndMarker in array element",
+			blob:    "F9EA7D02AABB",
+			wantErr: types.ErrMissingEndMarker,
+		},
+		{
+			name:    "fail - ObjectEndMarker as array element",
+			blob:    "F9E1E1F1",
+			wantErr: types.ErrUnexpectedEndMarker,
+		},
 	}
 
 	for _, tt := range tests {

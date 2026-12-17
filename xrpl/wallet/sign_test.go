@@ -4,6 +4,7 @@ import (
 	"maps"
 	"testing"
 
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/xrpl"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
@@ -43,7 +44,7 @@ func TestSign(t *testing.T) {
 			expectedHash:   "37186C50D0A3FAB1218B5F7DAA235E4592F5080AF1C81F9B2678D4751C103CDF",
 		},
 		{
-			name: "Test Sign with Wallet 2",
+			name: "Test Sign with Wallet 2 and a null Delegate",
 			wallet: &Wallet{
 				PublicKey:      "ED839AE597DD34FDD0A806CE7690A7F0A753CAEEAC7A0B1DE1EF6EC647DD3CBC6D",
 				PrivateKey:     "ED3841062F784C9F890249D736A0A36424497B0C53679A346B88A147F09B30CB9F",
@@ -51,6 +52,7 @@ func TestSign(t *testing.T) {
 			},
 			tx: map[string]any{
 				"Account":         "rLY96NyP8Wq5yX5NQ3XdeZdUyUFBRbWNgd",
+				"Delegate":        nil,
 				"TransactionType": "Payment",
 				"Amount":          "15",
 				"Destination":     "rDwvihpE48E48F8rvNrqTb2UGWv62xqYTg",
@@ -79,6 +81,84 @@ func TestSign(t *testing.T) {
 			assert.NotContains(t, tc.tx, "TxnSignature", "Sign must not add TxnSignature to the input map")
 		})
 	}
+}
+
+func TestSignRejectsWrongAccount(t *testing.T) {
+	t.Parallel()
+
+	w, err := FromSeed("sEd7io6yt5dFJrcePgRiFVHvmkJhJD1", "")
+	require.NoError(t, err)
+	account := w.ClassicAddress.String()
+	xAddress, err := w.GetXAddress(nil, false)
+	require.NoError(t, err)
+	const other = "rUAi7pipxGpYfPNg3LtPcf2ApiS8aw9A93"
+	for _, tc := range []struct {
+		name        string
+		tx          transaction.FlatTransaction
+		expectedErr error
+	}{
+		{"wrong account", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": other}, ErrSignerAccountMismatch},
+		{"delegate takes precedence", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": account, "Delegate": other}, ErrSignerAccountMismatch},
+		{"missing account with delegate", transaction.FlatTransaction{"TransactionType": "AccountSet", "Delegate": account}, transaction.ErrInvalidAccount},
+		{"delegate equals account", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": account, "Delegate": account}, transaction.ErrDelegateAccountConflict},
+		{"delegate is account X-address", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": account, "Delegate": xAddress}, transaction.ErrDelegateAccountConflict},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			blob, hash, err := w.Sign(tc.tx)
+			require.ErrorIs(t, err, tc.expectedErr)
+			assert.Empty(t, blob)
+			assert.Empty(t, hash)
+		})
+	}
+}
+
+func TestSignWithRegularKey(t *testing.T) {
+	t.Parallel()
+
+	const master = "rUAi7pipxGpYfPNg3LtPcf2ApiS8aw9A93"
+	w, err := FromSeed("sEd7io6yt5dFJrcePgRiFVHvmkJhJD1", master)
+	require.NoError(t, err)
+	xAddress, err := w.GetXAddress(nil, false)
+	require.NoError(t, err)
+
+	for _, tc := range []struct {
+		name string
+		tx   transaction.FlatTransaction
+	}{
+		{"account", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": master}},
+		{"delegate", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": "raJB6EHNSJa3jV7FqWNrAhcL6FEDE3PGc5", "Delegate": xAddress}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, err := w.Sign(tc.tx)
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestSignRejectsMalformedAccount(t *testing.T) {
+	t.Parallel()
+
+	w, err := FromSeed("sEd7io6yt5dFJrcePgRiFVHvmkJhJD1", "")
+	require.NoError(t, err)
+
+	_, _, err = w.Sign(transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": "not-an-address"})
+	require.ErrorIs(t, err, transaction.ErrInvalidAccount)
+	require.ErrorIs(t, err, addresscodec.ErrInvalidAddressFormat)
+	require.NotErrorIs(t, err, ErrSignerAccountMismatch)
+}
+
+func TestSignMatchesWalletByAccountID(t *testing.T) {
+	t.Parallel()
+
+	w, err := FromSeed("sEd7io6yt5dFJrcePgRiFVHvmkJhJD1", "")
+	require.NoError(t, err)
+	account := w.ClassicAddress.String()
+	xAddress, err := w.GetXAddress(nil, false)
+	require.NoError(t, err)
+	w.ClassicAddress = types.Address(xAddress)
+
+	_, _, err = w.Sign(transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": account})
+	require.NoError(t, err)
 }
 
 func TestSignRejectsNilTransaction(t *testing.T) {

@@ -24,8 +24,10 @@ var (
 	ErrMaxNestingDepth = errors.New("maximum nesting depth exceeded")
 	// ErrDuplicateField is returned when a binary STObject contains the same field more than once.
 	ErrDuplicateField = errors.New("duplicate field in STObject")
-	// ErrUnexpectedEndMarker is returned when an STObject encounters an ObjectEndMarker at top level or an ArrayEndMarker.
-	ErrUnexpectedEndMarker = errors.New("unexpected end marker in STObject")
+	// ErrUnexpectedEndMarker is returned when a marker cannot close the current object or array.
+	ErrUnexpectedEndMarker = errors.New("unexpected end marker")
+	// ErrMissingEndMarker is returned when input ends before a nested object or array closes.
+	ErrMissingEndMarker = errors.New("missing end marker")
 	// ErrDuplicateXAddressTag is returned when an X-address contains a tag and the transaction also defines the matching tag field.
 	ErrDuplicateXAddressTag = errors.New("duplicate X-address tag")
 	// ErrAccountIDTagNotAllowed is returned when an AccountID-typed field receives an X-address that carries an embedded tag.

@@ -679,6 +679,27 @@ func decodeTransactionWithRecovery(
 	return decode()
 }
 
+// Initiator returns the field that names the account that authorizes tx, and the address in
+// that field: Delegate when it is present and not nil, Account otherwise, as rippled's
+// STTx::getInitiator resolves it. Account is required in both cases. It returns
+// transaction.ErrInvalidAccount or transaction.ErrInvalidDelegate when the field is not a
+// non-empty string. It does not check the address format.
+func Initiator(tx map[string]any) (field, address string, err error) {
+	account, ok := typecheck.ToString(tx["Account"])
+	if !ok || account == "" {
+		return "", "", transaction.ErrInvalidAccount
+	}
+	raw := tx["Delegate"]
+	if raw == nil {
+		return "Account", account, nil
+	}
+	delegate, ok := typecheck.ToString(raw)
+	if !ok || delegate == "" {
+		return "", "", transaction.ErrInvalidDelegate
+	}
+	return "Delegate", delegate, nil
+}
+
 // CloneTransaction recursively copies the map and JSON-like nested maps/slices
 // used by flattened transactions so autofill and submission can safely mutate a
 // working value without changing caller-owned data.

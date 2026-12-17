@@ -15,6 +15,10 @@ const (
 	ArrayEndMarker = 0xF1
 	// ObjectEndMarker denotes the end of an STObject within an STArray.
 	ObjectEndMarker = 0xE1
+
+	// arrayEndMarkerName and objectEndMarkerName are the field names of the end markers in the definitions.
+	arrayEndMarkerName  = "ArrayEndMarker"
+	objectEndMarkerName = "ObjectEndMarker"
 )
 
 // STArray represents an array of STObject instances.
@@ -53,7 +57,7 @@ func arrayFromJSON(json any, depth int, defs *definitions.Definitions) ([]byte, 
 	}
 
 	fieldIDCodec := serdes.NewFieldIDCodec(defs)
-	endMarker, err := fieldIDCodec.Encode("ArrayEndMarker")
+	endMarker, err := fieldIDCodec.Encode(arrayEndMarkerName)
 	if err != nil {
 		return nil, err
 	}
@@ -72,8 +76,7 @@ func arrayFromJSON(json any, depth int, defs *definitions.Definitions) ([]byte, 
 	return sink, nil
 }
 
-// ToJSON reads serialized STObjects from the BinaryParser until the array end marker
-// or the end of the data, and returns them as a slice of JSON objects.
+// ToJSON reads serialized STObjects from the BinaryParser through the required ArrayEndMarker.
 func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, error) {
 	defs := t.defs()
 	// Initialize as empty slice (not nil) so empty arrays marshal to [] not null
@@ -86,8 +89,11 @@ func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, err
 		}
 
 		// Check for ArrayEndMarker FIRST (handles empty arrays)
-		if fi.FieldName == "ArrayEndMarker" {
-			break
+		if fi.FieldName == arrayEndMarkerName {
+			return value, nil
+		}
+		if fi.FieldName == objectEndMarkerName {
+			return nil, wrapArrayElementErr(ctx.FieldName, len(value), fmt.Errorf("%w: %s", ErrUnexpectedEndMarker, fi.FieldName))
 		}
 
 		// All array elements must be STObjects
@@ -116,7 +122,7 @@ func (t *STArray) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, err
 		stObj[fi.FieldName] = res
 		value = append(value, stObj)
 	}
-	return value, nil
+	return nil, fmt.Errorf("%w: %s", ErrMissingEndMarker, arrayEndMarkerName)
 }
 
 func wrapArrayElementErr(fieldName string, index int, err error) error {

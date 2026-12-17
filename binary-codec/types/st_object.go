@@ -2,6 +2,7 @@
 package types
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 
@@ -123,7 +124,7 @@ func encodeFieldValue(fi definitions.FieldInstance, value any, depth int, defs *
 	return st.FromJSON(value)
 }
 
-// ToJSON reads fields until an end marker or the end of the input.
+// ToJSON reads fields to the end of the input for a root object. Nested objects require ObjectEndMarker.
 // When ctx.Length is set (for variable-length STObject fields in custom definitions),
 // it enforces the declared byte boundary for the inner fields and requires
 // ObjectEndMarker immediately following that payload.
@@ -144,10 +145,13 @@ func (t *STObject) ToJSON(p interfaces.BinaryParser, ctx DecodeContext) (any, er
 		}
 		endField, err := p.ReadField()
 		if err != nil {
-			return nil, fmt.Errorf("%w: missing ObjectEndMarker: %w", errInvalidVLEncodedSTObject, err)
+			if errors.Is(err, serdes.ErrParserOutOfBound) {
+				return nil, fmt.Errorf("%w: %w: %s: %w", errInvalidVLEncodedSTObject, ErrMissingEndMarker, objectEndMarkerName, err)
+			}
+			return nil, fmt.Errorf("%w: missing %s: %w", errInvalidVLEncodedSTObject, objectEndMarkerName, err)
 		}
-		if endField.FieldName != "ObjectEndMarker" {
-			return nil, fmt.Errorf("%w: expected ObjectEndMarker, got %q", errInvalidVLEncodedSTObject, endField.FieldName)
+		if endField.FieldName != objectEndMarkerName {
+			return nil, fmt.Errorf("%w: expected %s, got %q", errInvalidVLEncodedSTObject, objectEndMarkerName, endField.FieldName)
 		}
 		return m, nil
 	}
@@ -161,6 +165,9 @@ func (t *STObject) decodeFields(
 	forbidEndMarker bool,
 ) (map[string]any, error) {
 	m := make(map[string]any)
+	// A nested object closes with ObjectEndMarker. A root object and a length-prefixed payload
+	// close at the end of the input.
+	endsWithMarker := depth > 0 && !forbidEndMarker
 
 	for p.HasMore() {
 		fi, err := p.ReadField()
@@ -168,16 +175,10 @@ func (t *STObject) decodeFields(
 			return nil, fmt.Errorf("ReadField error: %w", err)
 		}
 
-		if fi.FieldName == "ObjectEndMarker" {
-			if forbidEndMarker {
-				return nil, fmt.Errorf("%w: unexpected %s inside payload", errInvalidVLEncodedSTObject, fi.FieldName)
-			}
-			if depth == 0 {
-				return nil, fmt.Errorf("%w: %s", ErrUnexpectedEndMarker, fi.FieldName)
-			}
-			break
+		if fi.FieldName == objectEndMarkerName && endsWithMarker {
+			return m, nil
 		}
-		if fi.FieldName == "ArrayEndMarker" {
+		if fi.FieldName == objectEndMarkerName || fi.FieldName == arrayEndMarkerName {
 			if forbidEndMarker {
 				return nil, fmt.Errorf("%w: unexpected %s inside payload", errInvalidVLEncodedSTObject, fi.FieldName)
 			}
@@ -222,6 +223,9 @@ func (t *STObject) decodeFields(
 			return nil, fmt.Errorf("%w: %s", ErrDuplicateField, fi.FieldName)
 		}
 		m[fi.FieldName] = res
+	}
+	if endsWithMarker {
+		return nil, fmt.Errorf("%w: %s", ErrMissingEndMarker, objectEndMarkerName)
 	}
 	return m, nil
 }

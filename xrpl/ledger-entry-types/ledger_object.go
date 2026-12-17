@@ -1,5 +1,13 @@
 package ledger
 
+import (
+	"encoding/json"
+	"fmt"
+	"reflect"
+
+	"github.com/XRPLF/xrpl-go/pkg/typecheck"
+)
+
 //go:generate go run ../internal/cmd/currencyamountgen -out=zz_currency_amount_unmarshal_gen.go
 
 // EntryType represents the type of a ledger entry as a string identifier.
@@ -40,10 +48,49 @@ const (
 // FlatLedgerObject represents a generic ledger entry as a flat map of field names to values.
 type FlatLedgerObject map[string]any
 
-// EntryType returns the LedgerEntryType string stored in this flat object.
+// EntryType returns the LedgerEntryType stored as a plain or named string.
 func (f FlatLedgerObject) EntryType() EntryType {
-	t, _ := f["LedgerEntryType"].(string)
+	t, _ := typecheck.ToString(f["LedgerEntryType"])
 	return EntryType(t)
+}
+
+// Decode decodes the object into the ledger entry model that its LedgerEntryType
+// names, such as *AccountRoot. It returns ErrUnrecognizedLedgerObjectType if
+// LedgerEntryType is missing or names a type that has no model.
+func (f FlatLedgerObject) Decode() (Object, error) {
+	entry, err := EmptyLedgerObject(string(f.EntryType()))
+	if err != nil {
+		return nil, err
+	}
+	if err := f.DecodeInto(entry); err != nil {
+		return nil, err
+	}
+	return entry, nil
+}
+
+// DecodeInto decodes the object into dst, a non-nil pointer to the ledger entry
+// model that the object's LedgerEntryType names, such as *AccountRoot. It returns
+// ErrInvalidDecodeDestination if dst is nil or is not a pointer, and
+// ErrEntryTypeMismatch if LedgerEntryType is missing or names another type.
+// It replaces *dst only on success, so a reused dst keeps no fields of an earlier entry.
+func (f FlatLedgerObject) DecodeInto(dst Object) error {
+	v := reflect.ValueOf(dst)
+	if v.Kind() != reflect.Pointer || v.IsNil() {
+		return fmt.Errorf("%w: got %T", ErrInvalidDecodeDestination, dst)
+	}
+	if got, want := f.EntryType(), dst.EntryType(); got == "" || got != want {
+		return fmt.Errorf("%w: got %q, want %q", ErrEntryTypeMismatch, got, want)
+	}
+	data, err := json.Marshal(f)
+	if err != nil {
+		return err
+	}
+	decoded := reflect.New(v.Type().Elem())
+	if err := json.Unmarshal(data, decoded.Interface()); err != nil {
+		return err
+	}
+	v.Elem().Set(decoded.Elem())
+	return nil
 }
 
 // Object represents a generic ledger entry object with an EntryType method.

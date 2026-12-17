@@ -6,6 +6,7 @@ import (
 	"maps"
 	"reflect"
 
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/keypairs"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
@@ -16,6 +17,11 @@ import (
 )
 
 // Sign signs a transaction offline, returning the signed transaction blob and its transaction hash.
+// Account is required even for delegated transactions. A nil Delegate is ignored.
+// Sign returns transaction.ErrDelegateAccountConflict if both addresses name the same account.
+// Sign returns ErrSignerAccountMismatch unless the wallet matches Delegate when present,
+// or Account otherwise. For a regular key, set the wallet's master address to that account.
+// Sign does not check key authorization on the ledger.
 // The transaction is signed using a shallow copy of tx; top-level fields on tx are not mutated,
 // but callers must not mutate nested maps or slices concurrently while signing.
 // It returns ErrNilTransaction for a nil map, ErrInvalidSignedTransaction for a standalone inner
@@ -26,6 +32,34 @@ func (w *Wallet) Sign(tx transaction.FlatTransaction) (string, string, error) {
 	signTx, err := prepareTransactionForSigning(tx)
 	if err != nil {
 		return "", "", err
+	}
+
+	field, required, err := clientinternal.Initiator(signTx)
+	if err != nil {
+		return "", "", err
+	}
+	if field == "Delegate" {
+		account, _ := typecheck.ToString(signTx["Account"]) // Validated by Initiator.
+		base := transaction.BaseTx{
+			TransactionType: signTx.TxType(),
+			Account:         types.Address(account),
+			Delegate:        types.Address(required),
+		}
+		if _, err := base.Validate(); err != nil {
+			return "", "", err
+		}
+	} else {
+		delete(signTx, "Delegate")
+	}
+
+	signer, err := addresscodec.DecodeAddress(required)
+	if err != nil {
+		// Only Account reaches this point: BaseTx.Validate already rejected a malformed Delegate.
+		return "", "", fmt.Errorf("%w %q: %w", transaction.ErrInvalidAccount, required, err)
+	}
+	walletAddress, err := addresscodec.DecodeAddress(w.ClassicAddress.String())
+	if err != nil || signer.AccountID != walletAddress.AccountID {
+		return "", "", fmt.Errorf("%w: wallet %q, %s %q", ErrSignerAccountMismatch, w.ClassicAddress, field, required)
 	}
 
 	signTx["SigningPubKey"] = w.PublicKey

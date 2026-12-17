@@ -54,6 +54,38 @@ func TestRejectPseudoTransaction(t *testing.T) {
 	}
 }
 
+func TestInitiator(t *testing.T) {
+	const (
+		account  = "rJy554HmWFFJQGnRfZuoo8nV97XSMq77h7"
+		delegate = "rPMh7Pi9ct699iZUTWaytJUoHcJ7cgyziK"
+	)
+
+	tests := []struct {
+		name        string
+		tx          map[string]any
+		wantField   string
+		wantAddress string
+		wantErr     error
+	}{
+		{name: "Account without Delegate", tx: map[string]any{"Account": account}, wantField: "Account", wantAddress: account},
+		{name: "nil Delegate is absent", tx: map[string]any{"Account": account, "Delegate": nil}, wantField: "Account", wantAddress: account},
+		{name: "Delegate takes precedence", tx: map[string]any{"Account": account, "Delegate": delegate}, wantField: "Delegate", wantAddress: delegate},
+		{name: "missing Account with Delegate", tx: map[string]any{"Delegate": delegate}, wantErr: transaction.ErrInvalidAccount},
+		{name: "empty Account", tx: map[string]any{"Account": ""}, wantErr: transaction.ErrInvalidAccount},
+		{name: "non-string Delegate", tx: map[string]any{"Account": account, "Delegate": 7}, wantErr: transaction.ErrInvalidDelegate},
+		{name: "empty Delegate", tx: map[string]any{"Account": account, "Delegate": ""}, wantErr: transaction.ErrInvalidDelegate},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			field, address, err := Initiator(tt.tx)
+			require.ErrorIs(t, err, tt.wantErr)
+			require.Equal(t, tt.wantField, field)
+			require.Equal(t, tt.wantAddress, address)
+		})
+	}
+}
+
 func TestInspectSignedTransaction(t *testing.T) {
 	const (
 		account   = "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"

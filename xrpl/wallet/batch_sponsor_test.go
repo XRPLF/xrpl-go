@@ -306,6 +306,14 @@ func TestSignMultiBatch_SponsorAndAddressEquivalence(t *testing.T) {
 			wantErr: ErrBatchOuterAccountSigner,
 		},
 		{
+			name:   "non-string inner Delegate is rejected",
+			wallet: innerAccountWallet,
+			setupInner: func(inner map[string]any) {
+				inner["Delegate"] = 7
+			},
+			wantErr: transaction.ErrInvalidDelegate,
+		},
+		{
 			name:   "outer account as inner Counterparty is rejected",
 			wallet: outerWallet,
 			setupInner: func(inner map[string]any) {

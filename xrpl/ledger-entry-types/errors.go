@@ -8,8 +8,10 @@ import (
 var (
 	// ledger object
 
-	// ErrUnsupportedLedgerObjectType is returned when an unsupported ledger object type is encountered.
-	ErrUnsupportedLedgerObjectType = errors.New("unsupported ledger object type")
+	// ErrEntryTypeMismatch is returned when the LedgerEntryType of a ledger object is missing or differs from the requested ledger entry type.
+	ErrEntryTypeMismatch = errors.New("ledger entry type mismatch")
+	// ErrInvalidDecodeDestination is returned when the destination of FlatLedgerObject.DecodeInto is nil or is not a pointer.
+	ErrInvalidDecodeDestination = errors.New("invalid decode destination")
 
 	// oracle
 
@@ -34,12 +36,15 @@ func (e ErrPriceDataScale) Error() string {
 	return fmt.Sprintf("invalid price data scale: got %d, must be less than %d", e.Value, e.Limit)
 }
 
-// ErrUnrecognizedLedgerObjectType is returned when an unrecognized ledger object type is encountered.
+// ErrUnrecognizedLedgerObjectType is returned when a ledger object type is unrecognized or missing.
 type ErrUnrecognizedLedgerObjectType struct {
 	Type any
 }
 
 // Error implements the error interface for ErrUnrecognizedLedgerObjectType
 func (e ErrUnrecognizedLedgerObjectType) Error() string {
+	if e.Type == "" {
+		return "unrecognized Ledger Object type: the LedgerEntryType string is missing or empty"
+	}
 	return fmt.Sprintf("unrecognized Ledger Object type: %v", e.Type)
 }
