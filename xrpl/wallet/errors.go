@@ -26,6 +26,8 @@ var (
 
 	// signing
 
+	// ErrSignerAccountMismatch is returned when the wallet does not match the required single signer.
+	ErrSignerAccountMismatch = errors.New("wallet must match Delegate if present, otherwise Account")
 	// ErrNilTransaction is returned when a nil transaction map is provided.
 	ErrNilTransaction = errors.New("transaction cannot be nil")
 	// ErrAmountAndDeliverMaxMustBeIdentical is returned when signing a Payment with conflicting Amount and DeliverMax fields.

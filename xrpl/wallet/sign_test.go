@@ -4,6 +4,7 @@ import (
 	"maps"
 	"testing"
 
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	binarycodec "github.com/XRPLF/xrpl-go/binary-codec"
 	"github.com/XRPLF/xrpl-go/xrpl"
 	clientinternal "github.com/XRPLF/xrpl-go/xrpl/internal/client"
@@ -79,6 +80,94 @@ func TestSign(t *testing.T) {
 			assert.NotContains(t, tc.tx, "TxnSignature", "Sign must not add TxnSignature to the input map")
 		})
 	}
+}
+
+func TestSignRejectsWrongAccount(t *testing.T) {
+	t.Parallel()
+
+	w, err := FromSeed("sEd7io6yt5dFJrcePgRiFVHvmkJhJD1", "")
+	require.NoError(t, err)
+	account := w.ClassicAddress.String()
+	xAddress, err := w.GetXAddress(nil, false)
+	require.NoError(t, err)
+	const other = "rUAi7pipxGpYfPNg3LtPcf2ApiS8aw9A93"
+	for _, tc := range []struct {
+		name        string
+		tx          transaction.FlatTransaction
+		expectedErr error
+	}{
+		{"wrong account", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": other}, ErrSignerAccountMismatch},
+		{"delegate takes precedence", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": account, "Delegate": other}, ErrSignerAccountMismatch},
+		{"missing account with delegate", transaction.FlatTransaction{"TransactionType": "AccountSet", "Delegate": account}, transaction.ErrInvalidAccount},
+		{"null delegate", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": account, "Delegate": nil}, transaction.ErrInvalidDelegate},
+		{"delegate equals account", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": account, "Delegate": account}, transaction.ErrDelegateAccountConflict},
+		{"delegate is account X-address", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": account, "Delegate": xAddress}, transaction.ErrDelegateAccountConflict},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			blob, hash, err := w.Sign(tc.tx)
+			require.ErrorIs(t, err, tc.expectedErr)
+			assert.Empty(t, blob)
+			assert.Empty(t, hash)
+		})
+	}
+}
+
+func TestSignWithRegularKey(t *testing.T) {
+	t.Parallel()
+
+	const master = "rUAi7pipxGpYfPNg3LtPcf2ApiS8aw9A93"
+	w, err := FromSeed("sEd7io6yt5dFJrcePgRiFVHvmkJhJD1", master)
+	require.NoError(t, err)
+	xAddress, err := w.GetXAddress(nil, false)
+	require.NoError(t, err)
+
+	for _, tc := range []struct {
+		name string
+		tx   transaction.FlatTransaction
+	}{
+		{"account", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": master}},
+		{"delegate", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": "raJB6EHNSJa3jV7FqWNrAhcL6FEDE3PGc5", "Delegate": xAddress}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, err := w.Sign(tc.tx)
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestSignRejectsMalformedAccount(t *testing.T) {
+	t.Parallel()
+
+	w, err := FromSeed("sEd7io6yt5dFJrcePgRiFVHvmkJhJD1", "")
+	require.NoError(t, err)
+
+	_, _, err = w.Sign(transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": "not-an-address"})
+	require.ErrorIs(t, err, transaction.ErrInvalidAccount)
+	require.ErrorIs(t, err, addresscodec.ErrInvalidAddressFormat)
+	require.NotErrorIs(t, err, ErrSignerAccountMismatch)
+}
+
+func TestSignRejectsMissingWalletAddress(t *testing.T) {
+	t.Parallel()
+
+	w := &Wallet{}
+	_, _, err := w.Sign(transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": "rUAi7pipxGpYfPNg3LtPcf2ApiS8aw9A93"})
+	require.ErrorIs(t, err, addresscodec.ErrInvalidAddressFormat)
+	require.NotErrorIs(t, err, ErrSignerAccountMismatch)
+}
+
+func TestSignMatchesWalletByAccountID(t *testing.T) {
+	t.Parallel()
+
+	w, err := FromSeed("sEd7io6yt5dFJrcePgRiFVHvmkJhJD1", "")
+	require.NoError(t, err)
+	account := w.ClassicAddress.String()
+	xAddress, err := w.GetXAddress(nil, false)
+	require.NoError(t, err)
+	w.ClassicAddress = types.Address(xAddress)
+
+	_, _, err = w.Sign(transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": account})
+	require.NoError(t, err)
 }
 
 func TestSignRejectsNilTransaction(t *testing.T) {

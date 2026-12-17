@@ -3,9 +3,6 @@ package transaction
 //go:generate go run ../internal/cmd/currencyamountgen -out=zz_currency_amount_unmarshal_gen.go
 
 import (
-	"bytes"
-
-	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
 	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
@@ -325,22 +322,9 @@ func (tx *BaseTx) validateBase() ([]byte, bool, error) {
 }
 
 func (tx *BaseTx) validateCommonObjects(accountID []byte) error {
-	// Validate Delegate field.
 	if tx.Delegate != "" {
-		delegateID, hasTag, delegateErr := decodeAddressAccountID(tx.Delegate)
-		if delegateErr != nil {
-			return ErrInvalidDelegate
-		}
-		if addresscodec.IsZeroAccountID(delegateID) {
-			return ErrDelegateZero
-		}
-		// Delegate has no companion tag field, so a tagged X-address cannot be used.
-		if hasTag {
-			return ErrDelegateTagNotAllowed
-		}
-		// Delegate and Account cannot be the same account, in any address form.
-		if bytes.Equal(delegateID, accountID) {
-			return ErrDelegateAccountConflict
+		if _, err := decodeDelegate(tx.Delegate, accountID); err != nil {
+			return err
 		}
 	}
 

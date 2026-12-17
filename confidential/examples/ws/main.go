@@ -9,7 +9,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/XRPLF/xrpl-go/confidential/builder"
@@ -378,19 +377,9 @@ func mptoken(client *websocket.Client, address types.Address) (ledgerentries.MPT
 	if len(objects.AccountObjects) != 1 {
 		return ledgerentries.MPToken{}, fmt.Errorf("expected 1 MPToken for %s, got %d", address, len(objects.AccountObjects))
 	}
-	return decodeMPToken(objects.AccountObjects[0])
-}
-
-// decodeMPToken converts a raw account_objects entry into the typed ledger entry. The
-// query returns objects as maps because one request can mix entry types.
-func decodeMPToken(object map[string]any) (ledgerentries.MPToken, error) {
-	encoded, err := json.Marshal(object)
-	if err != nil {
-		return ledgerentries.MPToken{}, fmt.Errorf("encode MPToken: %w", err)
-	}
-
+	// The query returns objects as maps because one request can mix entry types.
 	var token ledgerentries.MPToken
-	if err := json.Unmarshal(encoded, &token); err != nil {
+	if err := objects.AccountObjects[0].DecodeInto(&token); err != nil {
 		return ledgerentries.MPToken{}, fmt.Errorf("decode MPToken: %w", err)
 	}
 	return token, nil

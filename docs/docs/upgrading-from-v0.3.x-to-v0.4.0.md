@@ -316,6 +316,8 @@ Check positional literals throughout `xrpl/queries`, including `transactions.Ent
 
 ### Ledger entry types
 
+Remove references to `ledger.ErrUnsupportedLedgerObjectType`. No function returned this error. For an unknown ledger entry type, match `ledger.ErrUnrecognizedLedgerObjectType` with `errors.As`.
+
 `NFToken` moved from `xrpl/transaction/types` to `xrpl/ledger-entry-types`. Preserve the wrapper for each token, including when reading saved pages. Check the slice length before indexing a page returned by a server.
 
 ```go title="Before (v0.3.1)"
@@ -374,6 +376,12 @@ func domainFee(tx transaction.PermissionedDomainSet) types.XRPCurrencyAmount { r
 - If your code expects a string for `AMM.LedgerEntryType`, use `string(a.LedgerEntryType)`.
 - Convert `Loan.OverpaymentFee` to `uint32` only if the fee is present. Otherwise, leave it as `nil`. Reject fractional values, negative values and values that exceed the `uint32` range.
 - For `FeeSettings` with `XRPFees`, use `BaseFeeDrops`, `ReserveBaseDrops` and `ReserveIncrementDrops` when supplied. Check `fees.ReserveBase != nil` before reading `*fees.ReserveBase`. For example, `ReserveBase: new(uint32(0))` emits `"ReserveBase":0`. The SDK omits `ReserveBase` from the JSON output when it is `nil`. It also omits `BaseFee` when it is empty.
+
+### Decode ledger objects in integration tests
+
+The `xrpl/testutil/integration` helper `DecodeLedgerObject[T]` now requires `*T` to implement `ledger.Object`. It calls `FlatLedgerObject.DecodeInto`, so each test fixture must include the matching `LedgerEntryType`.
+
+Replace `integration.DecodeLedgerObject[*ledger.AccountRoot](t, node)` with `integration.DecodeLedgerObject[ledger.AccountRoot](t, node)`. If you store the result in `account`, pass `&account` to functions that expect a pointer.
 
 ### Equality and map keys
 
@@ -1430,7 +1438,7 @@ func encodeTransaction(tx map[string]any) (string, error) {
 }
 ```
 
-The copy above is shallow. Check nested objects separately. See the [binary codec guide](/docs/binary-codec). `Decode`, `DecodeBytes` and `STObject.ToJSON` reject duplicate fields and top-level object or array end markers. Match `codec.ErrDuplicateField` and `codec.ErrUnexpectedEndMarker` with `errors.Is`. Encoding and decoding reject nesting beyond 10 levels. Keep the original archived blobs. Never edit signed bytes to make a decoder accept them.
+The copy above is shallow. Check nested objects separately. See the [binary codec guide](/docs/binary-codec). `Decode`, `DecodeBytes` and `STObject.ToJSON` reject duplicate fields, top-level object or array end markers, an object end marker used as an array element, and a nested object or array that ends before its end marker. Direct calls to `STArray.ToJSON` always require `ArrayEndMarker`. This is deliberately stricter than `xrpld`, which requires it only for nested arrays. Match `codec.ErrDuplicateField`, `codec.ErrUnexpectedEndMarker` and `codec.ErrMissingEndMarker` with `errors.Is`. Encoding and decoding reject nesting beyond 10 levels. Keep the original archived blobs. Never edit signed bytes to make a decoder accept them.
 
 A decoder for stored data can separate structural errors from other failures and stop before using the result.
 
@@ -1441,7 +1449,7 @@ func readBlob(blob string) (map[string]any, error) { return binarycodec.Decode(b
 ```go title="After (v0.4.0)"
 func readBlob(blob string) (map[string]any, error) {
 	obj, err := binarycodec.Decode(blob)
-	if errors.Is(err, codec.ErrDuplicateField) || errors.Is(err, codec.ErrUnexpectedEndMarker) {
+	if errors.Is(err, codec.ErrDuplicateField) || errors.Is(err, codec.ErrUnexpectedEndMarker) || errors.Is(err, codec.ErrMissingEndMarker) {
 		return nil, fmt.Errorf("invalid stored object: %w", err)
 	}
 	return obj, err
@@ -1663,6 +1671,20 @@ func resignPayment(w *wallet.Wallet, previousBlob, fee string) (string, string, 
 
 For a multisigned payment, start again with the unsigned payment and collect all required signatures. Regenerate every other signature that depends on the changed fields. Review the signing order for the transaction type before you submit it.
 
+### Signing wallet check
+
+`Wallet.Sign` now requires `Account` even when you set `Delegate`. A missing `Account` returns `transaction.ErrInvalidAccount`. If both addresses identify the same account, including a classic address and its X-address, signing returns `transaction.ErrDelegateAccountConflict`.
+
+`Wallet.Sign` requires `Account`. Omit `Delegate` when signing for `Account`. A null, empty or non-string `Delegate` returns `transaction.ErrInvalidDelegate`.
+
+If you construct a wallet manually, set `ClassicAddress` as well as `PublicKey` and `PrivateKey`. A missing or malformed address fails to decode. As a client-side safeguard, `ClassicAddress` must match `Delegate` when present or `Account` otherwise. A mismatch now returns `wallet.ErrSignerAccountMismatch` before signing. This check is local. `xrpld` can authorize either the master key or a regular key. `Wallet.Multisign` is unchanged.
+
+If you sign with a regular key, create the wallet with the account's address as `masterAddress`:
+
+```go
+regularKey, err := wallet.FromSeed(regularKeySeed, accountAddress)
+```
+
 ## Batch RawTransactions
 
 Move `RawTransaction` from `xrpl/transaction/types` to `xrpl/transaction`. Change the slice and each element. The inner value now implements `transaction.FlattenableTx`. For modeled transactions, keep the concrete pointer so `Batch.Validate` can call its own validator.
@@ -1732,6 +1754,8 @@ func finishBatch(outer wallet.Wallet, tx transaction.FlatTransaction) (string, s
 	return outer.Sign(tx)
 }
 ```
+
+`SignMultiBatch` now returns `transaction.ErrInvalidDelegate` for a null, empty or non-string `Delegate` in an inner transaction. Earlier versions fell back to `Account` for non-string values. Omit `Delegate` to use `Account`.
 
 `SignMultiBatch` rejects the submitter as a Batch signer for any inner `Account`, `Delegate`, `Counterparty` or `Sponsor` role. Match `wallet.ErrBatchOuterAccountSigner` before the broader `wallet.ErrBatchAccountNotFound`. Other accounts still sign with `SignMultiBatch`. Check for nil transactions, missing flags, invalid sponsorship and tagged or zero signer accounts.
 

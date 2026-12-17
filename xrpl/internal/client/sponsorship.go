@@ -2,7 +2,7 @@ package client
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/XRPLF/xrpl-go/pkg/typecheck"
@@ -59,17 +59,11 @@ func fetchSponsorshipEntry(
 
 // decodeSponsorshipEntry converts a ledger_entry node into a typed Sponsorship entry.
 func decodeSponsorshipEntry(node ledgerentry.FlatLedgerObject) (*ledgerentry.Sponsorship, error) {
-	entryType, _ := typecheck.ToString(node["LedgerEntryType"])
-	if ledgerentry.EntryType(entryType) != ledgerentry.SponsorshipEntry {
-		return nil, fmt.Errorf("%w: got %q", ErrSponsorshipEntryUnexpectedType, entryType)
-	}
-
-	encoded, err := json.Marshal(node)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrSponsorshipEntryMalformed, err)
-	}
 	var entry ledgerentry.Sponsorship
-	if err := json.Unmarshal(encoded, &entry); err != nil {
+	if err := node.DecodeInto(&entry); err != nil {
+		if errors.Is(err, ledgerentry.ErrEntryTypeMismatch) {
+			return nil, fmt.Errorf("%w: got %q", ErrSponsorshipEntryUnexpectedType, node.EntryType())
+		}
 		return nil, fmt.Errorf("%w: %w", ErrSponsorshipEntryMalformed, err)
 	}
 	return &entry, nil
@@ -189,11 +183,11 @@ func rejectSponsorship(
 // sponsorshipParties resolves the sponsor and the sponsee the lookup uses, as classic addresses.
 // Only the two lookup fields are normalized, so unrelated fields, explicit tags, and Batch inner
 // transactions cannot affect this lookup. The caller's transaction is unchanged. The sponsee is
-// the Delegate when present and the Account otherwise, as rippled's getInitiator resolves it.
+// the transaction's Initiator.
 func sponsorshipParties(tx map[string]any) (types.Address, types.Address, error) {
-	sponseeField := "Account"
-	if _, delegated := tx["Delegate"]; delegated {
-		sponseeField = "Delegate"
+	sponseeField, _, err := Initiator(tx)
+	if err != nil {
+		return "", "", err
 	}
 	parties := map[string]any{
 		"Sponsor":    tx["Sponsor"],

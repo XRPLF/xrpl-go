@@ -35,6 +35,33 @@ func validateAccountAddress(address types.Address, allowZero bool) (accountID []
 	return accountID, hasTag, nil
 }
 
+// DecodeDelegate validates Account and returns the decoded Delegate for a transaction.
+// The delegate must be untagged, nonzero and distinct from the submitting account.
+func DecodeDelegate(account, delegate types.Address) (addresscodec.DecodedAddress, error) {
+	accountID, _, err := validateAccountAddress(account, false)
+	if err != nil {
+		return addresscodec.DecodedAddress{}, err
+	}
+	return decodeDelegate(delegate, accountID)
+}
+
+func decodeDelegate(delegate types.Address, accountID []byte) (addresscodec.DecodedAddress, error) {
+	decoded, err := addresscodec.DecodeAddress(delegate.String())
+	if err != nil {
+		return addresscodec.DecodedAddress{}, ErrInvalidDelegate
+	}
+	if addresscodec.IsZeroAccountID(decoded.AccountID[:]) {
+		return addresscodec.DecodedAddress{}, ErrDelegateZero
+	}
+	if decoded.HasTag {
+		return addresscodec.DecodedAddress{}, ErrDelegateTagNotAllowed
+	}
+	if bytes.Equal(decoded.AccountID[:], accountID) {
+		return addresscodec.DecodedAddress{}, ErrDelegateAccountConflict
+	}
+	return decoded, nil
+}
+
 // sameAccountAddress compares account identity, ignoring X-address tags and network
 // prefixes. Invalid addresses are not equal. Callers retain field-specific address
 // validation and tag policies.
