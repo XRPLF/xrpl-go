@@ -680,7 +680,7 @@ func decodeTransactionWithRecovery(
 }
 
 // Initiator returns the field that names the account that authorizes tx, and the address in
-// that field: Delegate when it is present and not nil, Account otherwise, as rippled's
+// that field: Delegate when it is present, Account otherwise, as rippled's
 // STTx::getInitiator resolves it. Account is required in both cases. It returns
 // transaction.ErrInvalidAccount or transaction.ErrInvalidDelegate when the field is not a
 // non-empty string. It does not check the address format.
@@ -689,8 +689,8 @@ func Initiator(tx map[string]any) (field, address string, err error) {
 	if !ok || account == "" {
 		return "", "", transaction.ErrInvalidAccount
 	}
-	raw := tx["Delegate"]
-	if raw == nil {
+	raw, present := tx["Delegate"]
+	if !present {
 		return "Account", account, nil
 	}
 	delegate, ok := typecheck.ToString(raw)

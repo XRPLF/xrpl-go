@@ -316,6 +316,8 @@ Check positional literals throughout `xrpl/queries`, including `transactions.Ent
 
 ### Ledger entry types
 
+Remove references to `ledger.ErrUnsupportedLedgerObjectType`. No function returned this error. For an unknown ledger entry type, match `ledger.ErrUnrecognizedLedgerObjectType` with `errors.As`.
+
 `NFToken` moved from `xrpl/transaction/types` to `xrpl/ledger-entry-types`. Preserve the wrapper for each token, including when reading saved pages. Check the slice length before indexing a page returned by a server.
 
 ```go title="Before (v0.3.1)"
@@ -1436,7 +1438,7 @@ func encodeTransaction(tx map[string]any) (string, error) {
 }
 ```
 
-The copy above is shallow. Check nested objects separately. See the [binary codec guide](/docs/binary-codec). `Decode`, `DecodeBytes` and `STObject.ToJSON` reject duplicate fields, top-level object or array end markers, an object end marker used as an array element, and a nested object or array that ends before its end marker. A direct `STArray.ToJSON` call applies the same array rules and always requires `ArrayEndMarker`. Match `codec.ErrDuplicateField`, `codec.ErrUnexpectedEndMarker` and `codec.ErrMissingEndMarker` with `errors.Is`. Encoding and decoding reject nesting beyond 10 levels. Keep the original archived blobs. Never edit signed bytes to make a decoder accept them.
+The copy above is shallow. Check nested objects separately. See the [binary codec guide](/docs/binary-codec). `Decode`, `DecodeBytes` and `STObject.ToJSON` reject duplicate fields, top-level object or array end markers, an object end marker used as an array element, and a nested object or array that ends before its end marker. Direct calls to `STArray.ToJSON` always require `ArrayEndMarker`. This is deliberately stricter than `xrpld`, which requires it only for nested arrays. Match `codec.ErrDuplicateField`, `codec.ErrUnexpectedEndMarker` and `codec.ErrMissingEndMarker` with `errors.Is`. Encoding and decoding reject nesting beyond 10 levels. Keep the original archived blobs. Never edit signed bytes to make a decoder accept them.
 
 A decoder for stored data can separate structural errors from other failures and stop before using the result.
 
@@ -1673,7 +1675,9 @@ For a multisigned payment, start again with the unsigned payment and collect all
 
 `Wallet.Sign` now requires `Account` even when you set `Delegate`. A missing `Account` returns `transaction.ErrInvalidAccount`. If both addresses identify the same account, including a classic address and its X-address, signing returns `transaction.ErrDelegateAccountConflict`.
 
-`Wallet.Sign` ignores a null `Delegate`. The wallet must match `Delegate` when present or `Account` otherwise. A mismatch now returns `wallet.ErrSignerAccountMismatch` before signing. `Wallet.Multisign` is unchanged.
+`Wallet.Sign` requires `Account`. Omit `Delegate` when signing for `Account`. A null, empty or non-string `Delegate` returns `transaction.ErrInvalidDelegate`.
+
+If you construct a wallet manually, set `ClassicAddress` as well as `PublicKey` and `PrivateKey`. A missing or malformed address fails to decode. As a client-side safeguard, `ClassicAddress` must match `Delegate` when present or `Account` otherwise. A mismatch now returns `wallet.ErrSignerAccountMismatch` before signing. This check is local. `xrpld` can authorize either the master key or a regular key. `Wallet.Multisign` is unchanged.
 
 If you sign with a regular key, create the wallet with the account's address as `masterAddress`:
 
@@ -1750,6 +1754,8 @@ func finishBatch(outer wallet.Wallet, tx transaction.FlatTransaction) (string, s
 	return outer.Sign(tx)
 }
 ```
+
+`SignMultiBatch` now returns `transaction.ErrInvalidDelegate` for a null, empty or non-string `Delegate` in an inner transaction. Earlier versions fell back to `Account` for non-string values. Omit `Delegate` to use `Account`.
 
 `SignMultiBatch` rejects the submitter as a Batch signer for any inner `Account`, `Delegate`, `Counterparty` or `Sponsor` role. Match `wallet.ErrBatchOuterAccountSigner` before the broader `wallet.ErrBatchAccountNotFound`. Other accounts still sign with `SignMultiBatch`. Check for nil transactions, missing flags, invalid sponsorship and tagged or zero signer accounts.
 

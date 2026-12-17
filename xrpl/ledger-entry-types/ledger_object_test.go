@@ -95,12 +95,20 @@ func TestFlatLedgerObjectDecodeInto(t *testing.T) {
 	require.Equal(t, want, account)
 
 	// A malformed field leaves the destination unchanged.
-	var typeErr *json.UnmarshalTypeError
-	require.ErrorAs(t, FlatLedgerObject{
+	err := FlatLedgerObject{
 		"LedgerEntryType": "AccountRoot",
 		"Account":         "rf1BiGeXwwQoi8Z2ueFYTEXSwuJYfV2Jpn",
 		"Sequence":        "5",
-	}.DecodeInto(&account), &typeErr)
+	}.DecodeInto(&account)
+	var typeErr *json.UnmarshalTypeError
+	require.ErrorAs(t, err, &typeErr)
+	require.ErrorContains(t, err, "decode AccountRoot")
+	require.Equal(t, want, account)
+
+	err = FlatLedgerObject{"LedgerEntryType": "AccountRoot", "Sequence": make(chan int)}.DecodeInto(&account)
+	var unsupported *json.UnsupportedTypeError
+	require.ErrorAs(t, err, &unsupported)
+	require.ErrorContains(t, err, "decode AccountRoot")
 	require.Equal(t, want, account)
 }
 

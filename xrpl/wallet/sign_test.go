@@ -44,7 +44,7 @@ func TestSign(t *testing.T) {
 			expectedHash:   "37186C50D0A3FAB1218B5F7DAA235E4592F5080AF1C81F9B2678D4751C103CDF",
 		},
 		{
-			name: "Test Sign with Wallet 2 and a null Delegate",
+			name: "Test Sign with Wallet 2",
 			wallet: &Wallet{
 				PublicKey:      "ED839AE597DD34FDD0A806CE7690A7F0A753CAEEAC7A0B1DE1EF6EC647DD3CBC6D",
 				PrivateKey:     "ED3841062F784C9F890249D736A0A36424497B0C53679A346B88A147F09B30CB9F",
@@ -52,7 +52,6 @@ func TestSign(t *testing.T) {
 			},
 			tx: map[string]any{
 				"Account":         "rLY96NyP8Wq5yX5NQ3XdeZdUyUFBRbWNgd",
-				"Delegate":        nil,
 				"TransactionType": "Payment",
 				"Amount":          "15",
 				"Destination":     "rDwvihpE48E48F8rvNrqTb2UGWv62xqYTg",
@@ -100,6 +99,7 @@ func TestSignRejectsWrongAccount(t *testing.T) {
 		{"wrong account", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": other}, ErrSignerAccountMismatch},
 		{"delegate takes precedence", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": account, "Delegate": other}, ErrSignerAccountMismatch},
 		{"missing account with delegate", transaction.FlatTransaction{"TransactionType": "AccountSet", "Delegate": account}, transaction.ErrInvalidAccount},
+		{"null delegate", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": account, "Delegate": nil}, transaction.ErrInvalidDelegate},
 		{"delegate equals account", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": account, "Delegate": account}, transaction.ErrDelegateAccountConflict},
 		{"delegate is account X-address", transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": account, "Delegate": xAddress}, transaction.ErrDelegateAccountConflict},
 	} {
@@ -143,6 +143,15 @@ func TestSignRejectsMalformedAccount(t *testing.T) {
 
 	_, _, err = w.Sign(transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": "not-an-address"})
 	require.ErrorIs(t, err, transaction.ErrInvalidAccount)
+	require.ErrorIs(t, err, addresscodec.ErrInvalidAddressFormat)
+	require.NotErrorIs(t, err, ErrSignerAccountMismatch)
+}
+
+func TestSignRejectsMissingWalletAddress(t *testing.T) {
+	t.Parallel()
+
+	w := &Wallet{}
+	_, _, err := w.Sign(transaction.FlatTransaction{"TransactionType": "AccountSet", "Account": "rUAi7pipxGpYfPNg3LtPcf2ApiS8aw9A93"})
 	require.ErrorIs(t, err, addresscodec.ErrInvalidAddressFormat)
 	require.NotErrorIs(t, err, ErrSignerAccountMismatch)
 }

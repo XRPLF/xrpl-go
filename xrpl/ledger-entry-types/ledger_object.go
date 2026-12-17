@@ -78,16 +78,17 @@ func (f FlatLedgerObject) DecodeInto(dst Object) error {
 	if v.Kind() != reflect.Pointer || v.IsNil() {
 		return fmt.Errorf("%w: got %T", ErrInvalidDecodeDestination, dst)
 	}
-	if got, want := f.EntryType(), dst.EntryType(); got == "" || got != want {
+	want := dst.EntryType()
+	if got := f.EntryType(); got == "" || got != want {
 		return fmt.Errorf("%w: got %q, want %q", ErrEntryTypeMismatch, got, want)
 	}
 	data, err := json.Marshal(f)
 	if err != nil {
-		return err
+		return fmt.Errorf("decode %s: %w", want, err)
 	}
 	decoded := reflect.New(v.Type().Elem())
 	if err := json.Unmarshal(data, decoded.Interface()); err != nil {
-		return err
+		return fmt.Errorf("decode %s: %w", want, err)
 	}
 	v.Elem().Set(decoded.Elem())
 	return nil

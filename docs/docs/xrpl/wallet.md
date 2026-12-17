@@ -95,7 +95,7 @@ func main() {
 
 `Sign` and `Multisign` reject nil maps, standalone inner Batch transactions and transactions with a nonempty `TxnSignature` or non-nil `Signers`, even an empty array. Start each signature from the same unsigned map. For a Payment, the wallet normalizes `DeliverMax` to `Amount` on its copy and rejects conflicting values. Remove RPC metadata before signing.
 
-`Sign` requires `Account`. If you set `Delegate`, it must identify a different account. A null `Delegate` is treated as absent. The wallet must match `Delegate` when present or `Account` otherwise, or `Sign` returns `ErrSignerAccountMismatch`. To sign with a regular key, create the wallet with that account as its master address, for example `wallet.FromSeed(seed, masterAddress)`.
+`Sign` requires `Account`. If you set `Delegate`, use a non-empty string identifying a different account. A null value returns `transaction.ErrInvalidDelegate`. Set the wallet's `ClassicAddress` to a valid address. As a client-side safeguard, it must match `Delegate` when present or `Account` otherwise, or `Sign` returns `ErrSignerAccountMismatch`. To sign with a regular key, create the wallet with that account as its master address, for example `wallet.FromSeed(seed, masterAddress)`.
 
 To verify a single-signed transaction blob offline, use `wallet.VerifySignature(blob)` (against the embedded `SigningPubKey`) or `w.VerifyTransaction(blob)` (also requiring `SigningPubKey` to match `w.PublicKey`). A `true` result covers only the top-level account signature and does not verify ledger authorization or sponsor, counterparty, or Batch signatures.
 

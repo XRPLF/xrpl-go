@@ -17,10 +17,11 @@ import (
 )
 
 // Sign signs a transaction offline, returning the signed transaction blob and its transaction hash.
-// Account is required even for delegated transactions. A nil Delegate is ignored.
+// Account is required even for delegated transactions. A present Delegate must be a non-empty string.
 // Sign returns transaction.ErrDelegateAccountConflict if both addresses name the same account.
-// Sign returns ErrSignerAccountMismatch unless the wallet matches Delegate when present,
-// or Account otherwise. For a regular key, set the wallet's master address to that account.
+// As a client-side safeguard, Sign requires a valid wallet ClassicAddress and returns
+// ErrSignerAccountMismatch if it differs from Delegate when present or Account otherwise.
+// For a regular key, set the wallet's master address to that account.
 // Sign does not check key authorization on the ledger.
 // The transaction is signed using a shallow copy of tx; top-level fields on tx are not mutated,
 // but callers must not mutate nested maps or slices concurrently while signing.
@@ -38,27 +39,25 @@ func (w *Wallet) Sign(tx transaction.FlatTransaction) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
+	var signer addresscodec.DecodedAddress
 	if field == "Delegate" {
 		account, _ := typecheck.ToString(signTx["Account"]) // Validated by Initiator.
-		base := transaction.BaseTx{
-			TransactionType: signTx.TxType(),
-			Account:         types.Address(account),
-			Delegate:        types.Address(required),
-		}
-		if _, err := base.Validate(); err != nil {
+		signer, err = transaction.DecodeDelegate(types.Address(account), types.Address(required))
+		if err != nil {
 			return "", "", err
 		}
 	} else {
-		delete(signTx, "Delegate")
+		signer, err = addresscodec.DecodeAddress(required)
+		if err != nil {
+			return "", "", fmt.Errorf("%w %q: %w", transaction.ErrInvalidAccount, required, err)
+		}
 	}
 
-	signer, err := addresscodec.DecodeAddress(required)
-	if err != nil {
-		// Only Account reaches this point: BaseTx.Validate already rejected a malformed Delegate.
-		return "", "", fmt.Errorf("%w %q: %w", transaction.ErrInvalidAccount, required, err)
-	}
 	walletAddress, err := addresscodec.DecodeAddress(w.ClassicAddress.String())
-	if err != nil || signer.AccountID != walletAddress.AccountID {
+	if err != nil {
+		return "", "", fmt.Errorf("wallet address %q: %w", w.ClassicAddress, err)
+	}
+	if signer.AccountID != walletAddress.AccountID {
 		return "", "", fmt.Errorf("%w: wallet %q, %s %q", ErrSignerAccountMismatch, w.ClassicAddress, field, required)
 	}
 

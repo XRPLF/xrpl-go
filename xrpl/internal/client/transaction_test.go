@@ -68,7 +68,7 @@ func TestInitiator(t *testing.T) {
 		wantErr     error
 	}{
 		{name: "Account without Delegate", tx: map[string]any{"Account": account}, wantField: "Account", wantAddress: account},
-		{name: "nil Delegate is absent", tx: map[string]any{"Account": account, "Delegate": nil}, wantField: "Account", wantAddress: account},
+		{name: "nil Delegate", tx: map[string]any{"Account": account, "Delegate": nil}, wantErr: transaction.ErrInvalidDelegate},
 		{name: "Delegate takes precedence", tx: map[string]any{"Account": account, "Delegate": delegate}, wantField: "Delegate", wantAddress: delegate},
 		{name: "missing Account with Delegate", tx: map[string]any{"Delegate": delegate}, wantErr: transaction.ErrInvalidAccount},
 		{name: "empty Account", tx: map[string]any{"Account": ""}, wantErr: transaction.ErrInvalidAccount},
