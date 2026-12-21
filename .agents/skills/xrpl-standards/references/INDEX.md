@@ -35,9 +35,9 @@
 | 30 | Automated Market Maker on XRPL | Final | `references/defi/xls-0030.md` |
 | 60 | Default AutoBridge | Stagnant | `references/defi/xls-0060.md` |
 | 62 | Options | Stagnant | `references/defi/xls-0062.md` |
-| 65 | Single Asset Tokenized Vault | Draft | `references/defi/xls-0065.md` |
-| 66 | Lending Protocol | Draft | `references/defi/xls-0066.md` |
-| 73 | AMMClawback | Draft | `references/defi/xls-0073.md` |
+| 65 | Single Asset Tokenized Vault | Final | `references/defi/xls-0065.md` |
+| 66 | Lending Protocol | Final | `references/defi/xls-0066.md` |
+| 73 | AMMClawback | Final | `references/defi/xls-0073.md` |
 | 81 | Permissioned DEXes | Final | `references/defi/xls-0081.md` |
 | 82 | MPT Integration into DEX | Draft | `references/defi/xls-0082.md` |
 | 98 | Standard Metadata for Vaults | Draft | `references/defi/xls-0098.md` |
@@ -60,7 +60,7 @@
 | 23 | Lite Accounts | Stagnant | `references/accounts/xls-0023.md` |
 | 39 | Clawback Support | Final | `references/accounts/xls-0039.md` |
 | 49 | Multiple Signer Lists | Draft | `references/accounts/xls-0049.md` |
-| 64 | Pseudo-Account | Draft | `references/accounts/xls-0064.md` |
+| 64 | Pseudo-Account | Final | `references/accounts/xls-0064.md` |
 | 68 | Sponsored Fees and Reserves | Final | `references/accounts/xls-0068.md` |
 | 71 | Initial Owner Reserve Exemption | Stagnant | `references/accounts/xls-0071.md` |
 | 74 | Account Permissions | Final | `references/accounts/xls-0074.md` |
@@ -110,7 +110,7 @@
 | 45 | Prepublish Validator Lists | Final | `references/core/xls-0045.md` |
 | 50 | Aiming for a healthy distribution of (validator) infrastructure | Final | `references/core/xls-0050.md` |
 | 69 | Simulating Transaction Execution | Final | `references/core/xls-0069.md` |
-| 95 | Rename ripple(d) to xrpl(d) | Draft | `references/core/xls-0095.md` |
+| 95 | Rename ripple(d) to xrpl(d) | Final | `references/core/xls-0095.md` |
 | 97 | Formats, Fields and Flags | Final | `references/core/xls-0097.md` |
 
 ## ecosystem
