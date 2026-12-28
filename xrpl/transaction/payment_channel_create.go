@@ -69,6 +69,7 @@ func (p *PaymentChannelCreate) Flatten() FlatTransaction {
 }
 
 // Validate validates the PaymentChannelCreate fields.
+// SettleDelay accepts the full uint32 range.
 func (p *PaymentChannelCreate) Validate() (bool, error) {
 	ok, err := p.BaseTx.Validate()
 	if (err != nil) || !ok {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 	"github.com/stretchr/testify/require"
@@ -237,6 +238,78 @@ func TestAMMClawback_ValidateAsset2(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ok, err := baseTx(tt.asset2).Validate()
+			require.ErrorIs(t, err, tt.wantErr)
+			require.Equal(t, tt.wantErr == nil, ok)
+		})
+	}
+}
+
+func TestAMMClawback_ValidateClawTwoAssets(t *testing.T) {
+	const (
+		issuerAccount    = "rLUEXYuLiQptky37CqLcm9USQpPiz5rkpD"
+		differentAccount = "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"
+	)
+
+	equivalentXAddr, err := addresscodec.ClassicAddressToXAddress(issuerAccount, 0, false, false)
+	require.NoError(t, err)
+
+	buildTx := func(flags uint32, asset2 ledger.Asset) *AMMClawback {
+		return &AMMClawback{
+			BaseTx: BaseTx{
+				Account:         issuerAccount,
+				TransactionType: AMMClawbackTx,
+				Flags:           flags,
+			},
+			Holder: "rsA2LpzuawewSBQXkiju3YQTMzW13pAAdW",
+			Asset: types.IssuedCurrency{
+				Currency: "USD",
+				Issuer:   issuerAccount,
+			},
+			Asset2: asset2,
+		}
+	}
+
+	for _, tt := range []struct {
+		name    string
+		flags   uint32
+		asset2  ledger.Asset
+		wantErr error
+	}{
+		{
+			name:   "valid TfClawTwoAssets with matching IOU Asset2 issuer",
+			flags:  TfClawTwoAssets,
+			asset2: ledger.Asset{Currency: "EUR", Issuer: issuerAccount},
+		},
+		{
+			name:   "valid TfClawTwoAssets with equivalent X-address Asset2 issuer",
+			flags:  TfClawTwoAssets,
+			asset2: ledger.Asset{Currency: "EUR", Issuer: types.Address(equivalentXAddr)},
+		},
+		{
+			name:   "valid TfClawTwoAssets with MPT Asset2",
+			flags:  TfClawTwoAssets,
+			asset2: ledger.Asset{MPTIssuanceID: "00000001A407AF5856CE97C4D485191ACFDCB37A7DEB3EDC"},
+		},
+		{
+			name:   "valid without TfClawTwoAssets when Asset2 issuer differs",
+			flags:  0,
+			asset2: ledger.Asset{Currency: "EUR", Issuer: differentAccount},
+		},
+		{
+			name:    "fail TfClawTwoAssets when Asset2 issuer differs from Account",
+			flags:   TfClawTwoAssets,
+			asset2:  ledger.Asset{Currency: "EUR", Issuer: differentAccount},
+			wantErr: ErrInvalidAssetIssuer,
+		},
+		{
+			name:    "fail TfClawTwoAssets when Asset2 is native XRP",
+			flags:   TfClawTwoAssets,
+			asset2:  ledger.Asset{Currency: "XRP"},
+			wantErr: ErrInvalidAssetIssuer,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ok, err := buildTx(tt.flags, tt.asset2).Validate()
 			require.ErrorIs(t, err, tt.wantErr)
 			require.Equal(t, tt.wantErr == nil, ok)
 		})
