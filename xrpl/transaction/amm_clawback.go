@@ -1,7 +1,10 @@
 package transaction
 
 import (
+	"fmt"
+
 	addresscodec "github.com/XRPLF/xrpl-go/address-codec"
+	"github.com/XRPLF/xrpl-go/xrpl/flag"
 	ledger "github.com/XRPLF/xrpl-go/xrpl/ledger-entry-types"
 	"github.com/XRPLF/xrpl-go/xrpl/transaction/types"
 )
@@ -98,6 +101,13 @@ func (a *AMMClawback) Validate() (bool, error) {
 
 	if ok, err := IsAsset(a.Asset2); !ok {
 		return false, err
+	}
+
+	// When TfClawTwoAssets is set, xrpld preflight requires both pool assets to be
+	// issued by Account (native XRP Asset2 has no issuer and fails this check; MPT Asset2
+	// carries no issuer on the wire and is validated on ledger).
+	if flag.Contains(a.Flags, TfClawTwoAssets) && a.Asset2.MPTIssuanceID == "" && !sameAccountAddress(a.Asset2.Issuer, a.Account) {
+		return false, fmt.Errorf("%w: Asset2 issuer must match Account when TfClawTwoAssets is set", ErrInvalidAssetIssuer)
 	}
 
 	if a.Amount != (types.IssuedCurrencyAmount{}) {

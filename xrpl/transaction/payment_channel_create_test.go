@@ -327,6 +327,30 @@ func TestPaymentChannelCreate_Validate(t *testing.T) {
 			wantErr:   false,
 		},
 		{
+			name: "pass - SettleDelay zero",
+			tx: &PaymentChannelCreate{
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
+				Amount:      types.XRPCurrencyAmount(1),
+				Destination: testPaymentChannelDestination,
+				SettleDelay: 0,
+				PublicKey:   testPaymentChannelPublicKey,
+			},
+			wantValid: true,
+			wantErr:   false,
+		},
+		{
+			name: "pass - SettleDelay max uint32",
+			tx: &PaymentChannelCreate{
+				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
+				Amount:      types.XRPCurrencyAmount(1),
+				Destination: testPaymentChannelDestination,
+				SettleDelay: ^uint32(0),
+				PublicKey:   testPaymentChannelPublicKey,
+			},
+			wantValid: true,
+			wantErr:   false,
+		},
+		{
 			name: "fail - Amount above the native XRP limit",
 			tx: &PaymentChannelCreate{
 				BaseTx:      paymentChannelBaseTx(PaymentChannelCreateTx),
